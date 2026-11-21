@@ -13,6 +13,7 @@ import pytest
 import capture
 import checks
 import config as C
+import corrections
 import device as D
 import screens
 import store
@@ -20,7 +21,7 @@ import viewer_server
 import weeks
 from helpers import HEIGHT, WIDTH, word
 from html_helpers import inline_scripts
-from scan import DayScan
+from scan import DayScan, Review
 
 
 def words(*texts, cy=800):
@@ -269,6 +270,22 @@ def test_a_capture_reads_final_and_live_days_and_skips_what_is_not_there(tmp_pat
         "opponent_server": 122,
     }
     assert first["mon"].line() == "Mon: 1 rows" and first["wed"].line() == "Wed: no data yet"
+
+
+def test_suspect_cards_are_listed_with_their_card_key_unless_the_corrections_cover_them():
+    crop = np.zeros((4, 4, 3), np.uint8)
+    review = [
+        Review(12, "SolM", "Mice", ["low confidence 0.71"], crop),
+        Review(18, "", "", ["no name", "no alliance"], crop),
+        Review(20, "Known", "Mice", ["low confidence 0.80"], crop),
+        Review(21, "Other", "Mice", ["low confidence 0.80"], crop),
+    ]
+    fixes = corrections.Corrections({"Known": "Right", "2026-W47/mon/21": "Fixed"})
+    assert capture.review_lines(review, "2026-W47", "mon", fixes) == [
+        'rank 12: "SolM" (Mice): low confidence 0.71   [card key "2026-W47/mon/12", crop rank-0012.png]',
+        'rank 18: "?" (no alliance): no name, no alliance   [card key "2026-W47/mon/18", crop rank-0018.png]',
+    ]
+    assert capture.DayResult("mon", "scanned", 5, True, [], ["a", "b"]).line() == "Mon: 5 rows, 2 to review"
 
 
 def test_final_days_are_skipped_until_forced_and_incomplete_scans_never_replace_complete_ones(tmp_path, monkeypatch):

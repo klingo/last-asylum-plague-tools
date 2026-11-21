@@ -6,7 +6,7 @@ day tab the game does not switch to has no data yet, anything else is scanned. A
 preliminary: today's, and any day not read completely after its game day ended, so it is read again on the next run.
 A day becomes final when a complete scan of it *started* after its game day ended (a scan that runs across the reset
 is not trusted). The file is written after every day, so a stopped or failed run keeps what it already read. Crops of
-the rows the OCR was unsure about go to `review/`.
+the rows the OCR was unsure about go to `review/` and are listed in the report (name as read, reason, card key).
 The servers of the two alliances (`#127`) are read from the Duel's Details tab once per week and kept in the week's
 `meta`; that is best effort (a Sunday has no Duel, and a screen that cannot be read only costs a message).
 """
@@ -40,7 +40,7 @@ class DayResult:
     rows: int = 0
     complete: bool = False
     warnings: list[str] = field(default_factory=list)
-    review: int = 0
+    review: list[str] = field(default_factory=list)  # one line per suspect card, see `review_lines`
 
     def line(self) -> str:
         label = C.DAY_LABELS[self.day]
@@ -48,7 +48,7 @@ class DayResult:
             return f"{label}: {self.status}"
         text = f"{label}: {self.rows} rows" + ("" if self.complete else " (list not complete)")
         extra = ([f"{len(self.warnings)} warnings"] if self.warnings else []) + (
-            [f"{self.review} to review"] if self.review else []
+            [f"{len(self.review)} to review"] if self.review else []
         )
         return text + (f", {', '.join(extra)}" if extra else "")
 
@@ -63,6 +63,21 @@ def write_review(week: str, day: str, review: list, unreadable: list, directory:
         cv2.imwrite(str(target / f"rank-{item.rank:04d}.png"), item.crop)
     for number, frame in enumerate(unreadable, 1):
         cv2.imwrite(str(target / f"page-{number}.png"), frame)
+
+
+def review_lines(review: list, week: str, day: str, fixes: corrections.Corrections) -> list[str]:
+    """The suspect cards as text: the name as read, why it is suspect, and the key that sets that card's name in
+    `corrections.json`. Cards the corrections already cover (that misread name, or the card itself) are left out."""
+    lines = []
+    for item in review:
+        key = f"{week}/{day}/{item.rank}"
+        if key in fixes.fixes or item.name in fixes.fixes:
+            continue
+        lines.append(
+            f'rank {item.rank}: "{item.name or "?"}" ({item.alliance or "no alliance"}): {", ".join(item.flags)}'
+            f'   [card key "{key}", crop rank-{item.rank:04d}.png]'
+        )
+    return lines
 
 
 def read_servers(
@@ -182,7 +197,8 @@ def store_day(
     fixes = corrections.load()
     mine = (fixes.fix(week["meta"].get("my_alliance", "")), fixes.fix(week["meta"].get("my_tag", "")))
     hints = roster_file.hints(week["days"][day]["rows"], members, week_name, day, fixes, mine)
-    return DayResult(day, "scanned", len(scan.rows), scan.complete, [*scan.warnings, *hints], len(scan.review))
+    suspects = review_lines(scan.review, week_name, day, fixes)
+    return DayResult(day, "scanned", len(scan.rows), scan.complete, [*scan.warnings, *hints], suspects)
 
 
 def run_members(

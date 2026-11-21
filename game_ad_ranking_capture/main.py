@@ -47,8 +47,10 @@ def cmd_capture(args: argparse.Namespace) -> None:
         print(result.line())
         for warning in result.warnings:
             print(f"    ! {warning}")
+        for line in result.review:
+            print(f"    ? {line}")
     if any(result.review for result in results):
-        print(f"Rows to check by eye: {C.REVIEW_DIR}  (fix names in {C.CORRECTIONS.name})")
+        print(f"Rows marked ? to check by eye: {C.REVIEW_DIR}  (fix names in {C.CORRECTIONS.name})")
 
 
 def cmd_status(_: argparse.Namespace) -> None:

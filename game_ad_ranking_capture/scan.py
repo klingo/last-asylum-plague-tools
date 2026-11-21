@@ -34,6 +34,8 @@ MIN_STEP = 1.5  # cards a swipe moves at the least: after a page that could not 
 @dataclass
 class Review:
     rank: int
+    name: str  # as read
+    alliance: str
     flags: list[str]
     crop: np.ndarray
 
@@ -176,7 +178,7 @@ class Scanner:
                 if row.flags:
                     half = round(C.ROW_PITCH * height / 2)
                     crop = frame[max(round(row.cy) - half, 0) : round(row.cy) + half]
-                    review[row.rank] = Review(row.rank, row.flags, crop.copy())
+                    review[row.rank] = Review(row.rank, row.name, row.alliance, row.flags, crop.copy())
             self.progress(f"{len(found)} rows, up to rank {max(found, default=0)}")
             unverified = unverified and not (new and not returning)
             stalled = 0 if new else stalled + (not returning)

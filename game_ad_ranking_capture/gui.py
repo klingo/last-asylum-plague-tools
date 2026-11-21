@@ -204,8 +204,10 @@ class App:
             self.log(result.line())
             for warning in result.warnings:
                 self.log(f"    ! {warning}")
+            for line in result.review:
+                self.log(f"    ? {line}")
         if any(result.review for result in results):
-            self.log(f"Rows to check by eye: {C.REVIEW_DIR}  (fix names in {C.CORRECTIONS.name})")
+            self.log(f"Rows marked ? to check by eye: {C.REVIEW_DIR}  (fix names in {C.CORRECTIONS.name})")
         self.log("Done." if not self.stop_flag.is_set() else "Stopped.")
 
     # -- the viewer
