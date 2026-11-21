@@ -67,11 +67,13 @@ def write_review(week: str, day: str, review: list, unreadable: list, directory:
 
 def review_lines(review: list, week: str, day: str, fixes: corrections.Corrections) -> list[str]:
     """The suspect cards as text: the name as read, why it is suspect, and the key that sets that card's name in
-    `corrections.json`. Cards the corrections already cover (that misread name, or the card itself) are left out."""
+    `corrections.json`. Cards the corrections already cover are left out: the card itself, that misread name, or a name
+    the file already gives as the right one (read correctly, just not confidently)."""
+    known = {*fixes.fixes.values(), *fixes.aliases.values()}
     lines = []
     for item in review:
         key = f"{week}/{day}/{item.rank}"
-        if key in fixes.fixes or item.name in fixes.fixes:
+        if key in fixes.fixes or item.name in fixes.fixes or item.name in known:
             continue
         lines.append(
             f'rank {item.rank}: "{item.name or "?"}" ({item.alliance or "no alliance"}): {", ".join(item.flags)}'

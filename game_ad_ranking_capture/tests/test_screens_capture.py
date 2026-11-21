@@ -279,8 +279,10 @@ def test_suspect_cards_are_listed_with_their_card_key_unless_the_corrections_cov
         Review(18, "", "", ["no name", "no alliance"], crop),
         Review(20, "Known", "Mice", ["low confidence 0.80"], crop),
         Review(21, "Other", "Mice", ["low confidence 0.80"], crop),
+        Review(22, "Right", "Mice", ["low confidence 0.89"], crop),  # already the corrected spelling
+        Review(23, "NewName", "Mice", ["low confidence 0.89"], crop),  # the new name of an alias
     ]
-    fixes = corrections.Corrections({"Known": "Right", "2026-W47/mon/21": "Fixed"})
+    fixes = corrections.Corrections({"Known": "Right", "2026-W47/mon/21": "Fixed"}, {"oldname": "NewName"})
     assert capture.review_lines(review, "2026-W47", "mon", fixes) == [
         'rank 12: "SolM" (Mice): low confidence 0.71   [card key "2026-W47/mon/12", crop rank-0012.png]',
         'rank 18: "?" (no alliance): no name, no alliance   [card key "2026-W47/mon/18", crop rank-0018.png]',
