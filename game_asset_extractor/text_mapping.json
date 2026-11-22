@@ -1,15 +1,57 @@
 {
+ "events:event_rotations.alliance_duel.phases[construction].earn_points[0].text": {
+  "source": "tables/PointSource:1366.pointSourceText"
+ },
  "events:event_rotations.alliance_duel.phases[construction].earn_points[1].text": {
   "source": "tables/PointSource:12031.pointSourceText"
  },
  "events:event_rotations.alliance_duel.phases[construction].earn_points[2].text": {
   "source": "tables/GoToTarget:commander_1603.name"
  },
+ "events:event_rotations.alliance_duel.phases[construction].earn_points[3].text": {
+  "source": "tables/PointSource:1372.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[construction].earn_points[4].text": {
+  "source": "tables/PointSource:1373.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[construction].earn_points[5].text": {
+  "source": "tables/PointSource:13004.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[construction].earn_points[6].text": {
+  "source": "tables/PointSource:13005.pointSourceText"
+ },
  "events:event_rotations.alliance_duel.phases[construction].name": {
   "source": "tables/AllianceCompetitionStage:102.rightEntryName"
  },
+ "events:event_rotations.alliance_duel.phases[heroes].earn_points[0].text": {
+  "source": "tables/PointSource:1366.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[heroes].earn_points[1].text": {
+  "source": "tables/PointSource:2001.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[heroes].earn_points[2].text": {
+  "source": "tables/PointSource:1377.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[heroes].earn_points[3].text": {
+  "source": "tables/PointSource:1349.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[heroes].earn_points[4].text": {
+  "source": "tables/PointSource:1352.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[heroes].earn_points[5].text": {
+  "source": "tables/PointSource:1353.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[heroes].earn_points[6].text": {
+  "source": "tables/PointSource:1380.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[heroes].earn_points[7].text": {
+  "source": "tables/PointSource:1350.pointSourceText"
+ },
  "events:event_rotations.alliance_duel.phases[heroes].name": {
   "source": "tables/AllianceCompetitionStage:104.rightEntryName"
+ },
+ "events:event_rotations.alliance_duel.phases[raid_the_enemy].earn_points[0].text": {
+  "source": "tables/PointSource:1366.pointSourceText"
  },
  "events:event_rotations.alliance_duel.phases[raid_the_enemy].earn_points[1].text": {
   "source": "tables/GoToTarget:commander_1603.name"
@@ -17,26 +59,71 @@
  "events:event_rotations.alliance_duel.phases[raid_the_enemy].earn_points[2].text": {
   "source": "tables/GoToTarget:commander_1605.name"
  },
+ "events:event_rotations.alliance_duel.phases[raid_the_enemy].earn_points[3].text": {
+  "source": "tables/PointSource:1382.pointSourceText"
+ },
  "events:event_rotations.alliance_duel.phases[raid_the_enemy].earn_points[4].text": {
   "source": "tables/PointSource:1403.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[raid_the_enemy].earn_points[5].text": {
+  "source": "tables/PointSource:1413.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[raid_the_enemy].earn_points[6].text": {
+  "source": "tables/PointSource:1423.pointSourceText"
  },
  "events:event_rotations.alliance_duel.phases[raid_the_enemy].earn_points[7].text": {
   "source": "tables/GoToTarget:commander_1627.name"
  },
+ "events:event_rotations.alliance_duel.phases[raid_the_enemy].earn_points[8].text": {
+  "source": "tables/PointSource:1373.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[raid_the_enemy].earn_points[9].text": {
+  "source": "tables/PointSource:13004.pointSourceText"
+ },
  "events:event_rotations.alliance_duel.phases[raid_the_enemy].name": {
   "source": "tables/AllianceCompetitionStage:106.rightEntryName"
+ },
+ "events:event_rotations.alliance_duel.phases[raven].earn_points[0].text": {
+  "source": "tables/PointSource:1366.pointSourceText"
  },
  "events:event_rotations.alliance_duel.phases[raven].earn_points[1].text": {
   "source": "tables/PointSource:13003.pointSourceText"
  },
+ "events:event_rotations.alliance_duel.phases[raven].earn_points[2].text": {
+  "source": "tables/PointSource:1349.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[raven].earn_points[3].text": {
+  "source": "tables/PointSource:1351.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[raven].earn_points[4].text": {
+  "source": "tables/PointSource:13002.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[raven].earn_points[5].text": {
+  "source": "tables/PointSource:1095.pointSourceText"
+ },
  "events:event_rotations.alliance_duel.phases[raven].earn_points[6].text": {
   "source": "tables/PointSource:13001.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[raven].earn_points[7].text": {
+  "source": "tables/PointSource:1002.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[raven].earn_points[8].text": {
+  "source": "tables/PointSource:1003.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[raven].earn_points[9].text": {
+  "source": "tables/PointSource:1610.pointSourceText"
  },
  "events:event_rotations.alliance_duel.phases[raven].name": {
   "source": "tables/AllianceCompetitionStage:101.rightEntryName"
  },
+ "events:event_rotations.alliance_duel.phases[research].earn_points[0].text": {
+  "source": "tables/PointSource:1366.pointSourceText"
+ },
  "events:event_rotations.alliance_duel.phases[research].earn_points[10].text": {
   "source": "tables/PointSource:1375.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[research].earn_points[11].text": {
+  "source": "tables/PointSource:1351.pointSourceText"
  },
  "events:event_rotations.alliance_duel.phases[research].earn_points[1].text": {
   "source": "tables/PointSource:13006.pointSourceText"
@@ -62,8 +149,26 @@
  "events:event_rotations.alliance_duel.phases[research].earn_points[8].text": {
   "source": "tables/GoToTarget:commander_1605.name"
  },
+ "events:event_rotations.alliance_duel.phases[research].earn_points[9].text": {
+  "source": "tables/PointSource:1376.pointSourceText"
+ },
  "events:event_rotations.alliance_duel.phases[research].name": {
   "source": "tables/AllianceCompetitionStage:103.rightEntryName"
+ },
+ "events:event_rotations.alliance_duel.phases[war_preparation].earn_points[0].text": {
+  "source": "tables/PointSource:1366.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[war_preparation].earn_points[1].text": {
+  "source": "tables/PointSource:1016.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[war_preparation].earn_points[2].text": {
+  "source": "tables/PointSource:1382.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[war_preparation].earn_points[3].text": {
+  "source": "tables/PointSource:1372.pointSourceText"
+ },
+ "events:event_rotations.alliance_duel.phases[war_preparation].earn_points[4].text": {
+  "source": "tables/PointSource:1376.pointSourceText"
  },
  "events:event_rotations.alliance_duel.phases[war_preparation].earn_points[5].text": {
   "source": "tables/GoToTarget:commander_1605.name"
@@ -71,23 +176,74 @@
  "events:event_rotations.alliance_duel.phases[war_preparation].earn_points[6].text": {
   "source": "tables/GoToTarget:commander_1603.name"
  },
+ "events:event_rotations.alliance_duel.phases[war_preparation].earn_points[7].text": {
+  "source": "tables/PointSource:1351.pointSourceText"
+ },
  "events:event_rotations.alliance_duel.phases[war_preparation].name": {
   "source": "tables/AllianceCompetitionStage:105.rightEntryName"
+ },
+ "events:event_rotations.survival_battle.phases[build_territory].earn_points[0].text": {
+  "source": "tables/PointSource:1366.pointSourceText"
  },
  "events:event_rotations.survival_battle.phases[build_territory].earn_points[1].text": {
   "source": "tables/GoToTarget:commander_1603.name"
  },
+ "events:event_rotations.survival_battle.phases[build_territory].earn_points[2].text": {
+  "source": "tables/PointSource:1372.pointSourceText"
+ },
  "events:event_rotations.survival_battle.phases[build_territory].name": {
   "source": "tables/ActivityDisplay:100201.name"
+ },
+ "events:event_rotations.survival_battle.phases[enhance_heroes].earn_points[0].text": {
+  "source": "tables/PointSource:1366.pointSourceText"
+ },
+ "events:event_rotations.survival_battle.phases[enhance_heroes].earn_points[1].text": {
+  "source": "tables/GoToTarget:12000_07.name"
  },
  "events:event_rotations.survival_battle.phases[enhance_heroes].earn_points[2].text": {
   "source": "tables/PointSource:1709.pointSourceText"
  },
+ "events:event_rotations.survival_battle.phases[enhance_heroes].name": {
+  "source": "tables/ActivityDisplay:100101.name"
+ },
+ "events:event_rotations.survival_battle.phases[enhance_raven].earn_points[0].text": {
+  "source": "tables/PointSource:1366.pointSourceText"
+ },
  "events:event_rotations.survival_battle.phases[enhance_raven].earn_points[1].text": {
   "source": "tables/PointSource:1706.pointSourceText"
  },
+ "events:event_rotations.survival_battle.phases[enhance_raven].earn_points[2].text": {
+  "source": "tables/PointSource:1095.pointSourceText"
+ },
+ "events:event_rotations.survival_battle.phases[enhance_raven].name": {
+  "source": "tables/ActivityDisplay:100501.name"
+ },
+ "events:event_rotations.survival_battle.phases[technology_research].earn_points[0].text": {
+  "source": "tables/PointSource:1366.pointSourceText"
+ },
  "events:event_rotations.survival_battle.phases[technology_research].earn_points[1].text": {
   "source": "tables/GoToTarget:commander_1605.name"
+ },
+ "events:event_rotations.survival_battle.phases[technology_research].earn_points[2].text": {
+  "source": "tables/PointSource:1376.pointSourceText"
+ },
+ "events:event_rotations.survival_battle.phases[technology_research].name": {
+  "source": "tables/ActivityDisplay:201301.name"
+ },
+ "events:event_rotations.survival_battle.phases[train_soldiers].earn_points[0].text": {
+  "source": "tables/PointSource:1366.pointSourceText"
+ },
+ "events:event_rotations.survival_battle.phases[train_soldiers].earn_points[1].text": {
+  "source": "tables/PointSource:1382.pointSourceText"
+ },
+ "events:event_rotations.survival_battle.phases[train_soldiers].earn_points[2].text": {
+  "source": "tables/PointSource:1016.pointSourceText"
+ },
+ "events:event_rotations.survival_battle.phases[train_soldiers].name": {
+  "source": "tables/ActivityDisplay:100301.name"
+ },
+ "events:events.alliance_duel.name": {
+  "source": "language/lang_abc:activity_alliance_competition_title"
  },
  "events:events.blades_out.name": {
   "source": "tables/ActivityDisplay:45001051.name"
@@ -145,6 +301,9 @@
  },
  "events:events.mystic_cabinet.name": {
   "source": "tables/GiftBase:891000001.giftName"
+ },
+ "events:events.origin_of_the_curse.name": {
+  "source": "tables/ActivityDisplay:5300101.name"
  },
  "events:events.pandemic_experience.name": {
   "source": "tables/ActivityDisplay:3900101.name"
@@ -313,6 +472,12 @@
  },
  "hero_skills:heroes.cynthia.awakening_skills[moons_blessing].name": {
   "source": "tables/HeroAwakenShow:20.awakenSkillName"
+ },
+ "hero_skills:heroes.cynthia.awakening_skills[soul_of_ranger].description": {
+  "source": "tables/HeroAwakenShow:14.awakenSkillDesc"
+ },
+ "hero_skills:heroes.cynthia.awakening_skills[soul_of_ranger].name": {
+  "source": "tables/HeroAwakenShow:14.awakenSkillName"
  },
  "hero_skills:heroes.cynthia.skills.active.name": {
   "source": "tables/HeroSkillBase:5000630.skillName"
@@ -608,6 +773,18 @@
  "hero_skills:heroes.marlena.awakening_skills[war_gods_will].name": {
   "source": "tables/HeroAwakenShow:8.awakenSkillName"
  },
+ "hero_skills:heroes.marlena.skills.active.name": {
+  "source": "tables/HeroSkillBase:4009.skillName"
+ },
+ "hero_skills:heroes.marlena.skills.auto_attack.name": {
+  "source": "tables/HeroSkillBase:4001.skillName"
+ },
+ "hero_skills:heroes.marlena.skills.passive.name": {
+  "source": "tables/HeroSkillBase:4013.skillName"
+ },
+ "hero_skills:heroes.marlena.skills.ultimate.name": {
+  "source": "tables/HeroSkillBase:4005.skillName"
+ },
  "hero_skills:heroes.nicole.note": {
   "source": null
  },
@@ -803,14 +980,23 @@
  "hero_skills:heroes.zoya.weapon.name": {
   "source": "tables/HeroInfo:50003.ueName"
  },
+ "hero_skills:tenacity.name": {
+  "source": "tables/HeroSkillBase:2017.skillName"
+ },
  "lord_specialty:lords.handyman.description": {
   "source": "tables/LordJob:1.desc"
  },
  "lord_specialty:lords.handyman.name": {
   "source": "tables/LordJob:1.name"
  },
+ "lord_specialty:lords.handyman.talents[alliance_aid].description": {
+  "source": "tables/LordJobSkill:1012.desc"
+ },
  "lord_specialty:lords.handyman.talents[alliance_aid].name": {
   "source": "tables/LordJobSkill:1012.name"
+ },
+ "lord_specialty:lords.handyman.talents[art_of_architecture].description": {
+  "source": "tables/LordJobSkill:1015.desc"
  },
  "lord_specialty:lords.handyman.talents[art_of_architecture].name": {
   "source": "tables/LordJobSkill:1015.name"
@@ -821,8 +1007,14 @@
  "lord_specialty:lords.handyman.talents[bond_shield].name": {
   "source": "tables/LordJobSkill:1018.name"
  },
+ "lord_specialty:lords.handyman.talents[combat_exp].description": {
+  "source": "tables/LordJobSkill:1011.desc"
+ },
  "lord_specialty:lords.handyman.talents[combat_exp].name": {
   "source": "tables/LordJobSkill:1011.name"
+ },
+ "lord_specialty:lords.handyman.talents[efficient_gathering].name": {
+  "source": "tables/LordJobSkill:1025.name"
  },
  "lord_specialty:lords.handyman.talents[free_build].description": {
   "source": "tables/LordJobSkill:1005.desc"
@@ -878,6 +1070,9 @@
  "lord_specialty:lords.handyman.talents[instant_research].name": {
   "source": "tables/LordJobSkill:1008.name"
  },
+ "lord_specialty:lords.handyman.talents[material_recycle].description": {
+  "source": "tables/LordJobSkill:1016.desc"
+ },
  "lord_specialty:lords.handyman.talents[material_recycle].name": {
   "source": "tables/LordJobSkill:1016.name"
  },
@@ -902,8 +1097,14 @@
  "lord_specialty:lords.handyman.talents[siege_war_flag].name": {
   "source": "tables/LordJobSkill:1010.name"
  },
+ "lord_specialty:lords.handyman.talents[solid_defense].description": {
+  "source": "tables/LordJobSkill:1020.desc"
+ },
  "lord_specialty:lords.handyman.talents[solid_defense].name": {
   "source": "tables/LordJobSkill:1020.name"
+ },
+ "lord_specialty:lords.handyman.talents[swift_stride].description": {
+  "source": "tables/LordJobSkill:1009.desc"
  },
  "lord_specialty:lords.handyman.talents[swift_stride].name": {
   "source": "tables/LordJobSkill:1009.name"
@@ -916,6 +1117,9 @@
  },
  "lord_specialty:lords.legion_commander.name": {
   "source": "tables/LordJob:2.name"
+ },
+ "lord_specialty:lords.legion_commander.talents[barracks_expansion].description": {
+  "source": "tables/LordJobSkill:2003.desc"
  },
  "lord_specialty:lords.legion_commander.talents[barracks_expansion].name": {
   "source": "tables/LordJobSkill:2003.name"
@@ -935,6 +1139,9 @@
  "lord_specialty:lords.legion_commander.talents[concealed_identity].name": {
   "source": "tables/LordJobSkill:2014.name"
  },
+ "lord_specialty:lords.legion_commander.talents[concentrated_fire].description": {
+  "source": "tables/LordJobSkill:2007.desc"
+ },
  "lord_specialty:lords.legion_commander.talents[concentrated_fire].name": {
   "source": "tables/LordJobSkill:2007.name"
  },
@@ -950,8 +1157,14 @@
  "lord_specialty:lords.legion_commander.talents[emergency_treatment].name": {
   "source": "tables/LordJobSkill:2006.name"
  },
+ "lord_specialty:lords.legion_commander.talents[frenzy].description": {
+  "source": "tables/LordJobSkill:2005.desc"
+ },
  "lord_specialty:lords.legion_commander.talents[frenzy].name": {
   "source": "tables/LordJobSkill:2005.name"
+ },
+ "lord_specialty:lords.legion_commander.talents[full_power_buff].description": {
+  "source": "tables/LordJobSkill:2015.desc"
  },
  "lord_specialty:lords.legion_commander.talents[full_power_buff].name": {
   "source": "tables/LordJobSkill:2015.name"
@@ -962,11 +1175,20 @@
  "lord_specialty:lords.legion_commander.talents[hold_the_line].name": {
   "source": "tables/LordJobSkill:2019.name"
  },
+ "lord_specialty:lords.legion_commander.talents[infirmary_expansion].description": {
+  "source": "tables/LordJobSkill:2004.desc"
+ },
  "lord_specialty:lords.legion_commander.talents[infirmary_expansion].name": {
   "source": "tables/LordJobSkill:2004.name"
  },
+ "lord_specialty:lords.legion_commander.talents[intensive_training].description": {
+  "source": "tables/LordJobSkill:2008.desc"
+ },
  "lord_specialty:lords.legion_commander.talents[intensive_training].name": {
   "source": "tables/LordJobSkill:2008.name"
+ },
+ "lord_specialty:lords.legion_commander.talents[rally_guardian].description": {
+  "source": "tables/LordJobSkill:2020.desc"
  },
  "lord_specialty:lords.legion_commander.talents[rally_guardian].name": {
   "source": "tables/LordJobSkill:2020.name"
@@ -989,6 +1211,9 @@
  "lord_specialty:lords.legion_commander.talents[return_now].name": {
   "source": "tables/LordJobSkill:2001.name"
  },
+ "lord_specialty:lords.legion_commander.talents[team_raid].description": {
+  "source": "tables/LordJobSkill:2013.desc"
+ },
  "lord_specialty:lords.legion_commander.talents[team_raid].name": {
   "source": "tables/LordJobSkill:2013.name"
  },
@@ -1004,14 +1229,26 @@
  "lord_specialty:lords.legion_commander.talents[train_now].name": {
   "source": "tables/LordJobSkill:2002.name"
  },
+ "lord_specialty:lords.legion_commander.talents[war_supply].description": {
+  "source": "tables/LordJobSkill:2010.desc"
+ },
  "lord_specialty:lords.legion_commander.talents[war_supply].name": {
   "source": "tables/LordJobSkill:2010.name"
+ },
+ "lord_specialty:lords.legion_commander.talents[wasteland_march].description": {
+  "source": "tables/LordJobSkill:2009.desc"
  },
  "lord_specialty:lords.legion_commander.talents[wasteland_march].name": {
   "source": "tables/LordJobSkill:2009.name"
  },
  "lord_specialty:lords.legion_commander.talents[weakened].name": {
   "source": "tables/LordJobSkill:2017.name"
+ },
+ "lord_specialty:next_season.name": {
+  "source": "tables/AgeConfig:2.ageName"
+ },
+ "lord_specialty:next_season.talents[combat_exp_world].name": {
+  "source": "tables/LordJobSkill:1011.name"
  },
  "pack_data:exchange_shops.alliance_shop.name": {
   "source": "tables/ArenaActivityShop:15.shopName"
@@ -2022,6 +2259,9 @@
  },
  "pack_data:packages.hero_promotion.name": {
   "source": "tables/GiftBase:900903005.giftName"
+ },
+ "pack_data:packages.hero_shard.name": {
+  "source": "language/Mall:daily_tab_1"
  },
  "pack_data:packages.hero_special_pack.name": {
   "source": "tables/GiftBase:800003006.giftName"
