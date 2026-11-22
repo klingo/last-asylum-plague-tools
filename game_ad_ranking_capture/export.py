@@ -1,8 +1,9 @@
 """The viewer as a static site (for GitHub Pages): `python export.py [--out DIR]`, default `site/`.
 
-Writes `index.html` (the overview) and `details.html` (the viewer's pages), `i18n.js`, `compare.js`, `i18n/<language>.json` (its languages), `assets/*.png` (its icons), and the files the page
-fetches: `api/weeks.json` (newest first) and `api/week/<year>-W<week>.json` (one table per week, from
-`aggregate.week_table`, with `corrections.json` and the member lists applied), plus `.nojekyll`. These are the same
+Writes `index.html` (the overview), `details.html` and `bottom.html` (the viewer's pages), `i18n.js`, `compare.js`, `i18n/<language>.json` (its languages), `assets/*.png` (its icons), and the files the page
+fetches: `api/weeks.json` (newest first), `api/week/<year>-W<week>.json` (one table per week, from
+`aggregate.week_table`, with `corrections.json` and the member lists applied) and `api/bottom.json` (the Bottom 10, from
+`bottom.bottom_table`), plus `.nojekyll`. These are the same
 routes the local server answers, so the page is the same in both places, and it fetches them with relative URLs, so it
 also works below `/<repository>/`.
 
@@ -19,6 +20,7 @@ import shutil
 from pathlib import Path
 
 import aggregate
+import bottom
 import config as C
 import store
 
@@ -52,6 +54,8 @@ def export_site(out: Path, data_dir: Path | None = None, viewer_dir: Path | None
         path = out / "api" / "week" / f"{week}.json"
         write_json(path, aggregate.week_table(store.load(week, data_dir)))
         written.append(path)
+    write_json(out / "api" / "bottom.json", bottom.bottom_table(data_dir))
+    written.append(out / "api" / "bottom.json")
     return written
 
 

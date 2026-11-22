@@ -18,6 +18,7 @@ LANGUAGES = ("en", "de", "ru")
 PLURAL_FORMS = {"en": {"one", "other"}, "de": {"one", "other"}, "ru": {"one", "few", "many", "other"}}
 PAGE = (C.VIEWER_DIR / "details.html").read_text(encoding="utf-8")
 OVERVIEW = (C.VIEWER_DIR / "index.html").read_text(encoding="utf-8")
+BOTTOM = (C.VIEWER_DIR / "bottom.html").read_text(encoding="utf-8")
 PANEL = (C.VIEWER_DIR / "week-panel.js").read_text(encoding="utf-8")
 
 
@@ -79,7 +80,7 @@ def test_a_translation_is_not_a_copy_of_english_unless_the_word_is_the_same():
 
 def used_keys() -> tuple[set[str], set[str]]:
     """(the keys the page asks for by name, the groups it asks for with a computed key such as "weekday." + day)."""
-    both = PAGE + OVERVIEW + PANEL
+    both = PAGE + OVERVIEW + BOTTOM + PANEL
     asked = set(re.findall(r'\bt\("([\w.]+)"', both)) | set(re.findall(r'data-i18n="([\w.]+)"', both))
     groups = set(re.findall(r'\bt\("([\w]+\.)" \+', both))
     return {key for key in asked if key not in groups}, groups
@@ -96,7 +97,7 @@ def test_the_page_uses_exactly_the_texts_that_exist():
 
 
 def test_no_text_of_the_page_is_hard_coded():
-    for page in (PAGE, OVERVIEW):
+    for page in (PAGE, OVERVIEW, BOTTOM):
         script = inline_scripts(page)[0]
         for word in ("Player", "Alliance", "Total", "Average", "Median", "preliminary", "Nobody", "No rankings", "Week", "In progress"):
             assert f'"{word}' not in script and f"'{word}" not in script, word

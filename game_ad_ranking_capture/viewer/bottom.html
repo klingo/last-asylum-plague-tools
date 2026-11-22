@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Alliance Duel bottom 10</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="stylesheet" href="base.css">
+<style>
+#message { padding: 24px 14px; color: #c9a227; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 10px; border-bottom: 1px solid #2c2f37; white-space: nowrap; text-align: right; }
+th { background: #23262d; position: sticky; top: var(--header-height, 49px); z-index: 1; }
+th a { color: inherit; }
+th.text, td.text { text-align: left; }
+td.none { color: #555; }
+td.rank { color: #8a93a0; }
+td.arank { color: #8a93a0; text-align: left; }
+td.arank.leave { color: #d9a441; font-weight: 600; }   /* R2: the flag for a vacation */
+td.miss { font-weight: 600; }
+tr:hover td { background: #262a32; }
+#info { padding: 0 14px 10px; color: #9aa; }
+@media (max-width: 640px) {
+  #tablebox { max-height: 100dvh; overflow: auto; }
+  th { top: 0; }
+  th, td { padding: 6px 12px; }
+  th:nth-child(1), td:nth-child(1) { display: none; }   /* the # */
+  th:nth-child(2), td:nth-child(2) { position: sticky; left: 0; }   /* the name stays in view while the table scrolls sideways */
+  th:nth-child(2) { z-index: 2; }
+  td:nth-child(2) { background: #1b1d22; z-index: 1; }
+  #info { padding: 0 10px 8px; }
+}
+</style></head>
+<body>
+<header>
+  <h1 data-i18n="header.title"></h1>
+  <nav><a href="index.html" data-i18n="nav.overview"></a> <a href="details.html" data-i18n="nav.details"></a> <span class="current" data-i18n="nav.bottom"></span></nav>
+  <select id="lang"></select>
+</header>
+<div id="info"></div>
+<div id="message" hidden></div>
+<div id="tablebox"><table id="table" hidden><thead></thead><tbody></tbody></table></div>
+<script src="i18n.js"></script>
+<script>
+// dicts: the loaded language files by code; data: the API's bottom table (api/bottom.json)
+const state = { data: null, lang: "en", dicts: {} };
+
+const el = (id) => document.getElementById(id);
+const t = (key, vars) => translate(state.dicts, state.lang, key, vars);
+
+// heat 0 = red, 0.5 = amber, 1 = green (see aggregate.py): the hue runs red 0 -> amber 45 -> green 130
+const tint = (heat) => "hsl(" + Math.round(heat < 0.5 ? 90 * heat : 45 + 170 * (heat - 0.5)) + ", 32%, 25%)";
+
+function showMessage(text) {
+  el("message").textContent = text;
+  el("message").hidden = !text;
+  el("table").hidden = !!text;
+}
+
+function cell(row, text, className, heat, phase) {
+  const td = document.createElement("td");
+  td.className = className;
+  td.textContent = text;
+  if (heat !== null && heat !== undefined) {
+    td.style.background = tint(heat);
+    td.title = phase ? t("cell.phase", { phase, total: state.data.phases.length, points: fmt(state.data.phases[phase - 1]) }) : t("cell.below");
+  }
+  row.appendChild(td);
+  return td;
+}
+
+function head(label, className, href) {
+  const th = document.createElement("th");
+  th.className = className || "";
+  if (href) {
+    const link = document.createElement("a");
+    link.href = href;
+    link.textContent = label;
+    th.appendChild(link);
+  } else {
+    th.textContent = label;
+  }
+  return th;
+}
+
+const weekNumber = (week) => Number(week.split("-W")[1]);
+
+function render() {
+  const data = state.data;
+  if (!data) return;
+  const weeks = data.weeks;
+  const tr = document.createElement("tr");
+  tr.append(head("#"), head(t("col.player"), "text"), head(t("col.rank"), "text"), head(t("col.days")),
+    head(t("col.below", { phase: data.minimum })), head(t("col.below", { phase: data.target })), head(t("col.average")));
+  for (const week of weeks) tr.append(head(t("duel.week", { n: weekNumber(week) }), "", "details.html?week=" + encodeURIComponent(week)));   // relative: also works under /<repo>/
+  document.querySelector("#table thead").replaceChildren(tr);
+  const tbody = document.querySelector("#table tbody");
+  tbody.replaceChildren();
+  data.players.forEach((player, index) => {
+    const row = document.createElement("tr");
+    cell(row, index + 1, "rank");
+    cell(row, player.name, "text name");
+    const rank = cell(row, player.alliance_rank, "arank" + (player.on_leave ? " leave" : ""));
+    if (player.on_leave) rank.title = t("bottom.on_leave");
+    cell(row, player.days, "num");
+    for (const below of [player.below_minimum, player.below_target]) {   // "60% (3/5)": the share of the member's days first
+      cell(row, Math.round((100 * below) / player.days) + "% (" + below + "/" + player.days + ")", "num" + (below ? " miss" : ""));
+    }
+    cell(row, fmt(player.average), "num", player.heat, player.phase);
+    for (const week of weeks) {
+      const value = player.weeks[week];
+      cell(row, value === null ? "-" : fmt(value), "num" + (value === null ? " none" : ""), player.week_heat[week], player.week_phase[week]);
+    }
+    tbody.appendChild(row);
+  });
+  const info = [];
+  if (weeks.length) {
+    info.push(t("bottom.window", { first: weekNumber(weeks[0]), last: weekNumber(weeks[weeks.length - 1]), n: data.days }));
+    info.push(t("bottom.rule", { minimum: data.minimum, target: data.target }));
+    if (data.early) info.push(t("bottom.early", { n: data.early }));
+  }
+  el("info").textContent = info.join(" | ");
+  showMessage(!weeks.length ? t("msg.none") : data.players.length ? "" : t("msg.bottom_nobody", { target: data.target }));
+}
+
+// the texts that render() does not rebuild: the labels of the page, its title, the language selector
+function applyTexts() {
+  document.documentElement.lang = state.lang;
+  document.title = t("bottom.title");
+  document.querySelectorAll("[data-i18n]").forEach((node) => { node.textContent = t(node.dataset.i18n); });
+  el("lang").title = t("header.language");
+  el("lang").value = state.lang;
+}
+
+// Changes the language: loads its file (one that cannot be loaded leaves the language in use) and redraws.
+async function setLanguage(lang) {
+  if (!state.dicts[lang]) {
+    try {
+      state.dicts[lang] = await (await fetch("i18n/" + lang + ".json")).json();
+    } catch (error) {
+      return;
+    }
+  }
+  state.lang = lang;
+  applyTexts();
+  render();
+}
+
+// The header wraps onto more lines when its texts are long, so the column heads stick below its real height.
+function trackHeaderHeight() {
+  const header = document.querySelector("header");
+  const set = () => document.documentElement.style.setProperty("--header-height", header.offsetHeight + "px");
+  new ResizeObserver(set).observe(header);
+  set();
+}
+
+async function start() {
+  trackHeaderHeight();
+  state.dicts.en = await (await fetch("i18n/en.json")).json();   // English first: the others fall back to it
+  const lang = el("lang");
+  for (const [code, name] of LANGUAGES) lang.add(new Option(name, code));
+  lang.onchange = () => { localStorage.setItem("adr_lang", lang.value); setLanguage(lang.value); };
+  state.data = await (await fetch("api/bottom.json")).json();   // relative: also works under /<repo>/ on GitHub Pages
+  await setLanguage(pickLanguage(localStorage.getItem("adr_lang"), navigator.languages || [navigator.language]));
+}
+
+start();
+</script>
+</body></html>

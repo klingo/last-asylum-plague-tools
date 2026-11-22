@@ -6,6 +6,10 @@ old and new names (a rename). A player who is not in a day's list has no points 
 as a dash): such a day is left out of the average, not counted as 0. The alliance is the one of the
 player's latest day.
 
+`final` says which days can no longer change: those stored as final, and Saturday from the moment its game day ends
+(02:00 UTC, whatever the clock in Europe says), whenever it was last scanned, because nothing can be read after its reset
+(`closed_days`; `early` lists such a day). So the week is complete and Saturday's duel points count without a scan after it.
+
 The daily points and the average are put on a colour scale from the Duel's daily reward phases
 (`config.PHASES`, `config.COLOR_SCALE`): `heat` is 0 (red) at the first anchor's points, 0.5 (amber) at the second's, 1
 (green) at the third's and above, blended in between; `phase` is how many of the 9 phases the points reach. The total
@@ -26,11 +30,12 @@ from __future__ import annotations
 
 import statistics
 from collections import Counter
-from datetime import date
+from datetime import date, datetime
 
 import config as C
 import corrections
 import roster as roster_file
+import weeks
 from store import UNREADABLE, spelling_key
 
 
@@ -53,10 +58,27 @@ def heat(points: int | None) -> float | None:
     return 1.0
 
 
+def closed_days(week: dict, days: list[str], now: datetime) -> tuple[dict[str, bool], list[str]]:
+    """(final, early): which days are final, and which of them only by the closing rule. A day is final once a complete
+    scan of it started after its game day ended; the last day (Saturday) can never be read after that, as the game
+    shows no ranking after its reset, so its last scan is taken as final the moment its game day ends."""
+    final = {day: week["days"][day]["final"] for day in days}
+    early = []
+    last = C.DAYS[-1]
+    if last in final and not final[last] and now >= weeks.day_end(date.fromisoformat(week["days"][last]["date"])):
+        final[last] = True
+        early.append(last)
+    return final, early
+
+
 def week_table(
-    week: dict, fixes: corrections.Corrections | None = None, roster: roster_file.Roster | None = None
+    week: dict,
+    fixes: corrections.Corrections | None = None,
+    roster: roster_file.Roster | None = None,
+    now: datetime | None = None,
 ) -> dict:
     fixes = fixes or corrections.load()
+    now = now or weeks.now_utc()
     roster = roster if roster is not None else roster_file.load()
     days = [day for day in C.DAYS if day in week["days"] and week["days"][day]["rows"]]
     players: dict[str, dict] = {}
@@ -128,6 +150,7 @@ def week_table(
         table[-1]["heat"] = {key: heat(value) for key, value in shown.items()}
         table[-1]["phase"] = {key: phase(value) for key, value in shown.items()}
     table.sort(key=lambda entry: (-entry["total"], entry["name"].lower()))
+    final, early = closed_days(week, days, now)
     return {
         "week": week["week"],
         "start": week["start"],
@@ -138,7 +161,8 @@ def week_table(
         "opponent_server": week["meta"].get("opponent_server"),
         "days": days,
         "dates": {day: week["days"][day]["date"] for day in days},
-        "final": {day: week["days"][day]["final"] for day in days},
+        "final": final,
+        "early": early,
         "captured_at": {day: week["days"][day]["captured_at"] for day in days},
         "phases": list(C.PHASES),
         "scale": [{"color": color, "phase": number, "points": C.PHASES[number - 1]} for color, number in C.COLOR_SCALE],

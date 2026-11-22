@@ -1,7 +1,8 @@
 """The local server behind the viewer: its pages (`viewer/*.html`) plus two JSON routes, on this computer only (127.0.0.1).
 
 `/api/weeks.json` lists the weeks that have a file (newest first), `/api/week/<year>-W<week>.json` is that week's table
-(`aggregate.week_table`). The page itself only filters and sorts. The routes are the files `export.py` writes for the
+(`aggregate.week_table`), `/api/bottom.json` the Bottom 10 over the newest weeks (`bottom.bottom_table`). The pages
+themselves only filter and sort. The routes are the files `export.py` writes for the
 static site, so the same page works here and on GitHub Pages. Shared by `main.py view` and the window's button.
 """
 
@@ -14,6 +15,7 @@ import threading
 from pathlib import Path
 
 import aggregate
+import bottom
 import config as C
 import store
 
@@ -56,6 +58,8 @@ def make_handler(directory: Path, viewer_dir: Path) -> type[http.server.BaseHTTP
                 self.reply(200, icons()[ASSET_FILE.match(path).group(1)].read_bytes(), "image/png")
             elif path == "/api/weeks.json":
                 self.json(list(reversed(store.list_weeks(directory))))
+            elif path == "/api/bottom.json":
+                self.json(bottom.bottom_table(directory))
             elif WEEK_FILE.match(path):
                 week = store.load(WEEK_FILE.match(path).group(1), directory)
                 if week is None:

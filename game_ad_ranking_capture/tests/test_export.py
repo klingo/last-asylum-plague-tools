@@ -32,6 +32,7 @@ def test_the_site_has_the_page_the_week_list_and_a_table_per_week(tmp_path):
     out = tmp_path / "site"
     assert sorted(p.relative_to(out).as_posix() for p in written) == [
         ".nojekyll",
+        "api/bottom.json",
         "api/week/2026-W46.json",
         "api/week/2026-W47.json",
         "api/weeks.json",
@@ -42,6 +43,7 @@ def test_the_site_has_the_page_the_week_list_and_a_table_per_week(tmp_path):
         "assets/red.png",
         "assets/win.png",
         "base.css",
+        "bottom.html",
         "compare.js",
         "details.html",
         "i18n.js",
@@ -57,6 +59,9 @@ def test_the_site_has_the_page_the_week_list_and_a_table_per_week(tmp_path):
     table = json.loads((out / "api" / "week" / "2026-W47.json").read_text(encoding="utf-8"))
     assert table["players"][0]["name"] == "Ann" and table["players"][0]["total"] == 8_000_000
     assert table == aggregate.week_table(store.load("2026-W47", tmp_path / "data"))
+    bottom_page = (out / "bottom.html").read_text(encoding="utf-8")
+    assert 'fetch("api/bottom.json")' in bottom_page and 'name="robots" content="noindex' in bottom_page
+    assert json.loads((out / "api" / "bottom.json").read_text(encoding="utf-8"))["weeks"] == ["2026-W46", "2026-W47"]
     page = (out / "details.html").read_text(encoding="utf-8")
     assert 'fetch("api/weeks.json")' in page and "api/week/" in page and 'name="robots" content="noindex' in page
     assert "fetch(\"/" not in page  # relative URLs only: the site may live below /<repository>/
@@ -93,7 +98,7 @@ def test_the_page_works_against_the_server_and_the_export_alike(tmp_path):
     export.export_site(tmp_path / "site", tmp_path / "data")
     server, url = viewer_server.start(tmp_path / "data")
     try:
-        for route in ("api/weeks.json", "api/week/2026-W47.json"):
+        for route in ("api/weeks.json", "api/week/2026-W47.json", "api/bottom.json"):
             served = json.loads(fetch(url + route)[1])
             assert served == json.loads((tmp_path / "site" / route).read_text(encoding="utf-8"))
     finally:

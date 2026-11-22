@@ -4,10 +4,21 @@
   },
   "nav": {
     "overview": "Overview",
-    "details": "Details"
+    "details": "Details",
+    "bottom": "Bottom 10"
   },
   "overview": {
     "title": "Alliance Duel overview"
+  },
+  "bottom": {
+    "title": "Alliance Duel bottom 10",
+    "window": {
+      "one": "Weeks {first} to {last}: {n} finished day",
+      "other": "Weeks {first} to {last}: {n} finished days"
+    },
+    "rule": "Minimum: phase {minimum}, goal: phase {target}. Whoever reaches phase {target} every day is never listed.",
+    "early": "Saturdays counted: {n}. The game shows no ranking after Saturday's reset, so they come from the last scan before it and can miss the last minutes of points.",
+    "on_leave": "R2: flagged as on vacation. Ranked like everyone else, judge for yourself."
   },
   "duel": {
     "week": "Week {n}",
@@ -27,7 +38,9 @@
     "rank_title": "Alliance rank (R5 is the highest), from the member list",
     "alliance": "Alliance",
     "total": "Total",
-    "average": "Average"
+    "average": "Average",
+    "days": "Days",
+    "below": "Below phase {phase}"
   },
   "weekday": {
     "mon": "Monday",
@@ -73,6 +86,7 @@
   },
   "msg": {
     "none": "No rankings yet: run a scan from the window first.",
-    "nobody": "Nobody to show."
+    "nobody": "Nobody to show.",
+    "bottom_nobody": "Nobody on the list: every member reached phase {target} every day."
   }
 }

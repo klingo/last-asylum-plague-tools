@@ -113,7 +113,24 @@ taken, and hovering a day's heading shows when that day was scanned (both in the
 (`viewer/assets/`): `red.png` below phase 5, `green.png` from phase 9, `amber.png` in between (the first and last phase
 of the colour scale in `config.py`).
 
-Both pages have the same header (`viewer/base.css`): the title, the links to the overview and the details, and the language
+The **Bottom 10** page (`viewer/bottom.html`, table from `bottom.py`, route `api/bottom.json`) lists the alliance's weakest
+members over the newest 4 weeks, so it moves on by itself as weeks are scanned. Only your own alliance's members of the newest
+week count, and only **final** days (a preliminary day can still change; on a Monday the window may hold just 3 weeks).
+**Saturday** is final from the moment its game day ends (02:00 UTC: 03:00 CET, 04:00 CEST in summer, the game has no
+summer time), whatever its last scan was: the game shows no ranking after its reset, so it can never be read again. Scan it
+as late as you can; points only grow during a day, so an early scan can miss the last minutes of play, never invent any.
+This holds on every page (Saturday loses its "preliminary" mark, the week is no longer "In progress", Saturday's duel points
+count); the Bottom 10 info line says how many Saturdays are counted this way. The static site only knows it at the time it
+is built, so it moves on with the next deploy.
+The two "below phase" columns show the share of the member's days first, then the count (`60% (3/5)`).
+Every day is measured against the Duel's phases: below phase 7 (`MINIMUM_PHASE`) is a miss, below phase 9 (`TARGET_PHASE`)
+is short of the goal, and **whoever reaches phase 9 on every day is never listed**, even if they would be among the bottom
+ten. The order is: most misses, then most days below phase 9, then the lowest average, then the name. A day filled in with
+0 points (member missing from the ranking) counts; a day before a member joined does not. **R2** (the vacation flag) is
+shown with a highlighted rank and a tooltip but ranked like everyone else; R1 is treated normally. Each week's average is
+shown too, its heading links to that week's details.
+
+Every page has the same header (`viewer/base.css`): the title, the links to the overview, the details and the bottom 10, and the language
 selector. On the details page a bar below it has the week selector and the info line (preliminary days, last scan), and a bar
 above the table the "My alliance" filter and the colour legend.
 

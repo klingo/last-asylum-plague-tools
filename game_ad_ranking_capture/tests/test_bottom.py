@@ -1,0 +1,140 @@
+from datetime import date, datetime, timedelta, timezone
+
+import bottom
+import config as C
+import corrections
+import roster as R
+import store
+
+FIXES = corrections.Corrections()
+READ = datetime(2027, 1, 31, tzinfo=timezone.utc)  # after every game day of the test weeks: all days final
+PHASE_5, PHASE_7, PHASE_9 = C.PHASES[4], C.PHASES[6], C.PHASES[8]
+
+
+def entry(name, points, alliance="Mice", tag="SoIM"):
+    return {"name": name, "alliance": alliance, "tag": tag, "points": points}
+
+
+def write_week(directory, number, days, final=True):
+    """Week `number` of 2026 with `days` = {"mon": [(name, points), ...], ...}; the players belong to Mice unless a third item names the alliance."""
+    monday = date(2026, 1, 5) + timedelta(weeks=number - 2)
+    week = store.new_week(f"2026-W{number:02d}", monday)
+    week["meta"] = {"my_alliance": "Mice", "my_tag": "SoIM"}
+    for day, players in days.items():
+        rows = [{"rank": rank, **entry(*player)} for rank, player in enumerate(players, 1)]
+        store.put_day(week, day, monday, rows, READ if final else monday_noon(monday), final, True)
+    store.save(week, directory)
+
+
+def monday_noon(monday):
+    return datetime.combine(monday, datetime.min.time(), timezone.utc) + timedelta(hours=12)
+
+
+def table(directory, roster=None, now=READ + timedelta(days=1)):
+    return bottom.bottom_table(directory, FIXES, roster or R.Roster(), now)
+
+
+def names(result):
+    return [player["name"] for player in result["players"]]
+
+
+def test_the_order_is_misses_then_days_short_of_the_goal_then_average_then_name(tmp_path):
+    write_week(
+        tmp_path,
+        47,
+        {
+            "mon": [("Ann", PHASE_5), ("Bob", PHASE_7), ("Cid", PHASE_5), ("Dan", PHASE_7), ("Eve", PHASE_7)],
+            "tue": [("Ann", PHASE_5), ("Bob", PHASE_7), ("Cid", PHASE_7), ("Dan", PHASE_9), ("Eve", PHASE_9)],
+        },
+    )
+    result = table(tmp_path)
+    # Ann misses twice, Cid once; Bob is short of the goal twice with no miss, Dan and Eve once (Dan's average is lower)
+    assert names(result) == ["Ann", "Cid", "Bob", "Dan", "Eve"]
+    ann, cid = result["players"][0], result["players"][1]
+    assert (ann["below_minimum"], ann["below_target"], ann["days"]) == (2, 2, 2)
+    assert (cid["below_minimum"], cid["below_target"]) == (1, 2)
+    assert result["days"] == 2 and (result["minimum"], result["target"]) == (7, 9)
+
+
+def test_whoever_reaches_the_goal_every_day_is_never_listed(tmp_path):
+    write_week(tmp_path, 47, {"mon": [("Ann", PHASE_9), ("Bob", PHASE_7)], "tue": [("Ann", PHASE_9 * 2), ("Bob", PHASE_9)]})
+    assert names(table(tmp_path)) == ["Bob"]  # Ann is the best of the two and reached the goal both days
+
+
+def test_only_the_newest_four_weeks_count_and_only_their_final_days(tmp_path):
+    write_week(tmp_path, 40, {"mon": [("Ann", 0), ("Bob", PHASE_9)]})  # the oldest of five: out of the window
+    for number in (43, 44, 45, 46):
+        write_week(tmp_path, number, {"mon": [("Ann", PHASE_9), ("Bob", PHASE_9)]})
+    write_week(tmp_path, 47, {"mon": [("Ann", PHASE_9), ("Bob", PHASE_9)], "tue": [("Ann", 0), ("Bob", 0)]}, final=False)
+    result = table(tmp_path)
+    assert result["weeks"] == ["2026-W44", "2026-W45", "2026-W46", "2026-W47"]
+    assert result["players"] == []  # Ann's 0 in week 40 is out of the window, the preliminary zeros do not count
+    assert result["days"] == 3  # three finished days: the preliminary ones are not counted
+
+
+def test_a_member_filled_in_with_zero_points_counts_and_one_not_yet_a_member_does_not(tmp_path):
+    write_week(tmp_path, 47, {"mon": [("Ann", PHASE_9), ("Bob", PHASE_9)], "tue": [("Ann", PHASE_9)], "wed": [("Ann", PHASE_9), ("Bob", PHASE_9), ("Cid", PHASE_9)]})
+    assert names(table(tmp_path)) == []  # without a member list there are no zeros: Bob has no Tuesday
+    roster = R.Roster()  # week 47 starts on 2026-11-16; Cid is in the ranking on Wednesday but not in the list: joined then
+    roster.add(date(2026, 11, 16), READ, [{"name": "Ann", "rank": "R3"}, {"name": "Bob", "rank": "R3"}], 2)
+    result = table(tmp_path, roster)
+    bob = result["players"][0]
+    assert names(result) == ["Bob"] and bob["days"] == 3 and bob["below_minimum"] == 1  # Tuesday filled with 0
+    assert (bob["average"], bob["below_target"]) == (round(2 * PHASE_9 / 3), 1)  # Cid: one day, at the goal
+
+
+def test_r2_is_flagged_but_ranks_like_everyone_else_and_r1_is_treated_normally(tmp_path):
+    write_week(tmp_path, 47, {"mon": [("Ann", 0), ("Bob", 0), ("Cid", 0), ("Dan", PHASE_9)]})
+    roster = R.Roster()
+    members = [("Ann", "R2"), ("Bob", "R1"), ("Cid", "R3"), ("Dan", "R3")]
+    roster.add(date(2026, 1, 1), READ, [{"name": name, "rank": rank} for name, rank in members], 4)
+    result = table(tmp_path, roster)
+    assert names(result) == ["Ann", "Bob", "Cid"]  # alphabetical on a tie: R2 is not moved
+    assert [(p["alliance_rank"], p["on_leave"]) for p in result["players"]] == [("R2", True), ("R1", False), ("R3", False)]
+
+
+def test_other_alliances_and_players_who_left_are_not_listed(tmp_path):
+    write_week(tmp_path, 46, {"mon": [("Ann", 0), ("Gone", 0)]})
+    write_week(tmp_path, 47, {"mon": [("Ann", 0), ("Foe", 0, "Cats", "MEOW")]})
+    assert names(table(tmp_path)) == ["Ann"]  # Gone is not in the newest week, Foe plays for another alliance
+
+
+def test_the_list_is_cut_at_ten_with_the_lowest_averages_first(tmp_path):
+    write_week(tmp_path, 46, {"mon": [(f"P{n:02d}", 0) for n in range(12)]})
+    write_week(tmp_path, 47, {"mon": [(f"P{n:02d}", 1000 * n) for n in range(12)]})
+    result = table(tmp_path)
+    assert names(result) == [f"P{n:02d}" for n in range(C.BOTTOM_SIZE)]  # all miss twice: the average decides
+    p01 = result["players"][1]
+    assert p01["weeks"] == {"2026-W46": 0, "2026-W47": 1000} and p01["week_phase"]["2026-W47"] == 0
+
+
+def test_a_week_the_member_was_not_there_for_has_no_average(tmp_path):
+    write_week(tmp_path, 46, {"mon": [("Old", 0)]})
+    write_week(tmp_path, 47, {"mon": [("Old", 0), ("New", 0)], "tue": [("New", 0)]})
+    new = table(tmp_path)["players"][0]
+    assert new["name"] == "New" and new["weeks"] == {"2026-W46": None, "2026-W47": 0}
+    assert new["week_heat"]["2026-W46"] is None and new["week_phase"]["2026-W46"] is None
+
+
+def test_saturday_counts_from_its_last_scan_once_its_game_day_is_over_and_no_other_day_does(tmp_path):
+    # Saturday can never be read after its reset, so its scan (taken before it) never becomes final; Friday's, if it
+    # was only read before its reset, could still be read again: it stays out
+    write_week(tmp_path, 47, {"mon": [("Ann", PHASE_9)], "fri": [("Ann", 0)], "sat": [("Ann", PHASE_7)]}, final=False)
+    reset = datetime(2026, 11, 22, 2, tzinfo=timezone.utc)  # Saturday's game day ends: 03:00 in Germany in winter
+    during = table(tmp_path, now=reset - timedelta(minutes=1))  # Saturday is still being played: nothing is final yet
+    assert during["players"] == [] and (during["days"], during["early"]) == (0, 0)
+    after = table(tmp_path, now=reset)  # the last scan of Saturday is all there will be
+    assert (after["days"], after["early"]) == (1, 1)
+    ann = after["players"][0]
+    assert (ann["days"], ann["below_minimum"], ann["below_target"]) == (1, 0, 1)  # phase 7: no miss, short of the goal
+
+
+def test_a_final_saturday_is_not_counted_as_early(tmp_path):
+    write_week(tmp_path, 47, {"sat": [("Ann", PHASE_5)]})
+    result = table(tmp_path)
+    assert (result["days"], result["early"]) == (1, 0)
+
+
+def test_no_data_gives_an_empty_table(tmp_path):
+    result = table(tmp_path / "nothing")
+    assert result["weeks"] == [] and result["players"] == [] and result["days"] == 0

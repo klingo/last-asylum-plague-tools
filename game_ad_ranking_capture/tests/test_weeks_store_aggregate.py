@@ -1,11 +1,12 @@
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
 import aggregate
 import config as C
 import corrections
+import roster as R
 import store
 import weeks
 
@@ -240,3 +241,31 @@ def test_the_table_carries_the_scale_and_each_cells_heat_and_phase(tmp_path, mon
     assert "total" not in ann["heat"]  # the total is not a day's points
     assert (bob["heat"]["mon"], bob["heat"]["tue"], bob["phase"]["tue"]) == (0.5, None, None)  # not in Tuesday's list
     assert (cy["heat"]["mon"], cy["phase"]["mon"]) == (0.0, 4)
+
+
+def week_with_saturday(week_id, monday, final=False):
+    week = store.new_week(week_id, monday)
+    week["meta"] = {"my_alliance": "Mice", "my_tag": "SolM"}
+    store.put_day(week, "fri", monday, rows((1, "Ann", 5)), utc(2026, 1, 1), False, True)
+    store.put_day(week, "sat", monday, rows((1, "Ann", 5)), utc(2026, 1, 1), final, True)
+    return week
+
+
+def test_saturday_is_final_when_its_game_day_ends_in_winter_and_summer_alike(tmp_path):
+    # the game's day ends at 02:00 UTC, which is 03:00 CET in winter and 04:00 CEST in summer: no summer time in the game
+    for week_id, monday, ends in (
+        ("2026-W47", date(2026, 11, 16), utc(2026, 11, 22, 2)),
+        ("2026-W28", date(2026, 7, 6), utc(2026, 7, 12, 2)),
+    ):
+        week = week_with_saturday(week_id, monday)
+        before = aggregate.week_table(week, corrections.Corrections(), R.Roster(), ends - timedelta(minutes=1))
+        after = aggregate.week_table(week, corrections.Corrections(), R.Roster(), ends)
+        assert before["final"]["sat"] is False and before["early"] == []
+        assert after["final"]["sat"] is True and after["early"] == ["sat"]
+        assert after["final"]["fri"] is False  # only the day that cannot be read again
+
+
+def test_a_saturday_that_is_final_already_is_not_early():
+    week = week_with_saturday("2026-W47", date(2026, 11, 16), final=True)
+    table = aggregate.week_table(week, corrections.Corrections(), R.Roster(), utc(2030, 1, 1))
+    assert table["final"]["sat"] is True and table["early"] == []

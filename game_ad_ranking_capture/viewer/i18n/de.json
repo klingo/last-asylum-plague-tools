@@ -4,10 +4,21 @@
   },
   "nav": {
     "overview": "Übersicht",
-    "details": "Details"
+    "details": "Details",
+    "bottom": "Letzte 10"
   },
   "overview": {
     "title": "Allianz-Duell: Übersicht"
+  },
+  "bottom": {
+    "title": "Allianz-Duell: Letzte 10",
+    "window": {
+      "one": "Wochen {first} bis {last}: {n} beendeter Tag",
+      "other": "Wochen {first} bis {last}: {n} beendete Tage"
+    },
+    "rule": "Minimum: Phase {minimum}, Ziel: Phase {target}. Wer jeden Tag Phase {target} erreicht, steht nie auf der Liste.",
+    "early": "Gezählte Samstage: {n}. Das Spiel zeigt nach dem Reset am Samstag keine Rangliste mehr, sie stammen daher vom letzten Scan davor und können die letzten Minuten an Punkten verpassen.",
+    "on_leave": "R2: als im Urlaub markiert. Wird wie alle anderen eingestuft, beurteile selbst."
   },
   "duel": {
     "week": "Woche {n}",
@@ -27,7 +38,9 @@
     "rank_title": "Allianzrang (R5 ist der höchste), aus der Mitgliederliste",
     "alliance": "Allianz",
     "total": "Gesamt",
-    "average": "Durchschnitt"
+    "average": "Durchschnitt",
+    "days": "Tage",
+    "below": "Unter Phase {phase}"
   },
   "weekday": {
     "mon": "Montag",
@@ -73,6 +86,7 @@
   },
   "msg": {
     "none": "Noch keine Ranglisten: Starte zuerst einen Scan im Fenster.",
-    "nobody": "Keine Spieler vorhanden."
+    "nobody": "Keine Spieler vorhanden.",
+    "bottom_nobody": "Niemand auf der Liste: Alle Mitglieder haben jeden Tag Phase {target} erreicht."
   }
 }

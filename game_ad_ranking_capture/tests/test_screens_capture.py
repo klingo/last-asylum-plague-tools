@@ -398,6 +398,9 @@ def test_the_viewer_serves_the_page_the_week_list_and_a_table(tmp_path):
         assert json.loads(fetch(url + "api/weeks.json")[1]) == ["2026-W47"]
         table = json.loads(fetch(url + "api/week/2026-W47.json")[1])
         assert table["players"][0]["total"] == 100 and table["my_alliance"] == "Mice"
+        assert b"Alliance Duel bottom 10" in fetch(url + "bottom.html")[1]
+        bottom_table = json.loads(fetch(url + "api/bottom.json")[1])
+        assert bottom_table["weeks"] == ["2026-W47"] and bottom_table["my_alliance"] == "Mice"
         assert fetch(url + "assets/green.png")[1].startswith(b"\x89PNG")
         unknown = ("assets/nope.png", "api/week/2026-W01.json", "api/week/..%2F..%2Fsecret.json", "api/week/2026-W4x.json")
         for bad in (*unknown, "api/week/2026-W47", "elsewhere"):
@@ -412,7 +415,7 @@ def test_the_viewer_script_is_valid_javascript(tmp_path):
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
-    for name in ("index.html", "details.html"):
+    for name in ("index.html", "details.html", "bottom.html"):
         page = (C.VIEWER_DIR / name).read_text(encoding="utf-8")
         script = tmp_path / f"{name}.js"
         script.write_text(inline_scripts(page)[0], encoding="utf-8")
