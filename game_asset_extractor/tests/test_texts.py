@@ -19,6 +19,11 @@ def test_parse_language_needs_the_header_and_ignores_a_bom_and_blank_lines():
     assert T.parse_language("") == {}
 
 
+def test_parse_language_joins_a_text_with_a_raw_line_break_instead_of_making_up_a_key():
+    text = "KEY,Chinese\na,Start of it\n[Rewards]\\n1. At 24:00, it ends\n\nb,B\nkey  two,C\n"  # `[Rewards]...` has a comma too
+    assert T.parse_language(text) == {"a": "Start of it\n[Rewards]\n1. At 24:00, it ends", "b": "B", "key  two": "C"}
+
+
 def test_parse_table_takes_the_string_fields_of_every_row():
     text = (
         'local data = {\n'

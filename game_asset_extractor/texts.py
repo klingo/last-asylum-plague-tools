@@ -33,6 +33,7 @@ import state as S
 LANGUAGE_DIR, TABLE_DIR = "language_F", "basedb_F"
 FOLDERS = {LANGUAGE_DIR: "language", TABLE_DIR: "tables"}  # the game's folder -> the first part of a text id
 EXCLUDED_LANGUAGES = {"ar"}  # Arabic is stored as pre-shaped presentation forms (reversed, unusable), and its language_F also holds Lua tables
+LANGUAGE_KEY = re.compile(r"[\w.\-]+(?: +[\w.\-]+)*")  # what a key of a `language_F` file looks like (one has a double space)
 MARKUP = re.compile(r"\[(?:/?[cbius]|-|[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?)\]")
 PLACEHOLDER = re.compile(r"\{[^{}]*\}")
 PLACEHOLDER_UNIT = re.compile(r"(\{[^{}]*\})(\s?%)?")  # a placeholder (1) and the `%` the text itself has after it, if any (2)
@@ -50,14 +51,21 @@ def unescape(text: str) -> str:
 def parse_language(text: str) -> dict[str, str]:
     """{key: text} of a `language_F` file (the header line and empty texts are left out). A file without the
     `KEY,Chinese` header is no language file (a Lua table, `local data = {...`) and gives nothing. (A BOM or blank
-    lines before the header are fine.)"""
+    lines before the header are fine.) A line that does not start with a key continues the text above it: a
+    translation with a raw line break in it (Dutch `hero_secret_qps_409`) is one text, not a text with a made-up key."""
     found = {}
     lines = text.lstrip("\ufeff\r\n ").splitlines()
     if not lines or not lines[0].startswith("KEY,"):
         return found
+    entries: list[list[str]] = []
     for line in lines[1:]:
         key, comma, value = line.partition(",")
-        if comma and value.strip():
+        if comma and LANGUAGE_KEY.fullmatch(key):
+            entries.append([key, value])
+        elif entries and line.strip() and not LANGUAGE_KEY.fullmatch(line):  # a text with a raw line break: its next line
+            entries[-1][1] += "\n" + line
+    for key, value in entries:
+        if value.strip():
             found[key] = unescape(value)
     return found
 
