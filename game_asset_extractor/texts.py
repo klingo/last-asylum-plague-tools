@@ -47,9 +47,14 @@ def unescape(text: str) -> str:
 
 
 def parse_language(text: str) -> dict[str, str]:
-    """{key: text} of a `language_F` file (the header line and empty texts are left out)."""
+    """{key: text} of a `language_F` file (the header line and empty texts are left out). A file without the
+    `KEY,Chinese` header is no language file and gives nothing: `language_F/ar` also holds the game's Lua tables
+    (`local data = {...`), 250 of them, which are not texts. (A BOM or blank lines before the header are fine.)"""
     found = {}
-    for line in text.splitlines()[1:]:
+    lines = text.lstrip("\ufeff\r\n ").splitlines()
+    if not lines or not lines[0].startswith("KEY,"):
+        return found
+    for line in lines[1:]:
         key, comma, value = line.partition(",")
         if comma and value.strip():
             found[key] = unescape(value)

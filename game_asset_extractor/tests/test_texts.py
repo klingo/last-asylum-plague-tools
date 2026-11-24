@@ -10,6 +10,15 @@ def test_parse_language_splits_at_the_first_comma_and_unescapes():
     assert T.parse_language(text) == {"plain": "Hello, world", "multi": "One\nTwo", "quote": "It's"}
 
 
+def test_parse_language_needs_the_header_and_ignores_a_bom_and_blank_lines():
+    assert T.parse_language("KEY,Chinese\ra,A") == {"a": "A"}  # a file with CR line ends (Arabic)
+    assert T.parse_language("\ufeffKEY,Chinese\na,A") == {"a": "A"}
+    assert T.parse_language("\r\nKEY,Chinese\r\na,A") == {"a": "A"}  # no `KEY` text of its own
+    # `language_F/ar` also holds the game's Lua tables: not texts
+    assert T.parse_language('local data = {\t["1"] = {\t["id"] = 1,\t["title"] = "x",},}return data') == {}
+    assert T.parse_language("") == {}
+
+
 def test_parse_table_takes_the_string_fields_of_every_row():
     text = (
         'local data = {\n'
