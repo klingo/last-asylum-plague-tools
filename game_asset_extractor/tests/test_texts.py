@@ -14,7 +14,7 @@ def test_parse_language_needs_the_header_and_ignores_a_bom_and_blank_lines():
     assert T.parse_language("KEY,Chinese\ra,A") == {"a": "A"}  # a file with CR line ends (Arabic)
     assert T.parse_language("\ufeffKEY,Chinese\na,A") == {"a": "A"}
     assert T.parse_language("\r\nKEY,Chinese\r\na,A") == {"a": "A"}  # no `KEY` text of its own
-    # `language_F/ar` also holds the game's Lua tables: not texts
+    # a Lua table in `language_F` is not a text file
     assert T.parse_language('local data = {\t["1"] = {\t["id"] = 1,\t["title"] = "x",},}return data') == {}
     assert T.parse_language("") == {}
 
@@ -73,6 +73,8 @@ def test_load_reads_every_language_of_both_folders_and_names_the_texts_by_file_a
         "basedb_F/en/Item.txt": '\t["a"] = {\t["id"] = "a",\t["name"] = "Axe",},\n',
         "basedb_F/de/Item.txt": '\t["a"] = {\t["id"] = "a",\t["name"] = "Axt",},\n',
         "basedb_F/basedata_jit/Item.bin": "not text",
+        "language_F/ar/Item.txt": "KEY,Chinese\ngold,Arabic\n",  # an excluded language
+        "basedb_F/ar/Item.txt": '\t["a"] = {\t["id"] = "a",\t["name"] = "Arabic",},\n',
     })
     assert T.languages(tmp_path) == ["en", "de", "fr"]
     texts = T.load(tmp_path)

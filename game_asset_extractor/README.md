@@ -52,7 +52,8 @@ install-time asset pack (`split_abPack1.apk`) and the hot-updated ones on the sd
 
 The language data (`out/data/GameData/language_F/<lang>/*.txt` UI texts, `basedb_F/<lang>/*.txt` tables with item, hero, skill
 and event names and descriptions) holds every text of the game in each language the game has downloaded (English and German;
-switch the game to another language once and Download & extract it). A text's id is `language/<File>:<key>` or
+switch the game to another language once and Download & extract it; Arabic is left out: its texts are stored as reversed,
+pre-shaped letters and its `language_F` folder also holds the game's Lua tables). A text's id is `language/<File>:<key>` or
 `tables/<Table>:<row>.<field>`.
 
 9. The **text browser** (`out/texts/index.html`, window: Texts > Open texts, `main.py texts`) lists them all: search across all

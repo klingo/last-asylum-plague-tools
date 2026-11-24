@@ -32,6 +32,7 @@ import state as S
 
 LANGUAGE_DIR, TABLE_DIR = "language_F", "basedb_F"
 FOLDERS = {LANGUAGE_DIR: "language", TABLE_DIR: "tables"}  # the game's folder -> the first part of a text id
+EXCLUDED_LANGUAGES = {"ar"}  # Arabic is stored as pre-shaped presentation forms (reversed, unusable), and its language_F also holds Lua tables
 MARKUP = re.compile(r"\[(?:/?[cbius]|-|[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?)\]")
 PLACEHOLDER = re.compile(r"\{[^{}]*\}")
 PLACEHOLDER_UNIT = re.compile(r"(\{[^{}]*\})(\s?%)?")  # a placeholder (1) and the `%` the text itself has after it, if any (2)
@@ -48,8 +49,8 @@ def unescape(text: str) -> str:
 
 def parse_language(text: str) -> dict[str, str]:
     """{key: text} of a `language_F` file (the header line and empty texts are left out). A file without the
-    `KEY,Chinese` header is no language file and gives nothing: `language_F/ar` also holds the game's Lua tables
-    (`local data = {...`), 250 of them, which are not texts. (A BOM or blank lines before the header are fine.)"""
+    `KEY,Chinese` header is no language file (a Lua table, `local data = {...`) and gives nothing. (A BOM or blank
+    lines before the header are fine.)"""
     found = {}
     lines = text.lstrip("\ufeff\r\n ").splitlines()
     if not lines or not lines[0].startswith("KEY,"):
@@ -79,13 +80,13 @@ def folder_of(text_id: str) -> str:
 
 
 def languages(root: Path = C.GAME_TEXTS) -> list[str]:
-    """The languages with extracted texts: English first, then by code. (`basedb_F/basedata_jit` holds only tables that
-    are not text.)"""
+    """The languages with extracted texts: English first, then by code, without `EXCLUDED_LANGUAGES`. (`basedb_F/
+    basedata_jit` holds only tables that are not text.)"""
     found = set()
     for folder in FOLDERS:
         if (root / folder).is_dir():
             found.update(p.name for p in (root / folder).iterdir() if p.is_dir() and any(p.glob("*.txt")))
-    return sorted(found, key=lambda lang: (lang != "en", lang))
+    return sorted(found - EXCLUDED_LANGUAGES, key=lambda lang: (lang != "en", lang))
 
 
 def load(root: Path = C.GAME_TEXTS) -> dict[str, dict[str, str]]:
