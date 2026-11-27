@@ -245,6 +245,9 @@
  "events:events.alliance_duel.name": {
   "source": "language/lang_abc:activity_alliance_competition_title"
  },
+ "events:events.black_friday.name": {
+  "source": "tables/ActivityDisplay:8200609.name"
+ },
  "events:events.blades_out.name": {
   "source": "tables/ActivityDisplay:45001051.name"
  },
@@ -1016,6 +1019,9 @@
  "lord_specialty:lords.handyman.talents[efficient_gathering].name": {
   "source": "tables/LordJobSkill:1025.name"
  },
+ "lord_specialty:lords.handyman.talents[first_aid_expert].name": {
+  "source": "tables/LordJobSkill:1026.name"
+ },
  "lord_specialty:lords.handyman.talents[free_build].description": {
   "source": "tables/LordJobSkill:1005.desc"
  },
@@ -1145,6 +1151,9 @@
  "lord_specialty:lords.legion_commander.talents[concentrated_fire].name": {
   "source": "tables/LordJobSkill:2007.name"
  },
+ "lord_specialty:lords.legion_commander.talents[efficient_training].description": {
+  "source": "tables/LordJobSkill:2026.desc"
+ },
  "lord_specialty:lords.legion_commander.talents[eliminate_threats].description": {
   "source": "tables/LordJobSkill:2022.desc"
  },
@@ -1193,6 +1202,9 @@
  "lord_specialty:lords.legion_commander.talents[rally_guardian].name": {
   "source": "tables/LordJobSkill:2020.name"
  },
+ "lord_specialty:lords.legion_commander.talents[rally_vanguard].name": {
+  "source": "tables/LordJobSkill:2024.name"
+ },
  "lord_specialty:lords.legion_commander.talents[reinforcement_enhance].description": {
   "source": "tables/LordJobSkill:2016.desc"
  },
@@ -1210,6 +1222,12 @@
  },
  "lord_specialty:lords.legion_commander.talents[return_now].name": {
   "source": "tables/LordJobSkill:2001.name"
+ },
+ "lord_specialty:lords.legion_commander.talents[riot_squad].name": {
+  "source": "tables/LordJobSkill:2025.name"
+ },
+ "lord_specialty:lords.legion_commander.talents[super_frenzy].name": {
+  "source": "tables/LordJobSkill:2023.name"
  },
  "lord_specialty:lords.legion_commander.talents[team_raid].description": {
   "source": "tables/LordJobSkill:2013.desc"
@@ -1247,8 +1265,14 @@
  "lord_specialty:next_season.name": {
   "source": "tables/AgeConfig:2.ageName"
  },
+ "lord_specialty:next_season.talents[blazing_overload].name": {
+  "source": "tables/LordJobSkill:3206.name"
+ },
  "lord_specialty:next_season.talents[combat_exp_world].name": {
   "source": "tables/LordJobSkill:1011.name"
+ },
+ "lord_specialty:next_season.talents[specialty_insight].name": {
+  "source": "tables/LordJobSkill:3205.name"
  },
  "pack_data:exchange_shops.alliance_shop.name": {
   "source": "tables/ArenaActivityShop:15.shopName"
@@ -1682,6 +1706,93 @@
  "pack_data:items.lv4_alliance_chest.name": {
   "source": "tables/UnionGiftCfg:1004.name"
  },
+ "pack_data:items.lv4_attackers_claw.name": {
+  "parts": [
+   {
+    "source": "language/Common:TxtLv",
+    "fill": {
+     "0": "4"
+    }
+   },
+   " ",
+   {
+    "source": "tables/Item:item_uav_component_5_1.name"
+   }
+  ]
+ },
+ "pack_data:items.lv4_eye_of_perception.name": {
+  "parts": [
+   {
+    "source": "language/Common:TxtLv",
+    "fill": {
+     "0": "4"
+    }
+   },
+   " ",
+   {
+    "source": "tables/Item:item_uav_component_6_1.name"
+   }
+  ]
+ },
+ "pack_data:items.lv4_feather_of_the_night.name": {
+  "parts": [
+   {
+    "source": "language/Common:TxtLv",
+    "fill": {
+     "0": "4"
+    }
+   },
+   " ",
+   {
+    "source": "tables/Item:item_uav_component_2_1.name"
+   }
+  ]
+ },
+ "pack_data:items.lv4_heart_of_wisdom.name": {
+  "parts": [
+   {
+    "source": "language/Common:TxtLv",
+    "fill": {
+     "0": "4"
+    }
+   },
+   " ",
+   {
+    "source": "tables/Item:item_uav_component_1_1.name"
+   }
+  ]
+ },
+ "pack_data:items.lv4_raven_gear_chest.name": {
+  "source": "tables/Item:item_drone_componentBox_4.name"
+ },
+ "pack_data:items.lv4_sharp_beak.name": {
+  "parts": [
+   {
+    "source": "language/Common:TxtLv",
+    "fill": {
+     "0": "4"
+    }
+   },
+   " ",
+   {
+    "source": "tables/Item:item_uav_component_3_1.name"
+   }
+  ]
+ },
+ "pack_data:items.lv4_tail_of_wind.name": {
+  "parts": [
+   {
+    "source": "language/Common:TxtLv",
+    "fill": {
+     "0": "4"
+    }
+   },
+   " ",
+   {
+    "source": "tables/Item:item_uav_component_4_1.name"
+   }
+  ]
+ },
  "pack_data:items.lv5_alliance_chest.name": {
   "source": "tables/UnionGiftCfg:1005.name"
  },
@@ -2026,6 +2137,46 @@
  },
  "pack_data:packages.awakening_special_pack.name": {
   "source": "tables/GiftBase:800014016.giftName"
+ },
+ "pack_data:packages.black_friday_i.name": {
+  "parts": [
+   {
+    "source": "tables/ActivityDisplay:8200609.name"
+   },
+   " I"
+  ]
+ },
+ "pack_data:packages.black_friday_ii.name": {
+  "parts": [
+   {
+    "source": "tables/ActivityDisplay:8200609.name"
+   },
+   " II"
+  ]
+ },
+ "pack_data:packages.black_friday_iii.name": {
+  "parts": [
+   {
+    "source": "tables/ActivityDisplay:8200609.name"
+   },
+   " III"
+  ]
+ },
+ "pack_data:packages.black_friday_iv.name": {
+  "parts": [
+   {
+    "source": "tables/ActivityDisplay:8200609.name"
+   },
+   " IV"
+  ]
+ },
+ "pack_data:packages.black_friday_v.name": {
+  "parts": [
+   {
+    "source": "tables/ActivityDisplay:8200609.name"
+   },
+   " V"
+  ]
  },
  "pack_data:packages.blades_out_deluxe_pack.name": {
   "source": "tables/GiftBase:901100012.giftName"
