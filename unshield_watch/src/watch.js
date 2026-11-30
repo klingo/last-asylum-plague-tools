@@ -85,19 +85,22 @@ export function configSignature(config) {
 }
 
 /**
- * The state of a new KV (or after a change of the watch list; `players` keeps what is known of each player and
- * `dropped` the named players who left their alliance: name > the tag they left, no longer watched).
+ * The state of a new KV (or after a change of the watch list). What a change keeps: `players` (what is known of each
+ * player), `dropped` (the named players who left their alliance: name > the tag they left, no longer watched) and
+ * `nameToUid` (name > player id, so a name isn't looked up again and a renamed player stays followed). `server` is
+ * the one the ids belong to.
  */
-export function freshState(day, players = {}, dropped = {}) {
+export function freshState(day, { players = {}, dropped = {}, nameToUid = {}, server = null } = {}) {
     return {
         day,
         used: 0,
         remaining: null,
         cursor: 0,
         signature: '',
+        server,
         rosters: {},
         alliances: {},
-        nameToUid: {},
+        nameToUid,
         failed: {},
         players,
         dropped,

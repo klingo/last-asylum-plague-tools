@@ -195,7 +195,7 @@ test('nothing is requested when the budget is spent', async () => {
     assert.equal(w.calls.length, 0);
 });
 
-test('a changed watch list is looked up again and forgets the players no longer watched', async () => {
+test('a changed watch list forgets the players no longer watched and keeps counting today\'s requests', async () => {
     const restore = quiet();
     const kv = fakeKv();
     const w = world({ shield: { 1: 1, 2: 1, 3: 1 } });
@@ -206,8 +206,38 @@ test('a changed watch list is looked up again and forgets the players no longer 
 
     const state = await kv.get('state');
     assert.deepEqual(Object.keys(state.players), ['3']);
-    assert.ok(state.used > before); // today's requests stay counted
+    assert.ok(state.used > before);
     assert.equal(w.calls.filter((path) => path === '/v1/alliances/127/STBF').length, 1);
+});
+
+test('a name that stays on an edited list keeps its id: no new lookup, and a rename is followed', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const names = { P1: 1, P2: 2 };
+    const w = world({ shield: { 1: 1, 2: 1 }, names });
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1'] }), NOON);
+
+    delete names.P1; // renamed in the game: the old name is gone from the tracker
+    w.shield[1] = 0;
+    w.calls.length = 0;
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1', 'P2'] }), minutes(NOON, 5));
+    restore();
+
+    assert.ok(!w.calls.includes('/v1/players/127/P1')); // not looked up again
+    assert.ok(w.calls.includes('/v1/players/127/P2')); // the new name is
+    assert.equal(w.webhook.length, 1); // P1 is still followed by id
+    assert.match(w.webhook[0], /unshielded/);
+});
+
+test('a changed server looks every name up again', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1 }, names: { P1: 1 } });
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1'] }), NOON);
+    w.calls.length = 0;
+    await runTick(envFor(kv, { SERVER: 128, ALLIANCES: [], PLAYERS: ['P1'] }), minutes(NOON, 5));
+    restore();
+    assert.ok(w.calls.includes('/v1/players/128/P1'));
 });
 
 test('a player with :TAG who is in another alliance alerts once, then is no longer checked', async () => {
@@ -292,11 +322,12 @@ test('editing the list keeps a player who left dropped, until their entry itself
 test('a change seen by the name lookup and by the rotation in one tick alerts once', async () => {
     const restore = quiet();
     const kv = fakeKv();
-    const w = world({ shield: { 1: 1 }, names: { P1: 1 } });
-    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1'] }), NOON);
+    const w = world({ shield: { 1: 1 }, roster: [1], names: { P1: 1 } });
+    // P1 is first watched as a member of the roster ...
+    await runTick(envFor(kv, { PLAYERS: [] }), NOON);
     w.shield[1] = 0;
-    // a new entry resets the lookups: P1 is looked up by name again and is also in the rotation
-    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1', 'P9'] }), minutes(NOON, 5));
+    // ... then also named: the name lookup and the rotation both reach them in the same tick
+    await runTick(envFor(kv, { PLAYERS: ['P1'] }), minutes(NOON, 5));
     restore();
     assert.equal(w.webhook.length, 1);
     assert.equal(w.webhook[0].split('\n').length, 1);

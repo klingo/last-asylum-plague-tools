@@ -44,20 +44,25 @@ const RETRY_AFTER = 30 * 60_000;
 function loadState(saved, config, now) {
     const day = dayOf(now);
     const signature = configSignature(config);
-    if (!saved) return { ...freshState(day), signature };
+    const server = config.server;
+    if (!saved) return { ...freshState(day, { server }), signature };
     const sameDay = saved.day === day;
     const budget = sameDay ? { used: saved.used, remaining: saved.remaining } : { used: 0, remaining: null };
-    // A changed watch list looks everything up again, but today's requests are spent either way, and a player who
-    // left stays dropped unless the list now asks for something else (another tag, or none).
+    // A changed watch list reads the rosters again, but today's requests are spent either way. A player who left
+    // stays dropped unless the list now asks for something else (another tag, or none), and a name still on the list
+    // keeps its id (not looked up again, a renamed player stays followed) unless the server changed.
     if (saved.signature !== signature) {
         const dropped = {};
-        for (const [name, tag] of Object.entries(saved.dropped ?? {})) {
-            if (config.players.some((player) => player.name === name && player.tag === tag)) dropped[name] = tag;
+        const nameToUid = {};
+        for (const { name, tag } of config.players) {
+            if (saved.dropped?.[name] === tag) dropped[name] = tag;
+            if (saved.server === server && saved.nameToUid[name]) nameToUid[name] = saved.nameToUid[name];
         }
-        return { ...freshState(day, saved.players, dropped), ...budget, signature };
+        return { ...freshState(day, { players: saved.players, dropped, nameToUid, server }), ...budget, signature };
     }
-    if (!sameDay) return { ...saved, ...budget, day, rosters: {}, failed: {} };
-    return saved.dropped ? saved : { ...saved, dropped: {} };
+    // Same list: `server` is the list's (a state saved before it was kept has none) and `dropped` may be missing.
+    const kept = { ...saved, server, dropped: saved.dropped ?? {} };
+    return sameDay ? kept : { ...kept, ...budget, day, rosters: {}, failed: {} };
 }
 
 /** Whether a failed lookup still waits (a missing or shared name: until tomorrow, other errors: 30 minutes). */
@@ -80,11 +85,10 @@ export async function runTick(env, now = new Date()) {
     let allowed = batchSize({ budget: config.dailyBudget, used: state.used, remaining: state.remaining, now });
     let rejected = false;
     // This tick's findings by uid: the shield states to store, the players who dropped their shield and the named
-    // players who left their alliance. A player is taken in once: a name lookup and the rotation can both reach them.
+    // players who left their alliance. Keyed by uid, so a player a name lookup and the rotation both reach counts once.
     const observed = {};
     const alerts = new Map();
     const lefts = new Map();
-    const seen = new Set();
 
     async function call(lookup) {
         allowed -= 1;
@@ -104,8 +108,6 @@ export async function runTick(env, now = new Date()) {
     /** Takes a profile in: a player outside the expected alliance is a left, else what it says about the shield. */
     function observe(profile) {
         const uid = String(profile.uid ?? profile.player_id);
-        if (seen.has(uid)) return;
-        seen.add(uid);
         const prev = state.players[uid];
         const expected = expectedOf(uid);
         if (expected && leftAlliance(profile, expected.tag)) {

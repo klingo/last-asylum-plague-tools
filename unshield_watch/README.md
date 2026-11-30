@@ -12,8 +12,9 @@ as that scan** (`map data … h old` in the message tells how much).
 In `wrangler.toml` (`[vars]`): the `SERVER`, and any of
 
 - `ALLIANCES`: tags; every member is watched (the roster is read once a UTC day, so new members join the next day),
-- `PLAYERS`: names (looked up once, then watched by their id; a missing or shared name is skipped and tried again the
-  next day). A name may carry the alliance the player must stay in, `"QueenSirox:STBF"` (the case doesn't matter). When
+- `PLAYERS`: names (looked up once, then watched by their id, which stays when you edit the list, so a player who
+  renames themselves in the game is still followed; only a new name is looked up, or all of them when `SERVER` changes. A
+  missing or shared name is skipped and tried again the next day). A name may carry the alliance the player must stay in, `"QueenSirox:STBF"` (the case doesn't matter). When
   the profile then shows another alliance, or none, the Worker posts `🚪 **QueenSirox** left [STBF], now in [NML] · last seen
   at **X 537 : Y 422** (K127) · no longer watched` once and stops checking that player. A name without a tag is always
   checked. Putting the player back on the list with another tag, or none, watches them again.

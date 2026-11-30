@@ -4,7 +4,7 @@
 #   npx wrangler secret put LAT_API_KEY               # the Last Asylum Tracker API key (lap_...)
 #   npx wrangler secret put DISCORD_WEBHOOK_URL       # the Discord channel's webhook URL
 #   npx wrangler deploy
-# Changing the watch list below: edit it, then `npx wrangler deploy` again (the Worker looks everything up anew).
+# Changing the watch list below: edit it, then `npx wrangler deploy` again (names already looked up keep their player id).
 name = "last-asylum-unshield-watch"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
