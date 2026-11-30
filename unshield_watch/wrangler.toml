@@ -14,7 +14,7 @@ SERVER = 127
 # Alliance tags (every member is watched) and player names, on that server.
 # ALLIANCES = ["STBF"]
 ALLIANCES = []
-PLAYERS = ["QueenSirox", "KingSirox", "ConDios", "wishesforthee", "TrueC", "Chieflittlephil"]
+PLAYERS = ["QueenSirox", "KingSirox", "ConDios", "wishesforthee", "TrueC", "Chieflittlephill"]
 # Requests per UTC day the Worker may use of the key's 1000 (the rest stays for manual calls).
 DAILY_BUDGET = 900
 # Ask the tracker for a live lookup of every profile (?fresh=1: slower, same cost).
