@@ -14,10 +14,12 @@
  * Caveat: the tracker learns shields from its own scan of the game map. Its `map_updated_at` was hours old even on a
  * live lookup, so an alert can come that much after the shield dropped; every alert shows the data's age.
  *
- * Secrets (`wrangler secret put`): `LAT_API_KEY`, `DISCORD_WEBHOOK_URL`. State: one KV entry (`STATE`, key `state`),
- * read and written once per tick. A webhook that fails keeps the alerts' players as shielded, so they alert again.
+ * Secrets (`wrangler secret put`): `LAT_API_KEY`, `DISCORD_WEBHOOK_URL` (one URL, or several separated by commas: every
+ * message goes to all of them). State: one KV entry (`STATE`, key `state`), read and written once per tick. If no
+ * webhook takes an alert (one that does is enough), it stays pending: the players are kept as they were, so it comes
+ * again at their next check.
  */
-import { getAlliance, getPlayer, getPlayerByName, postWebhook } from './api.js';
+import { getAlliance, getPlayer, getPlayerByName, postWebhooks } from './api.js';
 import {
     alertLine,
     allianceOf,
@@ -183,7 +185,7 @@ export async function runTick(env, now = new Date()) {
         ...[...lefts.values()].map(leftLine),
     ];
     let posted = true;
-    for (const message of chunkLines(lines)) posted = (await postWebhook(env.DISCORD_WEBHOOK_URL, message)) && posted;
+    for (const message of chunkLines(lines)) posted = (await postWebhooks(config.webhooks, message)) > 0 && posted;
     if (posted) {
         for (const [uid, left] of lefts) {
             state.dropped[left.name] = left.tag;
@@ -191,14 +193,14 @@ export async function runTick(env, now = new Date()) {
         }
     } else {
         for (const uid of [...alerts.keys(), ...moves.keys()]) delete observed[uid];
-        console.error('the Discord webhook failed, the alerts stay pending');
+        console.error('no Discord webhook took the alerts (none set, or all failed): they stay pending');
     }
     Object.assign(state.players, observed);
 
     // A rejected key is the one failure that never fixes itself: say it, once a day.
     if (rejected && state.warnedDay !== day) {
         state.warnedDay = day;
-        await postWebhook(env.DISCORD_WEBHOOK_URL, '⚠️ Unshield Watch: the tracker rejected the API key (401).');
+        await postWebhooks(config.webhooks, '⚠️ Unshield Watch: the tracker rejected the API key (401).');
     }
 
     // Players no longer watched (left the alliance, removed from the list) are forgotten once every lookup is done.

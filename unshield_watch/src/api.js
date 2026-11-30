@@ -59,3 +59,11 @@ export async function postWebhook(url, content) {
         return false;
     }
 }
+
+/** Posts to every webhook (one failing doesn't stop the others); how many took it. */
+export async function postWebhooks(urls, content) {
+    const results = await Promise.all(urls.map((url) => postWebhook(url, content)));
+    const taken = results.filter(Boolean).length;
+    if (taken < urls.length) console.warn(`${urls.length - taken} of ${urls.length} Discord webhooks failed`);
+    return taken;
+}

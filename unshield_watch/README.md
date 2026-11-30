@@ -27,19 +27,22 @@ Members of an `ALLIANCES` roster aren't tag-checked: one who leaves just drops o
 
 ## The request budget
 
-Every `/v1` call counts (1000 a day, UTC), and a shield state costs one request per player. The Worker may use
-`DAILY_BUDGET` (900, the rest stays for manual calls), spread evenly over the day's 288 ticks, and checks the players in
-rotation:
+Every `/v1` call counts against the key's limit per UTC day (1000 for a free key, 2000 with a paid Patreon membership;
+`npm run check` shows how many are left), and a shield state costs one request per player. The Worker may use
+`DAILY_BUDGET` of it, spread evenly over the day's 288 ticks, and checks the players in rotation. `wrangler.toml` sets it
+to 1900, which leaves 100 of a 2000 key for manual calls (without a setting the Worker uses 900, for a free key; never
+set it above the key's limit). That is about 7 profile checks per tick:
 
-| Watched players | Every player is checked about every |
-| --------------- | ----------------------------------- |
-| up to 3         | 5 minutes                           |
-| 10              | 15 minutes                          |
-| 30              | 50 minutes                          |
-| 63 (an alliance) | 1.5 hours                           |
-| 100             | 2.5 hours                           |
+| Watched players  | Every player is checked about every |
+| ---------------- | ----------------------------------- |
+| up to 7          | 5 minutes                           |
+| 10               | 8 minutes                           |
+| 30               | 23 minutes                          |
+| 63 (an alliance) | 48 minutes                          |
+| 100              | 1.3 hours                           |
 
-The rosters and name lookups come out of the same budget.
+With a free key (a budget of 900) these times are about twice as long. The rosters and name lookups come out of the same
+budget.
 
 ## Setup (once, by hand, from this folder)
 
@@ -52,8 +55,12 @@ npx wrangler deploy
 npx wrangler tail                            # one line per tick: watched, checked, alerts, used, remaining
 ```
 
-A rejected key (401) is posted to the channel once a day. A webhook that fails keeps the change pending, so it is
-posted on a later check.
+To post to several channels, give `DISCORD_WEBHOOK_URL` all the URLs separated by commas (one secret): every message goes
+to every webhook. An alert counts as delivered once at least one webhook took it, a webhook that keeps failing is only
+logged (`npx wrangler tail`). If none takes it (all fail, or none is set), the change stays pending and is posted on a
+later check.
+
+A rejected key (401) is posted to the channel(s) once a day.
 
 ## Check one player
 

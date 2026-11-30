@@ -2,7 +2,7 @@
 #   npx wrangler login
 #   npx wrangler kv namespace create STATE            # then put the printed id below
 #   npx wrangler secret put LAT_API_KEY               # the Last Asylum Tracker API key (lap_...)
-#   npx wrangler secret put DISCORD_WEBHOOK_URL       # the Discord channel's webhook URL
+#   npx wrangler secret put DISCORD_WEBHOOK_URL       # the webhook URL (several: separated by commas)
 #   npx wrangler deploy
 # Changing the watch list below: edit it, then `npx wrangler deploy` again (the Worker looks everything up anew).
 name = "last-asylum-unshield-watch"
@@ -17,7 +17,8 @@ SERVER = 127
 # ALLIANCES = ["STBF"]
 ALLIANCES = []
 PLAYERS = ["Chieflittlephill:STBF", "QueenSirox:STBF", "KingSirox:STBF", "ConDios:STBF", "TotoRotto:STBF", "TrueC:STBF", "Vishneria:STBF", "wishesforthee:STBF"]
-# Requests per UTC day the Worker may use of the key's 1000 (the rest stays for manual calls).
+# Requests per UTC day the Worker may use of the key's limit (2000 with a paid Patreon membership, 1000 free; the rest
+# stays for manual calls). Never set it above the key's limit.
 DAILY_BUDGET = 1900
 # Ask the tracker for a live lookup of every profile (?fresh=1: slower, same cost).
 FRESH = true

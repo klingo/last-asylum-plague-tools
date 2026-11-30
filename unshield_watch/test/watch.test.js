@@ -70,7 +70,10 @@ test('readConfig takes lists as arrays or comma separated text', () => {
         ],
         dailyBudget: 900,
         fresh: true,
+        webhooks: [],
     });
+    const hooks = readConfig({ SERVER: 1, DISCORD_WEBHOOK_URL: 'https://a.test/1, https://b.test/2' }).webhooks;
+    assert.deepEqual(hooks, ['https://a.test/1', 'https://b.test/2']);
     const empty = readConfig({ SERVER: 1, DAILY_BUDGET: '500' });
     assert.deepEqual([empty.alliances, empty.players, empty.dailyBudget, empty.fresh], [[], [], 500, false]);
     assert.notEqual(configSignature(config), configSignature(empty));

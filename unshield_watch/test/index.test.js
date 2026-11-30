@@ -26,10 +26,12 @@ function fakeKv() {
 /**
  * A world the tracker and Discord answer from: `shield` maps uid > shielding, `abbr` uid > alliance tag (STBF unless
  * set), `pos` uid > [x, y] (500 + uid, 400 + uid unless set), `roster` is STBF's member uids, `names` maps a name >
- * uid. `calls` records every request; `override(path)` may return `{ status, body }` first.
+ * uid. `calls` records every request, `hooks` the webhook paths posted to (`failHooks`: those that answer 500);
+ * `override(path)` may return `{ status, body }` first.
  */
 function world({ shield, roster = [1, 2], names = { Solo: 3 }, override = () => null }) {
-    const w = { shield, roster, abbr: {}, pos: {}, calls: [], webhook: [], webhookStatus: 204 };
+    const w = { shield, roster, abbr: {}, pos: {}, calls: [], webhook: [], hooks: [], failHooks: [] };
+    w.webhookStatus = 204;
     const reply = (status, body) =>
         new Response(typeof body === 'string' ? body : JSON.stringify(body), {
             status,
@@ -50,7 +52,8 @@ function world({ shield, roster = [1, 2], names = { Solo: 3 }, override = () => 
         const { pathname, hostname } = new URL(url);
         if (hostname === 'discord.test') {
             w.webhook.push(JSON.parse(init.body).content);
-            return new Response(null, { status: w.webhookStatus });
+            w.hooks.push(pathname);
+            return new Response(null, { status: w.failHooks.includes(pathname) ? 500 : w.webhookStatus });
         }
         w.calls.push(pathname);
         const forced = override(pathname);
@@ -390,4 +393,46 @@ test('a failed webhook keeps the old position, so the move is told again', async
     restore();
     assert.equal(w.webhook.length, 3); // first sighting, the failed move, the move again
     assert.equal(w.webhook[2], '📍 **P1** moved to X 670 : Y 300 (was X 501 : Y 401)');
+});
+
+test('every message goes to every webhook', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const env = envFor(kv, {
+        ALLIANCES: [],
+        PLAYERS: ['P1'],
+        DISCORD_WEBHOOK_URL: 'https://discord.test/a, https://discord.test/b',
+    });
+    const w = world({ shield: { 1: 0 }, names: { P1: 1 } });
+    await runTick(env, NOON);
+    restore();
+    assert.deepEqual(w.hooks.sort(), ['/a', '/b']);
+    assert.equal(w.webhook[0], w.webhook[1]);
+});
+
+test('one webhook failing does not hold the alert back: another took it', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const env = envFor(kv, {
+        ALLIANCES: [],
+        PLAYERS: ['P1'],
+        DISCORD_WEBHOOK_URL: 'https://discord.test/a,https://discord.test/b',
+    });
+    const w = world({ shield: { 1: 0 }, names: { P1: 1 } });
+    w.failHooks.push('/a');
+    await runTick(env, NOON);
+    await runTick(env, minutes(NOON, 5));
+    restore();
+    assert.equal(w.hooks.filter((path) => path === '/b').length, 1); // told once, not again
+    assert.equal((await kv.get('state')).players['1'].shielding, 0);
+});
+
+test('with no webhook set the alerts stay pending', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 0 }, names: { P1: 1 } });
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1'], DISCORD_WEBHOOK_URL: '' }), NOON);
+    restore();
+    assert.equal(w.hooks.length, 0);
+    assert.deepEqual((await kv.get('state')).players, {}); // not stored as seen: it alerts at the next check
 });

@@ -3,10 +3,10 @@
  * the request budget of a tick, the round-robin over the watched players, the shielded > unshielded detection, the
  * check that a named player is still in the alliance written after the name (`Name:TAG`) and the Discord text.
  *
- * Budget: the tracker allows 1000 requests per UTC day and the shield state is only on a player's profile (one request
- * per player), so a tick (5 minutes) gets what is left of the day's budget divided by the ticks left of the day, at
- * most `MAX_PER_TICK` (a Worker may make 50 subrequests, the webhook is one of them). The watched players are then
- * checked in rotation: few players are checked every tick, many take a while to come round.
+ * Budget: the key allows 1000 (free) or 2000 (paid) requests per UTC day and the shield state is only on a player's
+ * profile (one request per player), so a tick (5 minutes) gets what is left of the day's budget divided by the ticks
+ * left of the day, at most `MAX_PER_TICK` (a Worker may make 50 subrequests, the webhooks are among them). The
+ * watched players are then checked in rotation: few players are checked every tick, many take a while to come round.
  */
 
 export const TICK_MINUTES = 5;
@@ -75,6 +75,7 @@ export function readConfig(env) {
         players: toList(env.PLAYERS).map(parsePlayer).filter((player) => player.name),
         dailyBudget: Number.isFinite(budget) ? budget : 900,
         fresh: env.FRESH === true || env.FRESH === 'true',
+        webhooks: toList(env.DISCORD_WEBHOOK_URL),
     };
 }
 

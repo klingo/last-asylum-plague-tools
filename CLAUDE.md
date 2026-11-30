@@ -37,7 +37,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 .venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong: gui.py)
 ```
 
-`unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 42 tests incl. a stubbed `fetch` and KV).
+`unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 45 tests incl. a stubbed `fetch` and KV).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
@@ -138,7 +138,7 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 - The shield state is `shielding` on `GET /v1/players/{uid}`, undocumented (found by probing; the alliance roster has none and
   its `online` / `last_online_at` are always empty). Its data is as old as the tracker's map scan (`map_updated_at`), so every
   alert shows that age. The API wants a normal `User-Agent` and sometimes answers with plain text (502).
-- Every `/v1` call counts against the key's 1000 a day, errors included: `used` is counted before the call and the API's
+- Every `/v1` call counts against the key's daily limit (1000, or 2000 paid; `DAILY_BUDGET` is 1900 in `wrangler.toml`), errors included: `used` is counted before the call and the API's
   `x-ratelimit-remaining` caps the batch. Keep the cap per tick (`MAX_PER_TICK`) under a Worker's 50 subrequests.
-- Secrets (`LAT_API_KEY`, `DISCORD_WEBHOOK_URL`) live in Cloudflare (`wrangler secret put`) and in the git-ignored `.dev.vars`,
+- Secrets (`LAT_API_KEY`, `DISCORD_WEBHOOK_URL`: one URL or several, comma separated) live in Cloudflare (`wrangler secret put`) and in the git-ignored `.dev.vars`,
   never in the repository or a file here. Deploying (`npx wrangler deploy`) is the user's, by hand.
