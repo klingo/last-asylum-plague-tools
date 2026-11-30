@@ -1,0 +1,61 @@
+/**
+ * The calls: the Last Asylum Tracker API (https://api.lastasylumtracker.com/docs) and the Discord webhook.
+ *
+ * Every `/v1` call counts against the key's daily limit, errors included, so the caller counts them. The API wants a
+ * normal `User-Agent` (a bare client gets a Cloudflare 403 before the key is checked) and may answer with plain text
+ * (a 502 came back as `error code: 502`), so a body that isn't JSON is `null`.
+ */
+
+export const API = 'https://api.lastasylumtracker.com';
+const USER_AGENT = 'unshield-watch/1.0';
+
+/** One GET: `{ ok, status, body, remaining }`; `remaining` = the key's requests left today (null if not told). */
+async function get(apiKey, path, fresh = false) {
+    let response;
+    try {
+        response = await fetch(`${API}${path}${fresh ? '?fresh=1' : ''}`, {
+            headers: { 'X-API-Key': apiKey, 'User-Agent': USER_AGENT, Accept: 'application/json' },
+        });
+    } catch (error) {
+        return { ok: false, status: 0, body: null, remaining: null, error: String(error) };
+    }
+    const text = await response.text();
+    let body = null;
+    try {
+        body = JSON.parse(text);
+    } catch {
+        // plain text from the proxy in front of the API
+    }
+    const header = Number.parseInt(response.headers.get('x-ratelimit-remaining') ?? '', 10);
+    const remaining = Number.isFinite(header) ? header : (body?.quota?.remaining ?? null);
+    return { ok: response.ok && body !== null, status: response.status, body, remaining };
+}
+
+/** A player's profile (with `shielding`, `x`, `y`, `map_updated_at`). */
+export function getPlayer(apiKey, uid, fresh) {
+    return get(apiKey, `/v1/players/${encodeURIComponent(uid)}`, fresh);
+}
+
+/** A player by name on a server (a name can be shared across servers, not within one). */
+export function getPlayerByName(apiKey, server, name, fresh) {
+    return get(apiKey, `/v1/players/${server}/${encodeURIComponent(name)}`, fresh);
+}
+
+/** An alliance with its member roster (no shield state in it). */
+export function getAlliance(apiKey, server, tag) {
+    return get(apiKey, `/v1/alliances/${server}/${encodeURIComponent(tag)}`);
+}
+
+/** Posts a message to the Discord webhook (no pings, whatever the message says); true when Discord took it. */
+export async function postWebhook(url, content) {
+    try {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'User-Agent': USER_AGENT },
+            body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+        });
+        return response.ok;
+    } catch {
+        return false;
+    }
+}

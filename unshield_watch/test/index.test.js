@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import { afterEach, test } from 'node:test';
+import { runTick } from '../src/index.js';
+
+const NOON = new Date('2026-11-30T12:00:00Z');
+const minutes = (date, n) => new Date(date.getTime() + n * 60_000);
+const realFetch = globalThis.fetch;
+afterEach(() => {
+    globalThis.fetch = realFetch;
+});
+
+/** An in-memory stand-in for the KV namespace. */
+function fakeKv() {
+    const store = new Map();
+    return {
+        store,
+        async get(key) {
+            return store.has(key) ? JSON.parse(store.get(key)) : null;
+        },
+        async put(key, value) {
+            store.set(key, value);
+        },
+    };
+}
+
+/**
+ * A world the tracker and Discord answer from: `shield` maps uid > shielding, `roster` is STBF's member uids,
+ * `names` maps a name > uid. `calls` records every request; `override(path)` may return `{ status, body }` first.
+ */
+function world({ shield, roster = [1, 2], names = { Solo: 3 }, override = () => null }) {
+    const w = { shield, roster, calls: [], webhook: [], webhookStatus: 204 };
+    const reply = (status, body) =>
+        new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+            status,
+            headers: { 'x-ratelimit-remaining': '500' },
+        });
+    const profile = (uid) => ({
+        uid,
+        nick: `P${uid}`,
+        shielding: w.shield[uid],
+        x: 500 + uid,
+        y: 400 + uid,
+        sid: 127,
+        union_abbr: 'STBF',
+        power: 100_000_000,
+        map_updated_at: Date.now() / 1000 - 3600,
+    });
+    globalThis.fetch = async (url, init = {}) => {
+        const { pathname, hostname } = new URL(url);
+        if (hostname === 'discord.test') {
+            w.webhook.push(JSON.parse(init.body).content);
+            return new Response(null, { status: w.webhookStatus });
+        }
+        w.calls.push(pathname);
+        const forced = override(pathname);
+        if (forced) return reply(forced.status, forced.body);
+        if (pathname === '/v1/alliances/127/STBF') return reply(200, { members: w.roster.map((uid) => ({ uid })) });
+        const named = pathname.match(/^\/v1\/players\/127\/(.+)$/);
+        if (named) {
+            const uid = names[decodeURIComponent(named[1])];
+            return uid ? reply(200, profile(uid)) : reply(404, { detail: 'not_found' });
+        }
+        const uid = Number(pathname.match(/^\/v1\/players\/(\d+)$/)?.[1]);
+        return uid in w.shield ? reply(200, profile(uid)) : reply(404, { detail: 'not_found' });
+    };
+    return w;
+}
+
+const envFor = (kv, extra = {}) => ({
+    SERVER: 127,
+    ALLIANCES: ['STBF'],
+    PLAYERS: ['Solo'],
+    DAILY_BUDGET: 900,
+    FRESH: true,
+    LAT_API_KEY: 'key',
+    DISCORD_WEBHOOK_URL: 'https://discord.test/hook',
+    STATE: kv,
+    ...extra,
+});
+
+const quiet = () => {
+    const { log, warn, error } = console;
+    console.log = console.warn = console.error = () => {};
+    return () => Object.assign(console, { log, warn, error });
+};
+
+test('the first tick reads the roster and the name, stores every shield state and alerts on none', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1, 2: 1, 3: 0 } });
+    await runTick(envFor(kv), NOON);
+    restore();
+
+    assert.equal(w.calls.filter((path) => path === '/v1/alliances/127/STBF').length, 1);
+    assert.ok(w.calls.includes('/v1/players/127/Solo'));
+    assert.equal(w.webhook.length, 0);
+    const state = await kv.get('state');
+    assert.deepEqual(Object.keys(state.players).sort(), ['1', '2', '3']);
+    assert.deepEqual(
+        Object.values(state.players).map((p) => p.shielding),
+        [1, 1, 0],
+    );
+    assert.equal(state.used, w.calls.length);
+    assert.equal(state.remaining, 500);
+});
+
+test('a shielded player who drops the shield alerts once, with the coordinates', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1, 2: 1, 3: 1 } });
+    await runTick(envFor(kv), NOON);
+    w.shield[2] = 0;
+    await runTick(envFor(kv), minutes(NOON, 5));
+    await runTick(envFor(kv), minutes(NOON, 10));
+    restore();
+
+    assert.equal(w.webhook.length, 1);
+    assert.match(w.webhook[0], /\*\*P2\*\* \[STBF\] unshielded at \*\*X 502 : Y 402\*\* \(K127\)/);
+    // the roster is read once a day, not every tick
+    assert.equal(w.calls.filter((path) => path === '/v1/alliances/127/STBF').length, 1);
+});
+
+test('a failed webhook keeps the player as shielded, so the alert comes again', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1, 2: 1, 3: 1 } });
+    await runTick(envFor(kv), NOON);
+    w.shield[2] = 0;
+    w.webhookStatus = 500;
+    await runTick(envFor(kv), minutes(NOON, 5));
+    assert.equal((await kv.get('state')).players['2'].shielding, 1);
+
+    w.webhookStatus = 204;
+    await runTick(envFor(kv), minutes(NOON, 10));
+    restore();
+    assert.equal(w.webhook.length, 2);
+    assert.equal((await kv.get('state')).players['2'].shielding, 0);
+});
+
+test('a new UTC day reads the roster again and starts the budget over', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1, 2: 1, 3: 1 } });
+    await runTick(envFor(kv), new Date('2026-11-30T23:55:00Z'));
+    const spent = (await kv.get('state')).used;
+    await runTick(envFor(kv), new Date('2026-12-01T00:00:00Z'));
+    restore();
+
+    assert.equal(w.calls.filter((path) => path === '/v1/alliances/127/STBF').length, 2);
+    const state = await kv.get('state');
+    assert.equal(state.day, '2026-12-01');
+    assert.ok(state.used < spent + 10);
+});
+
+test('a name that is missing or shared is tried once a day, a 502 text answer is only skipped', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const env = envFor(kv, { PLAYERS: ['Ghost', 'Twin'], ALLIANCES: [] });
+    const w = world({
+        shield: {},
+        names: {},
+        override: (path) => {
+            if (path.endsWith('/Twin')) return { status: 409, body: { matches: [] } };
+            if (path.endsWith('/Ghost')) return { status: 502, body: 'error code: 502' };
+            return null;
+        },
+    });
+    await runTick(env, NOON);
+    await runTick(env, minutes(NOON, 5)); // Twin (409) waits for tomorrow, Ghost (502) for 30 minutes
+    assert.equal(w.calls.length, 2);
+    await runTick(env, minutes(NOON, 40)); // Ghost is tried again
+    restore();
+    assert.equal(w.calls.length, 3);
+    assert.equal(w.webhook.length, 0);
+});
+
+test('a rejected key is reported once a day', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: {}, override: () => ({ status: 401, body: { detail: 'missing_api_key' } }) });
+    await runTick(envFor(kv), NOON);
+    await runTick(envFor(kv), minutes(NOON, 5));
+    restore();
+    assert.equal(w.webhook.length, 1);
+    assert.match(w.webhook[0], /rejected the API key/);
+});
+
+test('nothing is requested when the budget is spent', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1, 2: 1, 3: 1 } });
+    await runTick(envFor(kv, { DAILY_BUDGET: 0 }), NOON);
+    restore();
+    assert.equal(w.calls.length, 0);
+});
+
+test('a changed watch list is looked up again and forgets the players no longer watched', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1, 2: 1, 3: 1 } });
+    await runTick(envFor(kv), NOON);
+    const before = (await kv.get('state')).used;
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['Solo'] }), minutes(NOON, 5));
+    restore();
+
+    const state = await kv.get('state');
+    assert.deepEqual(Object.keys(state.players), ['3']);
+    assert.ok(state.used > before); // today's requests stay counted
+    assert.equal(w.calls.filter((path) => path === '/v1/alliances/127/STBF').length, 1);
+});

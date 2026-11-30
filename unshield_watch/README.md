@@ -1,0 +1,62 @@
+# Unshield Watch
+
+A Cloudflare Worker that posts to a Discord channel when a watched player goes from shielded to unshielded, with the
+coordinates: `🔓 **QueenSirox** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · map data 2.3 h old`.
+
+It uses the [Last Asylum Tracker API](https://api.lastasylumtracker.com/docs). The shield state (`shielding` on a player's
+profile) isn't in the API's docs, and the tracker learns it from its own scan of the game map: **an alert is only as fresh
+as that scan** (`map data … h old` in the message tells how much).
+
+## What it watches
+
+In `wrangler.toml` (`[vars]`): the `SERVER`, and any of
+
+- `ALLIANCES`: tags; every member is watched (the roster is read once a UTC day, so new members join the next day),
+- `PLAYERS`: names (looked up once, then watched by their id; a missing or shared name is skipped and tried again the
+  next day).
+
+Edit the list, then `npx wrangler deploy`. The first time a player is seen only stores the shield; an alert needs a change
+from shielded to unshielded.
+
+## The request budget
+
+Every `/v1` call counts (1000 a day, UTC), and a shield state costs one request per player. The Worker may use
+`DAILY_BUDGET` (900, the rest stays for manual calls), spread evenly over the day's 288 ticks, and checks the players in
+rotation:
+
+| Watched players | Every player is checked about every |
+| --------------- | ----------------------------------- |
+| up to 3         | 5 minutes                           |
+| 10              | 15 minutes                          |
+| 30              | 50 minutes                          |
+| 63 (an alliance) | 1.5 hours                           |
+| 100             | 2.5 hours                           |
+
+The rosters and name lookups come out of the same budget.
+
+## Setup (once, by hand, from this folder)
+
+```bash
+npx wrangler login
+npx wrangler kv namespace create STATE      # put the printed id into wrangler.toml
+npx wrangler secret put LAT_API_KEY          # the tracker's API key (lap_...)
+npx wrangler secret put DISCORD_WEBHOOK_URL  # Discord: channel settings > Integrations > Webhooks
+npx wrangler deploy
+npx wrangler tail                            # one line per tick: watched, checked, alerts, used, remaining
+```
+
+A rejected key (401) is posted to the channel once a day. A webhook that fails keeps the change pending, so it is
+posted on a later check.
+
+## Try it locally
+
+Put both secrets in `.dev.vars` (git-ignored: `LAT_API_KEY=...`, `DISCORD_WEBHOOK_URL=...`), then:
+
+```bash
+npm run dev                                   # wrangler dev with the cron test endpoint
+curl "http://localhost:8787/__scheduled"      # runs one tick (spends real requests)
+npm test                                      # unit tests, no network
+```
+
+The code: `src/watch.js` (budget, rotation, change detection, the Discord text; no I/O), `src/api.js` (the calls),
+`src/index.js` (the tick and the KV state).

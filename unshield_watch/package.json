@@ -1,0 +1,15 @@
+{
+  "name": "unshield-watch",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Worker that posts to Discord when watched Last Asylum: Plague players drop their shield.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
+    "dev": "npx wrangler dev --test-scheduled",
+    "deploy": "npx wrangler deploy"
+  }
+}

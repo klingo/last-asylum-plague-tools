@@ -1,0 +1,29 @@
+# The Unshield Watch (src/index.js). Setup, once, from this folder (needs a free Cloudflare account; see the README):
+#   npx wrangler login
+#   npx wrangler kv namespace create STATE            # then put the printed id below
+#   npx wrangler secret put LAT_API_KEY               # the Last Asylum Tracker API key (lap_...)
+#   npx wrangler secret put DISCORD_WEBHOOK_URL       # the Discord channel's webhook URL
+#   npx wrangler deploy
+# Changing the watch list below: edit it, then `npx wrangler deploy` again (the Worker looks everything up anew).
+name = "last-asylum-unshield-watch"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+SERVER = 127
+# Alliance tags (every member is watched) and player names, on that server.
+# ALLIANCES = ["STBF"]
+ALLIANCES = []
+PLAYERS = ["QueenSirox", "KingSirox", "ConDios", "wishesforthee", "TrueC", "Chieflittlephil"]
+# Requests per UTC day the Worker may use of the key's 1000 (the rest stays for manual calls).
+DAILY_BUDGET = 900
+# Ask the tracker for a live lookup of every profile (?fresh=1: slower, same cost).
+FRESH = true
+
+[[kv_namespaces]]
+binding = "STATE"
+id = "715297c488434834be618f644bf7d990"
+
+# Every 5 minutes: the budget is spread over the day's 288 ticks (watch.js).
+[triggers]
+crons = ["*/5 * * * *"]

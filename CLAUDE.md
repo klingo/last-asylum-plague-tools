@@ -5,14 +5,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Last Asylum: Plague - tools
 
 Three local Python helper tools for the mobile game "Last Asylum: Plague" and its webapp, Klingo's Companion (repository
-`last-asylum-plague`, checked out next to this one as `../last-asylum-pack-solver`). They are not part of the webapp and are
-never deployed. Each tool is a self-contained folder with its own `requirements.txt`, `.venv`, tests and `.gitignore`; they
-share no code. Windows, BlueStacks (Android emulator) through ADB.
+`last-asylum-plague`, checked out next to this one as `../last-asylum-pack-solver`), plus one JavaScript Worker
+(`unshield_watch/`). They are not part of the webapp and are never deployed with it. Each tool is a self-contained folder with its own
+requirements (`requirements.txt` and `.venv`; `package.json` for the Worker), tests and `.gitignore`; they share no code. The
+Python tools run on Windows with BlueStacks (Android emulator) through ADB.
 
 - `game_asset_extractor/` takes the game's pictures from BlueStacks and makes the webapp's images from them.
   Its `README.md` explains the workflow; each module's header comment says what it does, read it before changing the module.
 - `mahjong_minigame_helper/` reads a tile-matching minigame's board (Phantom Treasure of the Halloween Ball) and advises
   the next tap. Advisory only by default, it taps only with `--auto-click`. Usage is in the header of `main.py`.
+- `unshield_watch/` is a Cloudflare Worker (cron every 5 minutes, KV state) that watches an alliance's members and/or named
+  players through the Last Asylum Tracker API and posts to a Discord webhook when one goes from shielded to unshielded.
+  README and header comments explain it.
 - `game_ad_ranking_capture/` reads the Alliance Duel's daily ranking from the game (ADB screenshots + OCR) into one file per
   calendar week and shows it in a local browser page. Usage is in the header of `main.py`, details in its `README.md`.
 
@@ -33,9 +37,11 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 .venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong: gui.py)
 ```
 
+`unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 21 tests incl. a stubbed `fetch` and KV).
+
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
-the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`, Windows) runs all three suites with no
-webapp checkout and a small screen: tests stub the webapp's folder and size the editor window themselves.
+the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
+webapp checkout and a small screen (tests stub the webapp's folder and size the editor window themselves), and the Worker's tests on Linux.
 
 ## Game Asset Extractor
 
@@ -123,3 +129,16 @@ webapp checkout and a small screen: tests stub the webapp's folder and size the 
   them into places outside this repository.
 - Layout numbers (`config.py`) are fractions of the 1080 x 1920 portrait frame; the Duel icon template is
   `templates/duel_icon.png`. A game update that moves the screens means measuring them again from a screenshot.
+
+## Unshield Watch
+
+- Pipeline: `src/index.js` (`scheduled` > `runTick`: rosters once a UTC day > unresolved names > the next profiles in rotation >
+  the Discord post > the KV state) on `src/watch.js` (pure: the day's request budget spread over the 288 ticks, rotation,
+  shielded > unshielded detection, the message text) and `src/api.js` (the tracker and the webhook).
+- The shield state is `shielding` on `GET /v1/players/{uid}`, undocumented (found by probing; the alliance roster has none and
+  its `online` / `last_online_at` are always empty). Its data is as old as the tracker's map scan (`map_updated_at`), so every
+  alert shows that age. The API wants a normal `User-Agent` and sometimes answers with plain text (502).
+- Every `/v1` call counts against the key's 1000 a day, errors included: `used` is counted before the call and the API's
+  `x-ratelimit-remaining` caps the batch. Keep the cap per tick (`MAX_PER_TICK`) under a Worker's 50 subrequests.
+- Secrets (`LAT_API_KEY`, `DISCORD_WEBHOOK_URL`) live in Cloudflare (`wrangler secret put`) and in the git-ignored `.dev.vars`,
+  never in the repository or a file here. Deploying (`npx wrangler deploy`) is the user's, by hand.

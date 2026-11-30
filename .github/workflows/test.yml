@@ -1,6 +1,6 @@
 name: Test
 
-# Each tool's own tests (small inline data, no game and no device needed). Windows, like the tools: they use
+# Each tool's own tests (small inline data, no game and no device needed). The Python tools run on Windows: they use
 # Windows-only parts (overlay, hotkeys, tkinter windows) and the Mahjong tests on recorded games skip themselves
 # because `recordings/` is git-ignored.
 on:
@@ -43,3 +43,20 @@ jobs:
 
             - name: Test
               run: python -m pytest -q
+
+    unshield-watch:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: unshield_watch
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+
+            - name: Test
+              run: npm test
