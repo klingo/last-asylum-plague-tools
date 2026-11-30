@@ -53,6 +53,18 @@ npx wrangler tail                            # one line per tick: watched, check
 A rejected key (401) is posted to the channel once a day. A webhook that fails keeps the change pending, so it is
 posted on a later check.
 
+## Check one player
+
+```bash
+npm run check -- QueenSirox            # a name, on the SERVER of wrangler.toml
+npm run check -- 114812657791          # a player id
+npm run check -- QueenSirox --server 128
+npm run check -- QueenSirox --full     # the tracker's whole answer as JSON
+```
+
+It prints the shield, alliance, position and the age of the tracker's data, and how many requests the key has left.
+It costs 1 request and reads `LAT_API_KEY` from the environment or from `.dev.vars` (`LAT_API_KEY=lap_...`, git-ignored).
+
 ## Try it locally
 
 Put both secrets in `.dev.vars` (git-ignored: `LAT_API_KEY=...`, `DISCORD_WEBHOOK_URL=...`), then:

@@ -16,7 +16,7 @@ Python tools run on Windows with BlueStacks (Android emulator) through ADB.
   the next tap. Advisory only by default, it taps only with `--auto-click`. Usage is in the header of `main.py`.
 - `unshield_watch/` is a Cloudflare Worker (cron every 5 minutes, KV state) that watches an alliance's members and/or named
   players through the Last Asylum Tracker API and posts to a Discord webhook when one goes from shielded to unshielded.
-  README and header comments explain it.
+  README and header comments explain it. `npm run check -- <name>` (`check.js`) looks one player up by hand.
 - `game_ad_ranking_capture/` reads the Alliance Duel's daily ranking from the game (ADB screenshots + OCR) into one file per
   calendar week and shows it in a local browser page. Usage is in the header of `main.py`, details in its `README.md`.
 
@@ -37,7 +37,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 .venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong: gui.py)
 ```
 
-`unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 33 tests incl. a stubbed `fetch` and KV).
+`unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 37 tests incl. a stubbed `fetch` and KV).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
