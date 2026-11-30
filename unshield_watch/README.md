@@ -60,7 +60,9 @@ to every webhook. An alert counts as delivered once at least one webhook took it
 logged (`npx wrangler tail`). If none takes it (all fail, or none is set), the change stays pending and is posted on a
 later check.
 
-A rejected key (401) is posted to the channel(s) once a day.
+A rejected key (401) is posted to the channel(s) once a day. So is the daily request limit being used up (a 429, or the
+last request leaving none): `⚠️ the daily request limit is used up, so checks are paused until <time>, the UTC reset`,
+the time shown in each reader's own time zone. The checks then pause until the UTC day changes.
 
 ## Check one player
 

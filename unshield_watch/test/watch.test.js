@@ -12,6 +12,7 @@ import {
     formatPower,
     leftAlliance,
     leftLine,
+    limitLine,
     moveLine,
     nextBatch,
     nextMidnight,
@@ -212,4 +213,11 @@ test('detectChanges tells a move only for a player who was and is unshielded, wi
 test('moveLine says where to and from', () => {
     const entry = detectChanges(undefined, profile(0, { x: 670, y: 300 })).entry;
     assert.equal(moveLine(entry, { x: 666, y: 296 }), '📍 **Anna** moved to X 670 : Y 300 (was X 666 : Y 296)');
+});
+
+test('limitLine says until when the checks pause: the next UTC midnight, as Discord timestamps', () => {
+    const reset = Date.parse('2026-12-01T00:00:00Z') / 1000;
+    const line = limitLine(NOON);
+    assert.match(line, /^⚠️ Unshield Watch: the daily request limit is used up, so checks are paused until /);
+    assert.ok(line.includes(`<t:${reset}:f> (<t:${reset}:R>)`));
 });

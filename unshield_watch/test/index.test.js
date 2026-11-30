@@ -32,10 +32,11 @@ function fakeKv() {
 function world({ shield, roster = [1, 2], names = { Solo: 3 }, override = () => null }) {
     const w = { shield, roster, abbr: {}, pos: {}, calls: [], webhook: [], hooks: [], failHooks: [] };
     w.webhookStatus = 204;
+    w.remainingHeader = '500';
     const reply = (status, body) =>
         new Response(typeof body === 'string' ? body : JSON.stringify(body), {
             status,
-            headers: { 'x-ratelimit-remaining': '500' },
+            headers: { 'x-ratelimit-remaining': w.remainingHeader },
         });
     const profile = (uid) => ({
         uid,
@@ -435,4 +436,62 @@ test('with no webhook set the alerts stay pending', async () => {
     restore();
     assert.equal(w.hooks.length, 0);
     assert.deepEqual((await kv.get('state')).players, {}); // not stored as seen: it alerts at the next check
+});
+
+const RESET = Date.parse('2026-12-01T00:00:00Z') / 1000;
+
+test('a 429 warns once that the checks are paused until the UTC reset, and nothing more is requested', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({
+        shield: { 1: 1 },
+        names: { P1: 1 },
+        override: (path) => (path.startsWith('/v1/players') ? { status: 429, body: { detail: 'daily_limit' } } : null),
+    });
+    const env = envFor(kv, { ALLIANCES: [], PLAYERS: ['P1'] });
+    await runTick(env, NOON);
+    const asked = w.calls.length;
+    await runTick(env, minutes(NOON, 5));
+    await runTick(env, minutes(NOON, 10));
+    restore();
+
+    assert.equal(w.webhook.length, 1);
+    assert.match(w.webhook[0], /paused until <t:\d+:f>/);
+    assert.ok(w.webhook[0].includes(`<t:${RESET}:f>`));
+    assert.equal(w.calls.length, asked); // paused: no more requests today
+    assert.equal((await kv.get('state')).remaining, 0);
+});
+
+test('the last request leaving nothing also warns, and the next day starts again', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1 }, names: { P1: 1 } });
+    const env = envFor(kv, { ALLIANCES: [], PLAYERS: ['P1'] });
+    w.remainingHeader = '0';
+    await runTick(env, NOON);
+    assert.equal(w.webhook.length, 1);
+    assert.match(w.webhook[0], /paused until/);
+
+    w.remainingHeader = '500';
+    w.calls.length = 0;
+    await runTick(env, minutes(NOON, 5));
+    assert.equal(w.calls.length, 0); // still paused today
+
+    await runTick(env, new Date('2026-12-01T00:05:00Z'));
+    restore();
+    assert.ok(w.calls.length > 0); // the new UTC day: checking again
+    assert.equal(w.webhook.length, 1);
+});
+
+test('the limit warning is tried again at the next tick when no webhook took it', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1 }, names: { P1: 1 } });
+    w.remainingHeader = '0';
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1'], DISCORD_WEBHOOK_URL: '' }), NOON);
+    assert.equal(w.webhook.length, 0);
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1'] }), minutes(NOON, 5));
+    restore();
+    assert.equal(w.webhook.length, 1);
+    assert.match(w.webhook[0], /paused until/);
 });

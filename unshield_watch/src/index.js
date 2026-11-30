@@ -14,6 +14,9 @@
  * Caveat: the tracker learns shields from its own scan of the game map. Its `map_updated_at` was hours old even on a
  * live lookup, so an alert can come that much after the shield dropped; every alert shows the data's age.
  *
+ * A 401 (key rejected) and the key's daily limit being used up (the checks then pause until the UTC day changes) are
+ * each posted to the webhooks once a day.
+ *
  * Secrets (`wrangler secret put`): `LAT_API_KEY`, `DISCORD_WEBHOOK_URL` (one URL, or several separated by commas: every
  * message goes to all of them). State: one KV entry (`STATE`, key `state`), read and written once per tick. If no
  * webhook takes an alert (one that does is enough), it stays pending: the players are kept as they were, so it comes
@@ -31,6 +34,7 @@ import {
     freshState,
     leftAlliance,
     leftLine,
+    limitLine,
     moveLine,
     nextBatch,
     nextMidnight,
@@ -201,6 +205,11 @@ export async function runTick(env, now = new Date()) {
     if (rejected && state.warnedDay !== day) {
         state.warnedDay = day;
         await postWebhooks(config.webhooks, '⚠️ Unshield Watch: the tracker rejected the API key (401).');
+    }
+    // The key's daily limit is used up (a 429, or the last request left none): the checks pause until the reset. Said
+    // once a day, and tried again at the next tick if no webhook took it.
+    if (state.remaining === 0 && state.limitWarnedDay !== day) {
+        if ((await postWebhooks(config.webhooks, limitLine(now))) > 0) state.limitWarnedDay = day;
     }
 
     // Players no longer watched (left the alliance, removed from the list) are forgotten once every lookup is done.

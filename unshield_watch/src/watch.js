@@ -106,6 +106,7 @@ export function freshState(day, { players = {}, dropped = {}, nameToUid = {}, se
         players,
         dropped,
         warnedDay: '',
+        limitWarnedDay: '',
     };
 }
 
@@ -187,6 +188,13 @@ export function alertLine(entry, now) {
 export function moveLine(entry, from) {
     const to = `X ${entry.x} : Y ${entry.y}`;
     return `📍 **${escapeMarkdown(entry.nick)}** moved to ${to} (was X ${from.x} : Y ${from.y})`;
+}
+
+/** The warning that the key's daily limit is used up: until when the checks pause (Discord shows it in local time). */
+export function limitLine(now) {
+    const reset = Math.floor(nextMidnight(now) / 1000);
+    const until = `<t:${reset}:f> (<t:${reset}:R>)`;
+    return `⚠️ Unshield Watch: the daily request limit is used up, so checks are paused until ${until}, the UTC reset.`;
 }
 
 /** The line for a named player who is no longer in the alliance he or she was to stay in: where last seen. */

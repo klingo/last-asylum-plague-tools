@@ -37,7 +37,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 .venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong: gui.py)
 ```
 
-`unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 45 tests incl. a stubbed `fetch` and KV).
+`unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 49 tests incl. a stubbed `fetch` and KV).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
