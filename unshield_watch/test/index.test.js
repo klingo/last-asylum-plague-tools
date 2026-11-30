@@ -24,11 +24,12 @@ function fakeKv() {
 }
 
 /**
- * A world the tracker and Discord answer from: `shield` maps uid > shielding, `roster` is STBF's member uids,
- * `names` maps a name > uid. `calls` records every request; `override(path)` may return `{ status, body }` first.
+ * A world the tracker and Discord answer from: `shield` maps uid > shielding, `abbr` uid > alliance tag (STBF unless
+ * set), `roster` is STBF's member uids, `names` maps a name > uid. `calls` records every request; `override(path)`
+ * may return `{ status, body }` first.
  */
 function world({ shield, roster = [1, 2], names = { Solo: 3 }, override = () => null }) {
-    const w = { shield, roster, calls: [], webhook: [], webhookStatus: 204 };
+    const w = { shield, roster, abbr: {}, calls: [], webhook: [], webhookStatus: 204 };
     const reply = (status, body) =>
         new Response(typeof body === 'string' ? body : JSON.stringify(body), {
             status,
@@ -41,7 +42,7 @@ function world({ shield, roster = [1, 2], names = { Solo: 3 }, override = () => 
         x: 500 + uid,
         y: 400 + uid,
         sid: 127,
-        union_abbr: 'STBF',
+        union_abbr: w.abbr[uid] ?? 'STBF',
         power: 100_000_000,
         map_updated_at: Date.now() / 1000 - 3600,
     });
@@ -207,4 +208,96 @@ test('a changed watch list is looked up again and forgets the players no longer 
     assert.deepEqual(Object.keys(state.players), ['3']);
     assert.ok(state.used > before); // today's requests stay counted
     assert.equal(w.calls.filter((path) => path === '/v1/alliances/127/STBF').length, 1);
+});
+
+test('a player with :TAG who is in another alliance alerts once, then is no longer checked', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const env = envFor(kv, { ALLIANCES: [], PLAYERS: ['P1:STBF', 'P2'] });
+    const w = world({ shield: { 1: 1, 2: 1 }, names: { P1: 1, P2: 2 } });
+    await runTick(env, NOON);
+    assert.equal(w.webhook.length, 0);
+
+    w.abbr[1] = 'NML';
+    await runTick(env, minutes(NOON, 5));
+    assert.equal(w.webhook.length, 1);
+    assert.match(w.webhook[0], /\*\*P1\*\* left \[STBF\], now in \[NML\] · last seen at \*\*X 501 : Y 401\*\*/);
+    assert.match(w.webhook[0], /no longer watched/);
+    const state = await kv.get('state');
+    assert.deepEqual(state.dropped, { P1: 'STBF' });
+    assert.deepEqual(Object.keys(state.players), ['2']);
+
+    w.calls.length = 0;
+    await runTick(env, minutes(NOON, 10));
+    await runTick(env, minutes(NOON, 15));
+    restore();
+    assert.equal(w.webhook.length, 1); // no second alert
+    assert.ok(w.calls.length > 0 && w.calls.every((path) => path === '/v1/players/2')); // P1 is not asked for again
+});
+
+test('a failed webhook keeps the player who left watched, so the alert comes again', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const env = envFor(kv, { ALLIANCES: [], PLAYERS: ['P1:STBF'] });
+    const w = world({ shield: { 1: 1 }, names: { P1: 1 } });
+    await runTick(env, NOON);
+    w.abbr[1] = 'NML';
+    w.webhookStatus = 500;
+    await runTick(env, minutes(NOON, 5));
+    assert.deepEqual((await kv.get('state')).dropped, {});
+
+    w.webhookStatus = 204;
+    await runTick(env, minutes(NOON, 10));
+    restore();
+    assert.equal(w.webhook.length, 2);
+    assert.deepEqual((await kv.get('state')).dropped, { P1: 'STBF' });
+});
+
+test('a player without :TAG is checked whatever alliance they are in', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const env = envFor(kv, { ALLIANCES: [], PLAYERS: ['P1'] });
+    const w = world({ shield: { 1: 1 }, names: { P1: 1 } });
+    w.abbr[1] = 'NML';
+    await runTick(env, NOON);
+    w.shield[1] = 0;
+    await runTick(env, minutes(NOON, 5));
+    restore();
+    assert.equal(w.webhook.length, 1);
+    assert.match(w.webhook[0], /unshielded/);
+});
+
+test('editing the list keeps a player who left dropped, until their entry itself changes', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1, 2: 1 }, names: { P1: 1, P2: 2 } });
+    w.abbr[1] = 'NML';
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1:STBF'] }), NOON);
+    assert.deepEqual((await kv.get('state')).dropped, { P1: 'STBF' });
+
+    // another player added: P1 stays dropped and is not asked for again
+    w.calls.length = 0;
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1:STBF', 'P2'] }), minutes(NOON, 5));
+    assert.ok(!w.calls.some((path) => path.endsWith('/P1') || path === '/v1/players/1'));
+    assert.deepEqual((await kv.get('state')).dropped, { P1: 'STBF' });
+
+    // the tag removed: P1 is watched again
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1', 'P2'] }), minutes(NOON, 10));
+    restore();
+    const state = await kv.get('state');
+    assert.deepEqual(state.dropped, {});
+    assert.ok('1' in state.players);
+});
+
+test('a change seen by the name lookup and by the rotation in one tick alerts once', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1 }, names: { P1: 1 } });
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1'] }), NOON);
+    w.shield[1] = 0;
+    // a new entry resets the lookups: P1 is looked up by name again and is also in the rotation
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1', 'P9'] }), minutes(NOON, 5));
+    restore();
+    assert.equal(w.webhook.length, 1);
+    assert.equal(w.webhook[0].split('\n').length, 1);
 });

@@ -3,14 +3,18 @@ import { test } from 'node:test';
 import {
     MAX_PER_TICK,
     alertLine,
+    allianceOf,
     batchSize,
+    chunkLines,
     configSignature,
     dayOf,
     detectChanges,
-    formatAlerts,
     formatPower,
+    leftAlliance,
+    leftLine,
     nextBatch,
     nextMidnight,
+    parsePlayer,
     readConfig,
     ticksLeftToday,
     watchedUids,
@@ -54,11 +58,15 @@ test('nextBatch takes the next n and wraps round', () => {
 });
 
 test('readConfig takes lists as arrays or comma separated text', () => {
-    const config = readConfig({ SERVER: '127', ALLIANCES: ['STBF', ' NML '], PLAYERS: 'Anna, Bob,', FRESH: 'true' });
+    const env = { SERVER: '127', ALLIANCES: ['STBF', ' NML '], PLAYERS: 'Anna, Bob:[STBF],', FRESH: 'true' };
+    const config = readConfig(env);
     assert.deepEqual(config, {
         server: 127,
         alliances: ['STBF', 'NML'],
-        players: ['Anna', 'Bob'],
+        players: [
+            { name: 'Anna', tag: '' },
+            { name: 'Bob', tag: 'STBF' },
+        ],
         dailyBudget: 900,
         fresh: true,
     });
@@ -67,9 +75,40 @@ test('readConfig takes lists as arrays or comma separated text', () => {
     assert.notEqual(configSignature(config), configSignature(empty));
 });
 
+test('parsePlayer splits an optional :TAG off the name', () => {
+    assert.deepEqual(parsePlayer('Anna'), { name: 'Anna', tag: '' });
+    assert.deepEqual(parsePlayer('Anna:STBF'), { name: 'Anna', tag: 'STBF' });
+    assert.deepEqual(parsePlayer('Anna : [STBF]'), { name: 'Anna', tag: 'STBF' });
+    assert.deepEqual(parsePlayer('Anna:'), { name: 'Anna', tag: '' });
+});
+
+test('configSignature tells a changed tag, and is the plain name for an untagged one', () => {
+    const base = readConfig({ SERVER: 1, PLAYERS: ['Anna:STBF', 'Bob'] });
+    assert.equal(configSignature(base), '[1,[],["Anna:STBF","Bob"]]');
+    assert.notEqual(configSignature(base), configSignature(readConfig({ SERVER: 1, PLAYERS: ['Anna', 'Bob'] })));
+});
+
 test('watchedUids joins the rosters and the names, without twins, in a stable order', () => {
-    const state = { alliances: { A: ['30', '10'], B: ['20', '10'] }, nameToUid: { x: '5', y: '30' } };
+    const state = { alliances: { A: ['30', '10'], B: ['20', '10'] }, nameToUid: { x: '5', y: '30' }, dropped: {} };
     assert.deepEqual(watchedUids(state), ['5', '10', '20', '30']);
+});
+
+test('watchedUids leaves out a named player who left', () => {
+    const state = { alliances: {}, nameToUid: { x: '5', y: '7' }, dropped: { x: 'STBF' } };
+    assert.deepEqual(watchedUids(state), ['7']);
+});
+
+test('allianceOf and leftAlliance: the tag a profile shows, none, or unknown', () => {
+    assert.equal(allianceOf({ union_abbr: 'STBF' }), 'STBF');
+    assert.equal(allianceOf({ alliance_abbr: 'NML' }), 'NML');
+    assert.equal(allianceOf({ union_abbr: null, alliance_abbr: '' }), '');
+    assert.equal(allianceOf({ nick: 'Anna' }), undefined);
+
+    assert.equal(leftAlliance({ union_abbr: 'STBF' }, 'STBF'), false);
+    assert.equal(leftAlliance({ union_abbr: 'stbf' }, 'STBF'), false); // the case doesn't matter
+    assert.equal(leftAlliance({ union_abbr: 'NML' }, 'STBF'), true);
+    assert.equal(leftAlliance({ union_abbr: null }, 'STBF'), true); // no alliance
+    assert.equal(leftAlliance({ nick: 'Anna' }, 'STBF'), false); // the profile doesn't say: no change
 });
 
 const profile = (shielding, extra = {}) => ({
@@ -129,11 +168,24 @@ test('alertLine copes with missing coordinates and escapes markdown in names', (
     assert.equal(alertLine(entry, NOON), '🔓 **a\\_b\\*c** unshielded at unknown coordinates · power ?');
 });
 
-test('formatAlerts is one message, or several when too long', () => {
-    const entry = detectChanges(undefined, profile(0)).entry;
-    assert.deepEqual(formatAlerts([], NOON), []);
-    assert.equal(formatAlerts([entry, entry], NOON).length, 1);
-    const many = formatAlerts(Array(60).fill(entry), NOON);
+test('leftLine says where the player was last seen and that they are no longer watched', () => {
+    const left = { nick: 'Anna', tag: 'STBF', abbr: 'NML', x: 537, y: 422, kid: 127 };
+    assert.equal(
+        leftLine(left),
+        '🚪 **Anna** left [STBF], now in [NML] · last seen at **X 537 : Y 422** (K127) · no longer watched',
+    );
+    const lone = leftLine({ ...left, abbr: '', x: null, y: null, kid: null });
+    assert.equal(
+        lone,
+        '🚪 **Anna** left [STBF], now in no alliance · last seen at unknown coordinates · no longer watched',
+    );
+});
+
+test('chunkLines is one message, or several when too long', () => {
+    const line = alertLine(detectChanges(undefined, profile(0)).entry, NOON);
+    assert.deepEqual(chunkLines([]), []);
+    assert.equal(chunkLines([line, line]).length, 1);
+    const many = chunkLines(Array(60).fill(line));
     assert.ok(many.length > 1);
     assert.ok(many.every((message) => message.length <= 2000));
     assert.equal(many.join('\n').split('\n').length, 60);

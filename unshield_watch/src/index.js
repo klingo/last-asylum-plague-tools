@@ -6,6 +6,9 @@
  * The shield state (`shielding`, undocumented) is only on a player's profile, one request each, so the day's request
  * budget (`DAILY_BUDGET` of the key's 1000) is spread over the day and the players are checked in rotation (see
  * watch.js). The first sighting of a player is only stored, an alert needs a shielded > unshielded change.
+ * A `PLAYERS` entry written `Name:TAG` must stay in that alliance: when the profile shows another one (or none), it
+ * alerts once with where the player was last seen and the player is no longer watched. Editing the list so that the
+ * entry differs (another tag, or none) watches the player again.
  *
  * Caveat: the tracker learns shields from its own scan of the game map. Its `map_updated_at` was hours old even on a
  * live lookup, so an alert can come that much after the shield dropped; every alert shows the data's age.
@@ -15,12 +18,16 @@
  */
 import { getAlliance, getPlayer, getPlayerByName, postWebhook } from './api.js';
 import {
+    alertLine,
+    allianceOf,
     batchSize,
+    chunkLines,
     configSignature,
     dayOf,
     detectChanges,
-    formatAlerts,
     freshState,
+    leftAlliance,
+    leftLine,
     nextBatch,
     nextMidnight,
     readConfig,
@@ -40,10 +47,17 @@ function loadState(saved, config, now) {
     if (!saved) return { ...freshState(day), signature };
     const sameDay = saved.day === day;
     const budget = sameDay ? { used: saved.used, remaining: saved.remaining } : { used: 0, remaining: null };
-    // A changed watch list looks everything up again, but today's requests are spent either way.
-    if (saved.signature !== signature) return { ...freshState(day, saved.players), ...budget, signature };
+    // A changed watch list looks everything up again, but today's requests are spent either way, and a player who
+    // left stays dropped unless the list now asks for something else (another tag, or none).
+    if (saved.signature !== signature) {
+        const dropped = {};
+        for (const [name, tag] of Object.entries(saved.dropped ?? {})) {
+            if (config.players.some((player) => player.name === name && player.tag === tag)) dropped[name] = tag;
+        }
+        return { ...freshState(day, saved.players, dropped), ...budget, signature };
+    }
     if (!sameDay) return { ...saved, ...budget, day, rosters: {}, failed: {} };
-    return saved;
+    return saved.dropped ? saved : { ...saved, dropped: {} };
 }
 
 /** Whether a failed lookup still waits (a missing or shared name: until tomorrow, other errors: 30 minutes). */
@@ -65,8 +79,12 @@ export async function runTick(env, now = new Date()) {
     // The requests this tick may still make; counted before the call so parallel calls can't overdraw it.
     let allowed = batchSize({ budget: config.dailyBudget, used: state.used, remaining: state.remaining, now });
     let rejected = false;
-    const alerts = [];
+    // This tick's findings by uid: the shield states to store, the players who dropped their shield and the named
+    // players who left their alliance. A player is taken in once: a name lookup and the rotation can both reach them.
     const observed = {};
+    const alerts = new Map();
+    const lefts = new Map();
+    const seen = new Set();
 
     async function call(lookup) {
         allowed -= 1;
@@ -78,13 +96,34 @@ export async function runTick(env, now = new Date()) {
         return result;
     }
 
-    /** Takes a profile in: stores what it says about the shield and notes an alert. */
+    /** The named player of this uid whose `:TAG` says which alliance to stay in (none: not asked, or already left). */
+    function expectedOf(uid) {
+        return config.players.find((p) => p.tag && state.nameToUid[p.name] === uid && !state.dropped[p.name]);
+    }
+
+    /** Takes a profile in: a player outside the expected alliance is a left, else what it says about the shield. */
     function observe(profile) {
         const uid = String(profile.uid ?? profile.player_id);
-        const { entry, alert } = detectChanges(state.players[uid], profile);
+        if (seen.has(uid)) return;
+        seen.add(uid);
+        const prev = state.players[uid];
+        const expected = expectedOf(uid);
+        if (expected && leftAlliance(profile, expected.tag)) {
+            lefts.set(uid, {
+                name: expected.name,
+                tag: expected.tag,
+                nick: profile.nick ?? prev?.nick ?? expected.name,
+                abbr: allianceOf(profile),
+                x: profile.x ?? prev?.x ?? null,
+                y: profile.y ?? prev?.y ?? null,
+                kid: profile.sid ?? profile.kid ?? prev?.kid ?? null,
+            });
+            return;
+        }
+        const { entry, alert } = detectChanges(prev, profile);
         if (!entry) return;
         observed[uid] = entry;
-        if (alert) alerts.push({ uid, entry });
+        if (alert) alerts.set(uid, entry);
     }
 
     // 1. The rosters, once a day.
@@ -101,9 +140,11 @@ export async function runTick(env, now = new Date()) {
     }
 
     // 2. The names not looked up yet (their profile is a sighting too).
-    for (const name of config.players) {
+    for (const { name } of config.players) {
         const key = `name:${name}`;
-        if (allowed <= 0 || rejected || state.nameToUid[name] || backingOff(state, key, now)) continue;
+        if (allowed <= 0 || rejected || state.nameToUid[name] || state.dropped[name] || backingOff(state, key, now)) {
+            continue;
+        }
         const result = await call(() => getPlayerByName(apiKey, config.server, name, config.fresh));
         if (!result.ok) {
             markFailed(state, key, result, now);
@@ -127,15 +168,18 @@ export async function runTick(env, now = new Date()) {
         });
     }
 
-    // 4. The alerts. A webhook that fails keeps those players as they were, so the change is seen again.
+    // 4. The alerts. A webhook that fails keeps those players as they were (still shielded, still watched), so the
+    // change is seen again; one that works drops a player who left, who is not looked at again.
+    const lines = [...[...alerts.values()].map((entry) => alertLine(entry, now)), ...[...lefts.values()].map(leftLine)];
     let posted = true;
-    const messages = formatAlerts(
-        alerts.map((alert) => alert.entry),
-        now,
-    );
-    for (const message of messages) posted = (await postWebhook(env.DISCORD_WEBHOOK_URL, message)) && posted;
-    if (!posted) {
-        for (const { uid } of alerts) delete observed[uid];
+    for (const message of chunkLines(lines)) posted = (await postWebhook(env.DISCORD_WEBHOOK_URL, message)) && posted;
+    if (posted) {
+        for (const [uid, left] of lefts) {
+            state.dropped[left.name] = left.tag;
+            delete state.players[uid];
+        }
+    } else {
+        for (const uid of alerts.keys()) delete observed[uid];
         console.error('the Discord webhook failed, the alerts stay pending');
     }
     Object.assign(state.players, observed);
@@ -149,7 +193,9 @@ export async function runTick(env, now = new Date()) {
     // Players no longer watched (left the alliance, removed from the list) are forgotten once every lookup is done.
     const complete =
         config.alliances.every((tag) => state.rosters[tag] === day || backingOff(state, `alliance:${tag}`, now)) &&
-        config.players.every((name) => state.nameToUid[name] || backingOff(state, `name:${name}`, now));
+        config.players.every(
+            ({ name }) => state.nameToUid[name] || state.dropped[name] || backingOff(state, `name:${name}`, now),
+        );
     if (complete) {
         const watched = new Set(uids);
         for (const uid of Object.keys(state.players)) if (!watched.has(uid)) delete state.players[uid];
@@ -157,7 +203,8 @@ export async function runTick(env, now = new Date()) {
 
     await env.STATE.put(STATE_KEY, JSON.stringify(state));
     const { used, remaining } = state;
-    const summary = { watched: uids.length, checked: batch.length, alerts: alerts.length, used, remaining };
+    const summary = { watched: uids.length, checked: batch.length, alerts: alerts.size, left: lefts.size };
+    Object.assign(summary, { used, remaining });
     console.log(JSON.stringify(summary));
 }
 

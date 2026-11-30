@@ -1,7 +1,7 @@
 /**
  * The logic of the Unshield Watch, without any I/O (index.js does the calls): the config the Worker's `[vars]` make,
- * the request budget of a tick, the round-robin over the watched players, the shielded > unshielded detection and the
- * Discord text.
+ * the request budget of a tick, the round-robin over the watched players, the shielded > unshielded detection, the
+ * check that a named player is still in the alliance written after the name (`Name:TAG`) and the Discord text.
  *
  * Budget: the tracker allows 1000 requests per UTC day and the shield state is only on a player's profile (one request
  * per player), so a tick (5 minutes) gets what is left of the day's budget divided by the ticks left of the day, at
@@ -58,13 +58,21 @@ function toList(value) {
     return items.map((item) => String(item).trim()).filter(Boolean);
 }
 
+/** A `PLAYERS` entry: `Name`, or `Name:TAG` (the alliance the player must stay in; `[TAG]` is fine too). */
+export function parsePlayer(item) {
+    const colon = item.lastIndexOf(':');
+    if (colon < 0) return { name: item, tag: '' };
+    const tag = item.slice(colon + 1).trim().replace(/^\[|\]$/g, '');
+    return { name: item.slice(0, colon).trim(), tag };
+}
+
 /** The watch list and limits from the Worker's variables. */
 export function readConfig(env) {
     const budget = Number(env.DAILY_BUDGET ?? 900);
     return {
         server: Number(env.SERVER),
         alliances: toList(env.ALLIANCES),
-        players: toList(env.PLAYERS),
+        players: toList(env.PLAYERS).map(parsePlayer).filter((player) => player.name),
         dailyBudget: Number.isFinite(budget) ? budget : 900,
         fresh: env.FRESH === true || env.FRESH === 'true',
     };
@@ -72,11 +80,15 @@ export function readConfig(env) {
 
 /** What identifies a watch list: when it changes, the rosters and names are looked up again. */
 export function configSignature(config) {
-    return JSON.stringify([config.server, config.alliances, config.players]);
+    const players = config.players.map(({ name, tag }) => (tag ? `${name}:${tag}` : name));
+    return JSON.stringify([config.server, config.alliances, players]);
 }
 
-/** The state of a new KV (or after a change of the watch list; `players` keeps what is known of each player). */
-export function freshState(day, players = {}) {
+/**
+ * The state of a new KV (or after a change of the watch list; `players` keeps what is known of each player and
+ * `dropped` the named players who left their alliance: name > the tag they left, no longer watched).
+ */
+export function freshState(day, players = {}, dropped = {}) {
     return {
         day,
         used: 0,
@@ -88,13 +100,17 @@ export function freshState(day, players = {}) {
         nameToUid: {},
         failed: {},
         players,
+        dropped,
         warnedDay: '',
     };
 }
 
-/** Every watched uid (alliance members and the named players), sorted so the rotation is stable. */
+/** Every watched uid (alliance members and the named players who haven't left), sorted so the rotation is stable. */
 export function watchedUids(state) {
-    const uids = new Set([...Object.values(state.alliances).flat(), ...Object.values(state.nameToUid)]);
+    const named = Object.entries(state.nameToUid)
+        .filter(([name]) => !state.dropped[name])
+        .map(([, uid]) => uid);
+    const uids = new Set([...Object.values(state.alliances).flat(), ...named]);
     return [...uids].sort((a, b) => Number(a) - Number(b));
 }
 
@@ -116,6 +132,18 @@ export function detectChanges(prev, profile) {
         power: profile.power ?? prev?.power ?? null,
     };
     return { entry, alert: prev?.shielding === 1 && shielding === 0 };
+}
+
+/** The alliance tag a profile shows ('' = none), undefined when the profile doesn't say. */
+export function allianceOf(profile) {
+    if (!('union_abbr' in profile) && !('alliance_abbr' in profile)) return undefined;
+    return profile.union_abbr || profile.alliance_abbr || '';
+}
+
+/** Whether a profile shows another alliance than `tag` (the case doesn't matter; unknown is not a change). */
+export function leftAlliance(profile, tag) {
+    const abbr = allianceOf(profile);
+    return abbr !== undefined && abbr.toLowerCase() !== tag.toLowerCase();
 }
 
 /** `189599950` as `189.6M`. */
@@ -144,11 +172,20 @@ export function alertLine(entry, now) {
     return `🔓 **${escapeMarkdown(entry.nick)}**${alliance} unshielded at ${where}${server} · power ${power}${age}`;
 }
 
-/** The Discord messages for a tick's alerts (one, or more when they would not fit in one message). */
-export function formatAlerts(entries, now) {
+/** The line for a named player who is no longer in the alliance he or she was to stay in: where last seen. */
+export function leftLine({ nick, tag, abbr, x, y, kid }) {
+    const where = x === null || y === null ? 'unknown coordinates' : `**X ${x} : Y ${y}**`;
+    const nowIn = abbr ? `in [${escapeMarkdown(abbr)}]` : 'in no alliance';
+    const server = kid === null ? '' : ` (K${kid})`;
+    const left = `left [${escapeMarkdown(tag)}], now ${nowIn}`;
+    return `🚪 **${escapeMarkdown(nick)}** ${left} · last seen at ${where}${server} · no longer watched`;
+}
+
+/** The Discord messages for a tick's lines (one, or more when they would not fit in one message). */
+export function chunkLines(lines) {
     const messages = [];
     let current = '';
-    for (const line of entries.map((entry) => alertLine(entry, now))) {
+    for (const line of lines) {
         if (current && current.length + line.length + 1 > MESSAGE_LIMIT) {
             messages.push(current);
             current = '';

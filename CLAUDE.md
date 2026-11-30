@@ -37,7 +37,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 .venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong: gui.py)
 ```
 
-`unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 21 tests incl. a stubbed `fetch` and KV).
+`unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 31 tests incl. a stubbed `fetch` and KV).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
@@ -134,7 +134,7 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 
 - Pipeline: `src/index.js` (`scheduled` > `runTick`: rosters once a UTC day > unresolved names > the next profiles in rotation >
   the Discord post > the KV state) on `src/watch.js` (pure: the day's request budget spread over the 288 ticks, rotation,
-  shielded > unshielded detection, the message text) and `src/api.js` (the tracker and the webhook).
+  shielded > unshielded detection, the `Name:TAG` leave check, the message text) and `src/api.js` (the tracker and the webhook).
 - The shield state is `shielding` on `GET /v1/players/{uid}`, undocumented (found by probing; the alliance roster has none and
   its `online` / `last_online_at` are always empty). Its data is as old as the tracker's map scan (`map_updated_at`), so every
   alert shows that age. The API wants a normal `User-Agent` and sometimes answers with plain text (502).

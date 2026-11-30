@@ -11,10 +11,12 @@ compatibility_date = "2026-11-01"
 
 [vars]
 SERVER = 127
-# Alliance tags (every member is watched) and player names, on that server.
+# Alliance tags (every member is watched) and player names, on that server. A name may carry the alliance the player
+# must stay in: "QueenSirox:STBF". If the profile then shows another alliance (or none), it alerts once with where the
+# player was last seen, and the player is no longer watched. A name without a tag is always checked.
 # ALLIANCES = ["STBF"]
 ALLIANCES = []
-PLAYERS = ["QueenSirox", "KingSirox", "ConDios", "wishesforthee", "TrueC", "Chieflittlephill"]
+PLAYERS = ["Chieflittlephill:STBF", "QueenSirox:STBF", "KingSirox:STBF", "ConDios:STBF", "TotoRotto:STBF", "TrueC:STBF", "Vishneria:STBF", "wishesforthee:STBF"]
 # Requests per UTC day the Worker may use of the key's 1000 (the rest stays for manual calls).
 DAILY_BUDGET = 900
 # Ask the tracker for a live lookup of every profile (?fresh=1: slower, same cost).
