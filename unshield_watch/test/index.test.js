@@ -25,11 +25,11 @@ function fakeKv() {
 
 /**
  * A world the tracker and Discord answer from: `shield` maps uid > shielding, `abbr` uid > alliance tag (STBF unless
- * set), `roster` is STBF's member uids, `names` maps a name > uid. `calls` records every request; `override(path)`
- * may return `{ status, body }` first.
+ * set), `pos` uid > [x, y] (500 + uid, 400 + uid unless set), `roster` is STBF's member uids, `names` maps a name >
+ * uid. `calls` records every request; `override(path)` may return `{ status, body }` first.
  */
 function world({ shield, roster = [1, 2], names = { Solo: 3 }, override = () => null }) {
-    const w = { shield, roster, abbr: {}, calls: [], webhook: [], webhookStatus: 204 };
+    const w = { shield, roster, abbr: {}, pos: {}, calls: [], webhook: [], webhookStatus: 204 };
     const reply = (status, body) =>
         new Response(typeof body === 'string' ? body : JSON.stringify(body), {
             status,
@@ -39,8 +39,8 @@ function world({ shield, roster = [1, 2], names = { Solo: 3 }, override = () => 
         uid,
         nick: `P${uid}`,
         shielding: w.shield[uid],
-        x: 500 + uid,
-        y: 400 + uid,
+        x: w.pos[uid]?.[0] ?? 500 + uid,
+        y: w.pos[uid]?.[1] ?? 400 + uid,
         sid: 127,
         union_abbr: w.abbr[uid] ?? 'STBF',
         power: 100_000_000,
@@ -85,7 +85,7 @@ const quiet = () => {
     return () => Object.assign(console, { log, warn, error });
 };
 
-test('the first tick reads the roster and the name, stores every shield state and alerts on none', async () => {
+test('the first tick reads the roster and the name, stores every shield state and alerts on who is open', async () => {
     const restore = quiet();
     const kv = fakeKv();
     const w = world({ shield: { 1: 1, 2: 1, 3: 0 } });
@@ -94,7 +94,9 @@ test('the first tick reads the roster and the name, stores every shield state an
 
     assert.equal(w.calls.filter((path) => path === '/v1/alliances/127/STBF').length, 1);
     assert.ok(w.calls.includes('/v1/players/127/Solo'));
-    assert.equal(w.webhook.length, 0);
+    assert.equal(w.webhook.length, 1); // P3 is unshielded at the first sighting, once
+    assert.match(w.webhook[0], /\*\*P3\*\*.*unshielded at \*\*X 503 : Y 403\*\*/);
+    assert.equal(w.webhook[0].split('\n').length, 1);
     const state = await kv.get('state');
     assert.deepEqual(Object.keys(state.players).sort(), ['1', '2', '3']);
     assert.deepEqual(
@@ -331,4 +333,61 @@ test('a change seen by the name lookup and by the rotation in one tick alerts on
     restore();
     assert.equal(w.webhook.length, 1);
     assert.equal(w.webhook[0].split('\n').length, 1);
+});
+
+test('a player who stays unshielded and moves is told at every move, and not while standing still', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const env = envFor(kv, { ALLIANCES: [], PLAYERS: ['P1'] });
+    const w = world({ shield: { 1: 0 }, names: { P1: 1 } });
+    await runTick(env, NOON);
+    assert.equal(w.webhook.length, 1); // the first sighting, unshielded
+    await runTick(env, minutes(NOON, 5));
+    assert.equal(w.webhook.length, 1); // same place: nothing
+
+    w.pos[1] = [670, 300];
+    await runTick(env, minutes(NOON, 10));
+    assert.equal(w.webhook.length, 2);
+    assert.equal(w.webhook[1], '📍 **P1** moved to X 670 : Y 300 (was X 501 : Y 401)');
+
+    w.pos[1] = [700, 310];
+    await runTick(env, minutes(NOON, 15));
+    await runTick(env, minutes(NOON, 20));
+    restore();
+    assert.equal(w.webhook.length, 3);
+    assert.equal(w.webhook[2], '📍 **P1** moved to X 700 : Y 310 (was X 670 : Y 300)');
+});
+
+test('a move is not told while shielded, and a drop that comes with a move is the unshielded alert', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const env = envFor(kv, { ALLIANCES: [], PLAYERS: ['P1'] });
+    const w = world({ shield: { 1: 1 }, names: { P1: 1 } });
+    await runTick(env, NOON);
+    w.pos[1] = [600, 300];
+    await runTick(env, minutes(NOON, 5));
+    assert.equal(w.webhook.length, 0); // moved while shielded: silent
+
+    w.shield[1] = 0;
+    w.pos[1] = [610, 310];
+    await runTick(env, minutes(NOON, 10));
+    restore();
+    assert.equal(w.webhook.length, 1);
+    assert.match(w.webhook[0], /unshielded at \*\*X 610 : Y 310\*\*/);
+});
+
+test('a failed webhook keeps the old position, so the move is told again', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const env = envFor(kv, { ALLIANCES: [], PLAYERS: ['P1'] });
+    const w = world({ shield: { 1: 0 }, names: { P1: 1 } });
+    await runTick(env, NOON);
+    w.pos[1] = [670, 300];
+    w.webhookStatus = 500;
+    await runTick(env, minutes(NOON, 5));
+    w.webhookStatus = 204;
+    await runTick(env, minutes(NOON, 10));
+    restore();
+    assert.equal(w.webhook.length, 3); // first sighting, the failed move, the move again
+    assert.equal(w.webhook[2], '📍 **P1** moved to X 670 : Y 300 (was X 501 : Y 401)');
 });

@@ -4,8 +4,9 @@
  *
  * Watched: every member of the `ALLIANCES` (tags, rosters read once a UTC day) and the `PLAYERS` (names) of `SERVER`.
  * The shield state (`shielding`, undocumented) is only on a player's profile, one request each, so the day's request
- * budget (`DAILY_BUDGET` of the key's 1000) is spread over the day and the players are checked in rotation (see
- * watch.js). The first sighting of a player is only stored, an alert needs a shielded > unshielded change.
+ * budget (`DAILY_BUDGET` of the key's daily limit) is spread over the day and the players are checked in rotation (see
+ * watch.js). A player alerts when they are unshielded at the first sighting (the watch starts) or drop their shield,
+ * and again at every change of position while they stay unshielded.
  * A `PLAYERS` entry written `Name:TAG` must stay in that alliance: when the profile shows another one (or none), it
  * alerts once with where the player was last seen and the player is no longer watched. Editing the list so that the
  * entry differs (another tag, or none) watches the player again.
@@ -28,6 +29,7 @@ import {
     freshState,
     leftAlliance,
     leftLine,
+    moveLine,
     nextBatch,
     nextMidnight,
     readConfig,
@@ -84,10 +86,12 @@ export async function runTick(env, now = new Date()) {
     // The requests this tick may still make; counted before the call so parallel calls can't overdraw it.
     let allowed = batchSize({ budget: config.dailyBudget, used: state.used, remaining: state.remaining, now });
     let rejected = false;
-    // This tick's findings by uid: the shield states to store, the players who dropped their shield and the named
-    // players who left their alliance. Keyed by uid, so a player a name lookup and the rotation both reach counts once.
+    // This tick's findings by uid: the shield states to store, the players who are unshielded (new), who moved while
+    // unshielded and the named players who left their alliance. Keyed by uid, so a player a name lookup and the
+    // rotation both reach counts once.
     const observed = {};
     const alerts = new Map();
+    const moves = new Map();
     const lefts = new Map();
 
     async function call(lookup) {
@@ -122,10 +126,11 @@ export async function runTick(env, now = new Date()) {
             });
             return;
         }
-        const { entry, alert } = detectChanges(prev, profile);
+        const { entry, alert, moved } = detectChanges(prev, profile);
         if (!entry) return;
         observed[uid] = entry;
         if (alert) alerts.set(uid, entry);
+        if (moved) moves.set(uid, { entry, from: moved });
     }
 
     // 1. The rosters, once a day.
@@ -170,9 +175,13 @@ export async function runTick(env, now = new Date()) {
         });
     }
 
-    // 4. The alerts. A webhook that fails keeps those players as they were (still shielded, still watched), so the
-    // change is seen again; one that works drops a player who left, who is not looked at again.
-    const lines = [...[...alerts.values()].map((entry) => alertLine(entry, now)), ...[...lefts.values()].map(leftLine)];
+    // 4. The alerts. A webhook that fails keeps those players as they were (still shielded, or where they were; still
+    // watched), so the change is seen again; one that works drops a player who left, who is not looked at again.
+    const lines = [
+        ...[...alerts.values()].map((entry) => alertLine(entry, now)),
+        ...[...moves.values()].map(({ entry, from }) => moveLine(entry, from)),
+        ...[...lefts.values()].map(leftLine),
+    ];
     let posted = true;
     for (const message of chunkLines(lines)) posted = (await postWebhook(env.DISCORD_WEBHOOK_URL, message)) && posted;
     if (posted) {
@@ -181,7 +190,7 @@ export async function runTick(env, now = new Date()) {
             delete state.players[uid];
         }
     } else {
-        for (const uid of alerts.keys()) delete observed[uid];
+        for (const uid of [...alerts.keys(), ...moves.keys()]) delete observed[uid];
         console.error('the Discord webhook failed, the alerts stay pending');
     }
     Object.assign(state.players, observed);
@@ -205,7 +214,8 @@ export async function runTick(env, now = new Date()) {
 
     await env.STATE.put(STATE_KEY, JSON.stringify(state));
     const { used, remaining } = state;
-    const summary = { watched: uids.length, checked: batch.length, alerts: alerts.size, left: lefts.size };
+    const summary = { watched: uids.length, checked: batch.length, alerts: alerts.size, moved: moves.size };
+    summary.left = lefts.size;
     Object.assign(summary, { used, remaining });
     console.log(JSON.stringify(summary));
 }

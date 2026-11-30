@@ -118,11 +118,13 @@ export function watchedUids(state) {
 }
 
 /**
- * Compares a profile with what was stored. An alert only for a player seen shielded who now isn't (a first sighting is
- * only stored). A profile without a `shielding` number tells nothing: the stored entry stays.
+ * Compares a profile with what was stored. An alert for a player who is unshielded and was seen shielded before, or
+ * wasn't seen before (the watch starts: whoever is already open is told once). `moved` is where a player who was
+ * and is unshielded was before, when the position changed (a move is rare and costly, so every one is told). A
+ * profile without a `shielding` number tells nothing: the stored entry stays.
  */
 export function detectChanges(prev, profile) {
-    if (typeof profile.shielding !== 'number') return { entry: prev, alert: false };
+    if (typeof profile.shielding !== 'number') return { entry: prev, alert: false, moved: null };
     const shielding = profile.shielding > 0 ? 1 : 0;
     const entry = {
         shielding,
@@ -134,7 +136,12 @@ export function detectChanges(prev, profile) {
         kid: profile.sid ?? profile.kid ?? prev?.kid ?? null,
         power: profile.power ?? prev?.power ?? null,
     };
-    return { entry, alert: prev?.shielding === 1 && shielding === 0 };
+    const alert = shielding === 0 && (prev === undefined || prev.shielding === 1);
+    const stayedOpen = prev?.shielding === 0 && shielding === 0;
+    const known = prev?.x != null && prev?.y != null && profile.x != null && profile.y != null;
+    const changed = known && (profile.x !== prev.x || profile.y !== prev.y);
+    const moved = stayedOpen && changed ? { x: prev.x, y: prev.y } : null;
+    return { entry, alert, moved };
 }
 
 /** The alliance tag a profile shows ('' = none), undefined when the profile doesn't say. */
@@ -173,6 +180,12 @@ export function alertLine(entry, now) {
         : '';
     const power = formatPower(entry.power);
     return `🔓 **${escapeMarkdown(entry.nick)}**${alliance} unshielded at ${where}${server} · power ${power}${age}`;
+}
+
+/** The line for a player who stayed unshielded and moved: where to, and where from. */
+export function moveLine(entry, from) {
+    const to = `X ${entry.x} : Y ${entry.y}`;
+    return `📍 **${escapeMarkdown(entry.nick)}** moved to ${to} (was X ${from.x} : Y ${from.y})`;
 }
 
 /** The line for a named player who is no longer in the alliance he or she was to stay in: where last seen. */

@@ -19,9 +19,11 @@ In `wrangler.toml` (`[vars]`): the `SERVER`, and any of
   at **X 537 : Y 422** (K127) · no longer watched` once and stops checking that player. A name without a tag is always
   checked. Putting the player back on the list with another tag, or none, watches them again.
 
-Edit the list, then `npx wrangler deploy`. The first time a player is seen only stores the shield; an alert needs a change
-from shielded to unshielded. Members of an `ALLIANCES` roster aren't tag-checked: one who leaves just drops out of the
-roster the next day.
+Edit the list, then `npx wrangler deploy`. A player alerts when first seen unshielded (so whoever is already open when
+the watch starts, or when you add them, is told once) and whenever they go from shielded to unshielded after that.
+While a player stays unshielded, every change of position is told as well:
+`📍 **Vishneria** moved to X 670 : Y 300 (was X 666 : Y 296)`. A move while shielded is not.
+Members of an `ALLIANCES` roster aren't tag-checked: one who leaves just drops out of the roster the next day.
 
 ## The request budget
 

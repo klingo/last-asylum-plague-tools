@@ -12,6 +12,7 @@ import {
     formatPower,
     leftAlliance,
     leftLine,
+    moveLine,
     nextBatch,
     nextMidnight,
     parsePlayer,
@@ -123,12 +124,12 @@ const profile = (shielding, extra = {}) => ({
     ...extra,
 });
 
-test('detectChanges alerts only on shielded > unshielded', () => {
+test('detectChanges alerts on a first sighting unshielded and on shielded > unshielded, not otherwise', () => {
     const shielded = detectChanges(undefined, profile(1));
-    assert.equal(shielded.alert, false); // first sighting: stored only
+    assert.equal(shielded.alert, false); // first sighting, shielded: stored only
     assert.equal(shielded.entry.shielding, 1);
 
-    assert.equal(detectChanges(undefined, profile(0)).alert, false);
+    assert.equal(detectChanges(undefined, profile(0)).alert, true); // first sighting, already open
     assert.equal(detectChanges(shielded.entry, profile(1)).alert, false);
     assert.equal(detectChanges(shielded.entry, profile(0)).alert, true);
 
@@ -189,4 +190,23 @@ test('chunkLines is one message, or several when too long', () => {
     assert.ok(many.length > 1);
     assert.ok(many.every((message) => message.length <= 2000));
     assert.equal(many.join('\n').split('\n').length, 60);
+});
+
+test('detectChanges tells a move only for a player who was and is unshielded, with both positions known', () => {
+    const open = detectChanges(undefined, profile(0)).entry; // at 537 : 422
+    assert.equal(detectChanges(open, profile(0)).moved, null); // same place
+    assert.deepEqual(detectChanges(open, profile(0, { x: 540 })).moved, { x: 537, y: 422 });
+    assert.deepEqual(detectChanges(open, profile(0, { y: 430 })).moved, { x: 537, y: 422 });
+    assert.equal(detectChanges(open, profile(0, { x: null, y: null })).moved, null); // position unknown now
+
+    const shielded = detectChanges(undefined, profile(1)).entry;
+    assert.equal(detectChanges(shielded, profile(1, { x: 540 })).moved, null); // shielded: not told
+    assert.equal(detectChanges(shielded, profile(0, { x: 540 })).moved, null); // the drop is the alert
+    assert.equal(detectChanges(open, profile(1, { x: 540 })).moved, null); // shielded again
+    assert.equal(detectChanges(undefined, profile(0)).moved, null);
+});
+
+test('moveLine says where to and from', () => {
+    const entry = detectChanges(undefined, profile(0, { x: 670, y: 300 })).entry;
+    assert.equal(moveLine(entry, { x: 666, y: 296 }), '📍 **Anna** moved to X 670 : Y 300 (was X 666 : Y 296)');
 });
