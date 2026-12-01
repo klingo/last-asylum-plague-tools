@@ -76,6 +76,7 @@ test('readConfig takes lists as arrays or comma separated text', () => {
         ],
         dailyBudget: 900,
         fresh: true,
+        shieldedMoves: true,
         webhooks: [],
         telegram: { token: '', chats: [], secret: '' },
     });
@@ -83,6 +84,13 @@ test('readConfig takes lists as arrays or comma separated text', () => {
     assert.deepEqual(readConfig(botEnv).telegram, { token: '123:abc', chats: ['111', '-222'], secret: 's' });
     const hooks = readConfig({ SERVER: 1, DISCORD_WEBHOOK_URL: 'https://a.test/1, https://b.test/2' }).webhooks;
     assert.deepEqual(hooks, ['https://a.test/1', 'https://b.test/2']);
+    assert.deepEqual([false, 'false', true, 'true', undefined].map((v) => readConfig({ SERVER: 1, SHIELDED_MOVES: v }).shieldedMoves), [
+        false,
+        false,
+        true,
+        true,
+        true,
+    ]);
     const empty = readConfig({ SERVER: 1, DAILY_BUDGET: '500' });
     assert.deepEqual([empty.alliances, empty.players, empty.dailyBudget, empty.fresh], [[], [], 500, false]);
     assert.notEqual(configSignature(config), configSignature(empty));
@@ -272,7 +280,7 @@ test('chunkLines is one message, or several when too long', () => {
     assert.equal(many.join('\n').split('\n').length, 60);
 });
 
-test('detectChanges tells a move only for a player who was and is unshielded, with both positions known', () => {
+test('detectChanges tells a move of any seen player with both positions known, except at the drop of the shield', () => {
     const open = detectChanges(undefined, profile(0)).entry; // at 537 : 422
     assert.equal(detectChanges(open, profile(0)).moved, null); // same place
     assert.deepEqual(detectChanges(open, profile(0, { x: 540 })).moved, { x: 537, y: 422 });
@@ -280,15 +288,18 @@ test('detectChanges tells a move only for a player who was and is unshielded, wi
     assert.equal(detectChanges(open, profile(0, { x: null, y: null })).moved, null); // position unknown now
 
     const shielded = detectChanges(undefined, profile(1)).entry;
-    assert.equal(detectChanges(shielded, profile(1, { x: 540 })).moved, null); // shielded: not told
+    assert.equal(detectChanges(shielded, profile(1)).moved, null); // same place
+    assert.deepEqual(detectChanges(shielded, profile(1, { x: 540 })).moved, { x: 537, y: 422 }); // shielded: told too
     assert.equal(detectChanges(shielded, profile(0, { x: 540 })).moved, null); // the drop is the alert
-    assert.equal(detectChanges(open, profile(1, { x: 540 })).moved, null); // shielded again
+    assert.deepEqual(detectChanges(open, profile(1, { x: 540 })).moved, { x: 537, y: 422 }); // shielded again, elsewhere
     assert.equal(detectChanges(undefined, profile(0)).moved, null);
 });
 
-test('moveLine says where to and from', () => {
-    const entry = detectChanges(undefined, profile(0, { x: 670, y: 300 })).entry;
-    assert.equal(moveLine(entry, { x: 666, y: 296 }), '📍 **Anna** moved to X 670 : Y 300 (was X 666 : Y 296)');
+test('moveLine says where to and from, and when the player is shielded', () => {
+    const open = detectChanges(undefined, profile(0, { x: 670, y: 300 })).entry;
+    assert.equal(moveLine(open, { x: 666, y: 296 }), '📍 **Anna** moved to X 670 : Y 300 (was X 666 : Y 296)');
+    const shielded = detectChanges(undefined, profile(1, { x: 670, y: 300 })).entry;
+    assert.equal(moveLine(shielded, { x: 666, y: 296 }), '📍 **Anna** moved to X 670 : Y 300 (was X 666 : Y 296) · shielded');
 });
 
 test('limitLine says until when the checks pause: the next UTC midnight, as Discord timestamps', () => {

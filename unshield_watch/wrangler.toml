@@ -17,7 +17,7 @@ SERVER = 127
 # Alliance tags (every member is watched) and player names, on that server. A name may carry the alliance the player
 # must stay in: "QueenSirox:STBF". If the profile then shows another alliance (or none), it alerts once with where the
 # player was last seen, and the player is no longer watched. A name without a tag is always checked.
-# ALLIANCES = ["STBF"]
+# ALLIANCES = ["STBF"]Hoi Paula,
 ALLIANCES = []
 PLAYERS = ["Chieflittlephill:STBF", "QueenSirox:STBF", "KingSirox:STBF", "ConDios:STBF", "TotoRotto:STBF", "TrueC:STBF", "Vishneria:STBF", "wishesforthee:STBF", "ЁжиК:STBF", "foxybb:STBF"]
 # Requests per UTC day the Worker may use of the key's limit (2000 with a paid Patreon membership, 1000 free; the rest
@@ -25,6 +25,8 @@ PLAYERS = ["Chieflittlephill:STBF", "QueenSirox:STBF", "KingSirox:STBF", "ConDio
 DAILY_BUDGET = 1900
 # Ask the tracker for a live lookup of every profile (?fresh=1: slower, same cost).
 FRESH = true
+# Tell a shielded player's change of position too (true), or only an unshielded player's (false). Without it: true.
+SHIELDED_MOVES = true
 
 [[kv_namespaces]]
 binding = "STATE"

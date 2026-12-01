@@ -7,7 +7,7 @@
  * The shield state (`shielding`, undocumented) is only on a player's profile, one request each, so the day's request
  * budget (`DAILY_BUDGET` of the key's daily limit) is spread over the day and the players are checked in rotation (see
  * watch.js). A player alerts when they are unshielded at the first sighting (the watch starts) or drop their shield,
- * and again at every change of position while they stay unshielded.
+ * and every change of position is told too, shielded or not (`SHIELDED_MOVES = false`: only while unshielded).
  * A `PLAYERS` entry written `Name:TAG` must stay in that alliance: when the profile shows another one (or none), it
  * alerts once with where the player was last seen and the player is no longer watched. Editing the list so that the
  * entry differs (another tag, or none) watches the player again.
@@ -125,8 +125,8 @@ export async function runTick(env, now = new Date()) {
         if (!change || (await send(change))) state.announced = state.signature;
     }
 
-    // This tick's findings by uid: the shield states to store, the players who are unshielded (new), who moved while
-    // unshielded and the named players who left their alliance. Keyed by uid, so a player a name lookup and the
+    // This tick's findings by uid: the shield states to store, the players who are unshielded (new), who moved and
+    // the named players who left their alliance. Keyed by uid, so a player a name lookup and the
     // rotation both reach counts once.
     const observed = {};
     const alerts = new Map();
@@ -169,7 +169,7 @@ export async function runTick(env, now = new Date()) {
         if (!entry) return;
         observed[uid] = entry;
         if (alert) alerts.set(uid, entry);
-        if (moved) moves.set(uid, { entry, from: moved });
+        if (moved && (entry.shielding === 0 || config.shieldedMoves)) moves.set(uid, { entry, from: moved });
     }
 
     // 1. The rosters, once a day.

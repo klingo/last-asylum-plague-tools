@@ -431,22 +431,41 @@ test('a player who stays unshielded and moves is told at every move, and not whi
     assert.equal(w.webhook[2], '📍 **P1** moved to X 700 : Y 310 (was X 670 : Y 300)');
 });
 
-test('a move is not told while shielded, and a drop that comes with a move is the unshielded alert', async () => {
+test('a move while shielded is told with a note, and a drop that comes with a move is the unshielded alert', async () => {
     const restore = quiet();
     const kv = fakeKv();
     const env = envFor(kv, { ALLIANCES: [], PLAYERS: ['P1'] });
     const w = world({ shield: { 1: 1 }, names: { P1: 1 } });
     await runTick(env, NOON);
-    w.pos[1] = [600, 300];
+    assert.equal(w.webhook.length, 0); // the first sighting, shielded: nothing
     await runTick(env, minutes(NOON, 5));
-    assert.equal(w.webhook.length, 0); // moved while shielded: silent
+    assert.equal(w.webhook.length, 0); // same place: nothing
+    w.pos[1] = [600, 300];
+    await runTick(env, minutes(NOON, 10));
+    assert.equal(w.webhook.length, 1);
+    assert.equal(w.webhook[0], '📍 **P1** moved to X 600 : Y 300 (was X 501 : Y 401) · shielded');
 
     w.shield[1] = 0;
     w.pos[1] = [610, 310];
-    await runTick(env, minutes(NOON, 10));
+    await runTick(env, minutes(NOON, 15));
     restore();
-    assert.equal(w.webhook.length, 1);
-    assert.match(w.webhook[0], /unshielded at \*\*X 610 : Y 310\*\*/);
+    assert.equal(w.webhook.length, 2); // one alert, not a move as well
+    assert.match(w.webhook[1], /unshielded at \*\*X 610 : Y 310\*\*/);
+});
+
+test('with SHIELDED_MOVES off only an unshielded player move is told', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const env = envFor(kv, { ALLIANCES: [], PLAYERS: ['P1', 'P2'], SHIELDED_MOVES: false });
+    const w = world({ shield: { 1: 1, 2: 0 }, names: { P1: 1, P2: 2 } });
+    await runTick(env, NOON);
+    assert.equal(w.webhook.length, 1); // P2 open at the first sighting
+    w.pos[1] = [600, 300];
+    w.pos[2] = [610, 310];
+    await runTick(env, minutes(NOON, 5));
+    restore();
+    assert.equal(w.webhook.length, 2);
+    assert.match(w.webhook[1], /\*\*P2\*\* moved to X 610 : Y 310/);
 });
 
 test('a failed webhook keeps the old position, so the move is told again', async () => {

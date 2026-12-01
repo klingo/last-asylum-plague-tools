@@ -77,6 +77,7 @@ export function readConfig(env) {
         players: toList(env.PLAYERS).map(parsePlayer).filter((player) => player.name),
         dailyBudget: Number.isFinite(budget) ? budget : 900,
         fresh: env.FRESH === true || env.FRESH === 'true',
+        shieldedMoves: env.SHIELDED_MOVES !== false && env.SHIELDED_MOVES !== 'false',
         webhooks: toList(env.DISCORD_WEBHOOK_URL),
         telegram: {
             token: String(env.TELEGRAM_BOT_TOKEN ?? '').trim(),
@@ -158,9 +159,10 @@ export function watchedUids(state) {
 
 /**
  * Compares a profile with what was stored. An alert for a player who is unshielded and was seen shielded before, or
- * wasn't seen before (the watch starts: whoever is already open is told once). `moved` is where a player who was
- * and is unshielded was before, when the position changed (a move is rare and costly, so every one is told). A
- * profile without a `shielding` number tells nothing: the stored entry stays.
+ * wasn't seen before (the watch starts: whoever is already open is told once). `moved` is where a player was before,
+ * when the position changed (shielded or not, a move is rare and costly, so every one is told), except at the drop
+ * of the shield, whose alert has the new position. A profile without a `shielding` number tells nothing: the stored
+ * entry stays.
  */
 export function detectChanges(prev, profile) {
     if (typeof profile.shielding !== 'number') return { entry: prev, alert: false, moved: null };
@@ -176,10 +178,9 @@ export function detectChanges(prev, profile) {
         power: profile.power ?? prev?.power ?? null,
     };
     const alert = shielding === 0 && (prev === undefined || prev.shielding === 1);
-    const stayedOpen = prev?.shielding === 0 && shielding === 0;
     const known = prev?.x != null && prev?.y != null && profile.x != null && profile.y != null;
     const changed = known && (profile.x !== prev.x || profile.y !== prev.y);
-    const moved = stayedOpen && changed ? { x: prev.x, y: prev.y } : null;
+    const moved = changed && !alert ? { x: prev.x, y: prev.y } : null;
     return { entry, alert, moved };
 }
 
@@ -242,10 +243,11 @@ export function alertLine(entry, now) {
     return `🔓 **${escapeMarkdown(entry.nick)}**${alliance} unshielded at ${where}${server} · power ${power}${age}`;
 }
 
-/** The line for a player who stayed unshielded and moved: where to, and where from. */
+/** The line for a player who moved: where to, where from, and a note when they are shielded. */
 export function moveLine(entry, from) {
     const to = `X ${entry.x} : Y ${entry.y}`;
-    return `📍 **${escapeMarkdown(entry.nick)}** moved to ${to} (was X ${from.x} : Y ${from.y})`;
+    const shield = entry.shielding === 1 ? ' · shielded' : '';
+    return `📍 **${escapeMarkdown(entry.nick)}** moved to ${to} (was X ${from.x} : Y ${from.y})${shield}`;
 }
 
 /** The warning that the key's daily limit is used up: until when the checks pause (Discord shows it in local time). */
