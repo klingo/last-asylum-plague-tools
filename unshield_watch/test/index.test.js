@@ -26,12 +26,14 @@ function fakeKv() {
 /**
  * A world the tracker and Discord answer from: `shield` maps uid > shielding, `abbr` uid > alliance tag (STBF unless
  * set), `pos` uid > [x, y] (500 + uid, 400 + uid unless set), `roster` is STBF's member uids, `names` maps a name >
- * uid. `calls` records every request, `hooks` the webhook paths posted to (`failHooks`: those that answer 500);
+ * uid. `calls` records every request, `hooks` the webhook paths posted to (`failHooks`: those that answer 500),
+ * `telegram` the bot's messages (`telegramStatus` is its answer);
  * `override(path)` may return `{ status, body }` first.
  */
 function world({ shield, roster = [1, 2], names = { Solo: 3 }, override = () => null }) {
-    const w = { shield, roster, abbr: {}, pos: {}, calls: [], webhook: [], hooks: [], failHooks: [] };
+    const w = { shield, roster, abbr: {}, pos: {}, calls: [], webhook: [], hooks: [], failHooks: [], telegram: [] };
     w.webhookStatus = 204;
+    w.telegramStatus = 200;
     w.remainingHeader = '500';
     const reply = (status, body) =>
         new Response(typeof body === 'string' ? body : JSON.stringify(body), {
@@ -55,6 +57,10 @@ function world({ shield, roster = [1, 2], names = { Solo: 3 }, override = () => 
             w.webhook.push(JSON.parse(init.body).content);
             w.hooks.push(pathname);
             return new Response(null, { status: w.failHooks.includes(pathname) ? 500 : w.webhookStatus });
+        }
+        if (hostname === 'api.telegram.org') {
+            w.telegram.push({ path: pathname, ...JSON.parse(init.body) });
+            return new Response('{}', { status: w.telegramStatus });
         }
         w.calls.push(pathname);
         const forced = override(pathname);
@@ -436,6 +442,77 @@ test('with no webhook set the alerts stay pending', async () => {
     restore();
     assert.equal(w.hooks.length, 0);
     assert.deepEqual((await kv.get('state')).players, {}); // not stored as seen: it alerts at the next check
+});
+
+const telegramEnv = (kv, extra = {}) =>
+    envFor(kv, {
+        ALLIANCES: [],
+        PLAYERS: ['P1'],
+        TELEGRAM_BOT_TOKEN: '123:abc',
+        TELEGRAM_CHAT_ID: '111, -222',
+        ...extra,
+    });
+
+test('an alert also goes to every Telegram chat, as HTML', async () => {
+    const restore = quiet();
+    const w = world({ shield: { 1: 0 }, names: { P1: 1 } });
+    await runTick(telegramEnv(fakeKv()), NOON);
+    restore();
+    assert.equal(w.webhook.length, 1);
+    assert.deepEqual(
+        w.telegram.map((m) => [m.path, m.chat_id, m.parse_mode]),
+        [
+            ['/bot123:abc/sendMessage', '111', 'HTML'],
+            ['/bot123:abc/sendMessage', '-222', 'HTML'],
+        ],
+    );
+    assert.match(w.telegram[0].text, /^🔓 <b>P1<\/b> \[STBF\] unshielded at <b>X 501 : Y 401<\/b> \(K127\)/);
+});
+
+test('Telegram alone is enough: it takes the alert when no webhook is set', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 0 }, names: { P1: 1 } });
+    const env = telegramEnv(kv, { DISCORD_WEBHOOK_URL: '' });
+    await runTick(env, NOON);
+    await runTick(env, minutes(NOON, 5));
+    restore();
+    assert.equal(w.telegram.length, 2); // two chats, told once
+    assert.equal((await kv.get('state')).players['1'].shielding, 0);
+});
+
+test('a failing Telegram keeps the alert pending when it is the only channel, and the token is not logged', async () => {
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 0 }, names: { P1: 1 } });
+    w.telegramStatus = 500;
+    const env = telegramEnv(kv, { DISCORD_WEBHOOK_URL: '' });
+    const logged = [];
+    const { log, warn, error } = console;
+    console.log = console.warn = console.error = (...args) => logged.push(args.join(' '));
+    await runTick(env, NOON);
+    Object.assign(console, { log, warn, error });
+    assert.deepEqual((await kv.get('state')).players, {});
+    assert.ok(logged.some((line) => line.includes('Telegram chat 111 answered 500')));
+    assert.ok(!logged.some((line) => line.includes('123:abc')));
+});
+
+test('without a bot token the Telegram chats are not called', async () => {
+    const restore = quiet();
+    const w = world({ shield: { 1: 0 }, names: { P1: 1 } });
+    await runTick(telegramEnv(fakeKv(), { TELEGRAM_BOT_TOKEN: '' }), NOON);
+    restore();
+    assert.equal(w.telegram.length, 0);
+    assert.equal(w.webhook.length, 1);
+});
+
+test('the limit warning reaches Telegram with the reset as a UTC date', async () => {
+    const restore = quiet();
+    const w = world({ shield: { 1: 1 }, names: { P1: 1 } });
+    w.remainingHeader = '0';
+    await runTick(telegramEnv(fakeKv(), { TELEGRAM_CHAT_ID: '111' }), NOON);
+    restore();
+    assert.equal(w.telegram.length, 1);
+    assert.match(w.telegram[0].text, /paused until 2026-12-01 00:00 UTC, the UTC reset\.$/);
 });
 
 const RESET = Date.parse('2026-12-01T00:00:00Z') / 1000;

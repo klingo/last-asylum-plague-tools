@@ -21,6 +21,7 @@ import {
     parsePlayer,
     readConfig,
     ticksLeftToday,
+    toTelegramHtml,
     watchedUids,
 } from '../src/watch.js';
 
@@ -74,7 +75,10 @@ test('readConfig takes lists as arrays or comma separated text', () => {
         dailyBudget: 900,
         fresh: true,
         webhooks: [],
+        telegram: { token: '', chats: [] },
     });
+    const bot = readConfig({ SERVER: 1, TELEGRAM_BOT_TOKEN: ' 123:abc ', TELEGRAM_CHAT_ID: '111, -222' }).telegram;
+    assert.deepEqual(bot, { token: '123:abc', chats: ['111', '-222'] });
     const hooks = readConfig({ SERVER: 1, DISCORD_WEBHOOK_URL: 'https://a.test/1, https://b.test/2' }).webhooks;
     assert.deepEqual(hooks, ['https://a.test/1', 'https://b.test/2']);
     const empty = readConfig({ SERVER: 1, DAILY_BUDGET: '500' });
@@ -184,6 +188,24 @@ test('alertLine says when the age of the map data is not known', () => {
     assert.equal(
         alertLine(entry, NOON),
         '🔓 **a\\_b\\*c** unshielded at unknown coordinates · power ? · map data age unknown',
+    );
+});
+
+test('toTelegramHtml turns the Discord markup into HTML', () => {
+    const entry = { x: 1, y: 2, nick: 'a_b*c<&>', abbr: 'S&B', kid: 127, power: 5, map_updated_at: null };
+    assert.equal(
+        toTelegramHtml(alertLine(entry, NOON)),
+        '🔓 <b>a_b*c&lt;&amp;&gt;</b> [S&amp;B] unshielded at <b>X 1 : Y 2</b> (K127) · power 5 · map data age unknown',
+    );
+    assert.equal(toTelegramHtml('**a\\\\b**'), '<b>a\\b</b>');
+    const left = leftLine({ nick: 'x>y', tag: 'A', abbr: '', x: 1, y: 2, kid: null });
+    assert.match(toTelegramHtml(left), /^🚪 <b>x&gt;y<\/b> left \[A\], now in no alliance/);
+});
+
+test('toTelegramHtml writes the reset out in UTC and drops the relative time', () => {
+    assert.equal(
+        toTelegramHtml(limitLine(NOON)),
+        '⚠️ Unshield Watch: the daily request limit is used up, so checks are paused until 2026-12-01 00:00 UTC, the UTC reset.',
     );
 });
 

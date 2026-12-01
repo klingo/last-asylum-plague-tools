@@ -78,6 +78,7 @@ export function readConfig(env) {
         dailyBudget: Number.isFinite(budget) ? budget : 900,
         fresh: env.FRESH === true || env.FRESH === 'true',
         webhooks: toList(env.DISCORD_WEBHOOK_URL),
+        telegram: { token: String(env.TELEGRAM_BOT_TOKEN ?? '').trim(), chats: toList(env.TELEGRAM_CHAT_ID) },
     };
 }
 
@@ -227,6 +228,30 @@ export function leftLine({ nick, tag, abbr, x, y, kid }) {
     const server = kid === null ? '' : ` (K${kid})`;
     const left = `left [${escapeMarkdown(tag)}], now ${nowIn}`;
     return `🚪 **${escapeMarkdown(nick)}** ${left} · last seen at ${where}${server} · no longer watched`;
+}
+
+const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// What a message of this file uses of Discord's markup: **bold** (a name inside has its markdown characters escaped
+// with a backslash), such an escaped character on its own, and a full date `<t:seconds:f>`.
+const DISCORD_MARKUP = /\*\*((?:\\.|[^*\\])+)\*\*|\\([\\*_`~|>])|<t:(\d+):f>/g;
+
+/**
+ * A message written for Discord as Telegram HTML (`parse_mode: 'HTML'`): bold stays bold, escaped characters lose
+ * their backslash, a date `<t:…:f>` is written out in UTC and the relative one (`<t:…:R>`, which Telegram can't show)
+ * is dropped.
+ */
+export function toTelegramHtml(message) {
+    const text = message.replace(/ \(<t:\d+:R>\)/g, '');
+    let html = '';
+    let last = 0;
+    for (const match of text.matchAll(DISCORD_MARKUP)) {
+        html += escapeHtml(text.slice(last, match.index));
+        if (match[1] !== undefined) html += `<b>${escapeHtml(match[1].replace(/\\(.)/g, '$1'))}</b>`;
+        else if (match[2] !== undefined) html += escapeHtml(match[2]);
+        else html += `${new Date(Number(match[3]) * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+        last = match.index + match[0].length;
+    }
+    return html + escapeHtml(text.slice(last));
 }
 
 /** The Discord messages for a tick's lines (one, or more when they would not fit in one message). */

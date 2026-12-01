@@ -3,6 +3,8 @@
 #   npx wrangler kv namespace create STATE            # then put the printed id below
 #   npx wrangler secret put LAT_API_KEY               # the Last Asylum Tracker API key (lap_...)
 #   npx wrangler secret put DISCORD_WEBHOOK_URL       # the webhook URL (several: separated by commas)
+#   npx wrangler secret put TELEGRAM_BOT_TOKEN        # optional: the bot's token from @BotFather
+#   npx wrangler secret put TELEGRAM_CHAT_ID          # optional: the chat id(s) to post to (several: separated by commas)
 #   npx wrangler deploy
 # Changing the watch list below: edit it, then `npx wrangler deploy` again (the Worker looks everything up anew).
 name = "last-asylum-unshield-watch"

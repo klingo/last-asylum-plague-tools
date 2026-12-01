@@ -1,5 +1,6 @@
 /**
- * The calls: the Last Asylum Tracker API (https://api.lastasylumtracker.com/docs) and the Discord webhook.
+ * The calls: the Last Asylum Tracker API (https://api.lastasylumtracker.com/docs), the Discord webhooks and the
+ * Telegram bot.
  *
  * Every `/v1` call counts against the key's daily limit, errors included, so the caller counts them. The API wants a
  * normal `User-Agent` (a bare client gets a Cloudflare 403 before the key is checked) and may answer with plain text
@@ -7,6 +8,7 @@
  */
 
 export const API = 'https://api.lastasylumtracker.com';
+const TELEGRAM_API = 'https://api.telegram.org';
 const USER_AGENT = 'unshield-watch/1.0';
 
 /** One GET: `{ ok, status, body, remaining }`; `remaining` = the key's requests left today (null if not told). */
@@ -58,6 +60,36 @@ export async function postWebhook(url, content) {
     } catch {
         return false;
     }
+}
+
+/**
+ * Sends an HTML message to each Telegram chat of the bot (one failing doesn't stop the others); how many took it. The
+ * token is part of the URL, so a failure only logs the chat and the status, never the URL or the error text.
+ */
+export async function postTelegram({ token, chats }, html) {
+    if (!token) return 0;
+    const results = await Promise.all(
+        chats.map(async (chat) => {
+            try {
+                const response = await fetch(`${TELEGRAM_API}/bot${token}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'User-Agent': USER_AGENT },
+                    body: JSON.stringify({
+                        chat_id: chat,
+                        text: html,
+                        parse_mode: 'HTML',
+                        link_preview_options: { is_disabled: true },
+                    }),
+                });
+                if (!response.ok) console.warn(`Telegram chat ${chat} answered ${response.status}`);
+                return response.ok;
+            } catch {
+                console.warn(`Telegram chat ${chat} could not be reached`);
+                return false;
+            }
+        }),
+    );
+    return results.filter(Boolean).length;
 }
 
 /** Posts to every webhook (one failing doesn't stop the others); how many took it. */

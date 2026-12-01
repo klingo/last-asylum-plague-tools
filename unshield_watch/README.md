@@ -1,6 +1,6 @@
 # Unshield Watch
 
-A Cloudflare Worker that posts to a Discord channel when a watched player goes from shielded to unshielded, with the
+A Cloudflare Worker that posts to a Discord channel (and/or a Telegram chat) when a watched player goes from shielded to unshielded, with the
 coordinates: `🔓 **QueenSirox** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · map data 20 min old`.
 
 It uses the [Last Asylum Tracker API](https://api.lastasylumtracker.com/docs). The shield state (`shielding` on a player's
@@ -61,6 +61,24 @@ to every webhook. An alert counts as delivered once at least one webhook took it
 logged (`npx wrangler tail`). If none takes it (all fail, or none is set), the change stays pending and is posted on a
 later check.
 
+### Telegram (optional, as well as or instead of Discord)
+
+A push to the phone through a Telegram bot. In Telegram, ask **@BotFather** for `/newbot` (it gives the token), open the
+new bot's chat and press **Start** (a bot can't write first), then read your chat id:
+
+```bash
+curl.exe "https://api.telegram.org/bot<TOKEN>/getUpdates"   # result[0].message.chat.id (PowerShell: curl.exe, not curl)
+npx wrangler secret put TELEGRAM_BOT_TOKEN
+npx wrangler secret put TELEGRAM_CHAT_ID                     # several chats (a group's id is negative): separated by commas
+npx wrangler deploy
+```
+
+Every message goes to every Discord webhook and every Telegram chat, and counts as delivered once at least one of them
+took it. Telegram gets the same text as HTML (names in bold; the reset time of the limit warning in UTC, as Telegram
+has no relative times). A failing chat is logged by its id and the status, never with the token. To ring through Do Not
+Disturb, set the bot's chat to "Always notify" (or exempt it from Do Not Disturb) on the phone. Without a token the
+Telegram part stays off.
+
 A rejected key (401) is posted to the channel(s) once a day. So is the daily request limit being used up (a 429, or the
 last request leaving none): `⚠️ the daily request limit is used up, so checks are paused until <time>, the UTC reset`,
 the time shown in each reader's own time zone. The checks then pause until the UTC day changes.
@@ -87,5 +105,5 @@ curl "http://localhost:8787/__scheduled"      # runs one tick (spends real reque
 npm test                                      # unit tests, no network
 ```
 
-The code: `src/watch.js` (budget, rotation, change detection, the Discord text; no I/O), `src/api.js` (the calls),
+The code: `src/watch.js` (budget, rotation, change detection, the Discord text; no I/O), `src/api.js` (the calls: tracker, Discord, Telegram),
 `src/index.js` (the tick and the KV state).

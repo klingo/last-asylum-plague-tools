@@ -1,6 +1,7 @@
 /**
  * Unshield Watch: a Cloudflare Worker whose cron (every 5 minutes) watches players of the Last Asylum Tracker API and
- * posts to a Discord webhook when one of them goes from shielded to unshielded, with the coordinates.
+ * posts to Discord webhooks and/or a Telegram bot when one of them goes from shielded to unshielded, with the
+ * coordinates.
  *
  * Watched: every member of the `ALLIANCES` (tags, rosters read once a UTC day) and the `PLAYERS` (names) of `SERVER`.
  * The shield state (`shielding`, undocumented) is only on a player's profile, one request each, so the day's request
@@ -15,14 +16,15 @@
  * live lookup, so an alert can come that much after the shield dropped; every alert shows the data's age.
  *
  * A 401 (key rejected) and the key's daily limit being used up (the checks then pause until the UTC day changes) are
- * each posted to the webhooks once a day.
+ * each posted to every channel once a day.
  *
  * Secrets (`wrangler secret put`): `LAT_API_KEY`, `DISCORD_WEBHOOK_URL` (one URL, or several separated by commas: every
- * message goes to all of them). State: one KV entry (`STATE`, key `state`), read and written once per tick. If no
- * webhook takes an alert (one that does is enough), it stays pending: the players are kept as they were, so it comes
- * again at their next check.
+ * message goes to all of them) and, for Telegram, `TELEGRAM_BOT_TOKEN` with `TELEGRAM_CHAT_ID` (one chat id, or several
+ * separated by commas); each channel kind is optional. State: one KV entry (`STATE`, key `state`), read and written
+ * once per tick. If no channel takes an alert (one that does is enough), it stays pending: the players are kept as
+ * they were, so it comes again at their next check.
  */
-import { getAlliance, getPlayer, getPlayerByName, postWebhooks } from './api.js';
+import { getAlliance, getPlayer, getPlayerByName, postTelegram, postWebhooks } from './api.js';
 import {
     alertLine,
     allianceOf,
@@ -39,6 +41,7 @@ import {
     nextBatch,
     nextMidnight,
     readConfig,
+    toTelegramHtml,
     watchedUids,
 } from './watch.js';
 
@@ -92,6 +95,14 @@ export async function runTick(env, now = new Date()) {
     // The requests this tick may still make; counted before the call so parallel calls can't overdraw it.
     let allowed = batchSize({ budget: config.dailyBudget, used: state.used, remaining: state.remaining, now });
     let rejected = false;
+    /** A message (written for Discord) to every webhook and Telegram chat; how many channels took it. */
+    const notify = async (message) => {
+        const taken = await Promise.all([
+            postWebhooks(config.webhooks, message),
+            postTelegram(config.telegram, toTelegramHtml(message)),
+        ]);
+        return taken[0] + taken[1];
+    };
     // This tick's findings by uid: the shield states to store, the players who are unshielded (new), who moved while
     // unshielded and the named players who left their alliance. Keyed by uid, so a player a name lookup and the
     // rotation both reach counts once.
@@ -189,7 +200,7 @@ export async function runTick(env, now = new Date()) {
         ...[...lefts.values()].map(leftLine),
     ];
     let posted = true;
-    for (const message of chunkLines(lines)) posted = (await postWebhooks(config.webhooks, message)) > 0 && posted;
+    for (const message of chunkLines(lines)) posted = (await notify(message)) > 0 && posted;
     if (posted) {
         for (const [uid, left] of lefts) {
             state.dropped[left.name] = left.tag;
@@ -197,19 +208,19 @@ export async function runTick(env, now = new Date()) {
         }
     } else {
         for (const uid of [...alerts.keys(), ...moves.keys()]) delete observed[uid];
-        console.error('no Discord webhook took the alerts (none set, or all failed): they stay pending');
+        console.error('no Discord webhook or Telegram chat took the alerts (none set, or all failed): they stay pending');
     }
     Object.assign(state.players, observed);
 
     // A rejected key is the one failure that never fixes itself: say it, once a day.
     if (rejected && state.warnedDay !== day) {
         state.warnedDay = day;
-        await postWebhooks(config.webhooks, '⚠️ Unshield Watch: the tracker rejected the API key (401).');
+        await notify('⚠️ Unshield Watch: the tracker rejected the API key (401).');
     }
     // The key's daily limit is used up (a 429, or the last request left none): the checks pause until the reset. Said
-    // once a day, and tried again at the next tick if no webhook took it.
+    // once a day, and tried again at the next tick if nothing took it.
     if (state.remaining === 0 && state.limitWarnedDay !== day) {
-        if ((await postWebhooks(config.webhooks, limitLine(now))) > 0) state.limitWarnedDay = day;
+        if ((await notify(limitLine(now))) > 0) state.limitWarnedDay = day;
     }
 
     // Players no longer watched (left the alliance, removed from the list) are forgotten once every lookup is done.
