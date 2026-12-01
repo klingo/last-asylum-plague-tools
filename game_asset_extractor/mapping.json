@@ -1039,6 +1039,10 @@
   "source": "pictures/Zombie_ItemIcon144/icon_lianmmengliwubox03",
   "synced": "5ae43341e5f5ca434ec0a25fd968fd0f"
  },
+ "items/chest/collectors_choice_chest.png": {
+  "source": "pictures/Zombie_ItemIcon144/icon_haohuazixuan",
+  "synced": "1764b92befe25f3e6f88bde1c310856e"
+ },
  "items/chest/curio_chest_sr.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_changpinbox03",
   "synced": "e0e8bb34ca3a1ec43f3840be828ac099"
@@ -1126,6 +1130,10 @@
  "items/chest/magic_hat_lucky_box.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_dfw_baoxiang05",
   "synced": "e46475707cfdd0c2de5b6b1047b0e937"
+ },
+ "items/chest/premium_choice_chest.png": {
+  "source": "pictures/Zombie_ItemIcon144/icon_haohuazixuanbox",
+  "synced": "90e000254778dd17dfc47858b99162de"
  },
  "items/chest/r_epigraph_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/Icon_item_UAVSkillChip_01",
