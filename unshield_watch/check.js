@@ -7,7 +7,8 @@
  *   npm run check -- QueenSirox --server 128
  *   npm run check -- QueenSirox --full     the tracker's whole answer as JSON
  *
- * The key is `LAT_API_KEY` from the environment or from `.dev.vars` (git-ignored, `KEY=value` lines).
+ * The key is `LAT_API_KEY` from the environment or from `.dev.vars` (git-ignored, `KEY=value` lines); the first of
+ * several.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -67,7 +68,9 @@ async function main(argv) {
     const serverArg = serverAt >= 0 ? Number(args.splice(serverAt, 2)[1]) : null;
     const full = args.includes('--full');
     const target = args.find((arg) => !arg.startsWith('--'));
-    const apiKey = process.env.LAT_API_KEY ?? parseDotenv(readFileOr(`${FOLDER}.dev.vars`, '')).LAT_API_KEY;
+    // With several keys (comma separated, as in the Worker) the first one is used.
+    const keys = process.env.LAT_API_KEY ?? parseDotenv(readFileOr(`${FOLDER}.dev.vars`, '')).LAT_API_KEY;
+    const apiKey = keys?.split(',')[0].trim();
     const server = serverArg ?? readServer(readFileOr(`${FOLDER}wrangler.toml`, ''));
     if (!target) return fail('Usage: npm run check -- <name or player id> [--server N] [--full]');
     if (!apiKey) return fail('No API key: put LAT_API_KEY=... in .dev.vars (or set it in the environment).');

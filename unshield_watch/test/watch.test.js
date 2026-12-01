@@ -74,6 +74,7 @@ test('readConfig takes lists as arrays or comma separated text', () => {
             { name: 'Anna', tag: '' },
             { name: 'Bob', tag: 'STBF' },
         ],
+        keys: [],
         dailyBudget: 900,
         fresh: true,
         shieldedMoves: true,
@@ -94,6 +95,23 @@ test('readConfig takes lists as arrays or comma separated text', () => {
     const empty = readConfig({ SERVER: 1, DAILY_BUDGET: '500' });
     assert.deepEqual([empty.alliances, empty.players, empty.dailyBudget, empty.fresh], [[], [], 500, false]);
     assert.notEqual(configSignature(config), configSignature(empty));
+});
+
+test('readConfig pairs the API keys with their daily budgets, in order', () => {
+    const keys = (env) => readConfig({ SERVER: 1, ...env });
+    const two = keys({ LAT_API_KEY: 'lap_a, lap_b', DAILY_BUDGET: [1900, 900] });
+    assert.deepEqual(two.keys, [
+        { key: 'lap_a', budget: 1900 },
+        { key: 'lap_b', budget: 900 },
+    ]);
+    assert.equal(two.dailyBudget, 2800);
+    assert.deepEqual(keys({ LAT_API_KEY: 'a,b', DAILY_BUDGET: '1900, 900' }).keys.map((k) => k.budget), [1900, 900]);
+    // one number stands for every key, and for the keys after the last number of a list; 900 without any
+    assert.deepEqual(keys({ LAT_API_KEY: 'a,b', DAILY_BUDGET: 500 }).keys.map((k) => k.budget), [500, 500]);
+    assert.deepEqual(keys({ LAT_API_KEY: 'a,b,c', DAILY_BUDGET: [1900, 900] }).keys.map((k) => k.budget), [1900, 900, 900]);
+    assert.deepEqual(keys({ LAT_API_KEY: 'a,b' }).keys.map((k) => k.budget), [900, 900]);
+    // the budget of a key that isn't there yet still counts as one for the interval of the greeting
+    assert.deepEqual([keys({}).keys, keys({}).dailyBudget, keys({ DAILY_BUDGET: 1900 }).dailyBudget], [[], 900, 1900]);
 });
 
 test('parsePlayer splits an optional :TAG off the name', () => {

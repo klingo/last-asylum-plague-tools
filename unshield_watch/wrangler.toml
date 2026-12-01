@@ -1,7 +1,7 @@
 # The Unshield Watch (src/index.js). Setup, once, from this folder (needs a free Cloudflare account; see the README):
 #   npx wrangler login
 #   npx wrangler kv namespace create STATE            # then put the printed id below
-#   npx wrangler secret put LAT_API_KEY               # the Last Asylum Tracker API key (lap_...)
+#   npx wrangler secret put LAT_API_KEY               # the Last Asylum Tracker API key (lap_...); several: lap_a,lap_b
 #   npx wrangler secret put DISCORD_WEBHOOK_URL       # the webhook URL (several: separated by commas)
 #   npx wrangler secret put TELEGRAM_BOT_TOKEN        # optional: the bot's token from @BotFather
 #   npx wrangler secret put TELEGRAM_CHAT_ID          # optional: the chat id(s) to post to (several: separated by commas)
@@ -17,12 +17,14 @@ SERVER = 127
 # Alliance tags (every member is watched) and player names, on that server. A name may carry the alliance the player
 # must stay in: "QueenSirox:STBF". If the profile then shows another alliance (or none), it alerts once with where the
 # player was last seen, and the player is no longer watched. A name without a tag is always checked.
-# ALLIANCES = ["STBF"]Hoi Paula,
+# ALLIANCES = ["STBF"]
 ALLIANCES = []
 PLAYERS = ["Chieflittlephill:STBF", "QueenSirox:STBF", "KingSirox:STBF", "ConDios:STBF", "TotoRotto:STBF", "TrueC:STBF", "Vishneria:STBF", "wishesforthee:STBF", "ЁжиК:STBF", "foxybb:STBF"]
-# Requests per UTC day the Worker may use of the key's limit (2000 with a paid Patreon membership, 1000 free; the rest
-# stays for manual calls). Never set it above the key's limit.
-DAILY_BUDGET = 1900
+# Requests per UTC day the Worker may use of each API key's limit (2000 with a paid Patreon membership, 1000 free; the
+# rest stays for manual calls). One number per key, in the order of the keys in the LAT_API_KEY secret: here the
+# first key has a limit of 2000 and the second one of 1000. Never set one above its key's limit. A single number
+# stands for every key.
+DAILY_BUDGET = [1900, 1000]
 # Ask the tracker for a live lookup of every profile (?fresh=1: slower, same cost).
 FRESH = true
 # Tell a shielded player's change of position too (true), or only an unshielded player's (false). Without it: true.

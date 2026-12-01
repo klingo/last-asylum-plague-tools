@@ -3,10 +3,11 @@
  * the request budget of a tick, the round-robin over the watched players, the shielded > unshielded detection, the
  * check that a named player is still in the alliance written after the name (`Name:TAG`) and the Discord text.
  *
- * Budget: the key allows 1000 (free) or 2000 (paid) requests per UTC day and the shield state is only on a player's
- * profile (one request per player), so a tick (5 minutes) gets what is left of the day's budget divided by the ticks
- * left of the day, at most `MAX_PER_TICK` (a Worker may make 50 subrequests, the webhooks are among them). The
- * watched players are then checked in rotation: few players are checked every tick, many take a while to come round.
+ * Budget: a key allows 1000 (free) or 2000 (paid) requests per UTC day and the shield state is only on a player's
+ * profile (one request per player), so a tick (5 minutes) gets what is left of each key's day budget divided by the
+ * ticks left of the day, at most `MAX_PER_TICK` altogether (a Worker may make 50 subrequests, the webhooks are among
+ * them). With several keys their budgets add up. The watched players are then checked in rotation: few players are
+ * checked every tick, many take a while to come round.
  */
 
 export const TICK_MINUTES = 5;
@@ -68,14 +69,23 @@ export function parsePlayer(item) {
     return { name: item.slice(0, colon).trim(), tag };
 }
 
-/** The watch list and limits from the Worker's variables. */
+/**
+ * The watch list and limits from the Worker's variables. `LAT_API_KEY` holds one key or several (comma separated);
+ * `DAILY_BUDGET` is one number or a list, one per key in the same order (the last one stands for any key after it;
+ * 900 without any). `keys` pairs them, `dailyBudget` is the sum over all keys.
+ */
 export function readConfig(env) {
-    const budget = Number(env.DAILY_BUDGET ?? 900);
+    const budgetList = toList(typeof env.DAILY_BUDGET === 'number' ? [env.DAILY_BUDGET] : env.DAILY_BUDGET)
+        .map(Number)
+        .filter(Number.isFinite);
+    const keyList = toList(env.LAT_API_KEY);
+    const budgets = Array.from({ length: Math.max(1, keyList.length) }, (_, i) => budgetList[i] ?? budgetList.at(-1) ?? 900);
     return {
         server: Number(env.SERVER),
         alliances: toList(env.ALLIANCES),
         players: toList(env.PLAYERS).map(parsePlayer).filter((player) => player.name),
-        dailyBudget: Number.isFinite(budget) ? budget : 900,
+        keys: keyList.map((key, i) => ({ key, budget: budgets[i] })),
+        dailyBudget: budgets.reduce((sum, budget) => sum + budget, 0),
         fresh: env.FRESH === true || env.FRESH === 'true',
         shieldedMoves: env.SHIELDED_MOVES !== false && env.SHIELDED_MOVES !== 'false',
         webhooks: toList(env.DISCORD_WEBHOOK_URL),
@@ -127,12 +137,14 @@ export function listChangeLines(before, after) {
  * player), `dropped` (the named players who left their alliance: name > the tag they left, no longer watched) and
  * `nameToUid` (name > player id, so a name isn't looked up again and a renamed player stays followed). `server` is
  * the one the ids belong to. `announced` is the signature of the watch list the channels were last told about.
+ * `used`, `remaining` (what the API last said was left, null = not known) and `warnedDay` (the day a rejected key was
+ * reported) have one entry per API key, in the order of `LAT_API_KEY`.
  */
-export function freshState(day, { players = {}, dropped = {}, nameToUid = {}, server = null } = {}) {
+export function freshState(day, { players = {}, dropped = {}, nameToUid = {}, server = null, keys = 1 } = {}) {
     return {
         day,
-        used: 0,
-        remaining: null,
+        used: Array(keys).fill(0),
+        remaining: Array(keys).fill(null),
         cursor: 0,
         signature: '',
         announced: '',
@@ -143,7 +155,7 @@ export function freshState(day, { players = {}, dropped = {}, nameToUid = {}, se
         failed: {},
         players,
         dropped,
-        warnedDay: '',
+        warnedDay: Array(keys).fill(''),
         limitWarnedDay: '',
     };
 }

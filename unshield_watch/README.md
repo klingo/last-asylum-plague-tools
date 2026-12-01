@@ -36,9 +36,9 @@ Members of an `ALLIANCES` roster aren't tag-checked: one who leaves just drops o
 
 Every `/v1` call counts against the key's limit per UTC day (1000 for a free key, 2000 with a paid Patreon membership;
 `npm run check` shows how many are left), and a shield state costs one request per player. The Worker may use
-`DAILY_BUDGET` of it, spread evenly over the day's 288 ticks, and checks the players in rotation. `wrangler.toml` sets it
-to 1900, which leaves 100 of a 2000 key for manual calls (without a setting the Worker uses 900, for a free key; never
-set it above the key's limit). That is about 7 profile checks per tick:
+`DAILY_BUDGET` of it, spread evenly over the day's 288 ticks, and checks the players in rotation. For a single 2000 key
+`wrangler.toml` would set it to 1900, which leaves 100 for manual calls (without a setting the Worker uses 900, for a free key;
+never set it above the key's limit). That is about 7 profile checks per tick:
 
 | Watched players  | Every player is checked about every |
 | ---------------- | ----------------------------------- |
@@ -51,12 +51,32 @@ set it above the key's limit). That is about 7 profile checks per tick:
 With a free key (a budget of 900) these times are about twice as long. The rosters and name lookups come out of the same
 budget.
 
+### Several API keys
+
+More keys add their budgets up. Give `LAT_API_KEY` all the keys separated by commas (one secret) and `DAILY_BUDGET` one
+number per key **in the same order**: `wrangler.toml` has `DAILY_BUDGET = [1900, 1000]` for a key of 2000 (100 kept for
+manual calls) and one of 1000 (all of it), so the secret is `lap_for_the_2000_key,lap_for_the_1000_key`. The table above
+then holds for the sum, 2900 a day (about 10 profile checks per tick: 10 players every 5 minutes, an alliance of 63
+about every 31).
+
+- Every request goes to the key with the most requests left in the tick, so each is used in proportion to its budget.
+- Each key counts its own requests and its own quota. A key the tracker rejects (401) or that has no requests left
+  (429) stops for the rest of that tick (one without requests left rests until the UTC reset, a rejected one is
+  tried again at the next tick) while the others carry on, and the request it failed is repeated on another key. A
+  rejected key is posted once a day, with its number (`rejected the API key 2 (401)`); the "limit used up, paused"
+  warning only comes when every key is out.
+- Keep the order: the counters belong to the position in the list. Add a new key at the end; if you reorder or remove
+  one, the day's counters are wrong until the UTC reset (at worst a key is asked for a few requests too many and
+  answers 429, which is handled). One number for `DAILY_BUDGET` stands for every key.
+- `npm run check` uses the first key only, so the 100 requests kept back are on that one; the second key has none to
+  spare.
+
 ## Setup (once, by hand, from this folder)
 
 ```bash
 npx wrangler login
 npx wrangler kv namespace create STATE      # put the printed id into wrangler.toml
-npx wrangler secret put LAT_API_KEY          # the tracker's API key (lap_...)
+npx wrangler secret put LAT_API_KEY          # the tracker's API key (lap_...); several: lap_a,lap_b (see Several API keys)
 npx wrangler secret put DISCORD_WEBHOOK_URL  # Discord: channel settings > Integrations > Webhooks
 npx wrangler deploy
 npx wrangler tail                            # one line per tick: watched, checked, alerts, used, remaining

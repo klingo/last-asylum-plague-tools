@@ -27,11 +27,11 @@ function fakeKv() {
  * A world the tracker and Discord answer from: `shield` maps uid > shielding, `abbr` uid > alliance tag (STBF unless
  * set), `pos` uid > [x, y] (500 + uid, 400 + uid unless set), `roster` is STBF's member uids, `names` maps a name >
  * uid. `calls` records every request, `hooks` the webhook paths posted to (`failHooks`: those that answer 500),
- * `telegram` the bot's messages (`telegramStatus` is its answer);
- * `override(path)` may return `{ status, body }` first.
+ * `telegram` the bot's messages (`telegramStatus` is its answer), `keys` the API key of every tracker request;
+ * `override(path, key)` may return `{ status, body }` first.
  */
 function world({ shield, roster = [1, 2], names = { Solo: 3 }, override = () => null }) {
-    const w = { shield, roster, abbr: {}, pos: {}, calls: [], webhook: [], hooks: [], failHooks: [], telegram: [] };
+    const w = { shield, roster, abbr: {}, pos: {}, calls: [], keys: [], webhook: [], hooks: [], failHooks: [], telegram: [] };
     w.webhookStatus = 204;
     w.telegramStatus = 200;
     w.remainingHeader = '500';
@@ -63,7 +63,8 @@ function world({ shield, roster = [1, 2], names = { Solo: 3 }, override = () => 
             return new Response('{}', { status: w.telegramStatus });
         }
         w.calls.push(pathname);
-        const forced = override(pathname);
+        w.keys.push(init.headers['X-API-Key']);
+        const forced = override(pathname, init.headers['X-API-Key']);
         if (forced) return reply(forced.status, forced.body);
         if (pathname === '/v1/alliances/127/STBF') return reply(200, { members: w.roster.map((uid) => ({ uid })) });
         const named = pathname.match(/^\/v1\/players\/127\/(.+)$/);
@@ -113,8 +114,8 @@ test('the first tick reads the roster and the name, stores every shield state an
         Object.values(state.players).map((p) => p.shielding),
         [1, 1, 0],
     );
-    assert.equal(state.used, w.calls.length);
-    assert.equal(state.remaining, 500);
+    assert.deepEqual(state.used, [w.calls.length]);
+    assert.deepEqual(state.remaining, [500]);
 });
 
 test('a shielded player who drops the shield alerts once, with the coordinates', async () => {
@@ -155,14 +156,14 @@ test('a new UTC day reads the roster again and starts the budget over', async ()
     const kv = fakeKv();
     const w = world({ shield: { 1: 1, 2: 1, 3: 1 } });
     await runTick(envFor(kv), new Date('2026-11-30T23:55:00Z'));
-    const spent = (await kv.get('state')).used;
+    const spent = (await kv.get('state')).used[0];
     await runTick(envFor(kv), new Date('2026-12-01T00:00:00Z'));
     restore();
 
     assert.equal(w.calls.filter((path) => path === '/v1/alliances/127/STBF').length, 2);
     const state = await kv.get('state');
     assert.equal(state.day, '2026-12-01');
-    assert.ok(state.used < spent + 10);
+    assert.ok(state.used[0] < spent + 10);
 });
 
 test('a name that is missing or shared is tried once a day, a 502 text answer is only skipped', async () => {
@@ -212,13 +213,13 @@ test('a changed watch list forgets the players no longer watched and keeps count
     const kv = fakeKv();
     const w = world({ shield: { 1: 1, 2: 1, 3: 1 } });
     await runTick(envFor(kv), NOON);
-    const before = (await kv.get('state')).used;
+    const before = (await kv.get('state')).used[0];
     await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['Solo'] }), minutes(NOON, 5));
     restore();
 
     const state = await kv.get('state');
     assert.deepEqual(Object.keys(state.players), ['3']);
-    assert.ok(state.used > before);
+    assert.ok(state.used[0] > before);
     assert.equal(w.calls.filter((path) => path === '/v1/alliances/127/STBF').length, 1);
 });
 
@@ -678,7 +679,98 @@ test('a 429 warns once that the checks are paused until the UTC reset, and nothi
     assert.match(w.webhook[0], /paused until <t:\d+:f>/);
     assert.ok(w.webhook[0].includes(`<t:${RESET}:f>`));
     assert.equal(w.calls.length, asked); // paused: no more requests today
-    assert.equal((await kv.get('state')).remaining, 0);
+    assert.deepEqual((await kv.get('state')).remaining, [0]);
+});
+
+const KEYS = { LAT_API_KEY: 'a,b', DAILY_BUDGET: [1900, 900] };
+
+test('several keys share the requests, each within its own budget', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const uids = Array.from({ length: 30 }, (_, i) => i + 1);
+    const w = world({ shield: Object.fromEntries(uids.map((uid) => [uid, 1])), roster: uids });
+    await runTick(envFor(kv, { ...KEYS, PLAYERS: [] }), NOON);
+    restore();
+    const { used } = await kv.get('state');
+    assert.equal(used.length, 2);
+    assert.deepEqual(used, [w.keys.filter((key) => key === 'a').length, w.keys.filter((key) => key === 'b').length]);
+    assert.ok(used[0] > used[1] && used[1] > 0); // the bigger budget takes more
+    assert.ok(used[0] <= 14 && used[1] <= 7); // 1900 and 900 over the 144 ticks left, rounded up
+});
+
+test('a budget of 0 keeps a key out of use', async () => {
+    const restore = quiet();
+    const w = world({ shield: { 1: 1, 2: 1 } });
+    await runTick(envFor(fakeKv(), { LAT_API_KEY: 'a,b', DAILY_BUDGET: [1900, 0] }), NOON);
+    restore();
+    assert.ok(w.keys.length > 0 && w.keys.every((key) => key === 'a'));
+});
+
+test('a rejected key is reported once, by its number, and the other key carries on', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({
+        shield: { 1: 1, 2: 0 },
+        override: (path, key) => (key === 'a' ? { status: 401, body: { detail: 'invalid_api_key' } } : null),
+    });
+    const env = envFor(kv, { ...KEYS, PLAYERS: [] });
+    await runTick(env, NOON);
+    await runTick(env, minutes(NOON, 5));
+    restore();
+    assert.equal(w.webhook.filter((text) => /rejected the API key 1 \(401\)/.test(text)).length, 1);
+    assert.ok(w.webhook.some((text) => /\*\*P2\*\*.*unshielded/.test(text))); // key b still did the checks
+    assert.ok(w.keys.includes('b'));
+});
+
+test('a key with no requests left stops alone, and the limit warning waits until every key is out', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const out = new Set(['a']);
+    const w = world({
+        shield: { 1: 1, 2: 1 },
+        override: (path, key) => (out.has(key) && path.startsWith('/v1/players') ? { status: 429, body: {} } : null),
+    });
+    const env = envFor(kv, { ...KEYS, PLAYERS: [] });
+    await runTick(env, NOON);
+    assert.deepEqual((await kv.get('state')).remaining, [0, 500]);
+    w.keys.length = 0;
+    await runTick(env, minutes(NOON, 5));
+    assert.ok(w.keys.length > 0 && !w.keys.includes('a')); // key a rests until tomorrow
+    assert.equal(w.webhook.length, 0); // key b is still there: no warning
+
+    out.add('b');
+    await runTick(env, minutes(NOON, 10));
+    await runTick(env, minutes(NOON, 15));
+    restore();
+    assert.equal(w.webhook.length, 1);
+    assert.match(w.webhook[0], /paused until/);
+});
+
+test('a state saved with one key carries over, and a key added later starts at 0', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1, 2: 1 } });
+    await runTick(envFor(kv), NOON);
+    const saved = await kv.get('state');
+    kv.store.set('state', JSON.stringify({ ...saved, used: 40, remaining: 460, warnedDay: '2026-11-30' }));
+    await runTick(envFor(kv, KEYS), minutes(NOON, 5));
+    restore();
+    const state = await kv.get('state');
+    assert.ok(state.used[0] >= 40);
+    assert.equal(state.used.length, 2);
+    assert.equal(state.warnedDay.length, 2);
+    assert.equal(state.warnedDay[0], '2026-11-30');
+    assert.ok(w.keys.length > 0);
+});
+
+test('without a key nothing is requested and the tick still ends cleanly', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1, 2: 1 } });
+    await runTick(envFor(kv, { LAT_API_KEY: '' }), NOON);
+    restore();
+    assert.equal(w.calls.length, 0);
+    assert.deepEqual((await kv.get('state')).used, []);
 });
 
 test('the last request leaving nothing also warns, and the next day starts again', async () => {

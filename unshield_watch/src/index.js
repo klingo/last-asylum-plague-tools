@@ -5,8 +5,8 @@
  *
  * Watched: every member of the `ALLIANCES` (tags, rosters read once a UTC day) and the `PLAYERS` (names) of `SERVER`.
  * The shield state (`shielding`, undocumented) is only on a player's profile, one request each, so the day's request
- * budget (`DAILY_BUDGET` of the key's daily limit) is spread over the day and the players are checked in rotation (see
- * watch.js). A player alerts when they are unshielded at the first sighting (the watch starts) or drop their shield,
+ * budget (`DAILY_BUDGET` of each key's daily limit; several keys add up, each request goes to the key with the most
+ * left) is spread over the day and the players are checked in rotation (see watch.js). A player alerts when they are unshielded at the first sighting (the watch starts) or drop their shield,
  * and every change of position is told too, shielded or not (`SHIELDED_MOVES = false`: only while unshielded).
  * A `PLAYERS` entry written `Name:TAG` must stay in that alliance: when the profile shows another one (or none), it
  * alerts once with where the player was last seen and the player is no longer watched. Editing the list so that the
@@ -18,10 +18,11 @@
  * Caveat: the tracker learns shields from its own scan of the game map. Its `map_updated_at` was hours old even on a
  * live lookup, so an alert can come that much after the shield dropped; every alert shows the data's age.
  *
- * A 401 (key rejected) and the key's daily limit being used up (the checks then pause until the UTC day changes) are
- * each posted to every channel once a day.
+ * A 401 (a key rejected: the other keys carry on) and the daily limit of every key being used up (the checks then
+ * pause until the UTC day changes) are each posted to every channel once a day.
  *
- * Secrets (`wrangler secret put`): `LAT_API_KEY`, `DISCORD_WEBHOOK_URL` (one URL, or several separated by commas: every
+ * Secrets (`wrangler secret put`): `LAT_API_KEY` (one key, or several separated by commas, in the order of the list in
+ * `DAILY_BUDGET`), `DISCORD_WEBHOOK_URL` (one URL, or several separated by commas: every
  * message goes to all of them) and, for Telegram, `TELEGRAM_BOT_TOKEN` with `TELEGRAM_CHAT_ID` (one chat id, or several
  * separated by commas); each channel kind is optional. `TELEGRAM_WEBHOOK_SECRET` turns on the `/start` greeting
  * (`handleTelegram`, the `/telegram` route). State: one KV entry (`STATE`, key `state`), read and written
@@ -32,6 +33,7 @@ import { getAlliance, getPlayer, getPlayerByName, postTelegram, postWebhooks } f
 import {
     alertLine,
     allianceOf,
+    MAX_PER_TICK,
     batchSize,
     chunkLines,
     configSignature,
@@ -57,16 +59,26 @@ const CONCURRENCY = 5;
 // How long a failed lookup that may be temporary (502, 503, timeout) waits before the next try.
 const RETRY_AFTER = 30 * 60_000;
 
+/** A per-key list of `count` entries from a saved value (a state saved with one key has the plain value). */
+function perKey(value, count, fill) {
+    const at = (i) => (Array.isArray(value) ? value[i] : i === 0 ? value : undefined);
+    return Array.from({ length: count }, (_, i) => at(i) ?? fill);
+}
+
 /** The state from KV, started anew for a new UTC day (budget, rosters) or a changed watch list (lookups). */
 function loadState(saved, config, now) {
     const day = dayOf(now);
     const signature = configSignature(config);
     const server = config.server;
+    const keys = config.keys.length;
     // The first list is not announced (nothing to compare with); nor is the one of a state saved before `announced`.
-    if (!saved) return { ...freshState(day, { server }), signature, announced: signature };
+    if (!saved) return { ...freshState(day, { server, keys }), signature, announced: signature };
     const announced = saved.announced ?? saved.signature;
     const sameDay = saved.day === day;
-    const budget = sameDay ? { used: saved.used, remaining: saved.remaining } : { used: 0, remaining: null };
+    const budget = {
+        used: perKey(sameDay ? saved.used : null, keys, 0),
+        remaining: perKey(sameDay ? saved.remaining : null, keys, null),
+    };
     // A changed watch list reads the rosters again, but today's requests are spent either way. A player who left
     // stays dropped unless the list now asks for something else (another tag, or none), and a name still on the list
     // keeps its id (not looked up again, a renamed player stays followed) unless the server changed.
@@ -77,12 +89,13 @@ function loadState(saved, config, now) {
             if (saved.dropped?.[name] === tag) dropped[name] = tag;
             if (saved.server === server && saved.nameToUid[name]) nameToUid[name] = saved.nameToUid[name];
         }
-        const fresh = freshState(day, { players: saved.players, dropped, nameToUid, server });
+        const fresh = freshState(day, { players: saved.players, dropped, nameToUid, server, keys });
         return { ...fresh, ...budget, signature, announced };
     }
     // Same list: `server` is the list's (a state saved before it was kept has none) and `dropped` may be missing.
-    const kept = { ...saved, server, dropped: saved.dropped ?? {}, announced };
-    return sameDay ? kept : { ...kept, ...budget, day, rosters: {}, failed: {} };
+    const warnedDay = perKey(saved.warnedDay, keys, '');
+    const kept = { ...saved, ...budget, warnedDay, server, dropped: saved.dropped ?? {}, announced };
+    return sameDay ? kept : { ...kept, day, rosters: {}, failed: {} };
 }
 
 /** Whether a failed lookup still waits (a missing or shared name: until tomorrow, other errors: 30 minutes). */
@@ -99,11 +112,16 @@ function markFailed(state, key, result, now) {
 export async function runTick(env, now = new Date()) {
     const config = readConfig(env);
     const state = loadState(await env.STATE.get(STATE_KEY, 'json'), config, now);
-    const apiKey = env.LAT_API_KEY;
     const day = dayOf(now);
-    // The requests this tick may still make; counted before the call so parallel calls can't overdraw it.
-    let allowed = batchSize({ budget: config.dailyBudget, used: state.used, remaining: state.remaining, now });
-    let rejected = false;
+    if (!config.keys.length) console.error('no LAT_API_KEY set: nothing can be checked');
+    // The requests each key may still make this tick; counted before the call so parallel calls can't overdraw it.
+    // `spare` is the tick's cap over all keys, `rejected` the keys the tracker answered 401 to.
+    const allowed = config.keys.map(({ budget }, i) =>
+        batchSize({ budget, used: state.used[i], remaining: state.remaining[i], now }),
+    );
+    let spare = MAX_PER_TICK;
+    const rejected = config.keys.map(() => false);
+    const left = () => Math.min(spare, allowed.reduce((sum, n) => sum + Math.max(0, n), 0));
     /** A message (written for Discord) to every webhook and Telegram chat; how many channels took it. */
     const notify = async (message) => {
         const taken = await Promise.all([
@@ -133,14 +151,26 @@ export async function runTick(env, now = new Date()) {
     const moves = new Map();
     const lefts = new Map();
 
+    /**
+     * One request of the key with the most requests left this tick (`lookup` gets the key). A key the tracker rejected
+     * (401) or has no requests left (429) stops for this tick, and the request goes to another key if there is one;
+     * with no key left nothing is sent (`status: 0`).
+     */
     async function call(lookup) {
-        allowed -= 1;
-        state.used += 1;
-        const result = await lookup();
-        if (result.remaining !== null) state.remaining = result.remaining;
-        if (result.status === 401) rejected = true;
-        if (result.status === 429) state.remaining = 0;
-        return result;
+        for (;;) {
+            const i = allowed.indexOf(Math.max(...allowed));
+            if (i < 0 || allowed[i] <= 0 || spare <= 0) return { ok: false, status: 0, body: null, remaining: null };
+            allowed[i] -= 1;
+            spare -= 1;
+            state.used[i] += 1;
+            const result = await lookup(config.keys[i].key);
+            if (result.remaining !== null) state.remaining[i] = result.remaining;
+            if (result.status === 401) rejected[i] = true;
+            if (result.status === 429) state.remaining[i] = 0;
+            if (rejected[i] || state.remaining[i] === 0) allowed[i] = 0;
+            const keyFailed = result.status === 401 || result.status === 429;
+            if (!keyFailed || left() <= 0) return result;
+        }
     }
 
     /** The named player of this uid whose `:TAG` says which alliance to stay in (none: not asked, or already left). */
@@ -175,8 +205,8 @@ export async function runTick(env, now = new Date()) {
     // 1. The rosters, once a day.
     for (const tag of config.alliances) {
         const key = `alliance:${tag}`;
-        if (allowed <= 0 || rejected || state.rosters[tag] === day || backingOff(state, key, now)) continue;
-        const result = await call(() => getAlliance(apiKey, config.server, tag));
+        if (left() <= 0 || state.rosters[tag] === day || backingOff(state, key, now)) continue;
+        const result = await call((apiKey) => getAlliance(apiKey, config.server, tag));
         if (!result.ok || !Array.isArray(result.body.members)) {
             markFailed(state, key, result, now);
             continue;
@@ -188,10 +218,8 @@ export async function runTick(env, now = new Date()) {
     // 2. The names not looked up yet (their profile is a sighting too).
     for (const { name } of config.players) {
         const key = `name:${name}`;
-        if (allowed <= 0 || rejected || state.nameToUid[name] || state.dropped[name] || backingOff(state, key, now)) {
-            continue;
-        }
-        const result = await call(() => getPlayerByName(apiKey, config.server, name, config.fresh));
+        if (left() <= 0 || state.nameToUid[name] || state.dropped[name] || backingOff(state, key, now)) continue;
+        const result = await call((apiKey) => getPlayerByName(apiKey, config.server, name, config.fresh));
         if (!result.ok) {
             markFailed(state, key, result, now);
             continue;
@@ -202,11 +230,11 @@ export async function runTick(env, now = new Date()) {
 
     // 3. The profiles of the next players in the rotation.
     const uids = watchedUids(state);
-    const { batch, cursor } = nextBatch(uids, state.cursor, rejected ? 0 : Math.max(0, allowed));
+    const { batch, cursor } = nextBatch(uids, state.cursor, left());
     state.cursor = cursor;
     for (let i = 0; i < batch.length; i += CONCURRENCY) {
         const results = await Promise.all(
-            batch.slice(i, i + CONCURRENCY).map((uid) => call(() => getPlayer(apiKey, uid, config.fresh))),
+            batch.slice(i, i + CONCURRENCY).map((uid) => call((apiKey) => getPlayer(apiKey, uid, config.fresh))),
         );
         results.forEach((result, j) => {
             if (result.ok) observe(result.body);
@@ -232,14 +260,17 @@ export async function runTick(env, now = new Date()) {
     }
     Object.assign(state.players, observed);
 
-    // A rejected key is the one failure that never fixes itself: say it, once a day.
-    if (rejected && state.warnedDay !== day) {
-        state.warnedDay = day;
-        await notify('⚠️ Unshield Watch: the tracker rejected the API key (401).');
+    // A rejected key is the one failure that never fixes itself: say it, once a day (the other keys carry on).
+    for (const [i, isRejected] of rejected.entries()) {
+        if (!isRejected || state.warnedDay[i] === day) continue;
+        state.warnedDay[i] = day;
+        const which = config.keys.length > 1 ? ` ${i + 1}` : '';
+        await notify(`⚠️ Unshield Watch: the tracker rejected the API key${which} (401).`);
     }
-    // The key's daily limit is used up (a 429, or the last request left none): the checks pause until the reset. Said
-    // once a day, and tried again at the next tick if nothing took it.
-    if (state.remaining === 0 && state.limitWarnedDay !== day) {
+    // The daily limit of every key is used up (a 429, or the last request left none): the checks pause until the
+    // reset. Said once a day, and tried again at the next tick if nothing took it.
+    const exhausted = config.keys.length > 0 && state.remaining.every((n) => n === 0);
+    if (exhausted && state.limitWarnedDay !== day) {
         if ((await notify(limitLine(now))) > 0) state.limitWarnedDay = day;
     }
 
