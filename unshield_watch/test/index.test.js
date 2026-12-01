@@ -682,6 +682,72 @@ test('a 429 warns once that the checks are paused until the UTC reset, and nothi
     assert.deepEqual((await kv.get('state')).remaining, [0]);
 });
 
+/** Collects what the code logs (instead of `quiet`, which drops it). */
+function capture() {
+    const logged = { log: [], warn: [], error: [] };
+    const original = { ...console };
+    for (const level of Object.keys(logged)) console[level] = (...args) => logged[level].push(args.join(' '));
+    return { logged, restore: () => Object.assign(console, original) };
+}
+
+test('the log has one readable line per tick, and says what was posted', async () => {
+    const { logged, restore } = capture();
+    const w = world({ shield: { 1: 1, 2: 1, 3: 0 } });
+    await runTick(envFor(fakeKv()), NOON);
+    restore();
+    assert.equal(w.webhook.length, 1);
+    assert.match(
+        logged.log.at(-1),
+        /^checked \d+ of 3 watched \(P\d, P\d(, P\d)?\) · 0 failed · 1 unshielded · 0 moved · 0 left their alliance · requests today: \d+\/900 used, 500 left at the API$/,
+    );
+    assert.ok(logged.log.some((line) => line.startsWith('posted to 1 of 1 channels: 🔓 **P3**')));
+});
+
+test('a failed profile is logged with who, why and when it is tried again', async () => {
+    const kv = fakeKv();
+    const env = envFor(kv, { PLAYERS: [] });
+    const restoreQuiet = quiet();
+    world({ shield: { 1: 1, 2: 1 } });
+    await runTick(env, NOON); // learns the nicks
+    restoreQuiet();
+
+    // the tracker now answers with a proxy's error page for P1
+    const w = world({
+        shield: { 1: 1, 2: 1 },
+        override: (path) => (path === '/v1/players/1' ? { status: 502, body: 'error code: 502' } : null),
+    });
+    const { logged, restore } = capture();
+    await runTick(env, minutes(NOON, 5));
+    restore();
+    assert.ok(logged.warn.includes('profile P1 (1) failed: 502 (error code: 502); checked again next round'));
+    assert.match(logged.log.at(-1), /\(P1(, P2)?\).* · 1 failed · /);
+    assert.equal(w.webhook.length, 0);
+});
+
+test('a failed name lookup says why and for how long it waits', async () => {
+    const { logged, restore } = capture();
+    world({ shield: {}, names: {} });
+    await runTick(envFor(fakeKv(), { ALLIANCES: [], PLAYERS: ['Ghost'] }), NOON);
+    restore();
+    assert.ok(logged.warn.includes('lookup name:Ghost failed: 404 (not_found); tried again tomorrow'));
+});
+
+test('with several keys a failure names the key, and a key that fails is logged', async () => {
+    const { logged, restore } = capture();
+    world({
+        shield: { 1: 1, 2: 1 },
+        override: (path, key) => {
+            if (key === 'a') return { status: 401, body: { detail: 'invalid_api_key' } };
+            return path === '/v1/players/2' ? { status: 503, body: { detail: 'upstream_down' } } : null;
+        },
+    });
+    await runTick(envFor(fakeKv(), { ...{ LAT_API_KEY: 'a,b', DAILY_BUDGET: [1900, 900] }, PLAYERS: [] }), NOON);
+    restore();
+    assert.ok(logged.warn.includes('API key 1 rejected by the tracker (401), trying another key'));
+    assert.ok(logged.warn.some((line) => /^profile P?2 \(2\) failed: 503 \(upstream_down\) via key 2;/.test(line)));
+    assert.match(logged.log.at(-1), /requests today: key 1: \d+\/1900 used.*; key 2: \d+\/900 used/);
+});
+
 const KEYS = { LAT_API_KEY: 'a,b', DAILY_BUDGET: [1900, 900] };
 
 test('several keys share the requests, each within its own budget', async () => {

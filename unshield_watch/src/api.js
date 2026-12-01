@@ -30,7 +30,9 @@ async function get(apiKey, path, fresh = false) {
     }
     const header = Number.parseInt(response.headers.get('x-ratelimit-remaining') ?? '', 10);
     const remaining = Number.isFinite(header) ? header : (body?.quota?.remaining ?? null);
-    return { ok: response.ok && body !== null, status: response.status, body, remaining };
+    // A plain text answer (a proxy's error page) is kept, shortened, as the reason.
+    const error = body === null && text ? text.trim().slice(0, 100) : undefined;
+    return { ok: response.ok && body !== null, status: response.status, body, remaining, error };
 }
 
 /** A player's profile (with `shielding`, `x`, `y`, `map_updated_at`). */

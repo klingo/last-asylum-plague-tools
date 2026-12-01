@@ -79,7 +79,17 @@ npx wrangler kv namespace create STATE      # put the printed id into wrangler.t
 npx wrangler secret put LAT_API_KEY          # the tracker's API key (lap_...); several: lap_a,lap_b (see Several API keys)
 npx wrangler secret put DISCORD_WEBHOOK_URL  # Discord: channel settings > Integrations > Webhooks
 npx wrangler deploy
-npx wrangler tail                            # one line per tick: watched, checked, alerts, used, remaining
+npx wrangler tail                            # the log, one summary line per tick (see below)
+```
+
+`wrangler tail` shows per tick one summary line, plus a line for whatever went wrong or was posted:
+
+```
+checked 7 of 10 watched (Anna, Bob, ...) · 1 failed · 0 unshielded · 0 moved · 0 left their alliance · requests today: key 1: 412/1900 used, 1488 left at the API; key 2: 130/1000 used, 870 left at the API
+profile Anna (117662269567) failed: 502 (error code: 502) via key 2; checked again next round
+lookup name:Ghost failed: 404 (not_found); tried again tomorrow
+API key 1 rejected by the tracker (401), trying another key
+posted to 2 of 3 channels: 🔓 **Anna** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · map data 20 min old
 ```
 
 To post to several channels, give `DISCORD_WEBHOOK_URL` all the URLs separated by commas (one secret): every message goes

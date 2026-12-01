@@ -103,10 +103,17 @@ function backingOff(state, key, now) {
     return (state.failed[key] ?? 0) > now.getTime();
 }
 
+/** Why a request failed, for the log: the status, the tracker's reason when it gave one and the key (if several). */
+function failure(result) {
+    const reason = result.body?.detail ?? result.body?.error ?? result.error;
+    const text = typeof reason === 'string' || reason === undefined ? reason : JSON.stringify(reason);
+    return `${result.status || 'no response'}${text ? ` (${text})` : ''}${result.via ?? ''}`;
+}
+
 function markFailed(state, key, result, now) {
     const permanent = result.status === 404 || result.status === 409;
     state.failed[key] = permanent ? nextMidnight(now) : now.getTime() + RETRY_AFTER;
-    console.warn(`lookup ${key} failed: ${result.status}`);
+    console.warn(`lookup ${key} failed: ${failure(result)}; tried again ${permanent ? 'tomorrow' : 'in 30 min'}`);
 }
 
 export async function runTick(env, now = new Date()) {
@@ -132,8 +139,13 @@ export async function runTick(env, now = new Date()) {
     };
     /** Lines in as few messages as fit; true when every message was taken by at least one channel. */
     const send = async (lines) => {
+        const channels = config.webhooks.length + (config.telegram.token ? config.telegram.chats.length : 0);
         let taken = true;
-        for (const message of chunkLines(lines)) taken = (await notify(message)) > 0 && taken;
+        for (const message of chunkLines(lines)) {
+            const count = await notify(message);
+            console.log(`posted to ${count} of ${channels} channels: ${message.replaceAll('\n', ' | ')}`);
+            taken = count > 0 && taken;
+        }
         return taken;
     };
 
@@ -159,7 +171,9 @@ export async function runTick(env, now = new Date()) {
     async function call(lookup) {
         for (;;) {
             const i = allowed.indexOf(Math.max(...allowed));
-            if (i < 0 || allowed[i] <= 0 || spare <= 0) return { ok: false, status: 0, body: null, remaining: null };
+            if (i < 0 || allowed[i] <= 0 || spare <= 0) {
+                return { ok: false, status: 0, body: null, remaining: null, error: 'no request left this tick' };
+            }
             allowed[i] -= 1;
             spare -= 1;
             state.used[i] += 1;
@@ -168,9 +182,20 @@ export async function runTick(env, now = new Date()) {
             if (result.status === 401) rejected[i] = true;
             if (result.status === 429) state.remaining[i] = 0;
             if (rejected[i] || state.remaining[i] === 0) allowed[i] = 0;
+            result.via = config.keys.length > 1 ? ` via key ${i + 1}` : '';
             const keyFailed = result.status === 401 || result.status === 429;
+            if (keyFailed) {
+                const what = result.status === 401 ? 'rejected by the tracker (401)' : 'out of requests (429)';
+                console.warn(`API key ${i + 1} ${what}${left() > 0 ? ', trying another key' : ''}`);
+            }
             if (!keyFailed || left() <= 0) return result;
         }
+    }
+
+    /** Who a uid is, for the log: the nick last seen, else the listed name, else the id. */
+    function labelOf(uid) {
+        const named = Object.keys(state.nameToUid).find((name) => state.nameToUid[name] === uid);
+        return state.players[uid]?.nick ?? named ?? uid;
     }
 
     /** The named player of this uid whose `:TAG` says which alliance to stay in (none: not asked, or already left). */
@@ -232,13 +257,16 @@ export async function runTick(env, now = new Date()) {
     const uids = watchedUids(state);
     const { batch, cursor } = nextBatch(uids, state.cursor, left());
     state.cursor = cursor;
+    const failedProfiles = [];
     for (let i = 0; i < batch.length; i += CONCURRENCY) {
         const results = await Promise.all(
             batch.slice(i, i + CONCURRENCY).map((uid) => call((apiKey) => getPlayer(apiKey, uid, config.fresh))),
         );
         results.forEach((result, j) => {
-            if (result.ok) observe(result.body);
-            else console.warn(`profile ${batch[i + j]} failed: ${result.status}`);
+            if (result.ok) return observe(result.body);
+            const uid = batch[i + j];
+            failedProfiles.push(labelOf(uid));
+            console.warn(`profile ${labelOf(uid)} (${uid}) failed: ${failure(result)}; checked again next round`);
         });
     }
 
@@ -286,11 +314,23 @@ export async function runTick(env, now = new Date()) {
     }
 
     await env.STATE.put(STATE_KEY, JSON.stringify(state));
-    const { used, remaining } = state;
-    const summary = { watched: uids.length, checked: batch.length, alerts: alerts.size, moved: moves.size };
-    summary.left = lefts.size;
-    Object.assign(summary, { used, remaining });
-    console.log(JSON.stringify(summary));
+    // One readable line per tick: who was checked, what came of it and how much of each key is spent.
+    const checked = batch.map(labelOf);
+    const shown = checked.length > 12 ? [...checked.slice(0, 12), `+${checked.length - 12} more`] : checked;
+    const requests = config.keys.map(({ budget }, i) => {
+        const api = state.remaining[i] === null ? '' : `, ${state.remaining[i]} left at the API`;
+        return `${config.keys.length > 1 ? `key ${i + 1}: ` : ''}${state.used[i]}/${budget} used${api}`;
+    });
+    console.log(
+        [
+            `checked ${batch.length} of ${uids.length} watched${shown.length ? ` (${shown.join(', ')})` : ''}`,
+            `${failedProfiles.length} failed`,
+            `${alerts.size} unshielded`,
+            `${moves.size} moved`,
+            `${lefts.size} left their alliance`,
+            `requests today: ${requests.join('; ')}`,
+        ].join(' · '),
+    );
 }
 
 const START_COMMAND = /^\/start(@\w+)?(\s|$)/;
