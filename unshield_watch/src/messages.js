@@ -8,8 +8,8 @@
  * either one line or, where the function says `Lines`, a list of lines that are sent together.
  *
  * The texts, in the order they come up:
- *   alertLine        🔓 a player who is unshielded (first sighting, or the shield dropped)
- *   moveLine         📍 a player who moved
+ *   alertLine        ⚔️ a player who is unshielded (first sighting, or the shield dropped)
+ *   moveLine         📍 a player who moved, with 🛡️ (shielded) or ⚔️ (unshielded)
  *   leftLine         🚪 a named player who left the alliance written after the name
  *   listChangeLines  📋 the watch list was changed
  *   welcomeLines     🏴 the greeting of /start
@@ -21,6 +21,9 @@ import { checkInterval, nextMidnight, parsePlayer, watchedUids } from './watch.j
 
 // What the bot calls itself in its greeting and warnings.
 const NAME = 'STBF Watcher';
+// The shield state of a player in a text: shielded / unshielded.
+const SHIELDED = '🛡️';
+const UNSHIELDED = '⚔️';
 
 // Map data this old (minutes) is flagged in an alert: the player may have shielded again since the scan.
 export const STALE_MINUTES = 60;
@@ -30,26 +33,25 @@ export const STALE_MINUTES = 60;
 /** One alert line: who, where, and how old the tracker's map data is (an alert is only as fresh as that). */
 export function alertLine(entry, now) {
     const where = entry.x === null || entry.y === null ? 'unknown coordinates' : `**X ${entry.x} : Y ${entry.y}**`;
-    const alliance = entry.abbr ? ` [${escapeMarkdown(entry.abbr)}]` : '';
     const server = entry.kid === null ? '' : ` (K${entry.kid})`;
     const age = mapDataNote(entry, now);
     const power = formatPower(entry.power);
-    return `🔓 **${escapeMarkdown(entry.nick)}**${alliance} unshielded at ${where}${server} · power ${power}${age}`;
+    return `${UNSHIELDED} ${who(entry)} unshielded at ${where}${server} · power ${power}${age}`;
 }
 
-/** The line for a player who moved: where to, where from, a note when they are shielded, and the map data's age. */
+/** The line for a player who moved: where to, where from, their shield state, and the scan's age. */
 export function moveLine(entry, from, now) {
     const to = `X ${entry.x} : Y ${entry.y}`;
-    const shield = entry.shielding === 1 ? ' · shielded' : '';
-    return `📍 **${escapeMarkdown(entry.nick)}** moved to ${to} (was X ${from.x} : Y ${from.y})${shield} · ${mapAge(entry, now)}`;
+    const icon = entry.shielding === 1 ? SHIELDED : UNSHIELDED;
+    return `📍${icon} ${who(entry)} moved to ${to} (was X ${from.x} : Y ${from.y}) · ${mapAge(entry, now)}`;
 }
 
 /** The line for a named player who is no longer in the alliance he or she was to stay in: where last seen. */
 export function leftLine({ nick, tag, abbr, x, y, kid }) {
     const where = x === null || y === null ? 'unknown coordinates' : `**X ${x} : Y ${y}**`;
-    const nowIn = abbr ? `in [${escapeMarkdown(abbr)}]` : 'in no alliance';
+    const nowIn = abbr ? `[${escapeMarkdown(abbr)}]` : 'no alliance';
     const server = kid === null ? '' : ` (K${kid})`;
-    const left = `left [${escapeMarkdown(tag)}], now ${nowIn}`;
+    const left = `left [${escapeMarkdown(tag)}] → ${nowIn}`;
     return `🚪 **${escapeMarkdown(nick)}** ${left} · last seen at ${where}${server} · no longer watched`;
 }
 
@@ -83,10 +85,12 @@ export function listChangeLines(before, after) {
 /** The greeting of a chat that starts the bot: what is watched and how often. `state` is null before the first tick. */
 export function welcomeLines(config, state) {
     const lines = [
-        `🏴 **${NAME}** tells you here when a watched player drops their shield, and when one who is unshielded moves.`,
+        `🏴 **${NAME}** alerts you when a watched player drops their shield or moves.`,
+        `${SHIELDED} shielded · ${UNSHIELDED} unshielded`,
         '',
         `Watching on K${config.server}:`,
     ];
+    const listed = lines.length;
     for (const tag of config.alliances) {
         const count = state?.alliances?.[tag]?.length;
         lines.push(`• alliance **${escapeMarkdown(tag)}**${count ? ` (${count} members)` : ''}`);
@@ -96,43 +100,48 @@ export function welcomeLines(config, state) {
         const dropped = state?.dropped?.[name] === tag ? ' (left the alliance, no longer watched)' : '';
         lines.push(`• **${escapeMarkdown(name)}**${alliance}${dropped}`);
     }
-    if (lines.length === 3) lines.push('• nobody yet');
+    if (lines.length === listed) lines.push('• nobody yet');
     const watched = state ? watchedUids(state).length : 0;
     if (watched && config.dailyBudget > 0) {
-        lines.push('', `⏱ Every player is checked about every ${checkInterval(watched, config.dailyBudget)}.`);
+        lines.push('', `⏱ Each player is checked about every ${checkInterval(watched, config.dailyBudget)}.`);
     }
     return lines;
 }
 
 /** What a chat that is not in `TELEGRAM_CHAT_ID` gets for /start: its id, to hand to the owner. */
 export function privateBotLine(chat) {
-    return `This bot is private. Your chat id is ${chat}: ask its owner to add it to TELEGRAM_CHAT_ID.`;
+    return `Private bot. Your chat id is ${chat}: ask the owner to add it to TELEGRAM_CHAT_ID.`;
 }
 
 /** The warning that the tracker rejected an API key (`index` counts from 0; the number only shows with several keys). */
 export function keyRejectedLine(index, total) {
     const which = total > 1 ? ` ${index + 1}` : '';
-    return `⚠️ ${NAME}: the tracker rejected the API key${which} (401).`;
+    return `⚠️ ${NAME}: API key${which} rejected (401).`;
 }
 
-/** The warning that the daily request limit is used up: until when the checks pause (Discord shows it in local time). */
+/** The warning that the daily request limit is used up: until when the checks pause (the UTC reset; Discord shows it in local time). */
 export function limitLine(now) {
     const reset = Math.floor(nextMidnight(now) / 1000);
     const until = `<t:${reset}:f> (<t:${reset}:R>)`;
-    return `⚠️ ${NAME}: the daily request limit is used up, so checks are paused until ${until}, the UTC reset.`;
+    return `⚠️ ${NAME}: daily request limit used up, paused until ${until}.`;
 }
 
 // ---- Parts and formats ----------------------------------------------------------------------------------------
 
+/** Who a player is, the same in the alert and the move: `**Name** [TAG]`, without the tag when the player has no alliance. */
+function who({ nick, abbr }) {
+    return `**${escapeMarkdown(nick)}**${abbr ? ` [${escapeMarkdown(abbr)}]` : ''}`;
+}
+
 /** How old the tracker's map data of an entry is, as a line part (or that the age is unknown). */
 function mapAge(entry, now) {
     const age = formatAge(entry.map_updated_at, now);
-    return age === null ? 'map data age unknown' : `map data ${age} old`;
+    return age === null ? 'scan age unknown' : `scan ${age} old`;
 }
 
 /** The alert's note on the map data: its age, with a warning when it is old. */
 function mapDataNote(entry, now) {
-    const stale = minutesSince(entry.map_updated_at, now) >= STALE_MINUTES ? ' ⚠️ old, may be shielded again' : '';
+    const stale = minutesSince(entry.map_updated_at, now) >= STALE_MINUTES ? ' ⚠️ stale' : '';
     return ` · ${mapAge(entry, now)}${stale}`;
 }
 

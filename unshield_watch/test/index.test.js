@@ -196,7 +196,7 @@ test('a rejected key is reported once a day', async () => {
     await runTick(envFor(kv), minutes(NOON, 5));
     restore();
     assert.equal(w.webhook.length, 1);
-    assert.match(w.webhook[0], /rejected the API key/);
+    assert.match(w.webhook[0], /API key rejected/);
 });
 
 test('nothing is requested when the budget is spent', async () => {
@@ -264,7 +264,7 @@ test('a player with :TAG who is in another alliance alerts once, then is no long
     w.abbr[1] = 'NML';
     await runTick(env, minutes(NOON, 5));
     assert.equal(w.webhook.length, 1);
-    assert.match(w.webhook[0], /\*\*P1\*\* left \[STBF\], now in \[NML\] · last seen at \*\*X 501 : Y 401\*\*/);
+    assert.match(w.webhook[0], /\*\*P1\*\* left \[STBF\] → \[NML\] · last seen at \*\*X 501 : Y 401\*\*/);
     assert.match(w.webhook[0], /no longer watched/);
     const state = await kv.get('state');
     assert.deepEqual(state.dropped, { P1: 'STBF' });
@@ -422,14 +422,14 @@ test('a player who stays unshielded and moves is told at every move, and not whi
     w.pos[1] = [670, 300];
     await runTick(env, minutes(NOON, 10));
     assert.equal(w.webhook.length, 2);
-    assert.match(w.webhook[1], /^📍 \*\*P1\*\* moved to X 670 : Y 300 \(was X 501 : Y 401\) · map data \d+ min old$/);
+    assert.match(w.webhook[1], /^📍⚔️ \*\*P1\*\* \[STBF\] moved to X 670 : Y 300 \(was X 501 : Y 401\) · scan \d+ min old$/);
 
     w.pos[1] = [700, 310];
     await runTick(env, minutes(NOON, 15));
     await runTick(env, minutes(NOON, 20));
     restore();
     assert.equal(w.webhook.length, 3);
-    assert.match(w.webhook[2], /^📍 \*\*P1\*\* moved to X 700 : Y 310 \(was X 670 : Y 300\) · map data \d+ min old$/);
+    assert.match(w.webhook[2], /^📍⚔️ \*\*P1\*\* \[STBF\] moved to X 700 : Y 310 \(was X 670 : Y 300\) · scan \d+ min old$/);
 });
 
 test('a move while shielded is told with a note, and a drop that comes with a move is the unshielded alert', async () => {
@@ -444,7 +444,7 @@ test('a move while shielded is told with a note, and a drop that comes with a mo
     w.pos[1] = [600, 300];
     await runTick(env, minutes(NOON, 10));
     assert.equal(w.webhook.length, 1);
-    assert.match(w.webhook[0], /^📍 \*\*P1\*\* moved to X 600 : Y 300 \(was X 501 : Y 401\) · shielded · map data \d+ min old$/);
+    assert.match(w.webhook[0], /^📍🛡️ \*\*P1\*\* \[STBF\] moved to X 600 : Y 300 \(was X 501 : Y 401\) · scan \d+ min old$/);
 
     w.shield[1] = 0;
     w.pos[1] = [610, 310];
@@ -466,7 +466,7 @@ test('with SHIELDED_MOVES off only an unshielded player move is told', async () 
     await runTick(env, minutes(NOON, 5));
     restore();
     assert.equal(w.webhook.length, 2);
-    assert.match(w.webhook[1], /\*\*P2\*\* moved to X 610 : Y 310/);
+    assert.match(w.webhook[1], /\*\*P2\*\* \[STBF\] moved to X 610 : Y 310/);
 });
 
 test('a failed webhook keeps the old position, so the move is told again', async () => {
@@ -482,7 +482,7 @@ test('a failed webhook keeps the old position, so the move is told again', async
     await runTick(env, minutes(NOON, 10));
     restore();
     assert.equal(w.webhook.length, 3); // first sighting, the failed move, the move again
-    assert.match(w.webhook[2], /^📍 \*\*P1\*\* moved to X 670 : Y 300 \(was X 501 : Y 401\) · map data \d+ min old$/);
+    assert.match(w.webhook[2], /^📍⚔️ \*\*P1\*\* \[STBF\] moved to X 670 : Y 300 \(was X 501 : Y 401\) · scan \d+ min old$/);
 });
 
 test('every message goes to every webhook', async () => {
@@ -549,7 +549,7 @@ test('an alert also goes to every Telegram chat, as HTML', async () => {
             ['/bot123:abc/sendMessage', '-222', 'HTML'],
         ],
     );
-    assert.match(w.telegram[0].text, /^🔓 <b>P1<\/b> \[STBF\] unshielded at <b>X 501 : Y 401<\/b> \(K127\)/);
+    assert.match(w.telegram[0].text, /^⚔️ <b>P1<\/b> \[STBF\] unshielded at <b>X 501 : Y 401<\/b> \(K127\)/);
 });
 
 test('Telegram alone is enough: it takes the alert when no webhook is set', async () => {
@@ -595,7 +595,7 @@ test('the limit warning reaches Telegram with the reset as a UTC date', async ()
     await runTick(telegramEnv(fakeKv(), { TELEGRAM_CHAT_ID: '111' }), NOON);
     restore();
     assert.equal(w.telegram.length, 1);
-    assert.match(w.telegram[0].text, /paused until 2026-12-01 00:00 UTC, the UTC reset\.$/);
+    assert.match(w.telegram[0].text, /paused until 2026-12-01 00:00 UTC\.$/);
 });
 
 /** A Telegram update sent to the Worker's webhook; `secret` is the header Telegram adds. */
@@ -615,8 +615,8 @@ test('/start from a known chat lists what is watched', async () => {
     assert.equal(response.status, 200);
     assert.equal(w.telegram.length, 1);
     assert.equal(w.telegram[0].chat_id, '111');
-    assert.match(w.telegram[0].text, /^🏴 <b>STBF Watcher<\/b> tells you here/);
-    assert.match(w.telegram[0].text, /• alliance <b>STBF<\/b> \(2 members\)\n• <b>Anna<\/b> \[STBF\]\n\n⏱ Every player is checked about every 5 min\.$/);
+    assert.match(w.telegram[0].text, /^🏴 <b>STBF Watcher<\/b> alerts you/);
+    assert.match(w.telegram[0].text, /• alliance <b>STBF<\/b> \(2 members\)\n• <b>Anna<\/b> \[STBF\]\n\n⏱ Each player is checked about every 5 min\.$/);
 });
 
 test('/start works before the first tick, and with the bot name in a group', async () => {
@@ -631,7 +631,7 @@ test('/start from a chat that is not listed only gets its own id, not the list',
     await startFrom(greetingEnv(fakeKv()), 999);
     assert.deepEqual(
         w.telegram.map((m) => [m.chat_id, m.text]),
-        [['999', 'This bot is private. Your chat id is 999: ask its owner to add it to TELEGRAM_CHAT_ID.']],
+        [['999', 'Private bot. Your chat id is 999: ask the owner to add it to TELEGRAM_CHAT_ID.']],
     );
 });
 
@@ -700,7 +700,7 @@ test('the log has one readable line per tick, and says what was posted', async (
         logged.log.at(-1),
         /^checked \d+ of 3 watched · 0 failed · 1 unshielded · 0 moved · 0 left their alliance · requests today: \d+\/900 used, 500 left at the API$/,
     );
-    assert.ok(logged.log.some((line) => line.startsWith('posted to 1 of 1 channels: 🔓 **P3**')));
+    assert.ok(logged.log.some((line) => line.startsWith('posted to 1 of 1 channels: ⚔️ **P3**')));
 });
 
 test('a failed profile is logged with who, why and when it is tried again', async () => {
@@ -783,7 +783,7 @@ test('a rejected key is reported once, by its number, and the other key carries 
     await runTick(env, NOON);
     await runTick(env, minutes(NOON, 5));
     restore();
-    assert.equal(w.webhook.filter((text) => /rejected the API key 1 \(401\)/.test(text)).length, 1);
+    assert.equal(w.webhook.filter((text) => /API key 1 rejected \(401\)/.test(text)).length, 1);
     assert.ok(w.webhook.some((text) => /\*\*P2\*\*.*unshielded/.test(text))); // key b still did the checks
     assert.ok(w.keys.includes('b'));
 });

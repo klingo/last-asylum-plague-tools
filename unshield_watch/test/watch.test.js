@@ -202,7 +202,7 @@ test('alertLine shows who, where, the server, the power and the age of the data'
     const entry = detectChanges(undefined, scanned(20)).entry;
     assert.equal(
         alertLine(entry, NOON),
-        '🔓 **Anna** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · map data 20 min old',
+        '⚔️ **Anna** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · scan 20 min old',
     );
 });
 
@@ -210,28 +210,28 @@ test('alertLine warns when the map data is old', () => {
     const fresh = alertLine(detectChanges(undefined, scanned(STALE_MINUTES - 1)).entry, NOON);
     assert.doesNotMatch(fresh, /⚠️/);
     const stale = alertLine(detectChanges(undefined, scanned(STALE_MINUTES)).entry, NOON);
-    assert.ok(stale.endsWith(`map data ${STALE_MINUTES} min old ⚠️ old, may be shielded again`));
+    assert.ok(stale.endsWith(`scan ${STALE_MINUTES} min old ⚠️ stale`));
 });
 
 test('alertLine says when the age of the map data is not known', () => {
     const entry = { x: null, y: null, nick: 'a_b*c', abbr: '', kid: null, power: null, map_updated_at: null };
     assert.equal(
         alertLine(entry, NOON),
-        '🔓 **a\\_b\\*c** unshielded at unknown coordinates · power ? · map data age unknown',
+        '⚔️ **a\\_b\\*c** unshielded at unknown coordinates · power ? · scan age unknown',
     );
 });
 
 test('welcomeLines lists the alliances and the named players, and who left', () => {
     const config = readConfig({ SERVER: 127, ALLIANCES: ['STBF'], PLAYERS: ['Anna:STBF', 'Bob', 'a_b:NML'] });
     const state = { alliances: { STBF: ['1', '2', '3'] }, nameToUid: {}, dropped: { a_b: 'NML' } };
-    assert.deepEqual(welcomeLines(config, state).slice(2), [
+    assert.deepEqual(welcomeLines(config, state).slice(3), [
         'Watching on K127:',
         '• alliance **STBF** (3 members)',
         '• **Anna** [STBF]',
         '• **Bob**',
         '• **a\\_b** [NML] (left the alliance, no longer watched)',
         '',
-        '⏱ Every player is checked about every 5 min.',
+        '⏱ Each player is checked about every 5 min.',
     ]);
     // before the first tick there is no state
     assert.equal(welcomeLines(readConfig({ SERVER: 1, ALLIANCES: ['X'] }), null).at(-1), '• alliance **X**');
@@ -249,17 +249,17 @@ test('toTelegramHtml turns the Discord markup into HTML', () => {
     const entry = { x: 1, y: 2, nick: 'a_b*c<&>', abbr: 'S&B', kid: 127, power: 5, map_updated_at: null };
     assert.equal(
         toTelegramHtml(alertLine(entry, NOON)),
-        '🔓 <b>a_b*c&lt;&amp;&gt;</b> [S&amp;B] unshielded at <b>X 1 : Y 2</b> (K127) · power 5 · map data age unknown',
+        '⚔️ <b>a_b*c&lt;&amp;&gt;</b> [S&amp;B] unshielded at <b>X 1 : Y 2</b> (K127) · power 5 · scan age unknown',
     );
     assert.equal(toTelegramHtml('**a\\\\b**'), '<b>a\\b</b>');
     const left = leftLine({ nick: 'x>y', tag: 'A', abbr: '', x: 1, y: 2, kid: null });
-    assert.match(toTelegramHtml(left), /^🚪 <b>x&gt;y<\/b> left \[A\], now in no alliance/);
+    assert.match(toTelegramHtml(left), /^🚪 <b>x&gt;y<\/b> left \[A\] → no alliance/);
 });
 
 test('toTelegramHtml writes the reset out in UTC and drops the relative time', () => {
     assert.equal(
         toTelegramHtml(limitLine(NOON)),
-        '⚠️ STBF Watcher: the daily request limit is used up, so checks are paused until 2026-12-01 00:00 UTC, the UTC reset.',
+        '⚠️ STBF Watcher: daily request limit used up, paused until 2026-12-01 00:00 UTC.',
     );
 });
 
@@ -281,12 +281,12 @@ test('leftLine says where the player was last seen and that they are no longer w
     const left = { nick: 'Anna', tag: 'STBF', abbr: 'NML', x: 537, y: 422, kid: 127 };
     assert.equal(
         leftLine(left),
-        '🚪 **Anna** left [STBF], now in [NML] · last seen at **X 537 : Y 422** (K127) · no longer watched',
+        '🚪 **Anna** left [STBF] → [NML] · last seen at **X 537 : Y 422** (K127) · no longer watched',
     );
     const lone = leftLine({ ...left, abbr: '', x: null, y: null, kid: null });
     assert.equal(
         lone,
-        '🚪 **Anna** left [STBF], now in no alliance · last seen at unknown coordinates · no longer watched',
+        '🚪 **Anna** left [STBF] → no alliance · last seen at unknown coordinates · no longer watched',
     );
 });
 
@@ -320,22 +320,26 @@ test('moveLine says where to and from, when the player is shielded and how old t
     const open = detectChanges(undefined, profile(0, { x: 670, y: 300, ...scan })).entry;
     assert.equal(
         moveLine(open, { x: 666, y: 296 }, NOON),
-        '📍 **Anna** moved to X 670 : Y 300 (was X 666 : Y 296) · map data 12 min old',
+        '📍⚔️ **Anna** [STBF] moved to X 670 : Y 300 (was X 666 : Y 296) · scan 12 min old',
     );
     const shielded = detectChanges(undefined, profile(1, { x: 670, y: 300, ...scan })).entry;
     assert.equal(
         moveLine(shielded, { x: 666, y: 296 }, NOON),
-        '📍 **Anna** moved to X 670 : Y 300 (was X 666 : Y 296) · shielded · map data 12 min old',
+        '📍🛡️ **Anna** [STBF] moved to X 670 : Y 300 (was X 666 : Y 296) · scan 12 min old',
     );
     // old data is only aged, not flagged as in an alert; no scan time is said so
     const old = { ...open, map_updated_at: NOON.getTime() / 1000 - 300 * 60 };
-    assert.ok(moveLine(old, { x: 666, y: 296 }, NOON).endsWith('· map data 300 min old'));
-    assert.ok(moveLine({ ...open, map_updated_at: null }, { x: 666, y: 296 }, NOON).endsWith('· map data age unknown'));
+    assert.ok(moveLine(old, { x: 666, y: 296 }, NOON).endsWith('· scan 300 min old'));
+    assert.ok(moveLine({ ...open, map_updated_at: null }, { x: 666, y: 296 }, NOON).endsWith('· scan age unknown'));
+    // the player is labelled the same in a move as in an alert: with the tag, and without one when there is no alliance
+    const loner = { ...open, abbr: '', nick: 'a_b' };
+    assert.ok(moveLine(loner, { x: 666, y: 296 }, NOON).startsWith('📍⚔️ **a\\_b** moved to'));
+    assert.ok(alertLine(loner, NOON).startsWith('⚔️ **a\\_b** unshielded at'));
 });
 
 test('limitLine says until when the checks pause: the next UTC midnight, as Discord timestamps', () => {
     const reset = Date.parse('2026-12-01T00:00:00Z') / 1000;
     const line = limitLine(NOON);
-    assert.match(line, /^⚠️ STBF Watcher: the daily request limit is used up, so checks are paused until /);
+    assert.match(line, /^⚠️ STBF Watcher: daily request limit used up, paused until /);
     assert.ok(line.includes(`<t:${reset}:f> (<t:${reset}:R>)`));
 });

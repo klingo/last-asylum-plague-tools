@@ -1,12 +1,14 @@
 # Unshield Watch
 
 A Cloudflare Worker that posts to a Discord channel (and/or a Telegram chat) when a watched player goes from shielded to unshielded, with the
-coordinates: `🔓 **QueenSirox** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · map data 20 min old`.
+coordinates: `⚔️ **QueenSirox** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · scan 20 min old`.
+The texts use ⚔️ for an unshielded and 🛡️ for a shielded player; they are all in `src/messages.js`.
 
 It uses the [Last Asylum Tracker API](https://api.lastasylumtracker.com/docs). The shield state (`shielding` on a player's
 profile) isn't in the API's docs, and the tracker learns it from its own scan of the game map: **an alert is only as fresh
-as that scan** (`map data … min old` in the message tells how much, from a day on as `1 d 3 h`). From 60 minutes on
-the line adds `⚠️ old, may be shielded again`, and `map data age unknown` stands when the tracker gives no scan time.
+as that scan** (`scan … min old` in the message tells how much, from a day on as `1 d 3 h`). From 60 minutes on
+the line adds `⚠️ stale` (the player may have shielded again), and `scan age unknown` stands when the tracker gives no
+scan time.
 
 ## What it watches
 
@@ -16,15 +18,15 @@ In `wrangler.toml` (`[vars]`): the `SERVER`, and any of
 - `PLAYERS`: names (looked up once, then watched by their id, which stays when you edit the list, so a player who
   renames themselves in the game is still followed; only a new name is looked up, or all of them when `SERVER` changes. A
   missing or shared name is skipped and tried again the next day). A name may carry the alliance the player must stay in, `"QueenSirox:STBF"` (the case doesn't matter). When
-  the profile then shows another alliance, or none, the Worker posts `🚪 **QueenSirox** left [STBF], now in [NML] · last seen
+  the profile then shows another alliance, or none, the Worker posts `🚪 **QueenSirox** left [STBF] → [NML] · last seen
   at **X 537 : Y 422** (K127) · no longer watched` once and stops checking that player. A name without a tag is always
   checked. Putting the player back on the list with another tag, or none, watches them again.
 
 Edit the list, then `npx wrangler deploy`. A player alerts when first seen unshielded (so whoever is already open when
 the watch starts, or when you add them, is told once) and whenever they go from shielded to unshielded after that.
 Every change of a player's position is told as well, shielded or not:
-`📍 **Vishneria** moved to X 670 : Y 300 (was X 666 : Y 296) · map data 12 min old`, with `· shielded` before the age for a shielded player (the
-first sighting of a shielded player is silent: there is nothing to compare with). `SHIELDED_MOVES = false` in
+`📍⚔️ **Vishneria** [STBF] moved to X 670 : Y 300 (was X 666 : Y 296) · scan 12 min old`, with 🛡️ instead of ⚔️ after the 📍 for a shielded
+player (the first sighting of a shielded player is silent: there is nothing to compare with). `SHIELDED_MOVES = false` in
 `wrangler.toml` turns the shielded ones off again (only an unshielded player's move is told).
 When a deploy changes the list (a player or alliance added or removed, another tag, another server), the channels get
 one note first, `📋 Watch list changed`, with a line each like `+ Anna [STBF]` or `− alliance NML`. It
@@ -63,7 +65,7 @@ about every 31).
 - Each key counts its own requests and its own quota. A key the tracker rejects (401) or that has no requests left
   (429) stops for the rest of that tick (one without requests left rests until the UTC reset, a rejected one is
   tried again at the next tick) while the others carry on, and the request it failed is repeated on another key. A
-  rejected key is posted once a day, with its number (`rejected the API key 2 (401)`); the "limit used up, paused"
+  rejected key is posted once a day, with its number (`API key 2 rejected (401)`); the "limit used up, paused"
   warning only comes when every key is out.
 - Keep the order: the counters belong to the position in the list. Add a new key at the end; if you reorder or remove
   one, the day's counters are wrong until the UTC reset (at worst a key is asked for a few requests too many and
@@ -89,7 +91,7 @@ checked 7 of 10 watched · 1 failed (Anna) · 0 unshielded · 0 moved · 0 left 
 profile Anna (117662269567) failed: 502 (error code: 502) via key 2; checked again next round
 lookup name:Ghost failed: 404 (not_found); tried again tomorrow
 API key 1 rejected by the tracker (401), trying another key
-posted to 2 of 3 channels: 🔓 **Anna** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · map data 20 min old
+posted to 2 of 3 channels: ⚔️ **Anna** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · scan 20 min old
 ```
 
 To post to several channels, give `DISCORD_WEBHOOK_URL` all the URLs separated by commas (one secret): every message goes
@@ -130,7 +132,7 @@ added to `TELEGRAM_CHAT_ID` by you) and nothing else. With a webhook set, `getUp
 id reply is for); `curl.exe "https://api.telegram.org/bot<TOKEN>/deleteWebhook"` turns the greeting off again.
 
 A rejected key (401) is posted to the channel(s) once a day. So is the daily request limit being used up (a 429, or the
-last request leaving none): `⚠️ the daily request limit is used up, so checks are paused until <time>, the UTC reset`,
+last request leaving none): `⚠️ STBF Watcher: daily request limit used up, paused until <time>` (the UTC reset),
 the time shown in each reader's own time zone. The checks then pause until the UTC day changes.
 
 ## Check one player
