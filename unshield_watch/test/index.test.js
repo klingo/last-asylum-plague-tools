@@ -237,8 +237,8 @@ test('a name that stays on an edited list keeps its id: no new lookup, and a ren
 
     assert.ok(!w.calls.includes('/v1/players/127/P1')); // not looked up again
     assert.ok(w.calls.includes('/v1/players/127/P2')); // the new name is
-    assert.equal(w.webhook.length, 1); // P1 is still followed by id
-    assert.match(w.webhook[0], /unshielded/);
+    assert.equal(w.webhook.length, 2); // the new list, and P1 is still followed by id
+    assert.match(w.webhook[1], /unshielded/);
 });
 
 test('a changed server looks every name up again', async () => {
@@ -341,8 +341,71 @@ test('a change seen by the name lookup and by the rotation in one tick alerts on
     // ... then also named: the name lookup and the rotation both reach them in the same tick
     await runTick(envFor(kv, { PLAYERS: ['P1'] }), minutes(NOON, 5));
     restore();
-    assert.equal(w.webhook.length, 1);
-    assert.equal(w.webhook[0].split('\n').length, 1);
+    assert.equal(w.webhook.length, 2); // the new list, and one alert
+    assert.match(w.webhook[1], /unshielded/);
+    assert.equal(w.webhook[1].split('\n').length, 1);
+});
+
+test('a changed watch list is told once, as what was added and removed, before the alerts', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1, 2: 0 }, names: { P1: 1, P2: 2 } });
+    await runTick(envFor(kv, { ALLIANCES: ['NML'], PLAYERS: ['P1:STBF'] }), NOON);
+    assert.equal(w.webhook.length, 0); // the first list is not announced
+    const env = envFor(kv, { ALLIANCES: [], PLAYERS: ['P1', 'P2:STBF'] });
+    await runTick(env, minutes(NOON, 5));
+    await runTick(env, minutes(NOON, 10));
+    restore();
+    assert.equal(w.webhook[0], '📋 **Watch list changed**\n− alliance **NML**\n+ **P1**\n+ **P2** [STBF]\n− **P1** [STBF]');
+    assert.match(w.webhook[1], /\*\*P2\*\*.*unshielded/); // P2 is open when added
+    assert.equal(w.webhook.length, 2); // and nothing more at the next tick
+});
+
+test('a change of the list is sent to Telegram too, and tried again until a channel takes it', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1, 2: 1 }, names: { P1: 1, P2: 2 } });
+    await runTick(telegramEnv(kv, { DISCORD_WEBHOOK_URL: '', PLAYERS: ['P1'] }), NOON);
+    w.telegramStatus = 500;
+    const env = telegramEnv(kv, { DISCORD_WEBHOOK_URL: '', PLAYERS: ['P1', 'P2'] });
+    await runTick(env, minutes(NOON, 5)); // nothing takes it
+    assert.equal((await kv.get('state')).announced, JSON.stringify([127, [], ['P1']])); // still the old list
+    w.telegramStatus = 200;
+    w.telegram.length = 0;
+    await runTick(env, minutes(NOON, 10));
+    await runTick(env, minutes(NOON, 15));
+    restore();
+    assert.deepEqual(
+        w.telegram.map((m) => [m.chat_id, m.text]),
+        [
+            ['111', '📋 <b>Watch list changed</b>\n+ <b>P2</b>'],
+            ['-222', '📋 <b>Watch list changed</b>\n+ <b>P2</b>'],
+        ],
+    );
+});
+
+test('the list of a state saved before lists were announced is not announced, nor is a mere reordering', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1, 2: 1 }, names: { P1: 1, P2: 2 } });
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1', 'P2'] }), NOON);
+    const saved = await kv.get('state');
+    delete saved.announced;
+    kv.store.set('state', JSON.stringify(saved));
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1', 'P2'] }), minutes(NOON, 5));
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P2', 'P1'] }), minutes(NOON, 10));
+    restore();
+    assert.equal(w.webhook.length, 0);
+});
+
+test('another server is announced too', async () => {
+    const restore = quiet();
+    const kv = fakeKv();
+    const w = world({ shield: { 1: 1 }, names: { P1: 1 } });
+    await runTick(envFor(kv, { ALLIANCES: [], PLAYERS: ['P1'] }), NOON);
+    await runTick(envFor(kv, { SERVER: 128, ALLIANCES: [], PLAYERS: ['P1'] }), minutes(NOON, 5));
+    restore();
+    assert.equal(w.webhook[0], '📋 **Watch list changed**\nserver K127 → K128');
 });
 
 test('a player who stays unshielded and moves is told at every move, and not while standing still', async () => {

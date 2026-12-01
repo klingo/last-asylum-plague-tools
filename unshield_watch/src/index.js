@@ -12,6 +12,9 @@
  * alerts once with where the player was last seen and the player is no longer watched. Editing the list so that the
  * entry differs (another tag, or none) watches the player again.
  *
+ * A change of the watch list (players or alliances added or removed, another server) is posted once to the channels,
+ * as a diff against the list they were last told about (`announced` in the state).
+ *
  * Caveat: the tracker learns shields from its own scan of the game map. Its `map_updated_at` was hours old even on a
  * live lookup, so an alert can come that much after the shield dropped; every alert shows the data's age.
  *
@@ -38,6 +41,7 @@ import {
     leftAlliance,
     leftLine,
     limitLine,
+    listChangeLines,
     moveLine,
     nextBatch,
     nextMidnight,
@@ -58,7 +62,9 @@ function loadState(saved, config, now) {
     const day = dayOf(now);
     const signature = configSignature(config);
     const server = config.server;
-    if (!saved) return { ...freshState(day, { server }), signature };
+    // The first list is not announced (nothing to compare with); nor is the one of a state saved before `announced`.
+    if (!saved) return { ...freshState(day, { server }), signature, announced: signature };
+    const announced = saved.announced ?? saved.signature;
     const sameDay = saved.day === day;
     const budget = sameDay ? { used: saved.used, remaining: saved.remaining } : { used: 0, remaining: null };
     // A changed watch list reads the rosters again, but today's requests are spent either way. A player who left
@@ -71,10 +77,11 @@ function loadState(saved, config, now) {
             if (saved.dropped?.[name] === tag) dropped[name] = tag;
             if (saved.server === server && saved.nameToUid[name]) nameToUid[name] = saved.nameToUid[name];
         }
-        return { ...freshState(day, { players: saved.players, dropped, nameToUid, server }), ...budget, signature };
+        const fresh = freshState(day, { players: saved.players, dropped, nameToUid, server });
+        return { ...fresh, ...budget, signature, announced };
     }
     // Same list: `server` is the list's (a state saved before it was kept has none) and `dropped` may be missing.
-    const kept = { ...saved, server, dropped: saved.dropped ?? {} };
+    const kept = { ...saved, server, dropped: saved.dropped ?? {}, announced };
     return sameDay ? kept : { ...kept, ...budget, day, rosters: {}, failed: {} };
 }
 
@@ -105,6 +112,19 @@ export async function runTick(env, now = new Date()) {
         ]);
         return taken[0] + taken[1];
     };
+    /** Lines in as few messages as fit; true when every message was taken by at least one channel. */
+    const send = async (lines) => {
+        let taken = true;
+        for (const message of chunkLines(lines)) taken = (await notify(message)) > 0 && taken;
+        return taken;
+    };
+
+    // 0. A changed watch list is told once, before its first alerts (kept for the next tick if nothing took it).
+    if (state.announced !== state.signature) {
+        const change = listChangeLines(state.announced, state.signature);
+        if (!change || (await send(change))) state.announced = state.signature;
+    }
+
     // This tick's findings by uid: the shield states to store, the players who are unshielded (new), who moved while
     // unshielded and the named players who left their alliance. Keyed by uid, so a player a name lookup and the
     // rotation both reach counts once.
@@ -201,9 +221,7 @@ export async function runTick(env, now = new Date()) {
         ...[...moves.values()].map(({ entry, from }) => moveLine(entry, from)),
         ...[...lefts.values()].map(leftLine),
     ];
-    let posted = true;
-    for (const message of chunkLines(lines)) posted = (await notify(message)) > 0 && posted;
-    if (posted) {
+    if (await send(lines)) {
         for (const [uid, left] of lefts) {
             state.dropped[left.name] = left.tag;
             delete state.players[uid];

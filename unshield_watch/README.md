@@ -24,6 +24,10 @@ Edit the list, then `npx wrangler deploy`. A player alerts when first seen unshi
 the watch starts, or when you add them, is told once) and whenever they go from shielded to unshielded after that.
 While a player stays unshielded, every change of position is told as well:
 `📍 **Vishneria** moved to X 670 : Y 300 (was X 666 : Y 296)`. A move while shielded is not.
+When a deploy changes the list (a player or alliance added or removed, another tag, another server), the channels get
+one note first, `📋 Watch list changed`, with a line each like `+ Anna [STBF]` or `− alliance NML`. It
+is told once (kept for the next check if no channel took it), the very first list is not announced, and a mere
+reordering is not a change.
 Members of an `ALLIANCES` roster aren't tag-checked: one who leaves just drops out of the roster the next day.
 
 ## The request budget

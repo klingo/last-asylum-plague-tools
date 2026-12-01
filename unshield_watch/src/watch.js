@@ -92,11 +92,40 @@ export function configSignature(config) {
     return JSON.stringify([config.server, config.alliances, players]);
 }
 
+/** `Name:TAG` of a signature's player entry as a line part: **Name** [TAG]. */
+function playerPart(item) {
+    const { name, tag } = parsePlayer(item);
+    return `**${escapeMarkdown(name)}**${tag ? ` [${escapeMarkdown(tag)}]` : ''}`;
+}
+
+/**
+ * What changed between two watch lists (as `configSignature` writes them: the one the channels were last told about,
+ * and the current one) as Discord text lines: the server, and the alliances and players added or removed. Null when
+ * nothing differs (the order alone doesn't count) or a signature can't be read.
+ */
+export function listChangeLines(before, after) {
+    let old;
+    let now;
+    try {
+        [old, now] = [JSON.parse(before), JSON.parse(after)];
+    } catch {
+        return null;
+    }
+    const lines = [];
+    if (old[0] !== now[0]) lines.push(`server K${old[0]} → K${now[0]}`);
+    const diff = (sign, list, other, part) =>
+        list.filter((item) => !other.includes(item)).map((item) => `${sign} ${part(item)}`);
+    const alliance = (tag) => `alliance **${escapeMarkdown(tag)}**`;
+    lines.push(...diff('+', now[1], old[1], alliance), ...diff('−', old[1], now[1], alliance));
+    lines.push(...diff('+', now[2], old[2], playerPart), ...diff('−', old[2], now[2], playerPart));
+    return lines.length ? ['📋 **Watch list changed**', ...lines] : null;
+}
+
 /**
  * The state of a new KV (or after a change of the watch list). What a change keeps: `players` (what is known of each
  * player), `dropped` (the named players who left their alliance: name > the tag they left, no longer watched) and
  * `nameToUid` (name > player id, so a name isn't looked up again and a renamed player stays followed). `server` is
- * the one the ids belong to.
+ * the one the ids belong to. `announced` is the signature of the watch list the channels were last told about.
  */
 export function freshState(day, { players = {}, dropped = {}, nameToUid = {}, server = null } = {}) {
     return {
@@ -105,6 +134,7 @@ export function freshState(day, { players = {}, dropped = {}, nameToUid = {}, se
         remaining: null,
         cursor: 0,
         signature: '',
+        announced: '',
         server,
         rosters: {},
         alliances: {},
