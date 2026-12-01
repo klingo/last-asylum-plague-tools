@@ -6,6 +6,7 @@ import {
     alertLine,
     allianceOf,
     batchSize,
+    checkInterval,
     chunkLines,
     configSignature,
     dayOf,
@@ -23,6 +24,7 @@ import {
     ticksLeftToday,
     toTelegramHtml,
     watchedUids,
+    welcomeLines,
 } from '../src/watch.js';
 
 const NOON = new Date('2026-11-30T12:00:00Z');
@@ -75,10 +77,10 @@ test('readConfig takes lists as arrays or comma separated text', () => {
         dailyBudget: 900,
         fresh: true,
         webhooks: [],
-        telegram: { token: '', chats: [] },
+        telegram: { token: '', chats: [], secret: '' },
     });
-    const bot = readConfig({ SERVER: 1, TELEGRAM_BOT_TOKEN: ' 123:abc ', TELEGRAM_CHAT_ID: '111, -222' }).telegram;
-    assert.deepEqual(bot, { token: '123:abc', chats: ['111', '-222'] });
+    const botEnv = { SERVER: 1, TELEGRAM_BOT_TOKEN: ' 123:abc ', TELEGRAM_CHAT_ID: '111, -222', TELEGRAM_WEBHOOK_SECRET: 's' };
+    assert.deepEqual(readConfig(botEnv).telegram, { token: '123:abc', chats: ['111', '-222'], secret: 's' });
     const hooks = readConfig({ SERVER: 1, DISCORD_WEBHOOK_URL: 'https://a.test/1, https://b.test/2' }).webhooks;
     assert.deepEqual(hooks, ['https://a.test/1', 'https://b.test/2']);
     const empty = readConfig({ SERVER: 1, DAILY_BUDGET: '500' });
@@ -189,6 +191,30 @@ test('alertLine says when the age of the map data is not known', () => {
         alertLine(entry, NOON),
         '🔓 **a\\_b\\*c** unshielded at unknown coordinates · power ? · map data age unknown',
     );
+});
+
+test('welcomeLines lists the alliances and the named players, and who left', () => {
+    const config = readConfig({ SERVER: 127, ALLIANCES: ['STBF'], PLAYERS: ['Anna:STBF', 'Bob', 'a_b:NML'] });
+    const state = { alliances: { STBF: ['1', '2', '3'] }, nameToUid: {}, dropped: { a_b: 'NML' } };
+    assert.deepEqual(welcomeLines(config, state).slice(2), [
+        'Watching on K127:',
+        '• alliance **STBF** (3 members)',
+        '• **Anna** [STBF]',
+        '• **Bob**',
+        '• **a\\_b** [NML] (left the alliance, no longer watched)',
+        '',
+        '⏱ Every player is checked about every 5 min.',
+    ]);
+    // before the first tick there is no state
+    assert.equal(welcomeLines(readConfig({ SERVER: 1, ALLIANCES: ['X'] }), null).at(-1), '• alliance **X**');
+    assert.equal(welcomeLines(readConfig({ SERVER: 1 }), null).at(-1), '• nobody yet');
+});
+
+test('checkInterval matches the README table', () => {
+    const interval = (players) => checkInterval(players, 1900);
+    assert.deepEqual([7, 10, 30, 63, 100].map(interval), ['5 min', '8 min', '23 min', '48 min', '76 min']);
+    assert.equal(checkInterval(10, 900), '16 min'); // a free key: twice as long
+    assert.equal(checkInterval(500, 1900), '6.3 h'); // from two hours on, in hours
 });
 
 test('toTelegramHtml turns the Discord markup into HTML', () => {

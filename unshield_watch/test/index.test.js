@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { runTick } from '../src/index.js';
+import worker, { runTick } from '../src/index.js';
 
 const NOON = new Date('2026-11-30T12:00:00Z');
 const minutes = (date, n) => new Date(date.getTime() + n * 60_000);
@@ -513,6 +513,66 @@ test('the limit warning reaches Telegram with the reset as a UTC date', async ()
     restore();
     assert.equal(w.telegram.length, 1);
     assert.match(w.telegram[0].text, /paused until 2026-12-01 00:00 UTC, the UTC reset\.$/);
+});
+
+/** A Telegram update sent to the Worker's webhook; `secret` is the header Telegram adds. */
+const startFrom = (env, chat, { secret = 's3cret', text = '/start' } = {}) => {
+    const headers = secret === null ? {} : { 'X-Telegram-Bot-Api-Secret-Token': secret };
+    const body = JSON.stringify({ message: { text, chat: { id: chat } } });
+    return worker.fetch(new Request('https://w.test/telegram', { method: 'POST', headers, body }), env);
+};
+const greetingEnv = (kv, extra = {}) => telegramEnv(kv, { TELEGRAM_WEBHOOK_SECRET: 's3cret', ...extra });
+
+test('/start from a known chat lists what is watched', async () => {
+    const w = world({ shield: {} });
+    const kv = fakeKv();
+    const env = greetingEnv(kv, { ALLIANCES: ['STBF'], PLAYERS: ['Anna:STBF'] });
+    kv.store.set('state', JSON.stringify({ alliances: { STBF: ['1', '2'] }, nameToUid: {}, dropped: {} }));
+    const response = await startFrom(env, 111);
+    assert.equal(response.status, 200);
+    assert.equal(w.telegram.length, 1);
+    assert.equal(w.telegram[0].chat_id, '111');
+    assert.match(w.telegram[0].text, /^🏴 <b>STBF Unshield Watcher<\/b> tells you here/);
+    assert.match(w.telegram[0].text, /• alliance <b>STBF<\/b> \(2 members\)\n• <b>Anna<\/b> \[STBF\]\n\n⏱ Every player is checked about every 5 min\.$/);
+});
+
+test('/start works before the first tick, and with the bot name in a group', async () => {
+    const w = world({ shield: {} });
+    const response = await startFrom(greetingEnv(fakeKv()), 111, { text: '/start@my_bot' });
+    assert.equal(response.status, 200);
+    assert.match(w.telegram[0].text, /• <b>P1<\/b>$/);
+});
+
+test('/start from a chat that is not listed only gets its own id, not the list', async () => {
+    const w = world({ shield: {} });
+    await startFrom(greetingEnv(fakeKv()), 999);
+    assert.deepEqual(
+        w.telegram.map((m) => [m.chat_id, m.text]),
+        [['999', 'This bot is private. Your chat id is 999: ask its owner to add it to TELEGRAM_CHAT_ID.']],
+    );
+});
+
+test('other messages are ignored', async () => {
+    const w = world({ shield: {} });
+    const response = await startFrom(greetingEnv(fakeKv()), 111, { text: 'hello' });
+    assert.equal(response.status, 200);
+    assert.equal(w.telegram.length, 0);
+});
+
+test('a request without the right secret, or with none configured, is refused', async () => {
+    const w = world({ shield: {} });
+    const env = greetingEnv(fakeKv());
+    assert.equal((await startFrom(env, 111, { secret: 'wrong' })).status, 404);
+    assert.equal((await startFrom(env, 111, { secret: null })).status, 404);
+    assert.equal((await startFrom(telegramEnv(fakeKv()), 111, { secret: '' })).status, 404); // no secret set
+    assert.equal((await startFrom({ ...env, TELEGRAM_BOT_TOKEN: '' }, 111)).status, 404);
+    assert.equal(w.telegram.length, 0);
+});
+
+test('only a POST to /telegram reaches the greeting', async () => {
+    const env = greetingEnv(fakeKv());
+    assert.equal((await worker.fetch(new Request('https://w.test/telegram'), env)).status, 404);
+    assert.equal((await worker.fetch(new Request('https://w.test/', { method: 'POST' }), env)).status, 404);
 });
 
 const RESET = Date.parse('2026-12-01T00:00:00Z') / 1000;

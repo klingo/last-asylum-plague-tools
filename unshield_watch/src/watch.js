@@ -78,7 +78,11 @@ export function readConfig(env) {
         dailyBudget: Number.isFinite(budget) ? budget : 900,
         fresh: env.FRESH === true || env.FRESH === 'true',
         webhooks: toList(env.DISCORD_WEBHOOK_URL),
-        telegram: { token: String(env.TELEGRAM_BOT_TOKEN ?? '').trim(), chats: toList(env.TELEGRAM_CHAT_ID) },
+        telegram: {
+            token: String(env.TELEGRAM_BOT_TOKEN ?? '').trim(),
+            chats: toList(env.TELEGRAM_CHAT_ID),
+            secret: String(env.TELEGRAM_WEBHOOK_SECRET ?? '').trim(),
+        },
     };
 }
 
@@ -228,6 +232,37 @@ export function leftLine({ nick, tag, abbr, x, y, kid }) {
     const server = kid === null ? '' : ` (K${kid})`;
     const left = `left [${escapeMarkdown(tag)}], now ${nowIn}`;
     return `🚪 **${escapeMarkdown(nick)}** ${left} · last seen at ${where}${server} · no longer watched`;
+}
+
+/** The greeting of a chat that starts the bot: what is watched (Discord markup, like every message). */
+export function welcomeLines(config, state) {
+    const lines = [
+        '🏴 **STBF Unshield Watcher** tells you here when a watched player drops their shield, and when one who is unshielded moves.',
+        '',
+        `Watching on K${config.server}:`,
+    ];
+    for (const tag of config.alliances) {
+        const count = state?.alliances?.[tag]?.length;
+        lines.push(`• alliance **${escapeMarkdown(tag)}**${count ? ` (${count} members)` : ''}`);
+    }
+    for (const { name, tag } of config.players) {
+        const alliance = tag ? ` [${escapeMarkdown(tag)}]` : '';
+        const dropped = state?.dropped?.[name] === tag ? ' (left the alliance, no longer watched)' : '';
+        lines.push(`• **${escapeMarkdown(name)}**${alliance}${dropped}`);
+    }
+    if (lines.length === 3) lines.push('• nobody yet');
+    const watched = state ? watchedUids(state).length : 0;
+    if (watched && config.dailyBudget > 0) {
+        lines.push('', `⏱ Every player is checked about every ${checkInterval(watched, config.dailyBudget)}.`);
+    }
+    return lines;
+}
+
+/** How often each of `players` is checked: the day's budget gives a tick this many profiles, they come round in turn. */
+export function checkInterval(players, budget) {
+    const perTick = Math.min(MAX_PER_TICK, budget / ((24 * 60) / TICK_MINUTES));
+    const minutes = Math.max(TICK_MINUTES, Math.round((players / perTick) * TICK_MINUTES));
+    return minutes < 120 ? `${minutes} min` : `${(minutes / 60).toFixed(1)} h`;
 }
 
 const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

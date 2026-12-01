@@ -79,6 +79,20 @@ has no relative times). A failing chat is logged by its id and the status, never
 Disturb, set the bot's chat to "Always notify" (or exempt it from Do Not Disturb) on the phone. Without a token the
 Telegram part stays off.
 
+**A greeting on `/start`** (optional): whoever starts the bot gets what is watched (the alliances with their member
+counts, the named players, and who left their alliance). Telegram has to call the Worker for that, so register its
+webhook once, with a secret of your choice (letters, digits, `_` and `-`) that the Worker checks on every call:
+
+```bash
+npx wrangler secret put TELEGRAM_WEBHOOK_SECRET
+npm run deploy                                    # prints the Worker's URL, https://last-asylum-unshield-watch.<you>.workers.dev
+curl.exe "https://api.telegram.org/bot<TOKEN>/setWebhook?url=<WORKER URL>/telegram&secret_token=<SECRET>"
+```
+
+Only chats in `TELEGRAM_CHAT_ID` get the list. Any other chat that sends `/start` is told its own chat id (so it can be
+added to `TELEGRAM_CHAT_ID` by you) and nothing else. With a webhook set, `getUpdates` no longer works (that's what the
+id reply is for); `curl.exe "https://api.telegram.org/bot<TOKEN>/deleteWebhook"` turns the greeting off again.
+
 A rejected key (401) is posted to the channel(s) once a day. So is the daily request limit being used up (a 429, or the
 last request leaving none): `⚠️ the daily request limit is used up, so checks are paused until <time>, the UTC reset`,
 the time shown in each reader's own time zone. The checks then pause until the UTC day changes.
@@ -106,4 +120,4 @@ npm test                                      # unit tests, no network
 ```
 
 The code: `src/watch.js` (budget, rotation, change detection, the Discord text; no I/O), `src/api.js` (the calls: tracker, Discord, Telegram),
-`src/index.js` (the tick and the KV state).
+`src/index.js` (the tick, the KV state and Telegram's `/start` webhook).

@@ -20,7 +20,8 @@
  *
  * Secrets (`wrangler secret put`): `LAT_API_KEY`, `DISCORD_WEBHOOK_URL` (one URL, or several separated by commas: every
  * message goes to all of them) and, for Telegram, `TELEGRAM_BOT_TOKEN` with `TELEGRAM_CHAT_ID` (one chat id, or several
- * separated by commas); each channel kind is optional. State: one KV entry (`STATE`, key `state`), read and written
+ * separated by commas); each channel kind is optional. `TELEGRAM_WEBHOOK_SECRET` turns on the `/start` greeting
+ * (`handleTelegram`, the `/telegram` route). State: one KV entry (`STATE`, key `state`), read and written
  * once per tick. If no channel takes an alert (one that does is enough), it stays pending: the players are kept as
  * they were, so it comes again at their next check.
  */
@@ -43,6 +44,7 @@ import {
     readConfig,
     toTelegramHtml,
     watchedUids,
+    welcomeLines,
 } from './watch.js';
 
 const STATE_KEY = 'state';
@@ -242,11 +244,39 @@ export async function runTick(env, now = new Date()) {
     console.log(JSON.stringify(summary));
 }
 
+const START_COMMAND = /^\/start(@\w+)?(\s|$)/;
+
+/**
+ * Telegram's webhook: a chat that sends `/start` gets the list of what is watched, if its id is one of
+ * `TELEGRAM_CHAT_ID`; any other chat only gets its own id (to hand to the owner), not the list. Only a request with the
+ * `TELEGRAM_WEBHOOK_SECRET` Telegram was given in `setWebhook` counts. Always answers 200 once accepted (Telegram sends
+ * an update again otherwise).
+ */
+export async function handleTelegram(request, env) {
+    const { telegram, ...config } = readConfig(env);
+    const secret = request.headers.get('X-Telegram-Bot-Api-Secret-Token');
+    if (!telegram.token || !telegram.secret || secret !== telegram.secret) return new Response('Not found', { status: 404 });
+    const message = (await request.json().catch(() => null))?.message;
+    if (!START_COMMAND.test(message?.text ?? '')) return new Response('ok');
+    const chat = String(message.chat.id);
+    const reply = (text) => postTelegram({ ...telegram, chats: [chat] }, toTelegramHtml(text));
+    if (telegram.chats.includes(chat)) {
+        const state = await env.STATE.get(STATE_KEY, 'json');
+        for (const text of chunkLines(welcomeLines(config, state))) await reply(text);
+    } else {
+        await reply(`This bot is private. Your chat id is ${chat}: ask its owner to add it to TELEGRAM_CHAT_ID.`);
+    }
+    return new Response('ok');
+}
+
 export default {
     async scheduled(_event, env, ctx) {
         ctx.waitUntil(runTick(env));
     },
-    async fetch() {
+    async fetch(request, env) {
+        if (request.method === 'POST' && new URL(request.url).pathname === '/telegram') {
+            return handleTelegram(request, env);
+        }
         return new Response('Not found', { status: 404 });
     },
 };
