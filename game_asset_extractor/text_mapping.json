@@ -1397,6 +1397,9 @@
  "pack_data:items.cloth.name": {
   "source": "tables/Item:item_equip_produce_materials_01.name"
  },
+ "pack_data:items.collectors_choice_chest.name": {
+  "source": "tables/Item:item_box_epic_optional.name"
+ },
  "pack_data:items.construction_speedup.name": {
   "source": "language/Bag:speedup_build"
  },
@@ -1918,6 +1921,9 @@
  },
  "pack_data:items.mythic_era_reward.name": {
   "source": "tables/Item:season_finish_hero_awake_box.name"
+ },
+ "pack_data:items.premium_choice_chest.name": {
+  "source": "tables/Item:item_activity_general_chooseBox_1.name"
  },
  "pack_data:items.protective_charm_iv_ranger.name": {
   "source": "tables/Item:item_wingman_props_8.name"
@@ -2683,6 +2689,18 @@
     "source": "tables/Item:item_equipment_enhanceStone.name"
    },
    ")"
+  ]
+ },
+ "pack_data:spend_reward_tracks.artisans_request_gearstone_v2.name": {
+  "parts": [
+   {
+    "source": "tables/ActivityDisplay:900205.name"
+   },
+   " (",
+   {
+    "source": "tables/Item:item_equipment_enhanceStone.name"
+   },
+   " V2)"
   ]
  },
  "pack_data:spend_reward_tracks.artisans_request_tempered_steel.name": {
