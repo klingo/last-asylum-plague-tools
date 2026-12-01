@@ -274,7 +274,7 @@ export async function runTick(env, now = new Date()) {
     // watched), so the change is seen again; one that works drops a player who left, who is not looked at again.
     const lines = [
         ...[...alerts.values()].map((entry) => alertLine(entry, now)),
-        ...[...moves.values()].map(({ entry, from }) => moveLine(entry, from)),
+        ...[...moves.values()].map(({ entry, from }) => moveLine(entry, from, now)),
         ...[...lefts.values()].map(leftLine),
     ];
     if (await send(lines)) {

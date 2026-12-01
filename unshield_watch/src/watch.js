@@ -237,12 +237,16 @@ export function formatAge(seconds, now) {
     return `${Math.floor(hours / 24)} d ${hours % 24} h`;
 }
 
-/** The alert's note on the tracker's map data: its age, a warning when it is old, or that the age is unknown. */
+/** How old the tracker's map data of an entry is, as a line part (or that the age is unknown). */
+function mapAge(entry, now) {
+    const age = formatAge(entry.map_updated_at, now);
+    return age === null ? 'map data age unknown' : `map data ${age} old`;
+}
+
+/** The alert's note on the map data: its age, with a warning when it is old. */
 function mapDataNote(entry, now) {
-    const minutes = minutesSince(entry.map_updated_at, now);
-    if (minutes === null) return ' · map data age unknown';
-    const stale = minutes >= STALE_MINUTES ? ' ⚠️ old, may be shielded again' : '';
-    return ` · map data ${formatAge(entry.map_updated_at, now)} old${stale}`;
+    const stale = minutesSince(entry.map_updated_at, now) >= STALE_MINUTES ? ' ⚠️ old, may be shielded again' : '';
+    return ` · ${mapAge(entry, now)}${stale}`;
 }
 
 /** One alert line: who, where, and how old the tracker's map data is (an alert is only as fresh as that). */
@@ -255,11 +259,11 @@ export function alertLine(entry, now) {
     return `🔓 **${escapeMarkdown(entry.nick)}**${alliance} unshielded at ${where}${server} · power ${power}${age}`;
 }
 
-/** The line for a player who moved: where to, where from, and a note when they are shielded. */
-export function moveLine(entry, from) {
+/** The line for a player who moved: where to, where from, a note when they are shielded, and the map data's age. */
+export function moveLine(entry, from, now) {
     const to = `X ${entry.x} : Y ${entry.y}`;
     const shield = entry.shielding === 1 ? ' · shielded' : '';
-    return `📍 **${escapeMarkdown(entry.nick)}** moved to ${to} (was X ${from.x} : Y ${from.y})${shield}`;
+    return `📍 **${escapeMarkdown(entry.nick)}** moved to ${to} (was X ${from.x} : Y ${from.y})${shield} · ${mapAge(entry, now)}`;
 }
 
 /** The warning that the key's daily limit is used up: until when the checks pause (Discord shows it in local time). */

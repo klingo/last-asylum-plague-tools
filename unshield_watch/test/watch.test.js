@@ -313,11 +313,22 @@ test('detectChanges tells a move of any seen player with both positions known, e
     assert.equal(detectChanges(undefined, profile(0)).moved, null);
 });
 
-test('moveLine says where to and from, and when the player is shielded', () => {
-    const open = detectChanges(undefined, profile(0, { x: 670, y: 300 })).entry;
-    assert.equal(moveLine(open, { x: 666, y: 296 }), '📍 **Anna** moved to X 670 : Y 300 (was X 666 : Y 296)');
-    const shielded = detectChanges(undefined, profile(1, { x: 670, y: 300 })).entry;
-    assert.equal(moveLine(shielded, { x: 666, y: 296 }), '📍 **Anna** moved to X 670 : Y 300 (was X 666 : Y 296) · shielded');
+test('moveLine says where to and from, when the player is shielded and how old the map data is', () => {
+    const scan = { map_updated_at: NOON.getTime() / 1000 - 12 * 60 };
+    const open = detectChanges(undefined, profile(0, { x: 670, y: 300, ...scan })).entry;
+    assert.equal(
+        moveLine(open, { x: 666, y: 296 }, NOON),
+        '📍 **Anna** moved to X 670 : Y 300 (was X 666 : Y 296) · map data 12 min old',
+    );
+    const shielded = detectChanges(undefined, profile(1, { x: 670, y: 300, ...scan })).entry;
+    assert.equal(
+        moveLine(shielded, { x: 666, y: 296 }, NOON),
+        '📍 **Anna** moved to X 670 : Y 300 (was X 666 : Y 296) · shielded · map data 12 min old',
+    );
+    // old data is only aged, not flagged as in an alert; no scan time is said so
+    const old = { ...open, map_updated_at: NOON.getTime() / 1000 - 300 * 60 };
+    assert.ok(moveLine(old, { x: 666, y: 296 }, NOON).endsWith('· map data 300 min old'));
+    assert.ok(moveLine({ ...open, map_updated_at: null }, { x: 666, y: 296 }, NOON).endsWith('· map data age unknown'));
 });
 
 test('limitLine says until when the checks pause: the next UTC midnight, as Discord timestamps', () => {

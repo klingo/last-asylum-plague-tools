@@ -23,7 +23,7 @@ In `wrangler.toml` (`[vars]`): the `SERVER`, and any of
 Edit the list, then `npx wrangler deploy`. A player alerts when first seen unshielded (so whoever is already open when
 the watch starts, or when you add them, is told once) and whenever they go from shielded to unshielded after that.
 Every change of a player's position is told as well, shielded or not:
-`📍 **Vishneria** moved to X 670 : Y 300 (was X 666 : Y 296)`, with `· shielded` at the end for a shielded player (the
+`📍 **Vishneria** moved to X 670 : Y 300 (was X 666 : Y 296) · map data 12 min old`, with `· shielded` before the age for a shielded player (the
 first sighting of a shielded player is silent: there is nothing to compare with). `SHIELDED_MOVES = false` in
 `wrangler.toml` turns the shielded ones off again (only an unshielded player's move is told).
 When a deploy changes the list (a player or alliance added or removed, another tag, another server), the channels get
