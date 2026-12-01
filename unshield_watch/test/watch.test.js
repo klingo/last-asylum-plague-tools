@@ -161,10 +161,10 @@ test('formatPower', () => {
 });
 
 test('alertLine shows who, where, the server, the power and the age of the data', () => {
-    const entry = detectChanges(undefined, profile(0, { map_updated_at: NOON.getTime() / 1000 - 2.3 * 3600 })).entry;
+    const entry = detectChanges(undefined, profile(0, { map_updated_at: NOON.getTime() / 1000 - 138 * 60 })).entry;
     assert.equal(
         alertLine(entry, NOON),
-        '🔓 **Anna** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · map data 2.3 h old',
+        '🔓 **Anna** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · map data 138 min old',
     );
 });
 

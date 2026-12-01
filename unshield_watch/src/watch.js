@@ -178,7 +178,7 @@ export function alertLine(entry, now) {
     const alliance = entry.abbr ? ` [${escapeMarkdown(entry.abbr)}]` : '';
     const server = entry.kid === null ? '' : ` (K${entry.kid})`;
     const age = entry.map_updated_at
-        ? ` · map data ${Math.max(0, (new Date(now).getTime() / 1000 - entry.map_updated_at) / 3600).toFixed(1)} h old`
+        ? ` · map data ${Math.max(0, Math.round((new Date(now).getTime() / 1000 - entry.map_updated_at) / 60))} min old`
         : '';
     const power = formatPower(entry.power);
     return `🔓 **${escapeMarkdown(entry.nick)}**${alliance} unshielded at ${where}${server} · power ${power}${age}`;
