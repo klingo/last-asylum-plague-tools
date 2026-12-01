@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     MAX_PER_TICK,
+    STALE_MINUTES,
     alertLine,
     allianceOf,
     batchSize,
@@ -9,6 +10,7 @@ import {
     configSignature,
     dayOf,
     detectChanges,
+    formatAge,
     formatPower,
     leftAlliance,
     leftLine,
@@ -160,17 +162,43 @@ test('formatPower', () => {
     ]);
 });
 
+const scanned = (minutes) => profile(0, { map_updated_at: NOON.getTime() / 1000 - minutes * 60 });
+
 test('alertLine shows who, where, the server, the power and the age of the data', () => {
-    const entry = detectChanges(undefined, profile(0, { map_updated_at: NOON.getTime() / 1000 - 138 * 60 })).entry;
+    const entry = detectChanges(undefined, scanned(20)).entry;
     assert.equal(
         alertLine(entry, NOON),
-        '🔓 **Anna** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · map data 138 min old',
+        '🔓 **Anna** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · map data 20 min old',
     );
 });
 
-test('alertLine copes with missing coordinates and escapes markdown in names', () => {
+test('alertLine warns when the map data is old', () => {
+    const fresh = alertLine(detectChanges(undefined, scanned(STALE_MINUTES - 1)).entry, NOON);
+    assert.doesNotMatch(fresh, /⚠️/);
+    const stale = alertLine(detectChanges(undefined, scanned(STALE_MINUTES)).entry, NOON);
+    assert.ok(stale.endsWith(`map data ${STALE_MINUTES} min old ⚠️ old, may be shielded again`));
+});
+
+test('alertLine says when the age of the map data is not known', () => {
     const entry = { x: null, y: null, nick: 'a_b*c', abbr: '', kid: null, power: null, map_updated_at: null };
-    assert.equal(alertLine(entry, NOON), '🔓 **a\\_b\\*c** unshielded at unknown coordinates · power ?');
+    assert.equal(
+        alertLine(entry, NOON),
+        '🔓 **a\\_b\\*c** unshielded at unknown coordinates · power ? · map data age unknown',
+    );
+});
+
+test('formatAge counts minutes, from a day on days and hours, and is null without a timestamp', () => {
+    const ago = (minutes) => NOON.getTime() / 1000 - minutes * 60;
+    assert.deepEqual([0, 138, 1439, 1440, 27 * 60 + 40].map((m) => formatAge(ago(m), NOON)), [
+        '0 min',
+        '138 min',
+        '1439 min',
+        '1 d 0 h',
+        '1 d 3 h',
+    ]);
+    assert.equal(formatAge(NOON.getTime() / 1000 + 600, NOON), '0 min');
+    assert.equal(formatAge(null, NOON), null);
+    assert.equal(formatAge(undefined, NOON), null);
 });
 
 test('leftLine says where the player was last seen and that they are no longer watched', () => {

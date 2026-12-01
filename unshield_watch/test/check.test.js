@@ -31,8 +31,8 @@ test('describe shows the shield, alliance, position and the age of the data', ()
     assert.match(text, /shield: {4}UNSHIELDED/);
     assert.match(text, /position: {2}X 537 : Y 422/);
     assert.match(text, /power: {5}189\.6M/);
-    assert.match(text, /map scan: {2}2\.0 h ago/);
-    assert.match(text, /last seen: 1\.0 h ago/);
+    assert.match(text, /map scan: {2}120 min ago/);
+    assert.match(text, /last seen: 60 min ago/);
     assert.match(text, /requests left today: 993/);
 });
 

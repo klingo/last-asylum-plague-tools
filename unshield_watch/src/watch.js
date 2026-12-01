@@ -11,6 +11,8 @@
 
 export const TICK_MINUTES = 5;
 export const MAX_PER_TICK = 40;
+// Map data this old (minutes) is flagged in an alert: the player may have shielded again since the scan.
+export const STALE_MINUTES = 60;
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 // Discord refuses a message over 2000 characters.
@@ -172,14 +174,35 @@ function escapeMarkdown(text) {
     return text.replace(/([\\*_`~|>])/g, '\\$1');
 }
 
+/** Minutes since a Unix timestamp in seconds (never below 0), null when there is no timestamp. */
+export function minutesSince(seconds, now) {
+    if (typeof seconds !== 'number') return null;
+    return Math.max(0, Math.round((new Date(now).getTime() / 1000 - seconds) / 60));
+}
+
+/** `138 min`, and from a day on `1 d 3 h`; null when there is no timestamp. */
+export function formatAge(seconds, now) {
+    const minutes = minutesSince(seconds, now);
+    if (minutes === null) return null;
+    if (minutes < 24 * 60) return `${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    return `${Math.floor(hours / 24)} d ${hours % 24} h`;
+}
+
+/** The alert's note on the tracker's map data: its age, a warning when it is old, or that the age is unknown. */
+function mapDataNote(entry, now) {
+    const minutes = minutesSince(entry.map_updated_at, now);
+    if (minutes === null) return ' · map data age unknown';
+    const stale = minutes >= STALE_MINUTES ? ' ⚠️ old, may be shielded again' : '';
+    return ` · map data ${formatAge(entry.map_updated_at, now)} old${stale}`;
+}
+
 /** One alert line: who, where, and how old the tracker's map data is (an alert is only as fresh as that). */
 export function alertLine(entry, now) {
     const where = entry.x === null || entry.y === null ? 'unknown coordinates' : `**X ${entry.x} : Y ${entry.y}**`;
     const alliance = entry.abbr ? ` [${escapeMarkdown(entry.abbr)}]` : '';
     const server = entry.kid === null ? '' : ` (K${entry.kid})`;
-    const age = entry.map_updated_at
-        ? ` · map data ${Math.max(0, Math.round((new Date(now).getTime() / 1000 - entry.map_updated_at) / 60))} min old`
-        : '';
+    const age = mapDataNote(entry, now);
     const power = formatPower(entry.power);
     return `🔓 **${escapeMarkdown(entry.nick)}**${alliance} unshielded at ${where}${server} · power ${power}${age}`;
 }

@@ -1,11 +1,12 @@
 # Unshield Watch
 
 A Cloudflare Worker that posts to a Discord channel when a watched player goes from shielded to unshielded, with the
-coordinates: `🔓 **QueenSirox** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · map data 138 min old`.
+coordinates: `🔓 **QueenSirox** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · map data 20 min old`.
 
 It uses the [Last Asylum Tracker API](https://api.lastasylumtracker.com/docs). The shield state (`shielding` on a player's
 profile) isn't in the API's docs, and the tracker learns it from its own scan of the game map: **an alert is only as fresh
-as that scan** (`map data … min old` in the message tells how much).
+as that scan** (`map data … min old` in the message tells how much, from a day on as `1 d 3 h`). From 60 minutes on
+the line adds `⚠️ old, may be shielded again`, and `map data age unknown` stands when the tracker gives no scan time.
 
 ## What it watches
 

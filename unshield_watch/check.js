@@ -12,7 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { getPlayer, getPlayerByName } from './src/api.js';
-import { allianceOf, formatPower } from './src/watch.js';
+import { allianceOf, formatAge, formatPower } from './src/watch.js';
 
 const FOLDER = fileURLToPath(new URL('.', import.meta.url));
 
@@ -32,8 +32,9 @@ export function readServer(toml) {
     return match ? Number(match[1]) : null;
 }
 
-function hoursAgo(seconds, now) {
-    return typeof seconds === 'number' ? `${Math.max(0, (now / 1000 - seconds) / 3600).toFixed(1)} h ago` : 'unknown';
+function ago(seconds, now) {
+    const age = formatAge(seconds, now);
+    return age === null ? 'unknown' : `${age} ago`;
 }
 
 /** A profile as a few lines. */
@@ -46,8 +47,8 @@ export function describe(profile, remaining, now = Date.now()) {
         `  shield:    ${shield}`,
         `  position:  ${where}`,
         `  power:     ${formatPower(profile.power)}`,
-        `  map scan:  ${hoursAgo(profile.map_updated_at, now)}`,
-        `  last seen: ${hoursAgo(profile.last_seen_at, now)}`,
+        `  map scan:  ${ago(profile.map_updated_at, now)}`,
+        `  last seen: ${ago(profile.last_seen_at, now)}`,
         `  requests left today: ${remaining ?? 'unknown'}`,
     ].join('\n');
 }
