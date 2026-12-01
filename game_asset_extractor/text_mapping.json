@@ -494,6 +494,9 @@
  "hero_skills:heroes.cynthia.skills.ultimate.name": {
   "source": "tables/HeroSkillBase:5000620.skillName"
  },
+ "hero_skills:heroes.daskal.note": {
+  "source": null
+ },
  "hero_skills:heroes.daskal.skills.active.name": {
   "source": "tables/HeroSkillBase:5000130.skillName"
  },
@@ -2201,6 +2204,28 @@
  },
  "pack_data:packages.building_upgrade_pack.name": {
   "source": "tables/GiftBase:900901001.giftName"
+ },
+ "pack_data:packages.calendar_gift_awakening_pack.name": {
+  "parts": [
+   {
+    "source": "tables/ShopBase:90210.shopName"
+   },
+   ": ",
+   {
+    "source": "tables/GiftBase:8001006.giftName"
+   }
+  ]
+ },
+ "pack_data:packages.calendar_gift_exclusive_weapon_pack.name": {
+  "parts": [
+   {
+    "source": "tables/ShopBase:90210.shopName"
+   },
+   ": ",
+   {
+    "source": "tables/GiftBase:800015001.giftName"
+   }
+  ]
  },
  "pack_data:packages.calendar_gift_gear_pack.name": {
   "parts": [
