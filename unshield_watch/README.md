@@ -85,7 +85,7 @@ npx wrangler tail                            # the log, one summary line per tic
 `wrangler tail` shows per tick one summary line, plus a line for whatever went wrong or was posted:
 
 ```
-checked 7 of 10 watched (Anna, Bob, ...) · 1 failed · 0 unshielded · 0 moved · 0 left their alliance · requests today: key 1: 412/1900 used, 1488 left at the API; key 2: 130/1000 used, 870 left at the API
+checked 7 of 10 watched · 1 failed (Anna) · 0 unshielded · 0 moved · 0 left their alliance · requests today: key 1: 412/1900 used, 1488 left at the API; key 2: 130/1000 used, 870 left at the API
 profile Anna (117662269567) failed: 502 (error code: 502) via key 2; checked again next round
 lookup name:Ghost failed: 404 (not_found); tried again tomorrow
 API key 1 rejected by the tracker (401), trying another key

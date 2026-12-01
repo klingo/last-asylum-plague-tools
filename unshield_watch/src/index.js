@@ -314,17 +314,16 @@ export async function runTick(env, now = new Date()) {
     }
 
     await env.STATE.put(STATE_KEY, JSON.stringify(state));
-    // One readable line per tick: who was checked, what came of it and how much of each key is spent.
-    const checked = batch.map(labelOf);
-    const shown = checked.length > 12 ? [...checked.slice(0, 12), `+${checked.length - 12} more`] : checked;
+    // One readable line per tick: how many were checked, what came of it (who only if a check failed) and how much of
+    // each key is spent.
     const requests = config.keys.map(({ budget }, i) => {
         const api = state.remaining[i] === null ? '' : `, ${state.remaining[i]} left at the API`;
         return `${config.keys.length > 1 ? `key ${i + 1}: ` : ''}${state.used[i]}/${budget} used${api}`;
     });
     console.log(
         [
-            `checked ${batch.length} of ${uids.length} watched${shown.length ? ` (${shown.join(', ')})` : ''}`,
-            `${failedProfiles.length} failed`,
+            `checked ${batch.length} of ${uids.length} watched`,
+            `${failedProfiles.length} failed${failedProfiles.length ? ` (${failedProfiles.join(', ')})` : ''}`,
             `${alerts.size} unshielded`,
             `${moves.size} moved`,
             `${lefts.size} left their alliance`,

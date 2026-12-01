@@ -698,7 +698,7 @@ test('the log has one readable line per tick, and says what was posted', async (
     assert.equal(w.webhook.length, 1);
     assert.match(
         logged.log.at(-1),
-        /^checked \d+ of 3 watched \(P\d, P\d(, P\d)?\) · 0 failed · 1 unshielded · 0 moved · 0 left their alliance · requests today: \d+\/900 used, 500 left at the API$/,
+        /^checked \d+ of 3 watched · 0 failed · 1 unshielded · 0 moved · 0 left their alliance · requests today: \d+\/900 used, 500 left at the API$/,
     );
     assert.ok(logged.log.some((line) => line.startsWith('posted to 1 of 1 channels: 🔓 **P3**')));
 });
@@ -720,7 +720,7 @@ test('a failed profile is logged with who, why and when it is tried again', asyn
     await runTick(env, minutes(NOON, 5));
     restore();
     assert.ok(logged.warn.includes('profile P1 (1) failed: 502 (error code: 502); checked again next round'));
-    assert.match(logged.log.at(-1), /\(P1(, P2)?\).* · 1 failed · /);
+    assert.match(logged.log.at(-1), /^checked \d of 2 watched · 1 failed \(P1\) · /);
     assert.equal(w.webhook.length, 0);
 });
 
