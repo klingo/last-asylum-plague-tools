@@ -13,7 +13,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { getPlayer, getPlayerByName } from './src/api.js';
-import { allianceOf, formatAge, formatPower } from './src/watch.js';
+import { formatAge, formatPower } from './src/messages.js';
+import { allianceOf } from './src/watch.js';
 
 const FOLDER = fileURLToPath(new URL('.', import.meta.url));
 

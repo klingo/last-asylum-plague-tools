@@ -30,10 +30,10 @@
  * they were, so it comes again at their next check.
  */
 import { getAlliance, getPlayer, getPlayerByName, postTelegram, postWebhooks } from './api.js';
+import { alertLine, keyRejectedLine, leftLine, limitLine, listChangeLines, moveLine, privateBotLine, toTelegramHtml, welcomeLines } from './messages.js';
 import {
-    alertLine,
-    allianceOf,
     MAX_PER_TICK,
+    allianceOf,
     batchSize,
     chunkLines,
     configSignature,
@@ -41,16 +41,10 @@ import {
     detectChanges,
     freshState,
     leftAlliance,
-    leftLine,
-    limitLine,
-    listChangeLines,
-    moveLine,
     nextBatch,
     nextMidnight,
     readConfig,
-    toTelegramHtml,
     watchedUids,
-    welcomeLines,
 } from './watch.js';
 
 const STATE_KEY = 'state';
@@ -292,8 +286,7 @@ export async function runTick(env, now = new Date()) {
     for (const [i, isRejected] of rejected.entries()) {
         if (!isRejected || state.warnedDay[i] === day) continue;
         state.warnedDay[i] = day;
-        const which = config.keys.length > 1 ? ` ${i + 1}` : '';
-        await notify(`⚠️ Unshield Watch: the tracker rejected the API key${which} (401).`);
+        await notify(keyRejectedLine(i, config.keys.length));
     }
     // The daily limit of every key is used up (a 429, or the last request left none): the checks pause until the
     // reset. Said once a day, and tried again at the next tick if nothing took it.
@@ -352,7 +345,7 @@ export async function handleTelegram(request, env) {
         const state = await env.STATE.get(STATE_KEY, 'json');
         for (const text of chunkLines(welcomeLines(config, state))) await reply(text);
     } else {
-        await reply(`This bot is private. Your chat id is ${chat}: ask its owner to add it to TELEGRAM_CHAT_ID.`);
+        await reply(privateBotLine(chat));
     }
     return new Response('ok');
 }

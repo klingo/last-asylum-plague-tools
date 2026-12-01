@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     MAX_PER_TICK,
-    STALE_MINUTES,
-    alertLine,
     allianceOf,
     batchSize,
     checkInterval,
@@ -11,21 +9,25 @@ import {
     configSignature,
     dayOf,
     detectChanges,
-    formatAge,
-    formatPower,
     leftAlliance,
-    leftLine,
-    limitLine,
-    moveLine,
     nextBatch,
     nextMidnight,
     parsePlayer,
     readConfig,
     ticksLeftToday,
-    toTelegramHtml,
     watchedUids,
-    welcomeLines,
 } from '../src/watch.js';
+import {
+    STALE_MINUTES,
+    alertLine,
+    formatAge,
+    formatPower,
+    leftLine,
+    limitLine,
+    moveLine,
+    toTelegramHtml,
+    welcomeLines,
+} from '../src/messages.js';
 
 const NOON = new Date('2026-11-30T12:00:00Z');
 
@@ -257,7 +259,7 @@ test('toTelegramHtml turns the Discord markup into HTML', () => {
 test('toTelegramHtml writes the reset out in UTC and drops the relative time', () => {
     assert.equal(
         toTelegramHtml(limitLine(NOON)),
-        '⚠️ Unshield Watch: the daily request limit is used up, so checks are paused until 2026-12-01 00:00 UTC, the UTC reset.',
+        '⚠️ STBF Watcher: the daily request limit is used up, so checks are paused until 2026-12-01 00:00 UTC, the UTC reset.',
     );
 });
 
@@ -334,6 +336,6 @@ test('moveLine says where to and from, when the player is shielded and how old t
 test('limitLine says until when the checks pause: the next UTC midnight, as Discord timestamps', () => {
     const reset = Date.parse('2026-12-01T00:00:00Z') / 1000;
     const line = limitLine(NOON);
-    assert.match(line, /^⚠️ Unshield Watch: the daily request limit is used up, so checks are paused until /);
+    assert.match(line, /^⚠️ STBF Watcher: the daily request limit is used up, so checks are paused until /);
     assert.ok(line.includes(`<t:${reset}:f> (<t:${reset}:R>)`));
 });

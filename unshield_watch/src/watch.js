@@ -1,7 +1,8 @@
 /**
  * The logic of the Unshield Watch, without any I/O (index.js does the calls): the config the Worker's `[vars]` make,
  * the request budget of a tick, the round-robin over the watched players, the shielded > unshielded detection, the
- * check that a named player is still in the alliance written after the name (`Name:TAG`) and the Discord text.
+ * check that a named player is still in the alliance written after the name (`Name:TAG`). The texts it sends are in
+ * messages.js.
  *
  * Budget: a key allows 1000 (free) or 2000 (paid) requests per UTC day and the shield state is only on a player's
  * profile (one request per player), so a tick (5 minutes) gets what is left of each key's day budget divided by the
@@ -12,8 +13,6 @@
 
 export const TICK_MINUTES = 5;
 export const MAX_PER_TICK = 40;
-// Map data this old (minutes) is flagged in an alert: the player may have shielded again since the scan.
-export const STALE_MINUTES = 60;
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 // Discord refuses a message over 2000 characters.
@@ -103,35 +102,6 @@ export function configSignature(config) {
     return JSON.stringify([config.server, config.alliances, players]);
 }
 
-/** `Name:TAG` of a signature's player entry as a line part: **Name** [TAG]. */
-function playerPart(item) {
-    const { name, tag } = parsePlayer(item);
-    return `**${escapeMarkdown(name)}**${tag ? ` [${escapeMarkdown(tag)}]` : ''}`;
-}
-
-/**
- * What changed between two watch lists (as `configSignature` writes them: the one the channels were last told about,
- * and the current one) as Discord text lines: the server, and the alliances and players added or removed. Null when
- * nothing differs (the order alone doesn't count) or a signature can't be read.
- */
-export function listChangeLines(before, after) {
-    let old;
-    let now;
-    try {
-        [old, now] = [JSON.parse(before), JSON.parse(after)];
-    } catch {
-        return null;
-    }
-    const lines = [];
-    if (old[0] !== now[0]) lines.push(`server K${old[0]} → K${now[0]}`);
-    const diff = (sign, list, other, part) =>
-        list.filter((item) => !other.includes(item)).map((item) => `${sign} ${part(item)}`);
-    const alliance = (tag) => `alliance **${escapeMarkdown(tag)}**`;
-    lines.push(...diff('+', now[1], old[1], alliance), ...diff('−', old[1], now[1], alliance));
-    lines.push(...diff('+', now[2], old[2], playerPart), ...diff('−', old[2], now[2], playerPart));
-    return lines.length ? ['📋 **Watch list changed**', ...lines] : null;
-}
-
 /**
  * The state of a new KV (or after a change of the watch list). What a change keeps: `players` (what is known of each
  * player), `dropped` (the named players who left their alliance: name > the tag they left, no longer watched) and
@@ -208,133 +178,11 @@ export function leftAlliance(profile, tag) {
     return abbr !== undefined && abbr.toLowerCase() !== tag.toLowerCase();
 }
 
-/** `189599950` as `189.6M`. */
-export function formatPower(power) {
-    if (typeof power !== 'number') return '?';
-    if (power >= 1e9) return `${(power / 1e9).toFixed(1)}B`;
-    if (power >= 1e6) return `${(power / 1e6).toFixed(1)}M`;
-    if (power >= 1e3) return `${(power / 1e3).toFixed(1)}K`;
-    return String(power);
-}
-
-/** A name safe inside Discord's markdown. */
-function escapeMarkdown(text) {
-    return text.replace(/([\\*_`~|>])/g, '\\$1');
-}
-
-/** Minutes since a Unix timestamp in seconds (never below 0), null when there is no timestamp. */
-export function minutesSince(seconds, now) {
-    if (typeof seconds !== 'number') return null;
-    return Math.max(0, Math.round((new Date(now).getTime() / 1000 - seconds) / 60));
-}
-
-/** `138 min`, and from a day on `1 d 3 h`; null when there is no timestamp. */
-export function formatAge(seconds, now) {
-    const minutes = minutesSince(seconds, now);
-    if (minutes === null) return null;
-    if (minutes < 24 * 60) return `${minutes} min`;
-    const hours = Math.floor(minutes / 60);
-    return `${Math.floor(hours / 24)} d ${hours % 24} h`;
-}
-
-/** How old the tracker's map data of an entry is, as a line part (or that the age is unknown). */
-function mapAge(entry, now) {
-    const age = formatAge(entry.map_updated_at, now);
-    return age === null ? 'map data age unknown' : `map data ${age} old`;
-}
-
-/** The alert's note on the map data: its age, with a warning when it is old. */
-function mapDataNote(entry, now) {
-    const stale = minutesSince(entry.map_updated_at, now) >= STALE_MINUTES ? ' ⚠️ old, may be shielded again' : '';
-    return ` · ${mapAge(entry, now)}${stale}`;
-}
-
-/** One alert line: who, where, and how old the tracker's map data is (an alert is only as fresh as that). */
-export function alertLine(entry, now) {
-    const where = entry.x === null || entry.y === null ? 'unknown coordinates' : `**X ${entry.x} : Y ${entry.y}**`;
-    const alliance = entry.abbr ? ` [${escapeMarkdown(entry.abbr)}]` : '';
-    const server = entry.kid === null ? '' : ` (K${entry.kid})`;
-    const age = mapDataNote(entry, now);
-    const power = formatPower(entry.power);
-    return `🔓 **${escapeMarkdown(entry.nick)}**${alliance} unshielded at ${where}${server} · power ${power}${age}`;
-}
-
-/** The line for a player who moved: where to, where from, a note when they are shielded, and the map data's age. */
-export function moveLine(entry, from, now) {
-    const to = `X ${entry.x} : Y ${entry.y}`;
-    const shield = entry.shielding === 1 ? ' · shielded' : '';
-    return `📍 **${escapeMarkdown(entry.nick)}** moved to ${to} (was X ${from.x} : Y ${from.y})${shield} · ${mapAge(entry, now)}`;
-}
-
-/** The warning that the key's daily limit is used up: until when the checks pause (Discord shows it in local time). */
-export function limitLine(now) {
-    const reset = Math.floor(nextMidnight(now) / 1000);
-    const until = `<t:${reset}:f> (<t:${reset}:R>)`;
-    return `⚠️ Unshield Watch: the daily request limit is used up, so checks are paused until ${until}, the UTC reset.`;
-}
-
-/** The line for a named player who is no longer in the alliance he or she was to stay in: where last seen. */
-export function leftLine({ nick, tag, abbr, x, y, kid }) {
-    const where = x === null || y === null ? 'unknown coordinates' : `**X ${x} : Y ${y}**`;
-    const nowIn = abbr ? `in [${escapeMarkdown(abbr)}]` : 'in no alliance';
-    const server = kid === null ? '' : ` (K${kid})`;
-    const left = `left [${escapeMarkdown(tag)}], now ${nowIn}`;
-    return `🚪 **${escapeMarkdown(nick)}** ${left} · last seen at ${where}${server} · no longer watched`;
-}
-
-/** The greeting of a chat that starts the bot: what is watched (Discord markup, like every message). */
-export function welcomeLines(config, state) {
-    const lines = [
-        '🏴 **STBF Unshield Watcher** tells you here when a watched player drops their shield, and when one who is unshielded moves.',
-        '',
-        `Watching on K${config.server}:`,
-    ];
-    for (const tag of config.alliances) {
-        const count = state?.alliances?.[tag]?.length;
-        lines.push(`• alliance **${escapeMarkdown(tag)}**${count ? ` (${count} members)` : ''}`);
-    }
-    for (const { name, tag } of config.players) {
-        const alliance = tag ? ` [${escapeMarkdown(tag)}]` : '';
-        const dropped = state?.dropped?.[name] === tag ? ' (left the alliance, no longer watched)' : '';
-        lines.push(`• **${escapeMarkdown(name)}**${alliance}${dropped}`);
-    }
-    if (lines.length === 3) lines.push('• nobody yet');
-    const watched = state ? watchedUids(state).length : 0;
-    if (watched && config.dailyBudget > 0) {
-        lines.push('', `⏱ Every player is checked about every ${checkInterval(watched, config.dailyBudget)}.`);
-    }
-    return lines;
-}
-
 /** How often each of `players` is checked: the day's budget gives a tick this many profiles, they come round in turn. */
 export function checkInterval(players, budget) {
     const perTick = Math.min(MAX_PER_TICK, budget / ((24 * 60) / TICK_MINUTES));
     const minutes = Math.max(TICK_MINUTES, Math.round((players / perTick) * TICK_MINUTES));
     return minutes < 120 ? `${minutes} min` : `${(minutes / 60).toFixed(1)} h`;
-}
-
-const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-// What a message of this file uses of Discord's markup: **bold** (a name inside has its markdown characters escaped
-// with a backslash), such an escaped character on its own, and a full date `<t:seconds:f>`.
-const DISCORD_MARKUP = /\*\*((?:\\.|[^*\\])+)\*\*|\\([\\*_`~|>])|<t:(\d+):f>/g;
-
-/**
- * A message written for Discord as Telegram HTML (`parse_mode: 'HTML'`): bold stays bold, escaped characters lose
- * their backslash, a date `<t:…:f>` is written out in UTC and the relative one (`<t:…:R>`, which Telegram can't show)
- * is dropped.
- */
-export function toTelegramHtml(message) {
-    const text = message.replace(/ \(<t:\d+:R>\)/g, '');
-    let html = '';
-    let last = 0;
-    for (const match of text.matchAll(DISCORD_MARKUP)) {
-        html += escapeHtml(text.slice(last, match.index));
-        if (match[1] !== undefined) html += `<b>${escapeHtml(match[1].replace(/\\(.)/g, '$1'))}</b>`;
-        else if (match[2] !== undefined) html += escapeHtml(match[2]);
-        else html += `${new Date(Number(match[3]) * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
-        last = match.index + match[0].length;
-    }
-    return html + escapeHtml(text.slice(last));
 }
 
 /** The Discord messages for a tick's lines (one, or more when they would not fit in one message). */

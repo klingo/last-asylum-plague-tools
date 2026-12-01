@@ -155,5 +155,6 @@ curl "http://localhost:8787/__scheduled"      # runs one tick (spends real reque
 npm test                                      # unit tests, no network
 ```
 
-The code: `src/watch.js` (budget, rotation, change detection, the Discord text; no I/O), `src/api.js` (the calls: tracker, Discord, Telegram),
-`src/index.js` (the tick, the KV state and Telegram's `/start` webhook).
+The code: `src/watch.js` (config, budget, rotation, change detection; no I/O), `src/messages.js` (**every text posted to
+Discord and Telegram**: change a wording there), `src/api.js` (the calls: tracker, Discord, Telegram), `src/index.js`
+(the tick, the KV state, the log lines and Telegram's `/start` webhook).

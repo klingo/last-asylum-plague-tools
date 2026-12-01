@@ -615,7 +615,7 @@ test('/start from a known chat lists what is watched', async () => {
     assert.equal(response.status, 200);
     assert.equal(w.telegram.length, 1);
     assert.equal(w.telegram[0].chat_id, '111');
-    assert.match(w.telegram[0].text, /^🏴 <b>STBF Unshield Watcher<\/b> tells you here/);
+    assert.match(w.telegram[0].text, /^🏴 <b>STBF Watcher<\/b> tells you here/);
     assert.match(w.telegram[0].text, /• alliance <b>STBF<\/b> \(2 members\)\n• <b>Anna<\/b> \[STBF\]\n\n⏱ Every player is checked about every 5 min\.$/);
 });
 
