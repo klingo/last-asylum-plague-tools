@@ -7,6 +7,8 @@
  * escapes `escapeMarkdown` makes and the date `<t:seconds:f>` (`<t:seconds:R>` is dropped for Telegram). A text is
  * either one line or, where the function says `Lines`, a list of lines that are sent together.
  *
+ * The alert, move and left lines end with the game's server time (`serverTime`: UTC−2, `23:15 ST`).
+ *
  * The texts, in the order they come up:
  *   alertLine        ⚔️ a player who is unshielded (first sighting, or the shield dropped)
  *   moveLine         📍 a player who moved, with 🛡️ (shielded) or ⚔️ (unshielded)
@@ -36,23 +38,23 @@ export function alertLine(entry, now) {
     const server = entry.kid === null ? '' : ` (K${entry.kid})`;
     const age = mapDataNote(entry, now);
     const power = formatPower(entry.power);
-    return `${UNSHIELDED} ${who(entry)} unshielded at ${where}${server} · power ${power}${age}`;
+    return `${UNSHIELDED} ${who(entry)} unshielded at ${where}${server} · power ${power}${age} · ${serverTime(now)}`;
 }
 
 /** The line for a player who moved: where to, where from, their shield state, and the scan's age. */
 export function moveLine(entry, from, now) {
     const to = `X ${entry.x} : Y ${entry.y}`;
     const icon = entry.shielding === 1 ? SHIELDED : UNSHIELDED;
-    return `📍${icon} ${who(entry)} moved to ${to} (was X ${from.x} : Y ${from.y}) · ${mapAge(entry, now)}`;
+    return `📍${icon} ${who(entry)} moved to ${to} (was X ${from.x} : Y ${from.y}) · ${mapAge(entry, now)} · ${serverTime(now)}`;
 }
 
 /** The line for a named player who is no longer in the alliance he or she was to stay in: where last seen. */
-export function leftLine({ nick, tag, abbr, x, y, kid }) {
+export function leftLine({ nick, tag, abbr, x, y, kid }, now) {
     const where = x === null || y === null ? 'unknown coordinates' : `**X ${x} : Y ${y}**`;
     const nowIn = abbr ? `[${escapeMarkdown(abbr)}]` : 'no alliance';
     const server = kid === null ? '' : ` (K${kid})`;
     const left = `left [${escapeMarkdown(tag)}] → ${nowIn}`;
-    return `🚪 **${escapeMarkdown(nick)}** ${left} · last seen at ${where}${server} · no longer watched`;
+    return `🚪 **${escapeMarkdown(nick)}** ${left} · last seen at ${where}${server} · no longer watched · ${serverTime(now)}`;
 }
 
 /**
@@ -143,6 +145,12 @@ function mapAge(entry, now) {
 function mapDataNote(entry, now) {
     const stale = minutesSince(entry.map_updated_at, now) >= STALE_MINUTES ? ' ⚠️ stale' : '';
     return ` · ${mapAge(entry, now)}${stale}`;
+}
+
+/** The game's server time at a moment, as `23:15 ST`: server time is UTC−2 all year (the game day resets at its 00:00). */
+export function serverTime(now) {
+    const server = new Date(new Date(now).getTime() - 2 * 60 * 60_000);
+    return `${server.toISOString().slice(11, 16)} ST`;
 }
 
 /** `189599950` as `189.6M`. */

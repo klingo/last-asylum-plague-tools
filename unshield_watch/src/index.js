@@ -269,7 +269,7 @@ export async function runTick(env, now = new Date()) {
     const lines = [
         ...[...alerts.values()].map((entry) => alertLine(entry, now)),
         ...[...moves.values()].map(({ entry, from }) => moveLine(entry, from, now)),
-        ...[...lefts.values()].map(leftLine),
+        ...[...lefts.values()].map((left) => leftLine(left, now)),
     ];
     if (await send(lines)) {
         for (const [uid, left] of lefts) {

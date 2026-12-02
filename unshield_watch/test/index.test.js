@@ -422,14 +422,14 @@ test('a player who stays unshielded and moves is told at every move, and not whi
     w.pos[1] = [670, 300];
     await runTick(env, minutes(NOON, 10));
     assert.equal(w.webhook.length, 2);
-    assert.match(w.webhook[1], /^📍⚔️ \*\*P1\*\* \[STBF\] moved to X 670 : Y 300 \(was X 501 : Y 401\) · scan \d+ min old$/);
+    assert.match(w.webhook[1], /^📍⚔️ \*\*P1\*\* \[STBF\] moved to X 670 : Y 300 \(was X 501 : Y 401\) · scan \d+ min old · \d\d:\d\d ST$/);
 
     w.pos[1] = [700, 310];
     await runTick(env, minutes(NOON, 15));
     await runTick(env, minutes(NOON, 20));
     restore();
     assert.equal(w.webhook.length, 3);
-    assert.match(w.webhook[2], /^📍⚔️ \*\*P1\*\* \[STBF\] moved to X 700 : Y 310 \(was X 670 : Y 300\) · scan \d+ min old$/);
+    assert.match(w.webhook[2], /^📍⚔️ \*\*P1\*\* \[STBF\] moved to X 700 : Y 310 \(was X 670 : Y 300\) · scan \d+ min old · \d\d:\d\d ST$/);
 });
 
 test('a move while shielded is told with a note, and a drop that comes with a move is the unshielded alert', async () => {
@@ -444,7 +444,7 @@ test('a move while shielded is told with a note, and a drop that comes with a mo
     w.pos[1] = [600, 300];
     await runTick(env, minutes(NOON, 10));
     assert.equal(w.webhook.length, 1);
-    assert.match(w.webhook[0], /^📍🛡️ \*\*P1\*\* \[STBF\] moved to X 600 : Y 300 \(was X 501 : Y 401\) · scan \d+ min old$/);
+    assert.match(w.webhook[0], /^📍🛡️ \*\*P1\*\* \[STBF\] moved to X 600 : Y 300 \(was X 501 : Y 401\) · scan \d+ min old · \d\d:\d\d ST$/);
 
     w.shield[1] = 0;
     w.pos[1] = [610, 310];
@@ -482,7 +482,7 @@ test('a failed webhook keeps the old position, so the move is told again', async
     await runTick(env, minutes(NOON, 10));
     restore();
     assert.equal(w.webhook.length, 3); // first sighting, the failed move, the move again
-    assert.match(w.webhook[2], /^📍⚔️ \*\*P1\*\* \[STBF\] moved to X 670 : Y 300 \(was X 501 : Y 401\) · scan \d+ min old$/);
+    assert.match(w.webhook[2], /^📍⚔️ \*\*P1\*\* \[STBF\] moved to X 670 : Y 300 \(was X 501 : Y 401\) · scan \d+ min old · \d\d:\d\d ST$/);
 });
 
 test('every message goes to every webhook', async () => {

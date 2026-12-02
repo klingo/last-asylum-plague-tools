@@ -25,6 +25,7 @@ import {
     leftLine,
     limitLine,
     moveLine,
+    serverTime,
     toTelegramHtml,
     welcomeLines,
 } from '../src/messages.js';
@@ -202,7 +203,7 @@ test('alertLine shows who, where, the server, the power and the age of the data'
     const entry = detectChanges(undefined, scanned(20)).entry;
     assert.equal(
         alertLine(entry, NOON),
-        '⚔️ **Anna** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · scan 20 min old',
+        '⚔️ **Anna** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · scan 20 min old · 10:00 ST',
     );
 });
 
@@ -210,14 +211,14 @@ test('alertLine warns when the map data is old', () => {
     const fresh = alertLine(detectChanges(undefined, scanned(STALE_MINUTES - 1)).entry, NOON);
     assert.doesNotMatch(fresh, /⚠️/);
     const stale = alertLine(detectChanges(undefined, scanned(STALE_MINUTES)).entry, NOON);
-    assert.ok(stale.endsWith(`scan ${STALE_MINUTES} min old ⚠️ stale`));
+    assert.ok(stale.includes(`scan ${STALE_MINUTES} min old ⚠️ stale`));
 });
 
 test('alertLine says when the age of the map data is not known', () => {
     const entry = { x: null, y: null, nick: 'a_b*c', abbr: '', kid: null, power: null, map_updated_at: null };
     assert.equal(
         alertLine(entry, NOON),
-        '⚔️ **a\\_b\\*c** unshielded at unknown coordinates · power ? · scan age unknown',
+        '⚔️ **a\\_b\\*c** unshielded at unknown coordinates · power ? · scan age unknown · 10:00 ST',
     );
 });
 
@@ -249,10 +250,10 @@ test('toTelegramHtml turns the Discord markup into HTML', () => {
     const entry = { x: 1, y: 2, nick: 'a_b*c<&>', abbr: 'S&B', kid: 127, power: 5, map_updated_at: null };
     assert.equal(
         toTelegramHtml(alertLine(entry, NOON)),
-        '⚔️ <b>a_b*c&lt;&amp;&gt;</b> [S&amp;B] unshielded at <b>X 1 : Y 2</b> (K127) · power 5 · scan age unknown',
+        '⚔️ <b>a_b*c&lt;&amp;&gt;</b> [S&amp;B] unshielded at <b>X 1 : Y 2</b> (K127) · power 5 · scan age unknown · 10:00 ST',
     );
     assert.equal(toTelegramHtml('**a\\\\b**'), '<b>a\\b</b>');
-    const left = leftLine({ nick: 'x>y', tag: 'A', abbr: '', x: 1, y: 2, kid: null });
+    const left = leftLine({ nick: 'x>y', tag: 'A', abbr: '', x: 1, y: 2, kid: null }, NOON);
     assert.match(toTelegramHtml(left), /^🚪 <b>x&gt;y<\/b> left \[A\] → no alliance/);
 });
 
@@ -280,13 +281,13 @@ test('formatAge counts minutes, from a day on days and hours, and is null withou
 test('leftLine says where the player was last seen and that they are no longer watched', () => {
     const left = { nick: 'Anna', tag: 'STBF', abbr: 'NML', x: 537, y: 422, kid: 127 };
     assert.equal(
-        leftLine(left),
-        '🚪 **Anna** left [STBF] → [NML] · last seen at **X 537 : Y 422** (K127) · no longer watched',
+        leftLine(left, NOON),
+        '🚪 **Anna** left [STBF] → [NML] · last seen at **X 537 : Y 422** (K127) · no longer watched · 10:00 ST',
     );
-    const lone = leftLine({ ...left, abbr: '', x: null, y: null, kid: null });
+    const lone = leftLine({ ...left, abbr: '', x: null, y: null, kid: null }, NOON);
     assert.equal(
         lone,
-        '🚪 **Anna** left [STBF] → no alliance · last seen at unknown coordinates · no longer watched',
+        '🚪 **Anna** left [STBF] → no alliance · last seen at unknown coordinates · no longer watched · 10:00 ST',
     );
 });
 
@@ -315,22 +316,30 @@ test('detectChanges tells a move of any seen player with both positions known, e
     assert.equal(detectChanges(undefined, profile(0)).moved, null);
 });
 
+test('serverTime is UTC−2 all year, as HH:MM ST', () => {
+    const at = (iso) => serverTime(new Date(iso));
+    assert.deepEqual(
+        [at('2026-11-30T12:00:00Z'), at('2026-12-01T01:15:00Z'), at('2026-12-01T02:00:00Z'), at('2026-07-01T01:59:00Z')],
+        ['10:00 ST', '23:15 ST', '00:00 ST', '23:59 ST'],
+    );
+});
+
 test('moveLine says where to and from, when the player is shielded and how old the map data is', () => {
     const scan = { map_updated_at: NOON.getTime() / 1000 - 12 * 60 };
     const open = detectChanges(undefined, profile(0, { x: 670, y: 300, ...scan })).entry;
     assert.equal(
         moveLine(open, { x: 666, y: 296 }, NOON),
-        '📍⚔️ **Anna** [STBF] moved to X 670 : Y 300 (was X 666 : Y 296) · scan 12 min old',
+        '📍⚔️ **Anna** [STBF] moved to X 670 : Y 300 (was X 666 : Y 296) · scan 12 min old · 10:00 ST',
     );
     const shielded = detectChanges(undefined, profile(1, { x: 670, y: 300, ...scan })).entry;
     assert.equal(
         moveLine(shielded, { x: 666, y: 296 }, NOON),
-        '📍🛡️ **Anna** [STBF] moved to X 670 : Y 300 (was X 666 : Y 296) · scan 12 min old',
+        '📍🛡️ **Anna** [STBF] moved to X 670 : Y 300 (was X 666 : Y 296) · scan 12 min old · 10:00 ST',
     );
     // old data is only aged, not flagged as in an alert; no scan time is said so
     const old = { ...open, map_updated_at: NOON.getTime() / 1000 - 300 * 60 };
-    assert.ok(moveLine(old, { x: 666, y: 296 }, NOON).endsWith('· scan 300 min old'));
-    assert.ok(moveLine({ ...open, map_updated_at: null }, { x: 666, y: 296 }, NOON).endsWith('· scan age unknown'));
+    assert.ok(moveLine(old, { x: 666, y: 296 }, NOON).includes(' · scan 300 min old'));
+    assert.ok(moveLine({ ...open, map_updated_at: null }, { x: 666, y: 296 }, NOON).includes(' · scan age unknown'));
     // the player is labelled the same in a move as in an alert: with the tag, and without one when there is no alliance
     const loner = { ...open, abbr: '', nick: 'a_b' };
     assert.ok(moveLine(loner, { x: 666, y: 296 }, NOON).startsWith('📍⚔️ **a\\_b** moved to'));

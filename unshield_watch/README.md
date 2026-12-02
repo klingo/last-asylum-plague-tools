@@ -1,7 +1,8 @@
 # Unshield Watch
 
 A Cloudflare Worker that posts to a Discord channel (and/or a Telegram chat) when a watched player goes from shielded to unshielded, with the
-coordinates: `⚔️ **QueenSirox** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · scan 20 min old`.
+coordinates: `⚔️ **QueenSirox** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · scan 20 min old · 23:15 ST`.
+The alert, move and left lines end with the game's server time (`23:15 ST`: server time is UTC−2, its day resets at 00:00).
 The texts use ⚔️ for an unshielded and 🛡️ for a shielded player; they are all in `src/messages.js`.
 
 It uses the [Last Asylum Tracker API](https://api.lastasylumtracker.com/docs). The shield state (`shielding` on a player's
@@ -19,13 +20,13 @@ In `wrangler.toml` (`[vars]`): the `SERVER`, and any of
   renames themselves in the game is still followed; only a new name is looked up, or all of them when `SERVER` changes. A
   missing or shared name is skipped and tried again the next day). A name may carry the alliance the player must stay in, `"QueenSirox:STBF"` (the case doesn't matter). When
   the profile then shows another alliance, or none, the Worker posts `🚪 **QueenSirox** left [STBF] → [NML] · last seen
-  at **X 537 : Y 422** (K127) · no longer watched` once and stops checking that player. A name without a tag is always
+  at **X 537 : Y 422** (K127) · no longer watched · 23:15 ST` once and stops checking that player. A name without a tag is always
   checked. Putting the player back on the list with another tag, or none, watches them again.
 
 Edit the list, then `npx wrangler deploy`. A player alerts when first seen unshielded (so whoever is already open when
 the watch starts, or when you add them, is told once) and whenever they go from shielded to unshielded after that.
 Every change of a player's position is told as well, shielded or not:
-`📍⚔️ **Vishneria** [STBF] moved to X 670 : Y 300 (was X 666 : Y 296) · scan 12 min old`, with 🛡️ instead of ⚔️ after the 📍 for a shielded
+`📍⚔️ **Vishneria** [STBF] moved to X 670 : Y 300 (was X 666 : Y 296) · scan 12 min old · 23:15 ST`, with 🛡️ instead of ⚔️ after the 📍 for a shielded
 player (the first sighting of a shielded player is silent: there is nothing to compare with). `SHIELDED_MOVES = false` in
 `wrangler.toml` turns the shielded ones off again (only an unshielded player's move is told).
 When a deploy changes the list (a player or alliance added or removed, another tag, another server), the channels get
@@ -91,7 +92,7 @@ checked 7 of 10 watched · 1 failed (Anna) · 0 unshielded · 0 moved · 0 left 
 profile Anna (117662269567) failed: 502 (error code: 502) via key 2; checked again next round
 lookup name:Ghost failed: 404 (not_found); tried again tomorrow
 API key 1 rejected by the tracker (401), trying another key
-posted to 2 of 3 channels: ⚔️ **Anna** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · scan 20 min old
+posted to 2 of 3 channels: ⚔️ **Anna** [STBF] unshielded at **X 537 : Y 422** (K127) · power 189.6M · scan 20 min old · 23:15 ST
 ```
 
 To post to several channels, give `DISCORD_WEBHOOK_URL` all the URLs separated by commas (one secret): every message goes
