@@ -1147,6 +1147,10 @@
   "source": "pictures/Zombie_ItemIcon144/icon_equip_qianghuacailiaobox",
   "synced": "fcd3511cc066541434c1a7314920b106"
  },
+ "items/chest/rapid_research_choice_chest.png": {
+  "source": "pictures/Zombie_ItemIcon144/icon_cflb_baoxiang",
+  "synced": "842339c36737aa5a8e975e30e2caff26"
+ },
  "items/chest/rock_loot.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_item_box_resource_all2",
   "synced": "66493febac618da598c100b34579b0a5"
@@ -2074,6 +2078,10 @@
  "packages/quick_research_pack.webp": {
   "source": "pictures/BigBg/banner014",
   "synced": "2889d34a32374005240b8fc0bdc878a3"
+ },
+ "packages/rapid_research_pack.webp": {
+  "source": "pictures/BigBg/banner044",
+  "synced": "ad335c77f8be8ce5d9fd3f34fde0b67b"
  },
  "packages/raven_epigraph_offer.webp": {
   "source": "pictures/BigBg/banner008",

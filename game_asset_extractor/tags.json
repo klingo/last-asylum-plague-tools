@@ -1834,6 +1834,9 @@
  "pictures/Zombie_ItemIcon144/icon_building_plans_52": [
   "sanctuary skin"
  ],
+ "pictures/Zombie_ItemIcon144/icon_cflb_baoxiang": [
+  "chest"
+ ],
  "pictures/Zombie_ItemIcon144/icon_changpinbox01": [
   "chest"
  ],
@@ -1885,6 +1888,9 @@
  "pictures/Zombie_ItemIcon144/icon_dfw_baoxiang05": [
   "chest"
  ],
+ "pictures/Zombie_ItemIcon144/icon_diancangzixuan": [
+  "chest"
+ ],
  "pictures/Zombie_ItemIcon144/icon_equip_dazaocailiaobox": [
   "chest"
  ],
@@ -1922,6 +1928,12 @@
   "iron",
   "resource"
  ],
+ "pictures/Zombie_ItemIcon144/icon_etj_baoxiang_01": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_etj_baoxiang_02": [
+  "chest"
+ ],
  "pictures/Zombie_ItemIcon144/icon_food": [
   "grain"
  ],
@@ -1932,6 +1944,9 @@
   "chest"
  ],
  "pictures/Zombie_ItemIcon144/icon_haohuazixuanbox": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herojinengdiansuijibox": [
   "chest"
  ],
  "pictures/Zombie_ItemIcon144/icon_herojingyan": [
@@ -1947,7 +1962,67 @@
  "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken": [
   "chest"
  ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_01": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_02": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_03": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_04": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_05": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_06": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_07": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_08": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_09": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_10": [
+  "chest"
+ ],
  "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_only": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_only_01": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_only_02": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_only_03": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_only_04": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_only_05": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_only_06": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_only_07": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_only_08": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_only_09": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_herozixuanbox_awaken_only_10": [
   "chest"
  ],
  "pictures/Zombie_ItemIcon144/icon_herozixuanbox_chengse05": [
@@ -2117,6 +2192,9 @@
  "pictures/Zombie_ItemIcon144/icon_resourcebox": [
   "resource"
  ],
+ "pictures/Zombie_ItemIcon144/icon_shenmibox": [
+  "chest"
+ ],
  "pictures/Zombie_ItemIcon144/icon_shrjinhua": [
   "raven"
  ],
@@ -2128,6 +2206,9 @@
  ],
  "pictures/Zombie_ItemIcon144/icon_speed_jianzao": [
   "speedup"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_speed_suijibox": [
+  "chest"
  ],
  "pictures/Zombie_ItemIcon144/icon_speed_tongyong": [
   "speedup"
@@ -2377,6 +2458,36 @@
  "pictures/Zombie_ItemIcon144/icon_ue_zixuanbox_1": [
   "chest"
  ],
+ "pictures/Zombie_ItemIcon144/icon_ue_zixuanbox_1_01": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_ue_zixuanbox_1_02": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_ue_zixuanbox_1_03": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_ue_zixuanbox_1_04": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_ue_zixuanbox_1_05": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_ue_zixuanbox_1_06": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_ue_zixuanbox_1_07": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_ue_zixuanbox_1_08": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_ue_zixuanbox_1_09": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_ue_zixuanbox_1_10": [
+  "chest"
+ ],
  "pictures/Zombie_ItemIcon144/icon_vip": [
   "vip"
  ],
@@ -2420,6 +2531,9 @@
  ],
  "pictures/Zombie_ItemIcon144/icon_yuekajianzaojiasu": [
   "vip"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_zhanshubuji": [
+  "chest"
  ],
  "pictures/Zombie_ItemIcon144/icon_zhongzhuangbox": [
   "chest"
@@ -2573,6 +2687,21 @@
  ],
  "pictures/Zombie_ItemIcon144/item_activity_beizhanjinquan": [
   "blades out"
+ ],
+ "pictures/Zombie_ItemIcon144/item_activity_qy_box01": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/item_activity_qy_box02": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/item_activity_qy_box03": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/item_activity_qy_box04": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/item_activity_qy_box05": [
+  "chest"
  ],
  "pictures/Zombie_ItemIcon144/item_activity_zhaohuanyaoshi": [
   "surprise encounter"

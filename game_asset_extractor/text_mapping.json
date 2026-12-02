@@ -1949,6 +1949,9 @@
  "pack_data:items.random_relocate.name": {
   "source": "tables/Item:item_UseUp_randomMove.name"
  },
+ "pack_data:items.rapid_research_choice_chest.name": {
+  "source": "tables/Item:item_speed_tech_slect_box.name"
+ },
  "pack_data:items.raven_essence.name": {
   "source": "tables/Item:item_drone_part.name"
  },
@@ -2516,6 +2519,9 @@
  },
  "pack_data:packages.quick_research_pack.name": {
   "source": "tables/GiftBase:800002001.giftName"
+ },
+ "pack_data:packages.rapid_research_pack.name": {
+  "source": "tables/GiftBase:800008021.giftName"
  },
  "pack_data:packages.raven_epigraph.name": {
   "source": "tables/GiftBase:900903013.giftName"
