@@ -1,0 +1,101 @@
+/* The page: dark, like the tool's other viewer. Chart colors are the data-viz skill's dark palette (slots 1-3, validated
+   as a set on this surface), the up / down inks its status steps; every color is a role here, used by name below. */
+:root {
+  color-scheme: dark;
+  --surface: #1b1d22;
+  --surface-2: #23262d;
+  --surface-3: #14161a;
+  --line: #2c2f37;
+  --text: #e6e6e6;
+  --text-2: #9c9c9c;
+  --link: #6aa0d8;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --up: #53c556;
+  --down: #dc3c3d;
+}
+body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
+header { position: sticky; top: 0; z-index: 3; background: var(--surface-2); padding: 14px 18px; display: flex; gap: 22px; align-items: center; border-bottom: 1px solid #000; }
+header h1 { font-size: 22px; margin: 0; }
+header select { margin-left: auto; }
+select { background: var(--surface-3); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 5px 8px; font: inherit; }
+main { max-width: 1100px; margin: 0 auto; padding: 14px; }
+.info { color: var(--text-2); margin: 0 0 12px; }
+.info .rule { display: block; margin-top: 4px; font-size: 12px; }
+#message { padding: 24px 0; color: #c9a227; }
+
+/* the tables: numbers right-aligned, in tabular figures */
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: right; }
+th { background: var(--surface-2); color: var(--text-2); font-weight: 600; position: sticky; top: 0; }
+th.text, td.text { text-align: left; }
+td.place, td.rank { color: var(--text-2); }
+td.total { font-weight: 600; }
+td.none { color: #555; }
+td.delta { color: var(--text-2); }
+th.change, td.change { text-align: left; }
+.up { color: var(--up); }
+.down { color: var(--down); }
+.new { color: var(--text-2); font-style: italic; }
+tr.row { cursor: pointer; }
+tr.row:hover td, tr.row:focus-visible td { background: #262a32; }
+tr.row:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+tr.row.stale td { color: #777; }
+tr.open td { background: #262a32; }
+
+/* the details of a player */
+tr.detail > td { padding: 0; background: var(--surface-3); white-space: normal; text-align: left; }
+.detail-box { padding: 12px 16px 16px; }
+.meta { margin: 0 0 10px; color: var(--text-2); display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.chartbox { position: relative; min-width: 0; }
+.chartbox h3 { font-size: 13px; margin: 0 0 4px; color: var(--text); }
+.legend { display: flex; gap: 14px; color: var(--text-2); font-size: 12px; margin-bottom: 2px; }
+.legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+.plot { position: relative; }
+svg.chart { width: 100%; height: auto; display: block; }
+svg .grid { stroke: #303030; stroke-width: 1; }
+svg .axis, svg .end { fill: var(--text-2); font-size: 11px; }
+svg .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+svg .dot { stroke: var(--surface-3); stroke-width: 2; }
+svg .cursor { stroke: #474747; stroke-width: 1; }
+svg .s1.line, svg .s1.dot { stroke: var(--series-1); }
+svg .s2.line, svg .s2.dot { stroke: var(--series-2); }
+svg .s3.line, svg .s3.dot { stroke: var(--series-3); }
+svg .dot.s1 { fill: var(--series-1); }
+svg .dot.s2 { fill: var(--series-2); }
+svg .dot.s3 { fill: var(--series-3); }
+svg text.end.s1 { fill: var(--series-1); }
+svg text.end.s2 { fill: var(--series-2); }
+svg text.end.s3 { fill: var(--series-3); }
+.tooltip { position: absolute; top: 0; z-index: 2; pointer-events: none; background: var(--surface-2); border: 1px solid #474747; border-radius: 4px; padding: 6px 9px; font-size: 12px; white-space: nowrap; }
+.tooltip b { display: block; margin-bottom: 2px; }
+.tooltip div { display: flex; gap: 12px; justify-content: space-between; }
+.swatch-1 { background: var(--series-1); }
+.swatch-2 { background: var(--series-2); }
+.swatch-3 { background: var(--series-3); }
+h3.table-title { font-size: 13px; margin: 14px 0 4px; }
+.detail-box table { width: auto; min-width: 420px; }
+.detail-box td.faint { color: #777; }
+details.days { margin-top: 12px; }
+details.days summary { cursor: pointer; color: var(--text-2); }
+details.former { margin-top: 22px; }
+details.former > summary { cursor: pointer; font-size: 15px; font-weight: 600; padding: 6px 0; }
+.hint { color: var(--text-2); font-size: 12px; margin: 0 0 8px; }
+
+@media (max-width: 640px) {
+  body { font-size: 13px; }
+  header { position: static; padding: 10px 12px; }
+  header h1 { font-size: 17px; }
+  main { padding: 10px; }
+  th, td { padding: 6px 8px; }
+  .charts { grid-template-columns: 1fr; }
+  /* the row is as wide as the table, which scrolls sideways: the details stay as wide as the screen and in view */
+  .detail-box { padding: 10px 8px 14px; position: sticky; left: 0; width: calc(100vw - 20px); box-sizing: border-box; overflow-x: auto; }
+  /* the player's name stays in view while the table scrolls sideways */
+  th.name, td.name { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+  th.name { background: var(--surface-2); }
+  tr.row:hover td.name, tr.open td.name { background: #262a32; }
+}

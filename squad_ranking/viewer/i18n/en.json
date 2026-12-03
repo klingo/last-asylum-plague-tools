@@ -1,0 +1,84 @@
+{
+  "page": {
+    "title": "Squad ranking"
+  },
+  "header": {
+    "title": "Squad ranking",
+    "language": "Language"
+  },
+  "info": {
+    "data": "Data of {date}",
+    "compared": "compared with {date}",
+    "members": {
+      "one": "{n} member",
+      "other": "{n} members"
+    },
+    "rule": "Each squad counts with its highest might of the last {days} days; the three strongest squads of a player are added up."
+  },
+  "msg": {
+    "none": "No data yet. The first snapshot is taken by the daily run.",
+    "load_failed": "The data could not be loaded."
+  },
+  "col": {
+    "place": "#",
+    "change": "Δ",
+    "change_title": "Places gained (▲) or lost (▼) since {date}",
+    "player": "Player",
+    "rank": "Rank",
+    "rank_title": "Alliance rank (R5 is the highest)",
+    "squad": "Squad {n}",
+    "squad_title": "The strongest squad (1), the second (2), the third (3)",
+    "total": "Total",
+    "total_title": "Might of the three strongest squads",
+    "might_change": "Change",
+    "might_change_title": "Change of the total since {date}",
+    "last": "Left after"
+  },
+  "change": {
+    "new": "new",
+    "new_title": "Not a member at the snapshot of {date}",
+    "up": {
+      "one": "{n} place up since {date}",
+      "other": "{n} places up since {date}"
+    },
+    "down": {
+      "one": "{n} place down since {date}",
+      "other": "{n} places down since {date}"
+    },
+    "same": "Same place as on {date}"
+  },
+  "former": {
+    "title": {
+      "one": "Former member ({n})",
+      "other": "Former members ({n})"
+    },
+    "hint": "Players who are no longer in the alliance, with their history, until {days} days after their last day."
+  },
+  "detail": {
+    "names": "Earlier names: {names}",
+    "since": "In the data since {date}",
+    "left": "Not in the alliance any more, last there on {date}",
+    "chart_total": "Total might",
+    "chart_squads": "Might of the three strongest squads",
+    "chart_place": "Place",
+    "slots": "Squads",
+    "slot": "Slot {n}",
+    "might": "Might",
+    "soldiers": "Soldiers",
+    "soldiers_title": "Soldiers in the squad out of its full load",
+    "seen": "Last seen on the map",
+    "seen_title": "When the tracker last saw this squad; its might is only as new as that",
+    "counted": "Counts",
+    "yes": "yes",
+    "no": "no",
+    "today": "today",
+    "ago": {
+      "one": "{n} day ago",
+      "other": "{n} days ago"
+    },
+    "no_slots": "No squads known yet.",
+    "days": "Day by day",
+    "away": "not a member",
+    "load_failed": "The details could not be loaded."
+  }
+}

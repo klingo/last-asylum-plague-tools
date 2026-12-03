@@ -1,0 +1,221 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { HISTORY_DAYS } from '../src/config.js';
+import { applySnapshot, currentName, formatPlayer, nameOn, parsePlayer, snapshotsFromPlayers } from '../src/players.js';
+import { buildTable } from '../src/table.js';
+
+const hero = { id: 50010, lv: 150, star: 50, q: 5, awaken: 0, honor: 68, ue: 32, tier: 10 };
+const squad = (slot, power, extra = {}) => ({ slot, power, soldiers: 2300, soldier_load: 2305, seen_at: 1796222329, heroes: [hero], ...extra });
+const member = (uid, name, squads, rank = 'R1') => ({ uid, name, rank, squads });
+const snapshot = (date, members) => ({ date, fetched_at: `${date}T03:30:00Z`, members });
+const dayAfter = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** Applies snapshots one after the other, through the file text each time, as the daily runs do. */
+function run(snapshots, players = new Map()) {
+    const removed = [];
+    for (const one of snapshots) {
+        const result = applySnapshot(players, one);
+        removed.push(...result.removed);
+        players = new Map([...result.players].map(([uid, player]) => [uid, parsePlayer(formatPlayer(player), `player ${uid}`)]));
+    }
+    return { players, removed };
+}
+
+test('squads are written as compact arrays, an unchanged day as "=", a failed day as null', () => {
+    const player = {
+        uid: 7,
+        rank: 'R4',
+        names: [['2026-12-01', 'Anna']],
+        days: [
+            { date: '2026-12-01', squads: [squad(1, 30), squad(2, 20)] },
+            { date: '2026-12-02', squads: [squad(1, 30), squad(2, 20)] },
+            { date: '2026-12-03', squads: null },
+            { date: '2026-12-04', squads: [squad(1, 30), squad(2, 20)] }, // as before the failed day
+            { date: '2026-12-05', squads: [squad(1, 31), squad(2, 20)] },
+            { date: '2026-12-06', squads: [] },
+            { date: '2026-12-07', squads: [] },
+        ],
+    };
+    const text = formatPlayer(player);
+    const rows = JSON.parse(text).days;
+    assert.deepEqual(rows.map(([, value]) => (Array.isArray(value) ? 'squads' : value)), ['squads', '=', null, '=', 'squads', 'squads', '=']);
+    assert.deepEqual(rows[0][1][0], [1, 30, 2300, 2305, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]]);
+    assert.equal(text.split('\n').filter((line) => line.startsWith('    [')).length, 7, 'one day per line');
+    assert.match(text, /^\{\n {2}"uid": 7,\n {2}"name": "Anna",\n {2}"rank": "R4",/);
+    assert.deepEqual(parsePlayer(text, 'x'), player);
+});
+
+test('on a changed day only the squads that changed are written out, the others are just their slot', () => {
+    const player = {
+        uid: 7,
+        rank: null,
+        names: [['2026-12-01', 'Anna']],
+        days: [
+            { date: '2026-12-01', squads: [squad(1, 30), squad(2, 20), squad(3, 10)] },
+            { date: '2026-12-02', squads: [squad(1, 30), squad(2, 25), squad(3, 10)] }, // slot 2 changed
+            { date: '2026-12-03', squads: null },
+            { date: '2026-12-04', squads: [squad(2, 25), squad(3, 11), squad(4, 5)] }, // slot 1 gone, 3 changed, 4 new
+        ],
+    };
+    const text = formatPlayer(player);
+    const rows = JSON.parse(text).days;
+    assert.deepEqual(rows[1][1].map((one) => one.length), [1, 6, 1]);
+    assert.deepEqual(rows[3][1].map((one) => one.length), [1, 6, 6], 'a missing slot is expressed by leaving it out');
+    assert.deepEqual(parsePlayer(text, 'x'), player);
+});
+
+test('an "as before" squad with no such slot before it is a corrupt file and says which', () => {
+    const text = '{"uid":1,"name":"A","rank":null,"names":[["2026-12-01","A"]],"days":[["2026-12-01",[[1,5,1,1,1,[]]]],["2026-12-02",[[1],[3]]]]}';
+    assert.throws(() => parsePlayer(text, 'players/1.json'), /players\/1\.json: slot 3 on 2026-12-02/);
+});
+
+test('a day whose heroes differ is written out in full, even with the same might', () => {
+    const player = {
+        uid: 7,
+        rank: null,
+        names: [['2026-12-01', 'Anna']],
+        days: [
+            { date: '2026-12-01', squads: [squad(1, 30)] },
+            { date: '2026-12-02', squads: [squad(1, 30, { heroes: [{ ...hero, lv: 151 }] })] },
+        ],
+    };
+    assert.deepEqual(JSON.parse(formatPlayer(player)).days.map(([, value]) => value === '='), [false, false]);
+});
+
+test('a "=" with nothing before it is a corrupt file and says which', () => {
+    const text = '{"uid":1,"name":"A","rank":null,"names":[["2026-12-01","A"]],"days":[["2026-12-01","="]]}';
+    assert.throws(() => parsePlayer(text, 'players/1.json'), /players\/1\.json: "=" on 2026-12-01/);
+});
+
+test('the name in force on a day is the last one from a date up to it', () => {
+    const player = { uid: 1, names: [['2026-12-03', 'Old'], ['2026-12-08', 'New']] };
+    assert.equal(nameOn(player, '2026-12-01'), 'Old', 'before the history: the first');
+    assert.equal(nameOn(player, '2026-12-07'), 'Old');
+    assert.equal(nameOn(player, '2026-12-08'), 'New');
+    assert.equal(currentName(player), 'New');
+});
+
+test('a snapshot adds a day for every member; a name change and a rank change follow the roster', () => {
+    const { players } = run([
+        snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)], 'R2')]),
+        snapshot('2026-12-02', [member(1, 'Anna', [squad(1, 30)], 'R2'), member(2, 'Bob', null)]),
+        snapshot('2026-12-03', [member(1, 'Anna2', [squad(1, 31)], 'R4')]),
+    ]);
+    const anna = players.get(1);
+    assert.deepEqual(anna.names, [['2026-12-01', 'Anna'], ['2026-12-03', 'Anna2']]);
+    assert.equal(anna.rank, 'R4');
+    assert.deepEqual(anna.days.map((day) => day.date), ['2026-12-01', '2026-12-02', '2026-12-03']);
+    assert.deepEqual(players.get(2).days, [{ date: '2026-12-02', squads: null }], 'a failed read is a day with unknown squads');
+});
+
+test('a rerun on the same day replaces that day instead of adding a second one', () => {
+    const { players } = run([
+        snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)])]),
+        snapshot('2026-12-01', [member(1, 'Anna2', [squad(1, 35)])]),
+    ]);
+    assert.equal(players.get(1).days.length, 1);
+    assert.equal(players.get(1).days[0].squads[0].power, 35);
+    assert.deepEqual(players.get(1).names, [['2026-12-01', 'Anna2']]);
+});
+
+test('applying a snapshot leaves the players it was given unchanged', () => {
+    const before = run([snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)])])]).players;
+    const copy = JSON.stringify([...before]);
+    applySnapshot(before, snapshot('2026-12-02', [member(1, 'Anna', [squad(1, 99)])]));
+    assert.equal(JSON.stringify([...before]), copy);
+});
+
+test(`a file keeps the last ${HISTORY_DAYS} days: older days go, the name in force stays, the first day is written in full`, () => {
+    const snapshots = [];
+    for (let index = 0; index < HISTORY_DAYS + 20; index++) {
+        const date = dayAfter('2026-09-01', index);
+        // renamed on day 10 (dropped by the trimming) and on day 60 (kept); the squads never change
+        snapshots.push(snapshot(date, [member(1, index >= 60 ? 'Third' : index >= 10 ? 'Second' : 'First', [squad(1, 30)])]));
+    }
+    const { players } = run(snapshots);
+    const anna = players.get(1);
+    assert.equal(anna.days.length, HISTORY_DAYS);
+    assert.equal(anna.days.at(-1).date, snapshots.at(-1).date);
+    assert.equal(anna.days[0].date, snapshots[20].date);
+    assert.deepEqual(anna.names.map(([, name]) => name), ['Second', 'Third']);
+    const rows = JSON.parse(formatPlayer(anna)).days;
+    assert.ok(Array.isArray(rows[0][1]), 'the oldest kept day has its squads in full, nothing before it to refer to');
+    assert.equal(rows.filter(([, value]) => value === '=').length, HISTORY_DAYS - 1);
+});
+
+test('a leaver keeps their file for the history window after their last day, then it is deleted', () => {
+    const first = '2026-09-01';
+    const snapshots = [snapshot(first, [member(1, 'Anna', [squad(1, 30)]), member(2, 'Bob', [squad(1, 20)])])];
+    for (let index = 1; index <= HISTORY_DAYS; index++) snapshots.push(snapshot(dayAfter(first, index), [member(2, 'Bob', [squad(1, 20)])]));
+
+    const lastKept = run(snapshots.slice(0, HISTORY_DAYS)); // the day HISTORY_DAYS - 1 after Anna's last day
+    assert.ok(lastKept.players.has(1));
+    assert.deepEqual(lastKept.removed, []);
+    const gone = run(snapshots); // HISTORY_DAYS days after
+    assert.equal(gone.players.has(1), false);
+    assert.deepEqual(gone.removed, [1]);
+    assert.ok(gone.players.has(2));
+});
+
+test('a member who comes back continues their file, the days away are missing from it', () => {
+    const { players } = run([
+        snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)]), member(2, 'Bob', [squad(1, 20)])]),
+        snapshot('2026-12-02', [member(2, 'Bob', [squad(1, 20)])]),
+        snapshot('2026-12-03', [member(1, 'Anna', [squad(1, 30)]), member(2, 'Bob', [squad(1, 20)])]),
+    ]);
+    assert.deepEqual(players.get(1).days.map((day) => day.date), ['2026-12-01', '2026-12-03']);
+    const snapshots = snapshotsFromPlayers(players, null);
+    assert.deepEqual(snapshots.map((day) => [day.date, day.members.map((one) => one.uid).sort()]), [
+        ['2026-12-01', [1, 2]],
+        ['2026-12-02', [2]],
+        ['2026-12-03', [1, 2]],
+    ]);
+});
+
+test('the snapshots rebuilt from the players have the name of each day and the fetch time of the newest run only', () => {
+    const { players } = run([
+        snapshot('2026-12-01', [member(1, 'Old', [squad(1, 30)])]),
+        snapshot('2026-12-02', [member(1, 'New', [squad(1, 30)])]),
+    ]);
+    const snapshots = snapshotsFromPlayers(players, { date: '2026-12-02', fetched_at: '2026-12-02T03:31:00Z' });
+    assert.deepEqual(snapshots.map((day) => [day.date, day.members[0].name, day.fetched_at]), [
+        ['2026-12-01', 'Old', null],
+        ['2026-12-02', 'New', '2026-12-02T03:31:00Z'],
+    ]);
+    assert.equal(snapshots[1].members[0].squads[0].power, 30);
+});
+
+test('the table from the stored players is the one from the snapshots themselves (130 days, saved and read every day)', () => {
+    let seed = 11;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const state = new Map(); // the tracker's squads per uid
+    const snapshots = [];
+    for (let index = 0; index < 130; index++) {
+        const date = dayAfter('2026-07-01', index);
+        const members = [];
+        for (let uid = 1; uid <= 9; uid++) {
+            if (uid === 8 && index > 40 && index < 70) continue; // away for a while
+            if (uid === 9 && index > 100) continue; // leaves for good
+            if (!state.has(uid)) state.set(uid, [1, 2, 3, 4].map((slot) => squad(slot, 10_000_000 + random() * 30_000_000)));
+            if (random() < 0.3) {
+                const slot = Math.floor(random() * 4);
+                state.get(uid)[slot] = squad(slot + 1, 10_000_000 + random() * 30_000_000, { seen_at: 1796000000 + index });
+            }
+            if (random() < 0.05) state.set(uid, state.get(uid).slice(0, 3)); // a squad goes away
+            const name = uid === 3 && index > 50 ? 'Renamed' : `Player${uid}`;
+            members.push(member(uid, name, random() < 0.1 ? null : state.get(uid), index > 60 && uid < 3 ? 'R4' : 'R2'));
+        }
+        snapshots.push(snapshot(date, members));
+    }
+    const { players } = run(snapshots);
+    assert.ok([...players.values()].every((player) => player.days.length <= HISTORY_DAYS));
+    const stored = buildTable(snapshotsFromPlayers(players, { date: snapshots.at(-1).date, fetched_at: snapshots.at(-1).fetched_at }));
+    const direct = buildTable(snapshots);
+    assert.deepEqual(stored.members, direct.members);
+    assert.equal(stored.compareDate, direct.compareDate);
+    assert.ok(players.has(9), 'a player who left 29 days ago still has a file');
+    assert.deepEqual(
+        stored.former.map((row) => row.uid),
+        direct.former.map((row) => row.uid),
+    );
+});

@@ -1,0 +1,73 @@
+name: Squad ranking
+
+# Once a day (after the game's 02:00 UTC reset) takes a snapshot of the alliance's squads from the Last Asylum Tracker
+# (squad_ranking/fetch.js: about one request per member) and adds it to the players' files, one per player with their
+# last 90 days (squad_ranking/data/players/<uid>.json; a leaver's file is deleted 90 days after their last day). The
+# changed files are committed and the site is published. A push with the default GITHUB_TOKEN does not start other
+# workflows, so the publish job calls pages.yml itself.
+# Needs the repository secret LAT_API_KEY: an API key of its own, not the one of the Unshield Watch.
+on:
+    schedule:
+        - cron: '30 3 * * *'
+    workflow_dispatch: {}
+
+permissions:
+    contents: read
+
+# A run never overlaps another (the commit would race); a waiting run is not dropped.
+concurrency:
+    group: squads
+    cancel-in-progress: false
+
+jobs:
+    fetch:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        defaults:
+            run:
+                working-directory: squad_ranking
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+              with:
+                  ref: main
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+
+            - name: Take the snapshot
+              run: npm run fetch
+              env:
+                  LAT_API_KEY: ${{ secrets.LAT_API_KEY }}
+
+            - name: Commit the snapshot
+              run: |
+                  git config user.name 'github-actions[bot]'
+                  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+                  git add data
+                  if git diff --cached --quiet; then
+                      echo 'Nothing new to commit.'
+                      exit 0
+                  fi
+                  git commit -m "chore(squads): snapshot $(date -u +%F)"
+                  # main may have moved since the checkout: rebase onto it and try again
+                  pushed=false
+                  for attempt in 1 2 3; do
+                      if git push origin HEAD:main; then
+                          pushed=true
+                          break
+                      fi
+                      git pull --rebase origin main
+                  done
+                  $pushed
+
+    publish:
+        needs: [fetch]
+        permissions:
+            contents: read
+            pages: write
+            id-token: write
+        uses: ./.github/workflows/pages.yml

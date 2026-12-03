@@ -1,0 +1,112 @@
+# Squad Ranking
+
+Which members of the alliance (SoIM, server 127) have the strongest squads? Once a day a GitHub Action takes a snapshot of
+every member's squads from the [Last Asylum Tracker API](https://api.lastasylumtracker.com/docs), commits it as one JSON
+file, and publishes a ranking page at `<site>/squads/` on GitHub Pages: the three strongest squads of every member and
+their total (sorted by it), the places gained or lost and the change of the total since a week ago, and a history per
+player. The site's root is a neutral landing page (`landing/`) with a card to this page (`/squads/`) and one to the
+Alliance Duel viewer (`/duel/`); this page doesn't link to the viewer, and the other way round.
+
+## Where the data comes from
+
+`GET /v1/players/{uid}` has an undocumented `squads` list (found by probing, like `shielding` in `unshield_watch/`): per
+squad `squad` (the slot, 1 to 4), `power`, `soldiers`, `soldier_load`, `heroes[]`, `troops[]` and `seen_at`. The tracker
+learns it from the game map, so **a squad is only as new as its `seen_at`**: one the tracker last saw nine days ago still
+shows its might of then. Soldiers lost in a fight lower the might (`soldiers` below `soldier_load`). Two slots can hold the
+same lineup; that is the tracker's data. The tracker's own history has no squads, so ours starts with the first snapshot.
+`?fresh=1` (a live lookup, same cost) is used for the roster and the profiles, so joins, leaves, names and power are
+current; it doesn't make the squads newer.
+
+## What the ranking shows
+
+- **Squad 1 / 2 / 3**: the player's three strongest squads (of up to four), strongest first, not in the game's slot order.
+  **Total**: their sum. The list is sorted by it, ties by name. A player with fewer than three known squads has gaps (—); one
+  without any comes last with no place.
+- **Each squad counts with its highest might of the last 7 days** (`WINDOW_DAYS`), so a temporarily weaker lineup (heroes moved
+  away, soldiers lost, the snapshot at the wrong moment) doesn't cost a rank. A lasting drop shows once the strong days
+  have left the window.
+- **Δ**: the places gained (▲) or lost (▼) against the newest snapshot that is at least 7 days older than the newest
+  (`COMPARE_DAYS`); `=` the same, `new` for a player who wasn't a member then (a new one, or one who came back). Nothing in
+  the first week, while no snapshot is that old. **Change**: the total's change over the same time.
+- A row is faded when the tracker last saw all of its counted squads more than 14 days ago.
+- **Open a row** for the details: the total, the three squads and the place over the stored history (hover for the
+  numbers; days as a member only, gaps for the days away), every squad slot with its might, soldiers, when the tracker
+  last saw it and whether it counts, earlier names, and the day by day table.
+- **Former members** (folded below): everyone in the data who isn't on today's roster, with their last values and history.
+  They disappear 90 days after their last day (see below). If they come back, their history continues. A player is
+  their `uid`, so a rename keeps the history.
+
+## The data: one file per player, the last 90 days
+
+`npm run fetch` (the workflow `squads.yml` runs it at 03:30 UTC, after the game's 02:00 UTC reset, and on demand) asks for
+the roster and every member's profile: **members + 1 requests, about 95 a day**, against the key's limit. It adds that day
+to every member's file, `data/players/<uid>.json`, and writes `data/meta.json` (the run's fetch time and its failed reads).
+A rerun on the same day replaces that day.
+
+```json
+{
+  "uid": 114812657791,
+  "name": "QueenSirox",
+  "rank": "R4",
+  "names": [["2026-12-04", "QueenSirox"]],
+  "days": [
+    ["2026-12-04", [[1, 34826194, 2325, 2325, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]], [2, 29849484, 2305, 2305, 1795000000, []]]],
+    ["2026-12-05", "="],
+    ["2026-12-06", null],
+    ["2026-12-07", [[1], [2, 29900000, 2305, 2305, 1796300000, []]]]
+  ]
+}
+```
+
+- **A day is an entry because the player was on that day's roster.** The squads are `[slot, might, soldiers, soldier_load,
+  seen_at, heroes]` (heroes: `[id, lv, star, q, awaken, honor, ue, tier]`); `"="` = the same squads as the last known
+  day, most days, since the tracker only learns a squad when it sees it on the map; `null` = the profile could not be read
+  (the player is present, the squads unknown, and listed in `meta.json`'s `failed`: a failed read is never a leave). On a
+  day with something new, a squad that is exactly as before is only `[slot]`; a squad left out is gone. A file never
+  depends on another one.
+- **Only the last 90 days** (`HISTORY_DAYS` in `src/config.js`) are kept, in every file: each run drops the older days, and a
+  file with no day left is deleted. So **a player who left the alliance is gone 90 days after their last day**. What was
+  dropped stays in git's history; raising `HISTORY_DAYS` keeps more from then on. The page's charts and tables reach back
+  that far, the rank and might changes only need 7 days.
+- **Size:** about 4 to 10 KB per file with 90 days (the heroes, stored whenever a squad is new, are most of it), so well under
+  1 MB for the alliance, and about 10 to 20 KB of new data a day. The bot rewrites every member's file each day, but git
+  stores that as small deltas.
+- A call that fails with no answer or a 5xx is tried once more, from the tracker's cache, after 3 seconds. A 404 isn't.
+- The run is all or nothing: a rejected key (401), a used up limit (429) or no roster stops it with an error and **writes
+  nothing**, so a half-empty snapshot can't pass as a mass drop. The workflow then fails and you see it in the Actions tab.
+- The troops and a player's own total power aren't stored. The files hold other players' names (the page, too: it asks
+  search engines not to index it, which is a request and no protection).
+
+## Setup (once)
+
+1. Get **an API key of its own** for this tool at the tracker (a free key's 1000 a day is plenty). Don't use the Unshield
+   Watch's keys: they are spent to the last request.
+2. GitHub repository > Settings > Secrets and variables > Actions > New repository secret: `LAT_API_KEY` = the key.
+3. Run the workflow once by hand (Actions > Squad ranking > Run workflow) to get the first files and the page.
+
+The bot commits to `main` once a day: **`git pull --rebase` before you push.**
+
+## Commands (Node 22+, no dependencies; from this folder)
+
+```bash
+npm test                   # node:test: the table, the snapshot (stubbed tracker), the player files, the build, the page's helpers
+npm run fetch              # today's snapshot into data/players/ (members + 1 requests; key in .dev.vars or the environment)
+npm run build              # the site into site/ (git-ignored); --out DIR for another folder
+npm run preview            # serves site/ on http://127.0.0.1:8080/ (--port N)
+```
+
+`.dev.vars` (git-ignored) holds `LAT_API_KEY=lap_...` for local runs.
+
+## The code
+
+- `src/config.js`: server, alliance tag (`SoIM`: a capital i), the windows, the history length and the number of squads that count.
+- `src/api.js`: the tracker calls. `src/snapshot.js`: one day's snapshot (retry, all or nothing). `src/players.js` (pure):
+  the player files' format, merging a snapshot in, the 90-day trimming. `src/store.js`: reading and writing `data/`.
+  `src/table.js` (pure): everything the page shows; its header comment has the rules.
+- `fetch.js`, `build.js`, `preview.js`: the commands. `build.js` writes `api/ranking.json` and `api/players/<uid>.json` next
+  to a copy of `viewer/`.
+- `viewer/`: the page (`index.html`, `app.js`, `chart.js`, `format.js`, `i18n.js`, `style.css`), all ES modules, no build
+  step. Every text is in `viewer/i18n/{en,de,ru}.json` (same keys and order, a test checks it; a new language is a file plus
+  an entry in `LANGUAGES` in `i18n.js`). Names are put into the page as text, never as markup.
+- The charts follow the dataviz rules: one axis per chart, 2 px lines, a legend, hover values, the dark palette checked
+  as a set (squad 1 blue, 2 orange, 3 aqua).

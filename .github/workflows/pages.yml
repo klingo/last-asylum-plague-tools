@@ -1,12 +1,17 @@
 name: Publish the rankings
 
-# Every push to main publishes the Alliance Duel rankings (game_ad_ranking_capture/data) as a static site to GitHub Pages:
-# the viewer's page and one table per week, built by `export.py`, which needs nothing installed beyond Python itself.
+# Every push to main publishes one site to GitHub Pages: a neutral landing page (landing/) at the root with a card to each
+# of the two pages below it, which don't link to each other (nor does either link to the landing page): the Alliance Duel
+# rankings at `/duel/` (game_ad_ranking_capture/data: the viewer's page and one table per week, built by `export.py`, which
+# needs nothing installed beyond Python itself) and the squad ranking at `/squads/` (squad_ranking/data, built by
+# `build.js`, Node without dependencies). `squads.yml` calls this workflow after its daily commit (a push made with the
+# default token starts nothing by itself), hence `workflow_call`.
 # One-time setup in the repository: Settings > Pages > Build and deployment > Source: GitHub Actions.
 on:
     push:
         branches: [main]
     workflow_dispatch: {}
+    workflow_call: {}
 
 # Least privilege: the build only reads the repository; the deployment alone may write to Pages.
 permissions:
@@ -25,17 +30,35 @@ jobs:
             contents: read
             pages: read
         steps:
+            # `main` explicitly: called by squads.yml right after its commit, the checkout must see that commit
             - name: Checkout
               uses: actions/checkout@v7
+              with:
+                  ref: main
 
             - name: Setup Python
               uses: actions/setup-python@v7
               with:
                   python-version: '3.12'
 
-            - name: Build the site
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+
+            - name: Copy the landing page
+              run: |
+                  mkdir _site
+                  cp landing/* _site/
+                  touch _site/.nojekyll
+
+            - name: Build the Alliance Duel site
               working-directory: game_ad_ranking_capture
-              run: python export.py --out ../_site
+              run: python export.py --out ../_site/duel
+
+            - name: Build the squad ranking site
+              working-directory: squad_ranking
+              run: npm run build -- --out ../_site/squads
 
             - name: Setup Pages
               uses: actions/configure-pages@v6

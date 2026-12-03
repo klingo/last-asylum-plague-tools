@@ -1,0 +1,84 @@
+{
+  "page": {
+    "title": "Squad-Rangliste"
+  },
+  "header": {
+    "title": "Squad-Rangliste",
+    "language": "Sprache"
+  },
+  "info": {
+    "data": "Daten vom {date}",
+    "compared": "verglichen mit {date}",
+    "members": {
+      "one": "{n} Mitglied",
+      "other": "{n} Mitglieder"
+    },
+    "rule": "Jeder Squad zählt mit seiner höchsten Stärke der letzten {days} Tage; die drei stärksten Squads eines Spielers werden addiert."
+  },
+  "msg": {
+    "none": "Noch keine Daten. Der erste Schnappschuss wird vom täglichen Lauf erstellt.",
+    "load_failed": "Die Daten konnten nicht geladen werden."
+  },
+  "col": {
+    "place": "#",
+    "change": "Δ",
+    "change_title": "Gewonnene (▲) oder verlorene (▼) Plätze seit {date}",
+    "player": "Spieler",
+    "rank": "Rang",
+    "rank_title": "Allianzrang (R5 ist der höchste)",
+    "squad": "Squad {n}",
+    "squad_title": "Der stärkste Squad (1), der zweitstärkste (2), der drittstärkste (3)",
+    "total": "Gesamt",
+    "total_title": "Stärke der drei stärksten Squads",
+    "might_change": "Änderung",
+    "might_change_title": "Änderung der Gesamtstärke seit {date}",
+    "last": "Ausgetreten nach"
+  },
+  "change": {
+    "new": "neu",
+    "new_title": "Beim Schnappschuss vom {date} noch kein Mitglied",
+    "up": {
+      "one": "{n} Platz höher seit {date}",
+      "other": "{n} Plätze höher seit {date}"
+    },
+    "down": {
+      "one": "{n} Platz tiefer seit {date}",
+      "other": "{n} Plätze tiefer seit {date}"
+    },
+    "same": "Gleicher Platz wie am {date}"
+  },
+  "former": {
+    "title": {
+      "one": "Ehemaliges Mitglied ({n})",
+      "other": "Ehemalige Mitglieder ({n})"
+    },
+    "hint": "Spieler, die nicht mehr in der Allianz sind, mit ihrem Verlauf, bis {days} Tage nach ihrem letzten Tag."
+  },
+  "detail": {
+    "names": "Frühere Namen: {names}",
+    "since": "In den Daten seit {date}",
+    "left": "Nicht mehr in der Allianz, zuletzt dort am {date}",
+    "chart_total": "Gesamtstärke",
+    "chart_squads": "Stärke der drei stärksten Squads",
+    "chart_place": "Platz",
+    "slots": "Squads",
+    "slot": "Slot {n}",
+    "might": "Stärke",
+    "soldiers": "Soldaten",
+    "soldiers_title": "Soldaten im Squad von seiner vollen Kapazität",
+    "seen": "Zuletzt auf der Karte gesehen",
+    "seen_title": "Wann der Tracker diesen Squad zuletzt gesehen hat; seine Stärke ist nur so aktuell",
+    "counted": "Zählt",
+    "yes": "ja",
+    "no": "nein",
+    "today": "heute",
+    "ago": {
+      "one": "vor {n} Tag",
+      "other": "vor {n} Tagen"
+    },
+    "no_slots": "Noch keine Squads bekannt.",
+    "days": "Tag für Tag",
+    "away": "kein Mitglied",
+    "load_failed": "Die Details konnten nicht geladen werden."
+  }
+}

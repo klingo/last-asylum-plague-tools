@@ -1,0 +1,135 @@
+// The line charts of a player's details, as SVG markup (pure, no DOM: test/viewer.test.js imports it in Node).
+// One axis per chart: the total, the three squads and the place are separate charts, never a second scale.
+// `chartModel` is the geometry, `chartSvg` the markup of it; the page puts the hover layer on top with `nearestIndex`.
+
+const DAY_MS = 86_400_000;
+const dayNumber = (date) => Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
+
+export const MARGIN = { top: 12, right: 30, bottom: 24, left: 58 };
+const MARKERS_UNTIL = 40; // a point gets a marker up to this many days, else only the lines show
+const LABEL_GAP = 13; // the least distance between two end labels, in px
+
+const px = (value) => value.toFixed(1);
+
+/** Splits a series' points into the runs without a gap (a null value is a gap). */
+function segmentsOf(points) {
+    const segments = [];
+    let run = [];
+    for (const point of points) {
+        if (point === null) {
+            if (run.length) segments.push(run);
+            run = [];
+        } else {
+            run.push(point);
+        }
+    }
+    if (run.length) segments.push(run);
+    return segments;
+}
+
+/** End labels at the right end of the series that have a `label`, pushed apart so they don't overlap. */
+function endLabels(series) {
+    const labels = series
+        .filter((line) => line.endLabel)
+        .map((line) => {
+            const last = line.points.findLast((point) => point !== null);
+            return last ? { text: line.endLabel, className: line.className, x: last.x, y: last.y } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.y - b.y);
+    for (let index = 1; index < labels.length; index++) {
+        labels[index].y = Math.max(labels[index].y, labels[index - 1].y + LABEL_GAP);
+    }
+    return labels;
+}
+
+/**
+ * The geometry of a chart: `dates` (ISO days, ascending), `series` `[{ key, label, className, values, endLabel? }]`
+ * (a value is a number or null for a gap), `invert` (the smaller value on top: a place), `format` (the axis labels).
+ * Null when there is no value to draw.
+ */
+export function chartModel({ dates, series, invert = false, format = String, width = 640, height = 170 }) {
+    const all = series.flatMap((line) => line.values).filter((value) => value !== null);
+    if (all.length === 0) return null;
+
+    const low = Math.min(...all);
+    const high = Math.max(...all);
+    const pad = (high - low || Math.abs(high) * 0.1 || 1) * (invert ? 0.15 : 0.1);
+    const [lo, hi] = [low - pad, high + pad];
+    const inner = { width: width - MARGIN.left - MARGIN.right, height: height - MARGIN.top - MARGIN.bottom };
+
+    const days = dates.map(dayNumber);
+    const [first, last] = [days[0], days.at(-1)];
+    const xs = days.map((day) => MARGIN.left + (last === first ? inner.width / 2 : ((day - first) / (last - first)) * inner.width));
+    const y = (value) => MARGIN.top + ((invert ? value - lo : hi - value) / (hi - lo)) * inner.height;
+
+    const lines = series.map((line) => {
+        const points = line.values.map((value, index) => (value === null ? null : { index, x: xs[index], y: y(value), value }));
+        return { ...line, points, segments: segmentsOf(points) };
+    });
+    const tickValues = [...new Set([low, (low + high) / 2, high].map((value) => (invert ? Math.round(value) : value)))];
+    return {
+        width,
+        height,
+        dates,
+        xs,
+        series: lines,
+        ticks: tickValues.map((value) => ({ y: y(value), text: format(value) })),
+        endLabels: endLabels(lines),
+        plot: { left: MARGIN.left, right: width - MARGIN.right, top: MARGIN.top, bottom: height - MARGIN.bottom },
+    };
+}
+
+/** The index of the date nearest to `x` (in the chart's own coordinates) that has a value in some series. */
+export function nearestIndex(model, x) {
+    let best = -1;
+    for (let index = 0; index < model.xs.length; index++) {
+        if (!model.series.some((line) => line.points[index] !== null)) continue;
+        if (best < 0 || Math.abs(model.xs[index] - x) < Math.abs(model.xs[best] - x)) best = index;
+    }
+    return best;
+}
+
+/** The chart's markup. `label` is its accessible name (plain text, escaped here). */
+export function chartSvg(model, label) {
+    const { plot } = model;
+    const out = [
+        `<svg class="chart" viewBox="0 0 ${model.width} ${model.height}" role="img" aria-label="${escapeAttr(label)}">`,
+    ];
+    for (const tick of model.ticks) {
+        out.push(`<line class="grid" x1="${plot.left}" x2="${plot.right}" y1="${px(tick.y)}" y2="${px(tick.y)}"/>`);
+        out.push(`<text class="axis" x="${plot.left - 8}" y="${px(tick.y + 4)}" text-anchor="end">${escapeText(tick.text)}</text>`);
+    }
+    const [firstDate, lastDate] = [model.dates[0], model.dates.at(-1)];
+    out.push(`<text class="axis" x="${px(model.xs[0])}" y="${model.height - 6}" text-anchor="start">${firstDate}</text>`);
+    if (lastDate !== firstDate) {
+        out.push(`<text class="axis" x="${px(model.xs.at(-1))}" y="${model.height - 6}" text-anchor="end">${lastDate}</text>`);
+    }
+    for (const line of model.series) {
+        for (const segment of line.segments) {
+            if (segment.length > 1) {
+                const path = segment.map((point, index) => `${index ? 'L' : 'M'}${px(point.x)} ${px(point.y)}`).join('');
+                out.push(`<path class="line ${line.className}" d="${path}"/>`);
+            }
+            // a lone point has no line; with few days every point gets a marker
+            if (segment.length === 1 || model.dates.length <= MARKERS_UNTIL) {
+                for (const point of segment) {
+                    out.push(`<circle class="dot ${line.className}" cx="${px(point.x)}" cy="${px(point.y)}" r="4"/>`);
+                }
+            }
+        }
+    }
+    for (const text of model.endLabels) {
+        out.push(`<text class="end ${text.className}" x="${px(text.x + 8)}" y="${px(text.y + 4)}">${escapeText(text.text)}</text>`);
+    }
+    out.push(`<line class="cursor" y1="${plot.top}" y2="${plot.bottom}" hidden/></svg>`);
+    return out.join('');
+}
+
+function escapeText(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function escapeAttr(text) {
+    return escapeText(text).replace(/"/g, '&quot;');
+}

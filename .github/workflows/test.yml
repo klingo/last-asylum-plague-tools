@@ -44,11 +44,15 @@ jobs:
             - name: Test
               run: python -m pytest -q
 
-    unshield-watch:
+    node-tools:
         runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                tool: [unshield_watch, squad_ranking]
         defaults:
             run:
-                working-directory: unshield_watch
+                working-directory: ${{ matrix.tool }}
         steps:
             - name: Checkout
               uses: actions/checkout@v7

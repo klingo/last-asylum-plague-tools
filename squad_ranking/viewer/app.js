@@ -1,0 +1,360 @@
+// The ranking page: loads api/ranking.json, draws the table, and opens a player's details (api/players/<uid>.json) in
+// the row below. Every text comes from i18n/<language>.json; the player names are put in as text, never as markup.
+import { chartModel, chartSvg, nearestIndex } from './chart.js';
+import { ageDays, fmt, fmtChange, fmtPower, referenceSeconds } from './format.js';
+import { LANGUAGES, pickLanguage, translate } from './i18n.js';
+
+// ranking: the table of the API; failed: it could not be loaded; players: the details fetched so far, by uid;
+// open: the uids whose details are open (they stay open when the language changes)
+const state = { lang: 'en', dicts: {}, ranking: null, failed: false, players: new Map(), open: new Set() };
+
+const el = (id) => document.getElementById(id);
+const t = (key, vars) => translate(state.dicts, state.lang, key, vars);
+
+/** An element with properties (`aria-*` as attributes) and children (text or nodes; nothing for null / false). */
+function h(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key.includes('-')) node.setAttribute(key, value);
+    else node[key] = value;
+  }
+  node.append(...children.filter((child) => child !== null && child !== undefined && child !== false));
+  return node;
+}
+
+const isStale = (seenAt) =>
+  seenAt !== null && seenAt !== undefined && ageDays(seenAt, referenceSeconds(state.ranking)) > state.ranking.staleDays;
+
+// ---- the tables ------------------------------------------------------------------------------------------------
+
+function changeCell(row) {
+  const date = state.ranking.compareDate;
+  if (row.change === null) return '';
+  if (row.change === 'new') return h('span', { className: 'new', title: t('change.new_title', { date }) }, t('change.new'));
+  if (row.change === 0) return h('span', { title: t('change.same', { date }) }, '=');
+  const up = row.change > 0;
+  const n = Math.abs(row.change);
+  return h('span', { className: up ? 'up' : 'down', title: t(up ? 'change.up' : 'change.down', { n, date }) }, `${up ? '▲' : '▼'}${n}`);
+}
+
+function squadColumn(index) {
+  return {
+    cls: 'squad',
+    head: t('col.squad', { n: index + 1 }),
+    title: t('col.squad_title'),
+    cell: (row) => (row.squads[index] === null ? '—' : fmtPower(row.squads[index])),
+    tip: (row) => (row.squads[index] === null ? '' : fmt(row.squads[index])),
+    none: (row) => row.squads[index] === null,
+  };
+}
+
+const totalColumn = () => ({
+  cls: 'total',
+  head: t('col.total'),
+  title: t('col.total_title'),
+  cell: (row) => (row.total === null ? '—' : fmtPower(row.total)),
+  tip: (row) => (row.total === null ? '' : fmt(row.total)),
+  none: (row) => row.total === null,
+});
+
+const nameColumn = () => ({ cls: 'text name', head: t('col.player'), cell: (row) => row.name });
+const rankColumn = () => ({ cls: 'rank', head: t('col.rank'), title: t('col.rank_title'), cell: (row) => row.rank ?? '' });
+
+function memberColumns() {
+  const date = state.ranking.compareDate;
+  return [
+    { cls: 'place', head: t('col.place'), cell: (row) => row.place ?? '—' },
+    { cls: 'change', head: t('col.change'), title: date ? t('col.change_title', { date }) : '', cell: changeCell },
+    nameColumn(),
+    rankColumn(),
+    squadColumn(0),
+    squadColumn(1),
+    squadColumn(2),
+    totalColumn(),
+    {
+      cls: 'delta',
+      head: t('col.might_change'),
+      title: date ? t('col.might_change_title', { date }) : '',
+      cell: (row) => fmtChange(row.mightChange),
+      tip: (row) => (row.mightChange === null ? '' : fmt(row.mightChange)),
+    },
+  ];
+}
+
+const formerColumns = () => [
+  nameColumn(),
+  rankColumn(),
+  squadColumn(0),
+  squadColumn(1),
+  squadColumn(2),
+  totalColumn(),
+  { cls: 'text', head: t('col.last'), cell: (row) => row.lastDate },
+];
+
+function openDetail(tr, span) {
+  const cell = h('td', { colSpan: span }, h('div', { className: 'detail-box' }));
+  tr.after(h('tr', { className: 'detail' }, cell));
+  tr.classList.add('open');
+  tr.setAttribute('aria-expanded', 'true');
+  state.open.add(tr.dataset.uid);
+  loadPlayer(tr.dataset.uid)
+    .then((player) => cell.replaceChildren(detailView(player)))
+    .catch(() => cell.replaceChildren(h('div', { className: 'detail-box' }, t('detail.load_failed'))));
+}
+
+function closeDetail(tr) {
+  if (tr.nextElementSibling?.classList.contains('detail')) tr.nextElementSibling.remove();
+  tr.classList.remove('open');
+  tr.setAttribute('aria-expanded', 'false');
+  state.open.delete(tr.dataset.uid);
+}
+
+function rowOf(columns, row) {
+  const tr = h('tr', { className: `row${isStale(row.seenAt) ? ' stale' : ''}`, tabIndex: 0, 'aria-expanded': 'false' });
+  tr.dataset.uid = String(row.uid);
+  for (const column of columns) {
+    const text = column.cell(row);
+    tr.append(h('td', { className: `${column.cls}${column.none?.(row) ? ' none' : ''}`, title: column.tip?.(row) || undefined }, text));
+  }
+  const toggle = () => (tr.classList.contains('open') ? closeDetail(tr) : openDetail(tr, columns.length));
+  tr.addEventListener('click', toggle);
+  tr.addEventListener('keydown', (event) => {
+    if (event.target === tr && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      toggle();
+    }
+  });
+  return tr;
+}
+
+function tableOf(columns, rows) {
+  const head = h('tr', {}, ...columns.map((column) => h('th', { className: column.cls, title: column.title || undefined }, column.head)));
+  const body = h('tbody', {}, ...rows.map((row) => rowOf(columns, row)));
+  for (const tr of body.querySelectorAll('tr.row')) {
+    if (state.open.has(tr.dataset.uid)) openDetail(tr, columns.length);
+  }
+  return h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, head), body));
+}
+
+// ---- a player's details ----------------------------------------------------------------------------------------
+
+function loadPlayer(uid) {
+  if (!state.players.has(uid)) {
+    const request = fetch(`api/players/${uid}.json`).then((response) => {
+      if (!response.ok) throw new Error(String(response.status));
+      return response.json();
+    });
+    request.catch(() => state.players.delete(uid)); // a failed load is tried again on the next open
+    state.players.set(uid, request);
+  }
+  return state.players.get(uid);
+}
+
+/** The crosshair and the tooltip of a chart: the date and every series' value at the nearest day. */
+function addHover(plot, model, format) {
+  const svg = plot.querySelector('svg');
+  const cursor = svg.querySelector('.cursor');
+  const tooltip = h('div', { className: 'tooltip', hidden: true });
+  plot.append(tooltip);
+  svg.addEventListener('pointermove', (event) => {
+    const rect = svg.getBoundingClientRect();
+    const index = nearestIndex(model, ((event.clientX - rect.left) / rect.width) * model.width);
+    if (index < 0) return;
+    const x = model.xs[index];
+    cursor.setAttribute('x1', x);
+    cursor.setAttribute('x2', x);
+    cursor.removeAttribute('hidden');
+    tooltip.replaceChildren(
+      h('b', {}, model.dates[index]),
+      ...model.series.map((line) =>
+        h('div', {}, h('span', {}, line.label), h('span', {}, line.values[index] === null ? '—' : format(line.values[index]))),
+      ),
+    );
+    const percent = (x / model.width) * 100;
+    tooltip.style.left = percent > 60 ? 'auto' : `${percent + 2}%`;
+    tooltip.style.right = percent > 60 ? `${100 - percent + 2}%` : 'auto';
+    tooltip.hidden = false;
+  });
+  svg.addEventListener('pointerleave', () => {
+    cursor.setAttribute('hidden', '');
+    tooltip.hidden = true;
+  });
+}
+
+/** A titled chart (with a legend for two or more series); null when there is nothing to draw. */
+function chartBox({ title, dates, series, invert = false, format, tipFormat }) {
+  const model = chartModel({ dates, series, invert, format });
+  if (!model) return null;
+  const plot = h('div', { className: 'plot' });
+  plot.innerHTML = chartSvg(model, title); // numbers, dates and the escaped title only
+  addHover(plot, model, tipFormat);
+  const legend =
+    series.length > 1
+      ? h('div', { className: 'legend' }, ...series.map((line, index) => h('span', {}, h('i', { className: `swatch-${index + 1}` }), line.label)))
+      : null;
+  return h('div', { className: 'chartbox' }, h('h3', {}, title), legend, plot);
+}
+
+function ageText(seenAt) {
+  const days = ageDays(seenAt, referenceSeconds(state.ranking));
+  return days === 0 ? t('detail.today') : t('detail.ago', { n: days });
+}
+
+function slotsTable(player) {
+  if (player.slots.length === 0) return h('p', { className: 'hint' }, t('detail.no_slots'));
+  const head = h(
+    'tr',
+    {},
+    h('th', { className: 'text' }, t('detail.slots')),
+    h('th', {}, t('detail.might')),
+    h('th', { title: t('detail.soldiers_title') }, t('detail.soldiers')),
+    h('th', { title: t('detail.seen_title') }, t('detail.seen')),
+    h('th', {}, t('detail.counted')),
+  );
+  const rows = player.slots.map((slot) =>
+    h(
+      'tr',
+      {},
+      h('td', { className: 'text' }, t('detail.slot', { n: slot.slot })),
+      h('td', { title: fmt(slot.power) }, fmtPower(slot.power)),
+      h('td', {}, slot.soldiers === null ? '—' : `${fmt(slot.soldiers)} / ${fmt(slot.soldier_load ?? slot.soldiers)}`),
+      h('td', { className: isStale(slot.seen_at) ? 'faint' : '' }, slot.seen_at === null ? '—' : ageText(slot.seen_at)),
+      h('td', {}, slot.counted ? t('detail.yes') : t('detail.no')),
+    ),
+  );
+  return h('table', {}, h('thead', {}, head), h('tbody', {}, ...rows));
+}
+
+function daysTable(player) {
+  const head = h(
+    'tr',
+    {},
+    h('th', { className: 'text' }, ''),
+    h('th', {}, t('col.place')),
+    ...[1, 2, 3].map((n) => h('th', {}, t('col.squad', { n }))),
+    h('th', {}, t('col.total')),
+  );
+  const rows = [...player.days].reverse().map((day) =>
+    day.member
+      ? h(
+          'tr',
+          {},
+          h('td', { className: 'text' }, day.date),
+          h('td', {}, day.place ?? '—'),
+          ...day.squads.map((power) => h('td', { title: power === null ? '' : fmt(power) }, fmtPower(power))),
+          h('td', { title: day.total === null ? '' : fmt(day.total) }, fmtPower(day.total)),
+        )
+      : h('tr', {}, h('td', { className: 'text' }, day.date), h('td', { className: 'faint text', colSpan: 5 }, t('detail.away'))),
+  );
+  return h('details', { className: 'days' }, h('summary', {}, t('detail.days')), h('table', {}, h('thead', {}, head), h('tbody', {}, ...rows)));
+}
+
+function detailView(player) {
+  const dates = player.days.map((day) => day.date);
+  const meta = h(
+    'p',
+    { className: 'meta' },
+    h('span', {}, t('detail.since', { date: player.firstDate })),
+    player.member ? null : h('span', {}, t('detail.left', { date: player.lastDate })),
+    player.names.length ? h('span', {}, t('detail.names', { names: player.names.join(', ') })) : null,
+  );
+  const charts = h(
+    'div',
+    { className: 'charts' },
+    chartBox({
+      title: t('detail.chart_total'),
+      dates,
+      series: [{ key: 'total', label: t('col.total'), className: 's1', values: player.days.map((day) => day.total) }],
+      format: fmtPower,
+      tipFormat: fmt,
+    }),
+    chartBox({
+      title: t('detail.chart_squads'),
+      dates,
+      series: [0, 1, 2].map((index) => ({
+        key: `squad${index + 1}`,
+        label: t('col.squad', { n: index + 1 }),
+        className: `s${index + 1}`,
+        endLabel: String(index + 1),
+        values: player.days.map((day) => day.squads[index]),
+      })),
+      format: fmtPower,
+      tipFormat: fmt,
+    }),
+    chartBox({
+      title: t('detail.chart_place'),
+      dates,
+      invert: true,
+      series: [{ key: 'place', label: t('col.place'), className: 's1', values: player.days.map((day) => day.place) }],
+      format: String,
+      tipFormat: String,
+    }),
+  );
+  return h('div', { className: 'detail-box' }, meta, charts, slotsTable(player), daysTable(player));
+}
+
+// ---- the page --------------------------------------------------------------------------------------------------
+
+function render() {
+  document.documentElement.lang = state.lang;
+  document.title = t('page.title');
+  document.querySelectorAll('[data-i18n]').forEach((node) => {
+    node.textContent = t(node.dataset.i18n);
+  });
+  el('lang').title = t('header.language');
+  el('lang').value = state.lang;
+
+  const ranking = state.ranking;
+  const empty = !ranking?.date;
+  el('message').textContent = state.failed ? t('msg.load_failed') : t('msg.none');
+  el('message').hidden = !empty;
+  el('info').hidden = empty;
+  el('former').hidden = empty || ranking.former.length === 0;
+  el('ranking').replaceChildren();
+  if (empty) return;
+
+  const parts = [t('info.data', { date: ranking.date })];
+  if (ranking.compareDate) parts.push(t('info.compared', { date: ranking.compareDate }));
+  parts.push(t('info.members', { n: ranking.members.length }));
+  el('info').replaceChildren(parts.join(' · '), h('span', { className: 'rule' }, t('info.rule', { days: ranking.windowDays })));
+  el('ranking').append(tableOf(memberColumns(), ranking.members));
+  el('former').replaceChildren(
+    h('summary', {}, t('former.title', { n: ranking.former.length })),
+    h('p', { className: 'hint' }, t('former.hint', { days: ranking.historyDays })),
+    tableOf(formerColumns(), ranking.former),
+  );
+}
+
+// Changes the language: loads its file (one that cannot be loaded leaves the language in use) and redraws.
+async function setLanguage(lang) {
+  if (!state.dicts[lang]) {
+    try {
+      state.dicts[lang] = await (await fetch(`i18n/${lang}.json`)).json();
+    } catch {
+      return;
+    }
+  }
+  state.lang = lang;
+  render();
+}
+
+async function start() {
+  state.dicts.en = await (await fetch('i18n/en.json')).json(); // English first: the others fall back to it
+  const lang = el('lang');
+  for (const [code, name] of LANGUAGES) lang.add(new Option(name, code));
+  lang.onchange = () => {
+    localStorage.setItem('sq_lang', lang.value);
+    setLanguage(lang.value);
+  };
+  try {
+    const response = await fetch('api/ranking.json');
+    if (!response.ok) throw new Error(String(response.status));
+    state.ranking = await response.json();
+  } catch {
+    state.failed = true;
+  }
+  await setLanguage(pickLanguage(localStorage.getItem('sq_lang'), navigator.languages || [navigator.language]));
+}
+
+start();

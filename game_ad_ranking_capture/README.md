@@ -175,7 +175,9 @@ URLs, which are also the routes of the local server, so it works below `/<reposi
 
 `.github/workflows/pages.yml` (repository root) builds and deploys it on **every push to `main`** (and by hand, "Run
 workflow"), so the site always shows what was pushed last. One-time setup: *Settings > Pages > Build and deployment >
-Source: GitHub Actions*. The site is at `https://<owner>.github.io/<repository>/`.
+Source: GitHub Actions*. The rankings are at `https://<owner>.github.io/<repository>/duel/`; the site's root is a neutral
+landing page (`landing/` in the repository root) with a card to this page and one to the squad ranking (`squad_ranking/`).
+This page links to neither.
 
 **It is public**: the tables hold the names of the players of both alliances. The page carries `noindex` (a request to search
 engines, not a protection), and GitHub Pages of a private repository needs a plan that includes it and is still reachable by

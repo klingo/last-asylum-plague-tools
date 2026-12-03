@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { chartModel, chartSvg, nearestIndex } from '../viewer/chart.js';
+import { ageDays, fmt, fmtChange, fmtPower, referenceSeconds } from '../viewer/format.js';
+import { LANGUAGES, lookup, pickLanguage, translate } from '../viewer/i18n.js';
+
+const VIEWER = fileURLToPath(new URL('../viewer/', import.meta.url));
+const read = (name) => readFileSync(join(VIEWER, name), 'utf8');
+const dictionary = (code) => JSON.parse(read(`i18n/${code}.json`));
+const PLURAL_FORMS = new Set(['zero', 'one', 'two', 'few', 'many', 'other']);
+
+/** The texts of a dictionary by key; a text with plural forms is one entry whose value is the object. */
+function texts(node, prefix = '', out = new Map()) {
+    for (const [key, value] of Object.entries(node)) {
+        const path = prefix ? `${prefix}.${key}` : key;
+        const plural = value !== null && typeof value === 'object' && Object.keys(value).every((form) => PLURAL_FORMS.has(form));
+        if (typeof value === 'string' || plural) out.set(path, value);
+        else texts(value, path, out);
+    }
+    return out;
+}
+
+const placeholders = (value) =>
+    [...new Set(Object.values(typeof value === 'string' ? { text: value } : value).flatMap((text) => text.match(/\{\w+\}/g) ?? []))].sort();
+
+test('every language file has the same texts in the same order, with the same placeholders', () => {
+    const english = texts(dictionary('en'));
+    assert.deepEqual(readdirSync(join(VIEWER, 'i18n')).sort(), LANGUAGES.map(([code]) => `${code}.json`).sort());
+    for (const [code] of LANGUAGES) {
+        const other = texts(dictionary(code));
+        assert.deepEqual([...other.keys()], [...english.keys()], `${code}: keys and their order`);
+        for (const [key, value] of english) assert.deepEqual(placeholders(other.get(key)), placeholders(value), `${code}: ${key}`);
+    }
+});
+
+test('a text with plural forms has the forms its language needs', () => {
+    for (const [code] of LANGUAGES) {
+        const needed = new Intl.PluralRules(code).resolvedOptions().pluralCategories;
+        for (const [key, value] of texts(dictionary(code))) {
+            if (typeof value === 'string') continue;
+            for (const form of needed) assert.ok(form in value, `${code}: ${key} lacks "${form}"`);
+        }
+    }
+});
+
+test('every text the page uses is in English; the page itself has no text of its own', () => {
+    const english = dictionary('en');
+    const used = new Set([...read('app.js').matchAll(/\bt\('([\w.]+)'/g)].map((match) => match[1]));
+    for (const [, key] of read('index.html').matchAll(/data-i18n="([\w.]+)"/g)) used.add(key);
+    assert.ok(used.size > 30);
+    for (const key of used) assert.notEqual(lookup(english, key), undefined, `missing text: ${key}`);
+    // the keys that are used only through a computed name
+    for (const key of ['change.up', 'change.down']) assert.notEqual(lookup(english, key), undefined, key);
+
+    const visible = read('index.html')
+        .replace(/<(script|style|title)[\s\S]*?<\/\1>/g, '')
+        .replace(/<[^>]*>/g, '')
+        .trim();
+    assert.equal(visible, '', 'index.html must hold no text; it comes from i18n/*.json');
+});
+
+test('the page script is valid JavaScript', () => {
+    for (const file of ['app.js', 'chart.js', 'format.js', 'i18n.js']) {
+        const result = spawnSync(process.execPath, ['--check', join(VIEWER, file)], { encoding: 'utf8' });
+        assert.equal(result.status, 0, `${file}: ${result.stderr}`);
+    }
+});
+
+test('pickLanguage takes a saved choice, else the first supported browser language, else English', () => {
+    assert.equal(pickLanguage('de', ['ru']), 'de');
+    assert.equal(pickLanguage('xx', ['fr-CH', 'ru-RU']), 'ru');
+    assert.equal(pickLanguage(null, ['fr']), 'en');
+    assert.equal(pickLanguage(null, undefined), 'en');
+});
+
+test('translate fills placeholders, picks plural forms, falls back to English and then to the key', () => {
+    const dicts = {
+        en: { a: 'Hello {name}', n: { one: '{n} day', other: '{n} days' }, only: 'English only' },
+        ru: { n: { one: '{n} день', few: '{n} дня', many: '{n} дней', other: '{n} дня' } },
+    };
+    assert.equal(translate(dicts, 'en', 'a', { name: 'Anna' }), 'Hello Anna');
+    assert.equal(translate(dicts, 'en', 'a'), 'Hello {name}');
+    assert.equal(translate(dicts, 'en', 'n', { n: 1 }), '1 day');
+    assert.equal(translate(dicts, 'en', 'n', { n: 5 }), '5 days');
+    assert.deepEqual([1, 3, 5, 21].map((n) => translate(dicts, 'ru', 'n', { n })), ['1 день', '3 дня', '5 дней', '21 день']);
+    assert.equal(translate(dicts, 'ru', 'only'), 'English only');
+    assert.equal(translate(dicts, 'ru', 'nothing'), 'nothing');
+});
+
+test('numbers are written with apostrophe thousands and short mights', () => {
+    assert.equal(fmt(94_150_367), "94'150'367");
+    assert.equal(fmt(999), '999');
+    assert.equal(fmtPower(34_826_194), '34.8M');
+    assert.equal(fmtPower(1_250_000_000), '1.25B');
+    assert.equal(fmtPower(12_500), '12.5K');
+    assert.equal(fmtPower(null), '—');
+    assert.equal(fmtChange(2_100_000), '+2.1M');
+    assert.equal(fmtChange(-400_000), '−400.0K');
+    assert.equal(fmtChange(0), '±0');
+    assert.equal(fmtChange(null), '');
+});
+
+test('the age of a sighting is in whole days, never negative; the reference is the fetch time', () => {
+    assert.equal(ageDays(0, 86400 * 3 + 5), 3);
+    assert.equal(ageDays(100, 50), 0);
+    assert.equal(referenceSeconds({ fetchedAt: '2026-12-04T03:30:00Z', date: '2026-12-04' }), Date.parse('2026-12-04T03:30:00Z') / 1000);
+    assert.equal(referenceSeconds({ fetchedAt: null, date: '2026-12-04' }), Date.parse('2026-12-04T23:59:59Z') / 1000);
+});
+
+test('a chart has a line per run without a gap, markers for lone points, and end labels that do not overlap', () => {
+    const model = chartModel({
+        dates: ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'],
+        series: [
+            { key: 'a', label: 'A', className: 's1', endLabel: '1', values: [10, 20, null, 30] },
+            { key: 'b', label: 'B', className: 's2', endLabel: '2', values: [10, 20, 25, 30] },
+        ],
+        format: String,
+    });
+    assert.deepEqual(model.series[0].segments.map((segment) => segment.length), [2, 1]);
+    assert.equal(model.series[1].segments.length, 1);
+    const [first, second] = model.endLabels;
+    assert.ok(second.y - first.y >= 13, 'labels at the same height are pushed apart');
+    assert.equal(nearestIndex(model, model.xs[2] + 1), 2);
+    assert.equal(nearestIndex(model, 0), 0);
+
+    const svg = chartSvg(model, 'Total <"might">');
+    assert.match(svg, /^<svg class="chart"/);
+    assert.match(svg, /aria-label="Total &lt;&quot;might&quot;&gt;"/);
+    assert.equal(svg.match(/<path class="line s1"/g).length, 1); // the lone point has no line
+    assert.equal(svg.match(/<circle class="dot s1"/g).length, 3);
+});
+
+test('a chart of a single day centres its point; with no value there is no chart', () => {
+    const model = chartModel({ dates: ['2026-12-01'], series: [{ key: 'a', label: 'A', className: 's1', values: [5] }] });
+    assert.equal(model.xs[0], (model.plot.left + model.plot.right) / 2);
+    assert.equal(chartModel({ dates: ['2026-12-01'], series: [{ key: 'a', label: 'A', className: 's1', values: [null] }] }), null);
+});
+
+test('an inverted chart (a place) has the best place on top', () => {
+    const model = chartModel({
+        dates: ['2026-12-01', '2026-12-02'],
+        series: [{ key: 'p', label: 'Place', className: 's1', values: [1, 9] }],
+        invert: true,
+    });
+    const [best, worst] = model.series[0].points;
+    assert.ok(best.y < worst.y);
+    assert.deepEqual(model.ticks.map((tick) => tick.text), ['1', '5', '9']);
+});

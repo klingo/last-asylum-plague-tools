@@ -1,0 +1,16 @@
+{
+  "name": "squad-ranking",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Daily snapshot of every alliance member's squads (Last Asylum Tracker API) and a static ranking page built from them.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
+    "fetch": "node fetch.js",
+    "build": "node build.js",
+    "preview": "node preview.js"
+  }
+}

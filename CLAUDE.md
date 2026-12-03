@@ -5,9 +5,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Last Asylum: Plague - tools
 
 Three local Python helper tools for the mobile game "Last Asylum: Plague" and its webapp, Klingo's Companion (repository
-`last-asylum-plague`, checked out next to this one as `../last-asylum-pack-solver`), plus one JavaScript Worker
-(`unshield_watch/`). They are not part of the webapp and are never deployed with it. Each tool is a self-contained folder with its own
-requirements (`requirements.txt` and `.venv`; `package.json` for the Worker), tests and `.gitignore`; they share no code. The
+`last-asylum-plague`, checked out next to this one as `../last-asylum-pack-solver`), plus two JavaScript tools
+(`unshield_watch/`, `squad_ranking/`). They are not part of the webapp and are never deployed with it. Each tool is a self-contained folder with its own
+requirements (`requirements.txt` and `.venv`; `package.json` for the JavaScript ones), tests and `.gitignore`; they share no code. The
 Python tools run on Windows with BlueStacks (Android emulator) through ADB.
 
 - `game_asset_extractor/` takes the game's pictures from BlueStacks and makes the webapp's images from them.
@@ -19,6 +19,9 @@ Python tools run on Windows with BlueStacks (Android emulator) through ADB.
   README and header comments explain it. `npm run check -- <name>` (`check.js`) looks one player up by hand.
 - `game_ad_ranking_capture/` reads the Alliance Duel's daily ranking from the game (ADB screenshots + OCR) into one file per
   calendar week and shows it in a local browser page. Usage is in the header of `main.py`, details in its `README.md`.
+- `squad_ranking/` takes a daily snapshot of the alliance's squads from the Last Asylum Tracker API (GitHub Action, data
+  committed as JSON) and publishes a ranking page at `<site>/squads/`. README and header comments explain it.
+- `landing/` is the Pages site's neutral root page (static, no tool): a card to `duel/` and one to `squads/`.
 
 ## Git Safety
 
@@ -38,10 +41,11 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 ```
 
 `unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 49 tests incl. a stubbed `fetch` and KV).
+`squad_ranking/` (the same: `npm test`, 58 tests; also `npm run fetch` / `build` / `preview`, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
-webapp checkout and a small screen (tests stub the webapp's folder and size the editor window themselves), and the Worker's tests on Linux.
+webapp checkout and a small screen (tests stub the webapp's folder and size the editor window themselves), and the two JavaScript tools' tests on Linux.
 
 ## Game Asset Extractor
 
@@ -105,7 +109,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   made of square symbols by shape). `gui.py` is the
   window (`start_gui.bat` makes the venv, installs the requirements, starts it); a task thread must not touch Tk.
   `export.py` writes the viewer as a static site (stdlib + the table modules only, the publish workflow installs nothing);
-  `.github/workflows/pages.yml` deploys it on every push to `main`. The page and `viewer_server.py` share the relative
+  `.github/workflows/pages.yml` deploys it on every push to `main`, at `/duel/` of the site (the root is the neutral
+  `landing/` page; this viewer must not link to the squad ranking). The page and `viewer_server.py` share the relative
   routes `api/weeks.json` and `api/week/<week>.json`. The published tables hold other players' names: keep it that way
   only on purpose.
   The viewer is translated (English, German, Russian): every text it shows is in `viewer/i18n/<language>.json`, nothing
@@ -142,3 +147,28 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   `x-ratelimit-remaining` caps the batch. Keep the cap per tick (`MAX_PER_TICK`) under a Worker's 50 subrequests.
 - Secrets (`LAT_API_KEY`, `DISCORD_WEBHOOK_URL`: one URL or several, comma separated) live in Cloudflare (`wrangler secret put`) and in the git-ignored `.dev.vars`,
   never in the repository or a file here. Deploying (`npx wrangler deploy`) is the user's, by hand.
+
+## Squad Ranking
+
+- Pipeline: `src/api.js` (tracker) > `src/snapshot.js` (`takeSnapshot`: roster + a profile per member) > `src/players.js` (pure)
+  + `src/store.js` (`data/players/<uid>.json`, one file per player with their last 90 days, and `data/meta.json`; committed) >
+  `src/table.js` (`buildTable`, pure: all the page shows, built from snapshots that `players.snapshotsFromPlayers` rebuilds) >
+  `build.js` (`api/ranking.json`, `api/players/<uid>.json` next to a copy of `viewer/`) > `viewer/` (ES modules, no build
+  step). `.github/workflows/squads.yml` fetches daily (03:30 UTC), commits to `main` as the bot and calls `pages.yml`
+  (`workflow_call`), which builds the whole Pages site: `landing/` (a neutral page, three languages from the browser's,
+  a card to each page) at the root, the Alliance Duel viewer at `/duel/` and the squad ranking at `/squads/`. The two
+  pages stay unlinked, by the user's decision; only the landing page links to them (and nothing links back to it).
+- The squads are the profile's undocumented `squads` (slot, `power`, `soldiers`, `soldier_load`, `heroes`, `seen_at`);
+  they are as old as the tracker's last map sighting of them, `?fresh=1` does not change that. The alliance tag is `SoIM`
+  (capital i); the snapshot costs members + 1 requests a day from a key of its own (GitHub secret `LAT_API_KEY`, not the
+  Unshield Watch's).
+- The rules are in `table.js`'s header and the README; keep them there and in the tests: a squad counts with its best
+  might of the last 7 days (a dip must not cost a rank), the strongest 3 of up to 4 squads are ranked, players are their
+  `uid`, a failed profile is `squads: null` (present, adds nothing), a run that can't be complete writes nothing. A player's
+  file holds only the last `HISTORY_DAYS` (90) days; one with no day left is deleted, so a leaver is gone 90 days after
+  their last day (the user's decision). The format (`"="` unchanged day, `[slot]` unchanged squad, `null` failed read) is in
+  `players.js`'s header: a file must never depend on another. The heroes are stored on purpose (when a squad is new) for a
+  later lineup view: don't thin them out.
+- The page shows every text from `viewer/i18n/{en,de,ru}.json` (same keys and order, plural forms as the language has them;
+  a test fails otherwise, and when `index.html` holds text); player names go in as text, never markup. The files hold other
+  players' names: keep it that way only on purpose. The bot commits once a day: `git pull --rebase` before pushing.

@@ -9,9 +9,12 @@ of the webapp and never deployed with it.
 | `mahjong_minigame_helper/`| Reads the Halloween Ball (mahjong) minigame's board and suggests the next move.                      |
 | `game_ad_ranking_capture/`| Reads the Alliance Duel's daily ranking from the game (ADB + OCR) into weekly files and shows it.     |
 | `unshield_watch/`         | A Cloudflare Worker (Last Asylum Tracker API) that posts to Discord when watched players drop their shield. |
+| `squad_ranking/`          | A daily GitHub Action (Last Asylum Tracker API) that snapshots the alliance's squads and publishes a ranking page. |
+| `landing/`                | The GitHub Pages site's neutral root page: a card to the Alliance Duel page (`/duel/`) and one to the squad ranking (`/squads/`). |
 
 Each Python tool has its own `requirements.txt` and `.venv`; see its README (or the top of `main.py`). `unshield_watch/` is
-JavaScript (Node 22+, deployed with `npx wrangler`): see its README.
+JavaScript (Node 22+, deployed with `npx wrangler`): see its README. `squad_ranking/` is JavaScript too (Node 22+, no
+dependencies) and runs in GitHub Actions: see its README.
 
 ## Layout
 
