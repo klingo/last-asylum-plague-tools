@@ -24,7 +24,7 @@ PLAYERS = ["Chieflittlephill:STBF", "QueenSirox:STBF", "KingSirox:STBF", "ConDio
 # rest stays for manual calls). One number per key, in the order of the keys in the LAT_API_KEY secret: here the
 # first key has a limit of 2000 and the second one of 1000. Never set one above its key's limit. A single number
 # stands for every key.
-DAILY_BUDGET = [1900, 2000]
+DAILY_BUDGET = [1800, 2000]
 # Ask the tracker for a live lookup of every profile (?fresh=1: slower, same cost).
 FRESH = true
 # Tell a shielded player's change of position too (true), or only an unshielded player's (false). Without it: true.
