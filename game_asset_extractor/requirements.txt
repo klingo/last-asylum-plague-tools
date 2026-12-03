@@ -1,5 +1,5 @@
 UnityPy==1.25.4
 pillow==13.0.0
-numpy==2.5.4
+numpy==2.5.5
 pytest==9.2.0
 rapidfuzz==3.14.6
