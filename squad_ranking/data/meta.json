@@ -1,0 +1,93 @@
+{
+  "date": "2026-12-04",
+  "fetched_at": "2026-12-04T13:48:54Z",
+  "server": 127,
+  "alliance": "SoIM",
+  "failed": [
+    {
+      "uid": 113145430143,
+      "name": "Noggi",
+      "status": 502
+    },
+    {
+      "uid": 113230848127,
+      "name": "ФрауМарта",
+      "status": 502
+    },
+    {
+      "uid": 113313767551,
+      "name": "dend1s",
+      "status": 502
+    },
+    {
+      "uid": 113508556927,
+      "name": "•megs•",
+      "status": 502
+    },
+    {
+      "uid": 114516131967,
+      "name": "JayGi",
+      "status": 502
+    },
+    {
+      "uid": 114662817919,
+      "name": "Reinikus",
+      "status": 502
+    },
+    {
+      "uid": 114781315199,
+      "name": "-Helly-",
+      "status": 502
+    },
+    {
+      "uid": 114970943615,
+      "name": "Warrioress",
+      "status": 502
+    },
+    {
+      "uid": 115584434303,
+      "name": "DocRedwood",
+      "status": 502
+    },
+    {
+      "uid": 115684425855,
+      "name": "f-caw-f",
+      "status": 502
+    },
+    {
+      "uid": 115772555391,
+      "name": "LASTDAY",
+      "status": 502
+    },
+    {
+      "uid": 116813881471,
+      "name": "pumni",
+      "status": 502
+    },
+    {
+      "uid": 116854071423,
+      "name": "Bananchi",
+      "status": 502
+    },
+    {
+      "uid": 117105098879,
+      "name": "ДокторАня",
+      "status": 502
+    },
+    {
+      "uid": 117289599103,
+      "name": "Tiger4686",
+      "status": 502
+    },
+    {
+      "uid": 118400712831,
+      "name": "DypHou",
+      "status": 502
+    },
+    {
+      "uid": 123468054655,
+      "name": "Hexenseider",
+      "status": 502
+    }
+  ]
+}
