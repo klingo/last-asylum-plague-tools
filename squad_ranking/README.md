@@ -40,7 +40,7 @@ current; it doesn't make the squads newer.
   have lost or gained gear since (squad 1 was cached with the gear, then it moved to squad 2). On its squad card the "Last seen"
   line turns amber with a dot, and in the list an amber dot in front of the sum says that a squad counted in it is such a reading. The
   numbers stay as the tracker has them: this only says how far to trust them.
-- **The table's head stays in view** while you scroll (both rows: the group label and the column heads) on screens 720 px
+- **The header (title, language) always stays at the top, and the table's head stays in view below it** while you scroll (both rows: the group label and the column heads) on screens 720 px
   wide and up. On a phone the table is wider than the screen and scrolls sideways (the player's name stays in view); its
   head scrolls away like the rest of the page, because a head can't stick below a sideways-scrolling wrapper and a scroll
   box of its own would be a scroll inside a scroll. Below the table: the date of the data, the date it is compared with,

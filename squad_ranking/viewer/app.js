@@ -474,6 +474,15 @@ function syncUrl() {
   }
 }
 
+/** The sticky header's height, for the CSS that sticks the table heads right below it (it changes with the font size and on phones). */
+function trackHeaderHeight() {
+  const header = document.querySelector('header');
+  const set = () => document.documentElement.style.setProperty('--header-height', `${header.offsetHeight}px`);
+  set();
+  if (typeof ResizeObserver === 'function') new ResizeObserver(set).observe(header);
+  else window.addEventListener('resize', set);
+}
+
 function render() {
   document.documentElement.lang = state.lang;
   const title = state.ranking?.alliance ? t('header.title', { alliance: state.ranking.alliance }) : t('header.title_plain');
@@ -547,6 +556,7 @@ async function start() {
     el('former').open = state.ranking.former.some((row) => String(row.uid) === state.open);
     syncUrl();
   }
+  trackHeaderHeight();
   await setLanguage(pickLanguage(localStorage.getItem('sq_lang'), navigator.languages || [navigator.language]));
   // Scrolled to the open player's row, and again once their details are in: until then the page is too short for the row
   // to reach the top, so the first scroll stops short of it.
