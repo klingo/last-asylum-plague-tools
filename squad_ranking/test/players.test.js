@@ -5,12 +5,12 @@ import { applySnapshot, currentName, formatPlayer, nameOn, parsePlayer, snapshot
 import { buildTable } from '../src/table.js';
 
 const hero = { id: 50010, lv: 150, star: 50, q: 5, awaken: 0, honor: 68, ue: 32, tier: 10 };
-const squad = (slot, power, extra = {}) => ({ slot, power, soldier_load: 2305, seen_at: 1796222329, heroes: [hero], ...extra });
+const squad = (slot, power, extra = {}) => ({ slot, power, soldier_load: 2305, troop_tier: 10, seen_at: 1796222329, heroes: [hero], ...extra });
 const member = (uid, name, squads, rank = 'R1', extra = {}) => ({ uid, name, rank, squads, ...extra });
 const snapshot = (date, members) => ({ date, fetched_at: `${date}T03:30:00Z`, members });
 const dayAfter = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 /** What a player file remembers once, empty. */
-const NOTHING_YET = { rank: null, vip: null, level: null, avatar_url: null, troop_tier: null };
+const NOTHING_YET = { rank: null, vip: null, level: null, avatar_url: null, skin_id: null, troop_tier: null };
 
 /** Applies snapshots one after the other, through the file text each time, as the daily runs do. */
 function run(snapshots, players = new Map()) {
@@ -30,6 +30,7 @@ test('squads are written as compact arrays, an unchanged day as "=", a failed da
         vip: 14,
         level: 30,
         avatar_url: 'https://cdn.example/a.jpg',
+        skin_id: 1014,
         troop_tier: 10,
         names: [['2026-12-01', 'Anna']],
         days: [
@@ -45,11 +46,11 @@ test('squads are written as compact arrays, an unchanged day as "=", a failed da
     const text = formatPlayer(player);
     const rows = JSON.parse(text).days;
     assert.deepEqual(rows.map(([, value]) => (Array.isArray(value) ? 'squads' : value)), ['squads', '=', null, '=', 'squads', 'squads', '=']);
-    assert.deepEqual(rows[0][1][0], [1, 30, 2305, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]]);
+    assert.deepEqual(rows[0][1][0], [1, 30, 2305, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]], 10]);
     assert.equal(text.split('\n').filter((line) => line.startsWith('    [')).length, 7, 'one day per line');
     assert.match(
         text,
-        /^\{\n {2}"uid": 7,\n {2}"name": "Anna",\n {2}"rank": "R4",\n {2}"vip": 14,\n {2}"level": 30,\n {2}"avatar_url": "https:\/\/cdn\.example\/a\.jpg",\n {2}"troop_tier": 10,\n {2}"names":/,
+        /^\{\n {2}"uid": 7,\n {2}"name": "Anna",\n {2}"rank": "R4",\n {2}"vip": 14,\n {2}"level": 30,\n {2}"avatar_url": "https:\/\/cdn\.example\/a\.jpg",\n {2}"skin_id": 1014,\n {2}"troop_tier": 10,\n {2}"names":/,
     );
     assert.deepEqual(parsePlayer(text, 'x'), player);
 });
@@ -68,19 +69,28 @@ test('on a changed day only the squads that changed are written out, the others 
     };
     const text = formatPlayer(player);
     const rows = JSON.parse(text).days;
-    assert.deepEqual(rows[1][1].map((one) => one.length), [1, 5, 1]);
-    assert.deepEqual(rows[3][1].map((one) => one.length), [1, 5, 5], 'a missing slot is expressed by leaving it out');
+    assert.deepEqual(rows[1][1].map((one) => one.length), [1, 6, 1]);
+    assert.deepEqual(rows[3][1].map((one) => one.length), [1, 6, 6], 'a missing slot is expressed by leaving it out');
     assert.deepEqual(parsePlayer(text, 'x'), player);
 });
 
-test('a file written with the current soldier count (six values per squad) still reads, and is written again with five', () => {
+test('a file written with the current soldier count (an older shape) still reads, and is written again in the current one', () => {
     const older = '{"uid":1,"name":"A","rank":"R2","names":[["2026-12-01","A"]],"days":[["2026-12-01",[[1,30,2000,2305,1796222329,[[50010,150,50,5,0,68,32,10]]]]],["2026-12-02","="],["2026-12-03",[[1],[2,20,2290,2305,5,[]]]]]}';
     const player = parsePlayer(older, 'players/1.json');
-    assert.deepEqual(player.days[0].squads, [squad(1, 30)], 'the current soldiers are skipped, the maximum is kept');
+    assert.deepEqual(player.days[0].squads, [squad(1, 30, { troop_tier: null })], 'the current soldiers are skipped, the maximum is kept, the tier is unknown');
     assert.deepEqual(player.days[2].squads.map((one) => [one.slot, one.power, one.soldier_load]), [[1, 30, 2305], [2, 20, 2305]]);
     const rewritten = JSON.parse(formatPlayer(player)).days;
-    assert.deepEqual(rewritten[0][1][0], [1, 30, 2305, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]]);
-    assert.deepEqual(rewritten[2][1].map((one) => one.length), [1, 5]);
+    assert.deepEqual(rewritten[0][1][0], [1, 30, 2305, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]], null]);
+    assert.deepEqual(rewritten[2][1].map((one) => one.length), [1, 6]);
+});
+
+test('the three shapes of a squad array read: with the troop tier, without it, and with the current soldiers', () => {
+    const read = (squadArray) => parsePlayer(JSON.stringify({ uid: 1, name: 'A', rank: null, names: [['2026-12-01', 'A']], days: [['2026-12-01', [squadArray]]] }), 'x').days[0].squads[0];
+    const heroes = [[50010, 150, 50, 5, 0, 68, 32, 10]];
+    assert.deepEqual([read([1, 30, 2305, 99, heroes, 9]).soldier_load, read([1, 30, 2305, 99, heroes, 9]).troop_tier, read([1, 30, 2305, 99, heroes, 9]).seen_at], [2305, 9, 99]);
+    assert.deepEqual([read([1, 30, 2305, 99, heroes, null]).troop_tier, read([1, 30, 2305, 99, heroes, null]).seen_at], [null, 99]);
+    assert.deepEqual([read([1, 30, 2305, 99, heroes]).soldier_load, read([1, 30, 2305, 99, heroes]).troop_tier, read([1, 30, 2305, 99, heroes]).seen_at], [2305, null, 99]);
+    assert.deepEqual([read([1, 30, 2000, 2305, 99, heroes]).soldier_load, read([1, 30, 2000, 2305, 99, heroes]).troop_tier, read([1, 30, 2000, 2305, 99, heroes]).seen_at], [2305, null, 99]);
 });
 
 test('an "as before" squad with no such slot before it is a corrupt file and says which', () => {
@@ -138,6 +148,19 @@ test('vip, level and troop tier keep the highest value ever seen, the avatar the
 
     const changed = run([snapshot('2026-12-04', [member(1, 'Anna', [squad(1, 30)], 'R1', { avatar_url: 'https://cdn/a2.jpg' })])], players);
     assert.equal(changed.players.get(1).avatar_url, 'https://cdn/a2.jpg');
+});
+
+test('the castle skin is the latest one, whatever it was before; a missing skin overwrites nothing', () => {
+    const { players } = run([
+        snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)], 'R1', { skin_id: 1014 })]),
+        snapshot('2026-12-02', [member(1, 'Anna', [squad(1, 30)], 'R1', { skin_id: 1003 })]), // a different skin: not the highest id, the latest
+        snapshot('2026-12-03', [member(1, 'Anna', null, 'R1', { skin_id: null })]), // a failed read
+    ]);
+    assert.equal(players.get(1).skin_id, 1003);
+    const older = parsePlayer('{"uid":1,"name":"A","rank":null,"names":[["2026-12-01","A"]],"days":[["2026-12-01",[]]]}', 'players/1.json');
+    assert.equal(older.skin_id, null, 'a file from before the skin was kept reads it as null');
+    const { players: later } = applySnapshot(new Map([[1, older]]), snapshot('2026-12-02', [member(1, 'A', [], 'R1', { skin_id: 1015 })]));
+    assert.equal(later.get(1).skin_id, 1015);
 });
 
 test('a player nobody has data for yet has null for all of them', () => {
@@ -226,6 +249,12 @@ test('a member who comes back continues their file, the days away are missing fr
         ['2026-12-02', [2]],
         ['2026-12-03', [1, 2]],
     ]);
+});
+
+test('the snapshots rebuilt from the players carry the VIP, level, castle skin and troop tier of each', () => {
+    const { players } = run([snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)], 'R1', { vip: 14, level: 30, skin_id: 1014, troop_tier: 10 })])]);
+    const [day] = snapshotsFromPlayers(players, null);
+    assert.deepEqual([day.members[0].vip, day.members[0].level, day.members[0].skin_id, day.members[0].troop_tier], [14, 30, 1014, 10]);
 });
 
 test('the snapshots rebuilt from the players carry the newest avatar of each', () => {

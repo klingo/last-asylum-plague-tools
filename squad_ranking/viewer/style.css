@@ -69,7 +69,17 @@ tr.open td { background: #262a32; }
 /* the details of a player */
 tr.detail > td { padding: 0; background: var(--surface-3); white-space: normal; text-align: left; }
 .detail-box { padding: 12px 16px 16px; }
-.meta { margin: 0 0 10px; color: var(--text-2); display: flex; flex-wrap: wrap; gap: 4px 18px; }
+/* the head of a player's details: avatar, name, chips, when they are in the data */
+.profile { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.avatar.big { width: 96px; height: 96px; border-radius: 0; } /* the large one is a square (a frame will go around it); the small ones in the table are round */
+.profile-text { min-width: 0; }
+.profile-name { margin: 0; font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; }
+/* a small icon in front of a text (VIP, sanctuary, soldiers): viewer/assets/icons/<name>.png */
+.icon { width: 16px; height: 16px; margin-right: 5px; object-fit: contain; vertical-align: -3px; }
+.chip { display: inline-flex; align-items: center; padding: 3px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); font-size: 14px; line-height: 1.4; }
+.chip .icon { width: 22px; height: 22px; margin: 0 7px 0 -5px; vertical-align: baseline; } /* larger than the icon in a text line: the chip is the icon's own pill */
+.meta { margin: 0; color: var(--text-2); display: flex; flex-wrap: wrap; gap: 4px 18px; }
 /* the charts one under the other, each as wide as the details: the days line up from one chart to the next */
 .charts { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 14px; }
 .chartbox { position: relative; min-width: 0; }
@@ -141,6 +151,9 @@ details.former > summary { cursor: pointer; font-size: 15px; font-weight: 600; p
   .detail-box table { min-width: 0; }
   .detail-box th, .detail-box td { padding: 5px 6px; } /* the small tables fit the screen without sideways scrolling */
   /* the row is as wide as the table, which scrolls sideways: the details stay as wide as the screen and in view */
+  .avatar.big { width: 64px; height: 64px; }
+  .profile { gap: 12px; }
+  .profile-name { font-size: 18px; }
   .detail-box { padding: 10px 8px 14px; position: sticky; left: 0; width: calc(100vw - 20px); box-sizing: border-box; overflow-x: auto; }
   /* the player's name stays in view while the table scrolls sideways */
   th.name, td.name { position: sticky; left: 0; background: var(--surface); z-index: 1; }

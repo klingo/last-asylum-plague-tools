@@ -37,8 +37,10 @@ current; it doesn't make the squads newer.
   the number of members and the rule of the ranking.
 - **The player's avatar** is shown left of their name, as a small round picture loaded straight from the game's picture server
   (lazily, about 40 KB each, with no referrer). Without an avatar, with a link that isn't `https` or one that doesn't load,
-  an empty circle stands in. The avatar links are published with the page, like the names.
-- **Open a row** for the details, top to bottom: earlier names and the first day in the data; the player's squads as cards,
+  an empty circle stands in. The avatar links are published with the page, like the names. The details show it large (see below).
+- **Open a row** for the details, top to bottom: the head of the player (the avatar large, the name, and chips: the alliance rank, **VIP**,
+  **Sanctuary Lv.**, and the highest soldier tier as **Soldier T10**, each left out where it isn't known yet; below them the first
+  day in the data and earlier names); the player's squads as cards,
   the way the tracker's own page shows them (Squad 1 to 4 in that order, whatever their might): the squad number, its might,
   a **Top 3** pill where it counts in the sum (the others are dimmed), its five heroes (picture, level, stars, the awakening
   level where there is one, a frame in the colour of the hero's quality), the maximum soldiers and when the tracker last saw
@@ -70,10 +72,11 @@ A rerun on the same day replaces that day.
   "vip": 16,
   "level": 30,
   "avatar_url": "https://phs-image.globallap.com/V1_ASTC6_114812657791_1796158328414.jpg",
+  "skin_id": 1015,
   "troop_tier": 10,
   "names": [["2026-12-04", "QueenSirox"]],
   "days": [
-    ["2026-12-04", [[1, 34826194, 2325, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]], [2, 29849484, 2305, 1795000000, []]]],
+    ["2026-12-04", [[1, 34826194, 2325, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]], 10], [2, 29849484, 2305, 1795000000, [], 9]]],
     ["2026-12-05", "="],
     ["2026-12-06", null],
     ["2026-12-07", [[1], [2, 29900000, 2305, 1796300000, []]]]
@@ -82,17 +85,18 @@ A rerun on the same day replaces that day.
 ```
 
 - **A day is an entry because the player was on that day's roster.** The squads are `[slot, might, soldier_load, seen_at,
-  heroes]` (`soldier_load`: the most soldiers the squad can lead, the only soldier count kept, as the current number changes with
-  every fight; heroes: `[id, lv, star, q, awaken, honor, ue, tier]`); `"="` = the same squads as the last known
+  heroes, troop_tier]` (`soldier_load`: the most soldiers the squad can lead, the only soldier count kept, as the current number
+  changes with every fight; `troop_tier`: the highest tier, 1 to 10, of the squad's troops, which decides the soldiers' icon;
+  older files without it, or with the soldier count as a third value, still read, with an unknown tier; heroes: `[id, lv, star, q, awaken, honor, ue, tier]`); `"="` = the same squads as the last known
   day, most days, since the tracker only learns a squad when it sees it on the map; `null` = the profile could not be read
   (the player is present, the squads unknown, and listed in `meta.json`'s `failed`: a failed read is never a leave). On a
   day with something new, a squad that is exactly as before is only `[slot]`; a squad left out is gone. A file never
   depends on another one.
-- **What a player's file remembers once** (above the days, not trimmed with them): `rank`, `vip`, `level`, `avatar_url` and
-  `troop_tier`, the highest troop tier (1 to 10) of their squads. `vip`, `level` and `troop_tier` keep the **highest**
-  value ever seen, the avatar the **latest**; a value the tracker doesn't give (a failed read) never overwrites one. A
-  failed profile still gets `level` and the avatar from the roster. The page shows the avatar (see above); `vip`, `level`
-  and `troop_tier` aren't shown yet. They are gone with the file, 90 days after a leaver's last day.
+- **What a player's file remembers once** (above the days, not trimmed with them): `rank`, `vip`, `level`, `avatar_url`,
+  `skin_id` (the castle skin) and `troop_tier`, the highest troop tier (1 to 10) of their squads. `vip`, `level` and
+  `troop_tier` keep the **highest** value ever seen, the avatar and the skin the **latest**; a value the tracker doesn't give (a failed read) never overwrites one. A
+  failed profile still gets `level` and the avatar from the roster. The page shows all of them in the head of the
+  player's details (see below). They are gone with the file, 90 days after a leaver's last day.
 - **Only the last 90 days** (`HISTORY_DAYS` in `src/config.js`) are kept, in every file: each run drops the older days, and a
   file with no day left is deleted. So **a player who left the alliance is gone 90 days after their last day**. What was
   dropped stays in git's history; raising `HISTORY_DAYS` keeps more from then on. The page's charts and tables reach back
@@ -122,6 +126,20 @@ The squad cards show each hero by its game id (`50010`, the `id` in the tracker'
   from `../game_asset_extractor/out/data/GameData/basedb_F` (extract the game's texts there first; `-- --from DIR` for another
   folder) and writes the file. Run it again, and commit the result, after a game update that adds heroes: until then a new hero
   is "Hero <id>" in its tooltip. A language the game lacks a name in falls back to English.
+
+## Icons
+
+Small icons go in front of a text, in **`viewer/assets/icons/`** (committed; the build copies `viewer/`):
+
+| File | Shown in front of |
+| --- | --- |
+| `vip.png` | the VIP chip in the head of a player's details |
+| `skins/skin_<skin id>.png` (for example `skins/skin_1014.png`) | the Sanctuary Lv. chip: the picture of the player's current castle skin, the latest `skin_id` we saw (the tracker serves the same picture as its `hq_skin`). A player without a skin recorded yet (`skin_id` is null) gets `skins/castle_7.png`; a skin without its file shows no icon |
+| `soldiers/t<tier>.png`, tier 1 to 10 (`soldiers/t1.png` ... `soldiers/t10.png`) | the soldiers' icon depends on their tier: on the soldier tier chip (Soldier T10) the player's highest tier, on a squad card the tier of that squad's own troops (the player's highest where an older squad has none recorded) |
+
+Square PNG with a transparent background, shown at 16 px, so 32 x 32 or 64 x 64 is sharp on any screen. A missing file is not
+an error: the text is simply shown without its icon (and the file isn't asked for again during that visit). The text stays
+next to the icon, so the icons can be added one at a time (and a tier without its file just shows no icon).
 
 ## Setup (once)
 

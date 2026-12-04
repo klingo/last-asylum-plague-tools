@@ -2,27 +2,27 @@
  * The data: one file per player (`data/players/<uid>.json`), holding that player's last `HISTORY_DAYS` days. Pure: this
  * module knows the file's text and the rules, `store.js` reads and writes the files.
  *
- * In memory a player is `{ uid, rank, vip, level, avatar_url, troop_tier, names: [[fromDate, name]], days: [{ date,
- * squads }] }`. The four before `names` are kept once, not per day, and aren't trimmed with the days: `vip`, `level`
- * and `troop_tier` (the highest tier, 1 to 10, of the player's troops) are the highest ever seen, `avatar_url` the
- * latest. A value the tracker doesn't give never overwrites one, and a file from before a field existed reads it as null.
+ * In memory a player is `{ uid, rank, vip, level, avatar_url, skin_id, troop_tier, names: [[fromDate, name]], days: [{
+ * date, squads }] }`. The five before `names` are kept once, not per day, and aren't trimmed with the days: `vip`, `level`
+ * and `troop_tier` (the highest tier, 1 to 10, of the player's troops) are the highest ever seen, `avatar_url` and
+ * `skin_id` (the castle skin, whose picture stands for the sanctuary) the latest. A value the tracker doesn't give never overwrites one, and a file from before a field existed reads it as null.
  * `days` is oldest first:
  * a day is an entry of its date because the player was on that day's roster; `squads` is their list (`[]`: the tracker
  * knows none) or `null` when their profile could not be read that day (present, squads unknown). A squad is
- * `{ slot, power, soldier_load, seen_at, heroes }` (see `snapshot.js`), `names` is the name history
+ * `{ slot, power, soldier_load, troop_tier, seen_at, heroes }` (see `snapshot.js`), `names` is the name history
  * (the name in force on a day is the last one from a date up to it).
  *
  * In the file the squads are compact arrays, and a day whose squads equal the last known ones (the newest earlier day
  * that has squads, a failed day in between doesn't count) is just `"="`, which is most days, as the tracker only learns a
  * squad when it sees it on the map:
  *
- *   { "uid": 1, "name": "Anna", "rank": "R4", "vip": 14, "level": 30, "avatar_url": "https://...", "troop_tier": 10,
+ *   { "uid": 1, "name": "Anna", "rank": "R4", "vip": 14, "level": 30, "avatar_url": "https://...", "skin_id": 1014, "troop_tier": 10,
  *     "names": [["2026-12-04", "Anna"]], "days": [
- *       ["2026-12-04", [[1, 34826194, 2325, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]]]],
+ *       ["2026-12-04", [[1, 34826194, 2325, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]], 10]]],
  *       ["2026-12-05", "="], ["2026-12-06", null] ] }
  *
  * A day that isn't `"="` lists every squad it has, so a squad that disappeared is as expressible as a new one; but one
- * that is exactly as in the last known day (same might, load, sighting and heroes) is only `[slot]`, since the
+ * that is exactly as in the last known day (same might, load, tier, sighting and heroes) is only `[slot]`, since the
  * heroes are most of its text. A file never depends on another. Dropping old days is done on the expanded days and
  * encoded again afterwards, so the first day with squads of a file is always written out in full.
  */
@@ -37,19 +37,23 @@ const encodeSquad = (squad) => [
     squad.soldier_load,
     squad.seen_at,
     squad.heroes.map((hero) => HERO_FIELDS.map((field) => hero[field])),
+    squad.troop_tier ?? null,
 ];
 
 /**
- * A squad from its array. Files written before the current soldier count was dropped have it as a third value
- * (`[slot, power, soldiers, soldier_load, seen_at, heroes]`, six values, not five): it is skipped here and gone once the
- * file is written again. Drop this when no such file is left.
+ * A squad from its array: `[slot, power, soldier_load, seen_at, heroes, troop_tier]`. Two older shapes still read, and are
+ * gone once the file is written again (drop this when no such file is left): without the tier (five values, the last the
+ * heroes), and from before the current soldier count was dropped, with it as a third value (six values, the last the
+ * heroes, not a number: `[slot, power, soldiers, soldier_load, seen_at, heroes]`). The tier of an older squad is unknown.
  */
 function decodeSquad(values) {
-    const [slot, power, soldier_load, seen_at, heroes] = values.length === 6 ? values.toSpliced(2, 1) : values;
+    const hasTier = values.length === 6 && !Array.isArray(values[5]);
+    const [slot, power, soldier_load, seen_at, heroes, tier] = values.length === 6 && !hasTier ? values.toSpliced(2, 1) : values;
     return {
         slot,
         power,
         soldier_load,
+        troop_tier: hasTier ? tier : null,
         seen_at,
         heroes: heroes.map((hero) => Object.fromEntries(HERO_FIELDS.map((field, index) => [field, hero[index]]))),
     };
@@ -84,6 +88,7 @@ export function formatPlayer(player) {
         `{\n  "uid": ${player.uid},\n  "name": ${JSON.stringify(currentName(player))},\n` +
         `  "rank": ${JSON.stringify(player.rank)},\n  "vip": ${JSON.stringify(player.vip)},\n` +
         `  "level": ${JSON.stringify(player.level)},\n  "avatar_url": ${JSON.stringify(player.avatar_url)},\n` +
+        `  "skin_id": ${JSON.stringify(player.skin_id)},\n` +
         `  "troop_tier": ${JSON.stringify(player.troop_tier)},\n  "names": ${JSON.stringify(player.names)},\n` +
         `  "days": [\n${body}\n  ]\n}\n`
     );
@@ -114,6 +119,7 @@ export function parsePlayer(text, where) {
         vip: file.vip ?? null,
         level: file.level ?? null,
         avatar_url: file.avatar_url ?? null,
+        skin_id: file.skin_id ?? null,
         troop_tier: file.troop_tier ?? null,
         names: file.names,
         days,
@@ -132,8 +138,8 @@ function trimmed(player, firstDay) {
 
 /**
  * The players after a snapshot: every member of its roster gets that day (a rerun on the same day replaces it), their
- * name history and rank follow the roster, and their `vip`, `level`, `avatar_url` and `troop_tier` are updated (the
- * highest of each but the avatar, the latest; nothing the snapshot lacks is overwritten); then every player, members or
+ * name history and rank follow the roster, and their `vip`, `level`, `avatar_url`, `skin_id` and `troop_tier` are updated (the
+ * highest of each but the avatar and the skin, the latest; nothing the snapshot lacks is overwritten); then every player, members or
  * not, loses the days older than `HISTORY_DAYS` and a player left with no day is dropped. Returns `{ players, removed }` (a new Map, the uids dropped); the input
  * isn't changed.
  */
@@ -146,6 +152,7 @@ export function applySnapshot(players, snapshot) {
             vip: null,
             level: null,
             avatar_url: null,
+            skin_id: null,
             troop_tier: null,
             names: [],
             days: [],
@@ -161,6 +168,7 @@ export function applySnapshot(players, snapshot) {
             vip: highest(old.vip, member.vip),
             level: highest(old.level, member.level),
             avatar_url: member.avatar_url ?? old.avatar_url ?? null,
+            skin_id: member.skin_id ?? old.skin_id ?? null,
             troop_tier: highest(old.troop_tier, member.troop_tier),
             names,
             days,
@@ -182,7 +190,7 @@ export function applySnapshot(players, snapshot) {
 
 /**
  * The day by day snapshots the table is built from: for every date any player has, who was on the roster then, with
- * the name in force that day, their rank and avatar (the newest known) and their squads. `meta` (the newest run's `meta.json`)
+ * the name in force that day, their rank, avatar, skin, VIP, level and troop tier (the newest known) and their squads. `meta` (the newest run's `meta.json`)
  * gives that day its fetch time.
  */
 export function snapshotsFromPlayers(players, meta) {
@@ -195,6 +203,10 @@ export function snapshotsFromPlayers(players, meta) {
                 name: nameOn(player, date),
                 rank: player.rank,
                 avatar_url: player.avatar_url,
+                skin_id: player.skin_id,
+                vip: player.vip,
+                level: player.level,
+                troop_tier: player.troop_tier,
                 squads,
             });
         }

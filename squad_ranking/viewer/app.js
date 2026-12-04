@@ -65,16 +65,34 @@ const totalColumn = (sorted = false) => ({
   none: (row) => row.total === null,
 });
 
-/** The player's avatar (a round picture; an empty circle where there is none or it can't be loaded) and their name. */
+const missingIcons = new Set(); // icons whose file isn't there: not asked for again
+
+/** A small icon, `assets/icons/<name>.png`, to go in front of a text; nothing where there is no such file (yet). */
+function iconOf(name) {
+  if (missingIcons.has(name)) return null;
+  const icon = h('img', { className: 'icon', src: `assets/icons/${name}.png`, alt: '' });
+  icon.addEventListener('error', () => {
+    missingIcons.add(name);
+    icon.remove();
+  });
+  return icon;
+}
+
+/**
+ * A round avatar: the picture (an `https` link only; lazy, as each is about 40 KB; no referrer, the game's picture server
+ * needn't know where it is shown), or an empty circle where there is none or it can't be loaded. `className` sets the size.
+ */
+function avatarOf(url, className = 'avatar') {
+  const blank = () => h('span', { className });
+  if (!isHttpsUrl(url)) return blank();
+  const picture = h('img', { className, src: url, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' });
+  picture.addEventListener('error', () => picture.replaceWith(blank()));
+  return picture;
+}
+
+/** The player's avatar and their name. */
 function playerCell(row) {
-  const blank = () => h('span', { className: 'avatar' });
-  let avatar = blank();
-  if (isHttpsUrl(row.avatar)) {
-    // lazy: each picture is about 40 KB; no referrer: the game's picture server needn't know where it is shown
-    avatar = h('img', { className: 'avatar', src: row.avatar, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', width: 24, height: 24 });
-    avatar.addEventListener('error', () => avatar.replaceWith(blank()));
-  }
-  return h('span', { className: 'player' }, avatar, h('span', {}, row.name));
+  return h('span', { className: 'player' }, avatarOf(row.avatar), h('span', {}, row.name));
 }
 
 const nameColumn = () => ({ cls: 'text name', head: t('col.player'), cell: playerCell });
@@ -305,8 +323,9 @@ function heroTile(hero) {
   );
 }
 
-/** A squad as a card: its number, might, whether it is in the Top 3, its heroes, its maximum soldiers and last sighting. */
-function squadCard(slot) {
+/** A squad as a card: its number, might, whether it is in the Top 3, its heroes, its maximum soldiers (with the icon of their tier) and last sighting. */
+function squadCard(slot, fallbackTier) {
+  const tier = slot.troopTier ?? fallbackTier; // an older squad has no tier of its own: the player's highest stands in
   return h(
     'div',
     { className: `squad-card${slot.counted ? '' : ' out'}` },
@@ -322,7 +341,7 @@ function squadCard(slot) {
     h(
       'div',
       { className: 'squad-foot' },
-      h('span', { title: t('detail.soldiers_title') }, `${t('detail.soldiers')} `, h('b', {}, slot.soldier_load === null ? '—' : fmt(slot.soldier_load))),
+      h('span', { title: t('detail.soldiers_title') }, tier == null ? null : iconOf(`soldiers/t${tier}`), `${t('detail.soldiers')} `, h('b', {}, slot.soldier_load === null ? '—' : fmt(slot.soldier_load))),
       h(
         'span',
         { title: t('detail.seen_title'), className: isStale(slot.seen_at) ? 'faint' : '' },
@@ -335,7 +354,7 @@ function squadCard(slot) {
 
 function squadCards(player) {
   if (player.slots.length === 0) return h('p', { className: 'hint' }, t('detail.no_slots'));
-  return h('div', { className: 'squads' }, ...player.slots.map(squadCard));
+  return h('div', { className: 'squads' }, ...player.slots.map((slot) => squadCard(slot, player.troopTier)));
 }
 
 function daysTable(player) {
@@ -364,15 +383,42 @@ function daysTable(player) {
   return h('details', { className: 'days' }, h('summary', {}, t('detail.days')), h('table', {}, h('thead', {}, head), h('tbody', {}, ...rows)));
 }
 
+const DEFAULT_CASTLE = 'skins/castle_7'; // the sanctuary's icon for a player whose castle skin isn't known (yet)
+
+/**
+ * The head of a player's details: the avatar large, the name, a row of chips (the alliance rank, VIP, the sanctuary level
+ * and the highest troop tier, each left out where it isn't known yet), and when they are in the data and under what names.
+ */
+function profileHeader(player) {
+  const chip = (text, title, icon) => h('span', { className: 'chip', title: title || undefined }, icon ? iconOf(icon) : null, text);
+  const chips = [
+    player.rank ? chip(player.rank, t('col.rank_title')) : null,
+    player.vip != null ? chip(t('detail.vip', { n: player.vip }), undefined, 'vip') : null,
+    player.level != null ? chip(t('detail.sanctuary', { n: player.level }), undefined, player.skinId != null ? `skins/skin_${player.skinId}` : DEFAULT_CASTLE) : null,
+    player.troopTier != null ? chip(t('detail.troops', { n: player.troopTier }), t('detail.troops_title'), `soldiers/t${player.troopTier}`) : null,
+  ].filter(Boolean);
+  return h(
+    'div',
+    { className: 'profile' },
+    avatarOf(player.avatar, 'avatar big'),
+    h(
+      'div',
+      { className: 'profile-text' },
+      h('h2', { className: 'profile-name' }, player.name),
+      chips.length ? h('div', { className: 'chips' }, ...chips) : null,
+      h(
+        'p',
+        { className: 'meta' },
+        h('span', {}, t('detail.since', { date: player.firstDate })),
+        player.member ? null : h('span', {}, t('detail.left', { date: player.lastDate })),
+        player.names.length ? h('span', {}, t('detail.names', { names: player.names.join(', ') })) : null,
+      ),
+    ),
+  );
+}
+
 function detailView(player) {
   const dates = player.days.map((day) => day.date);
-  const meta = h(
-    'p',
-    { className: 'meta' },
-    h('span', {}, t('detail.since', { date: player.firstDate })),
-    player.member ? null : h('span', {}, t('detail.left', { date: player.lastDate })),
-    player.names.length ? h('span', {}, t('detail.names', { names: player.names.join(', ') })) : null,
-  );
   const group = new Map(); // the charts' hover views: one crosshair for all of them
   const charts = h(
     'div',
@@ -411,7 +457,7 @@ function detailView(player) {
     }),
   );
   // what is the case now (the squads) first, then how it came to be (the charts, the days)
-  return h('div', { className: 'detail-box' }, meta, squadCards(player), charts, daysTable(player));
+  return h('div', { className: 'detail-box' }, profileHeader(player), squadCards(player), charts, daysTable(player));
 }
 
 // ---- the page --------------------------------------------------------------------------------------------------

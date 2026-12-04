@@ -39,12 +39,13 @@ const entry = (uid, name, rank = 'R1') => ({ uid, nick_name: name, rank_label: r
 const run = (stub, sleeps = []) =>
     takeSnapshot({ apiKey: 'k', server: 127, alliance: 'SoIM', now: NOW, api: stub.api, sleep: async (ms) => sleeps.push(ms) });
 
-test('a squad keeps its slot, might, maximum soldiers, last sighting and heroes; the current soldiers, troops and extra fields are dropped', () => {
+test('a squad keeps its slot, might, maximum soldiers, troop tier, last sighting and heroes; the current soldiers, the troops and extra fields are dropped', () => {
     const squad = normalizeSquad(rawSquad(2, 29_849_484));
     assert.deepEqual(squad, {
         slot: 2,
         power: 29_849_484,
         soldier_load: 2300,
+        troop_tier: 10,
         seen_at: 1796222329,
         heroes: [{ id: 50010, lv: 150, star: 50, q: 5, awaken: 0, honor: 3, ue: -1, tier: 10 }],
     });
@@ -76,6 +77,7 @@ test('a member carries the profile\'s vip, level, avatar and highest troop tier;
                 reply(200, {
                     vip: 14,
                     level: 30,
+                    skin_id: 1014,
                     avatar_url: 'https://cdn/anna.jpg',
                     squads: [rawSquad(1, 30, { troops: [{ id: 1010, tier: 8, n: 1 }] }), rawSquad(2, 20, { troops: [{ id: 1010, tier: 10, n: 1 }] })],
                 }),
@@ -85,8 +87,8 @@ test('a member carries the profile\'s vip, level, avatar and highest troop tier;
     });
     const { snapshot } = await run(stub);
     const [anna, bob] = snapshot.members;
-    assert.deepEqual([anna.vip, anna.level, anna.avatar_url, anna.troop_tier], [14, 30, 'https://cdn/anna.jpg', 10]);
-    assert.deepEqual([bob.vip, bob.level, bob.avatar_url, bob.troop_tier], [null, 20, 'https://roster/20.jpg', null]);
+    assert.deepEqual([anna.vip, anna.level, anna.avatar_url, anna.skin_id, anna.troop_tier], [14, 30, 'https://cdn/anna.jpg', 1014, 10]);
+    assert.deepEqual([bob.vip, bob.level, bob.avatar_url, bob.skin_id, bob.troop_tier], [null, 20, 'https://roster/20.jpg', null, null]);
 });
 
 test('the snapshot lists every member of the roster, by uid, with the profile\'s name, the roster\'s rank and squads', async () => {

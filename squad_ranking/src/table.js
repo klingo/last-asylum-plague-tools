@@ -58,7 +58,20 @@ function standing(snapshot, history) {
         const top = slots.slice(0, TOP_SQUADS);
         const total = top.length ? top.reduce((sum, squad) => sum + squad.power, 0) : null;
         const avatar = member.avatar_url ?? null;
-        return { uid: member.uid, name: member.name, rank: member.rank ?? null, avatar, slots, top, total, place: null };
+        return {
+            uid: member.uid,
+            name: member.name,
+            rank: member.rank ?? null,
+            avatar,
+            skinId: member.skin_id ?? null,
+            vip: member.vip ?? null,
+            level: member.level ?? null,
+            troopTier: member.troop_tier ?? null,
+            slots,
+            top,
+            total,
+            place: null,
+        };
     });
     rows.sort(compareRows);
     let place = 0;
@@ -144,6 +157,12 @@ export function buildTable(snapshots) {
             uid,
             name: last.name,
             rank: lastRow.rank,
+            // what the head of the details shows of the player: the avatar, castle skin, VIP, sanctuary level, highest troop tier
+            avatar: lastRow.avatar,
+            skinId: lastRow.skinId,
+            vip: lastRow.vip,
+            level: lastRow.level,
+            troopTier: lastRow.troopTier,
             names: earlier,
             firstDate: first,
             lastDate: last.date,
@@ -155,6 +174,7 @@ export function buildTable(snapshots) {
                     slot: squad.slot,
                     power: squad.power,
                     soldier_load: squad.soldier_load,
+                    troopTier: squad.troop_tier ?? null,
                     seen_at: squad.seen_at,
                     // what the squad cards show of a hero: the id (its picture), level, stars (the tracker counts five
                     // per star), quality (the frame) and awakening level; the rest of what is stored isn't published

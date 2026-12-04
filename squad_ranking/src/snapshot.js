@@ -3,16 +3,18 @@
  * `players.js` merges it into the players' files and `store.js` writes those, plus the run's `meta.json`.
  *
  *   { date, fetched_at, server, alliance, failed: [{ uid, name, status }],
- *     members: [{ uid, name, rank, vip, level, avatar_url, troop_tier, squads }] }
+ *     members: [{ uid, name, rank, vip, level, avatar_url, skin_id, troop_tier, squads }] }
  *
- * Besides the squads a member carries what the player file remembers once: `vip`, `level`, `avatar_url` and
+ * Besides the squads a member carries what the player file remembers once: `vip`, `level`, `avatar_url`, `skin_id` (the
+ * castle skin, whose picture stands for the sanctuary) and
  * `troop_tier`, the highest troop tier (1 to 10) of their squads. A profile that could not be read has no `vip` and
  * no `troop_tier` (null) and takes `level` and `avatar_url` from the roster, which lists them too.
  *
  * Every member of the roster is in `members`, so a member whose profile could not be read still counts as present that
  * day: their `squads` is `null` (unknown, as against `[]`: the tracker knows none) and they are listed in `failed`.
  * A squad keeps what the tracker says: `slot`, `power`, `soldier_load` (the most soldiers it can lead: the current
- * number, `soldiers`, goes up and down with every fight and isn't kept), `seen_at` (when the tracker last saw it on the
+ * number, `soldiers`, goes up and down with every fight and isn't kept), `troop_tier` (the highest tier, 1 to 10, of its
+ * troops: the soldiers' icon depends on it), `seen_at` (when the tracker last saw it on the
  * map, as a Unix time) and its `heroes` (kept for later, the page doesn't show them); the troops aren't kept but for
  * their highest tier. The player's own total power isn't kept either: nothing uses it.
  *
@@ -39,6 +41,7 @@ export function normalizeSquad(squad) {
         slot: squad.squad,
         power: squad.power,
         soldier_load: squad.soldier_load ?? null,
+        troop_tier: highestTroopTier([squad]),
         seen_at: squad.seen_at ?? null,
         heroes: (squad.heroes ?? []).map(({ id, lv, star, q, awaken, honor, ue, tier }) => ({
             id,
@@ -113,6 +116,7 @@ export async function takeSnapshot({ apiKey, server, alliance, now = new Date(),
             vip: null,
             level: numberOrNull(entry.level ?? entry.lv),
             avatar_url: entry.avatar_url ?? null,
+            skin_id: null,
             troop_tier: null,
             squads: null,
         };
@@ -122,6 +126,7 @@ export async function takeSnapshot({ apiKey, server, alliance, now = new Date(),
             member.vip = numberOrNull(body.vip);
             member.level = numberOrNull(body.level ?? body.lv) ?? member.level;
             member.avatar_url = body.avatar_url ?? member.avatar_url;
+            member.skin_id = numberOrNull(body.skin_id);
             member.troop_tier = highestTroopTier(body.squads);
             member.squads = normalizeSquads(body.squads);
         } else {

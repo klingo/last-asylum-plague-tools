@@ -60,6 +60,10 @@
   },
   "detail": {
     "names": "Earlier names: {names}",
+    "vip": "VIP {n}",
+    "sanctuary": "Sanctuary Lv.{n}",
+    "troops": "Soldier T{n}",
+    "troops_title": "The highest soldier tier among the player's squads",
     "since": "In the data since {date}",
     "left": "Not in the alliance any more, last there on {date}",
     "chart_total": "Sum of the three strongest squads",
