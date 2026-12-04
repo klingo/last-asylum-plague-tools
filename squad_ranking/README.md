@@ -48,6 +48,10 @@ A rerun on the same day replaces that day.
   "uid": 114812657791,
   "name": "QueenSirox",
   "rank": "R4",
+  "vip": 16,
+  "level": 30,
+  "avatar_url": "https://phs-image.globallap.com/V1_ASTC6_114812657791_1796158328414.jpg",
+  "troop_tier": 10,
   "names": [["2026-12-04", "QueenSirox"]],
   "days": [
     ["2026-12-04", [[1, 34826194, 2325, 2325, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]], [2, 29849484, 2305, 2305, 1795000000, []]]],
@@ -64,6 +68,11 @@ A rerun on the same day replaces that day.
   (the player is present, the squads unknown, and listed in `meta.json`'s `failed`: a failed read is never a leave). On a
   day with something new, a squad that is exactly as before is only `[slot]`; a squad left out is gone. A file never
   depends on another one.
+- **What a player's file remembers once** (above the days, not trimmed with them): `rank`, `vip`, `level`, `avatar_url` and
+  `troop_tier`, the highest troop tier (1 to 10) of their squads. `vip`, `level` and `troop_tier` keep the **highest**
+  value ever seen, the avatar the **latest**; a value the tracker doesn't give (a failed read) never overwrites one. A
+  failed profile still gets `level` and the avatar from the roster. The page doesn't show them yet. They are gone with
+  the file, 90 days after a leaver's last day.
 - **Only the last 90 days** (`HISTORY_DAYS` in `src/config.js`) are kept, in every file: each run drops the older days, and a
   file with no day left is deleted. So **a player who left the alliance is gone 90 days after their last day**. What was
   dropped stays in git's history; raising `HISTORY_DAYS` keeps more from then on. The page's charts and tables reach back
@@ -74,7 +83,7 @@ A rerun on the same day replaces that day.
 - A call that fails with no answer or a 5xx is tried once more, from the tracker's cache, after 3 seconds. A 404 isn't.
 - The run is all or nothing: a rejected key (401), a used up limit (429) or no roster stops it with an error and **writes
   nothing**, so a half-empty snapshot can't pass as a mass drop. The workflow then fails and you see it in the Actions tab.
-- The troops and a player's own total power aren't stored. The files hold other players' names (the page, too: it asks
+- The troops (but for their highest tier) and a player's own total power aren't stored. The files hold other players' names (the page, too: it asks
   search engines not to index it, which is a request and no protection).
 
 ## Setup (once)
@@ -93,6 +102,7 @@ npm test                   # node:test: the table, the snapshot (stubbed tracker
 npm run fetch              # today's snapshot into data/players/ (members + 1 requests; key in .dev.vars or the environment)
 npm run build              # the site into site/ (git-ignored); --out DIR for another folder
 npm run preview            # serves site/ on http://127.0.0.1:8080/ (--port N)
+npm start                  # both in one: builds, then serves (npm start -- --port N)
 ```
 
 `.dev.vars` (git-ignored) holds `LAT_API_KEY=lap_...` for local runs.

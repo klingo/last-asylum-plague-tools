@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseDotenv } from '../fetch.js';
-import { SnapshotError, normalizeSquad, normalizeSquads, takeSnapshot } from '../src/snapshot.js';
+import { SnapshotError, highestTroopTier, normalizeSquad, normalizeSquads, takeSnapshot } from '../src/snapshot.js';
 
 const NOW = new Date('2026-12-04T03:31:12.345Z');
 
@@ -36,7 +36,7 @@ function tracker({ roster, profiles }) {
 }
 
 const rosterOf = (...members) => reply(200, { members });
-const entry = (uid, name, rank = 'R1') => ({ uid, nick_name: name, rank_label: rank, power: 100 });
+const entry = (uid, name, rank = 'R1') => ({ uid, nick_name: name, rank_label: rank, power: 100, level: 20, avatar_url: `https://roster/${uid}.jpg` });
 const run = (stub, sleeps = []) =>
     takeSnapshot({ apiKey: 'k', server: 127, alliance: 'SoIM', now: NOW, api: stub.api, sleep: async (ms) => sleeps.push(ms) });
 
@@ -60,6 +60,35 @@ test('an entry without a might or a slot is no squad; squads come in slot order'
         [1, 3],
     );
     assert.deepEqual(normalizeSquads(undefined), []);
+});
+
+test('the highest troop tier is taken over all troops of all squads; none when there are no troops', () => {
+    const troops = (...tiers) => tiers.map((tier) => ({ id: 1010, tier, n: 5 }));
+    assert.equal(highestTroopTier([rawSquad(1, 1, { troops: troops(7, 9) }), rawSquad(2, 1, { troops: troops(10) }), rawSquad(3, 1, { troops: troops(4) })]), 10);
+    assert.equal(highestTroopTier([rawSquad(1, 1, { troops: [] }), { squad: 2 }]), null);
+    assert.equal(highestTroopTier([{ squad: 1, troops: [{ id: 1, tier: 'x' }] }]), null);
+    assert.equal(highestTroopTier(undefined), null);
+});
+
+test('a member carries the profile\'s vip, level, avatar and highest troop tier; a failed profile falls back to the roster', async () => {
+    const stub = tracker({
+        roster: rosterOf(entry(10, 'Anna'), entry(20, 'Bob')),
+        profiles: {
+            10: [
+                reply(200, {
+                    vip: 14,
+                    level: 30,
+                    avatar_url: 'https://cdn/anna.jpg',
+                    squads: [rawSquad(1, 30, { troops: [{ id: 1010, tier: 8, n: 1 }] }), rawSquad(2, 20, { troops: [{ id: 1010, tier: 10, n: 1 }] })],
+                }),
+            ],
+            20: [reply(500, null)],
+        },
+    });
+    const { snapshot } = await run(stub);
+    const [anna, bob] = snapshot.members;
+    assert.deepEqual([anna.vip, anna.level, anna.avatar_url, anna.troop_tier], [14, 30, 'https://cdn/anna.jpg', 10]);
+    assert.deepEqual([bob.vip, bob.level, bob.avatar_url, bob.troop_tier], [null, 20, 'https://roster/20.jpg', null]);
 });
 
 test('the snapshot lists every member of the roster, by uid, with the profile\'s name, the roster\'s rank and squads', async () => {

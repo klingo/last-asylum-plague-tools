@@ -2,7 +2,11 @@
  * The data: one file per player (`data/players/<uid>.json`), holding that player's last `HISTORY_DAYS` days. Pure: this
  * module knows the file's text and the rules, `store.js` reads and writes the files.
  *
- * In memory a player is `{ uid, rank, names: [[fromDate, name]], days: [{ date, squads }] }`, `days` oldest first:
+ * In memory a player is `{ uid, rank, vip, level, avatar_url, troop_tier, names: [[fromDate, name]], days: [{ date,
+ * squads }] }`. The four before `names` are kept once, not per day, and aren't trimmed with the days: `vip`, `level`
+ * and `troop_tier` (the highest tier, 1 to 10, of the player's troops) are the highest ever seen, `avatar_url` the
+ * latest. A value the tracker doesn't give never overwrites one, and a file from before a field existed reads it as null.
+ * `days` is oldest first:
  * a day is an entry of its date because the player was on that day's roster; `squads` is their list (`[]`: the tracker
  * knows none) or `null` when their profile could not be read that day (present, squads unknown). A squad is
  * `{ slot, power, soldiers, soldier_load, seen_at, heroes }` (see `snapshot.js`), `names` is the name history
@@ -12,7 +16,8 @@
  * that has squads, a failed day in between doesn't count) is just `"="`, which is most days, as the tracker only learns a
  * squad when it sees it on the map:
  *
- *   { "uid": 1, "name": "Anna", "rank": "R4", "names": [["2026-12-04", "Anna"]], "days": [
+ *   { "uid": 1, "name": "Anna", "rank": "R4", "vip": 14, "level": 30, "avatar_url": "https://...", "troop_tier": 10,
+ *     "names": [["2026-12-04", "Anna"]], "days": [
  *       ["2026-12-04", [[1, 34826194, 2325, 2325, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]]]],
  *       ["2026-12-05", "="], ["2026-12-06", null] ] }
  *
@@ -71,7 +76,9 @@ export function formatPlayer(player) {
     const body = rows.map((row) => `    ${JSON.stringify(row)}`).join(',\n');
     return (
         `{\n  "uid": ${player.uid},\n  "name": ${JSON.stringify(currentName(player))},\n` +
-        `  "rank": ${JSON.stringify(player.rank)},\n  "names": ${JSON.stringify(player.names)},\n` +
+        `  "rank": ${JSON.stringify(player.rank)},\n  "vip": ${JSON.stringify(player.vip)},\n` +
+        `  "level": ${JSON.stringify(player.level)},\n  "avatar_url": ${JSON.stringify(player.avatar_url)},\n` +
+        `  "troop_tier": ${JSON.stringify(player.troop_tier)},\n  "names": ${JSON.stringify(player.names)},\n` +
         `  "days": [\n${body}\n  ]\n}\n`
     );
 }
@@ -95,8 +102,20 @@ export function parsePlayer(text, where) {
         });
         return { date, squads: last };
     });
-    return { uid: file.uid, rank: file.rank ?? null, names: file.names, days };
+    return {
+        uid: file.uid,
+        rank: file.rank ?? null,
+        vip: file.vip ?? null,
+        level: file.level ?? null,
+        avatar_url: file.avatar_url ?? null,
+        troop_tier: file.troop_tier ?? null,
+        names: file.names,
+        days,
+    };
 }
+
+/** The larger of two values, where either may be missing (null / undefined); null when both are. */
+const highest = (a, b) => (a == null ? (b ?? null) : b == null ? a : Math.max(a, b));
 
 /** The player without the days before `firstDay` (a day number); the name in force on that day stays. */
 function trimmed(player, firstDay) {
@@ -107,20 +126,39 @@ function trimmed(player, firstDay) {
 
 /**
  * The players after a snapshot: every member of its roster gets that day (a rerun on the same day replaces it), their
- * name history and rank follow the roster; then every player, members or not, loses the days older than `HISTORY_DAYS`
- * and a player left with no day is dropped. Returns `{ players, removed }` (a new Map, the uids dropped); the input
+ * name history and rank follow the roster, and their `vip`, `level`, `avatar_url` and `troop_tier` are updated (the
+ * highest of each but the avatar, the latest; nothing the snapshot lacks is overwritten); then every player, members or
+ * not, loses the days older than `HISTORY_DAYS` and a player left with no day is dropped. Returns `{ players, removed }` (a new Map, the uids dropped); the input
  * isn't changed.
  */
 export function applySnapshot(players, snapshot) {
     const next = new Map(players);
     for (const member of snapshot.members) {
-        const old = players.get(member.uid) ?? { uid: member.uid, rank: null, names: [], days: [] };
+        const old = players.get(member.uid) ?? {
+            uid: member.uid,
+            rank: null,
+            vip: null,
+            level: null,
+            avatar_url: null,
+            troop_tier: null,
+            names: [],
+            days: [],
+        };
         const days = [...old.days.filter((day) => day.date !== snapshot.date), { date: snapshot.date, squads: member.squads }];
         days.sort((a, b) => (a.date < b.date ? -1 : 1));
         // a rerun on the same day may rename again: that day's entry is replaced, not stacked
         const names = old.names.filter(([from]) => from !== snapshot.date);
         if (names.length === 0 || names.at(-1)[1] !== member.name) names.push([snapshot.date, member.name]);
-        next.set(member.uid, { uid: member.uid, rank: member.rank ?? old.rank, names, days });
+        next.set(member.uid, {
+            uid: member.uid,
+            rank: member.rank ?? old.rank,
+            vip: highest(old.vip, member.vip),
+            level: highest(old.level, member.level),
+            avatar_url: member.avatar_url ?? old.avatar_url ?? null,
+            troop_tier: highest(old.troop_tier, member.troop_tier),
+            names,
+            days,
+        });
     }
     const firstDay = dayNumber(snapshot.date) - HISTORY_DAYS + 1;
     const removed = [];

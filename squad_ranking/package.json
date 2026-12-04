@@ -11,6 +11,7 @@
     "test": "node --test \"test/**/*.test.js\"",
     "fetch": "node fetch.js",
     "build": "node build.js",
-    "preview": "node preview.js"
+    "preview": "node preview.js",
+    "start": "node build.js && node preview.js"
   }
 }

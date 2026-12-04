@@ -6,9 +6,11 @@ import { buildTable } from '../src/table.js';
 
 const hero = { id: 50010, lv: 150, star: 50, q: 5, awaken: 0, honor: 68, ue: 32, tier: 10 };
 const squad = (slot, power, extra = {}) => ({ slot, power, soldiers: 2300, soldier_load: 2305, seen_at: 1796222329, heroes: [hero], ...extra });
-const member = (uid, name, squads, rank = 'R1') => ({ uid, name, rank, squads });
+const member = (uid, name, squads, rank = 'R1', extra = {}) => ({ uid, name, rank, squads, ...extra });
 const snapshot = (date, members) => ({ date, fetched_at: `${date}T03:30:00Z`, members });
 const dayAfter = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+/** What a player file remembers once, empty. */
+const NOTHING_YET = { rank: null, vip: null, level: null, avatar_url: null, troop_tier: null };
 
 /** Applies snapshots one after the other, through the file text each time, as the daily runs do. */
 function run(snapshots, players = new Map()) {
@@ -25,6 +27,10 @@ test('squads are written as compact arrays, an unchanged day as "=", a failed da
     const player = {
         uid: 7,
         rank: 'R4',
+        vip: 14,
+        level: 30,
+        avatar_url: 'https://cdn.example/a.jpg',
+        troop_tier: 10,
         names: [['2026-12-01', 'Anna']],
         days: [
             { date: '2026-12-01', squads: [squad(1, 30), squad(2, 20)] },
@@ -41,14 +47,17 @@ test('squads are written as compact arrays, an unchanged day as "=", a failed da
     assert.deepEqual(rows.map(([, value]) => (Array.isArray(value) ? 'squads' : value)), ['squads', '=', null, '=', 'squads', 'squads', '=']);
     assert.deepEqual(rows[0][1][0], [1, 30, 2300, 2305, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]]);
     assert.equal(text.split('\n').filter((line) => line.startsWith('    [')).length, 7, 'one day per line');
-    assert.match(text, /^\{\n {2}"uid": 7,\n {2}"name": "Anna",\n {2}"rank": "R4",/);
+    assert.match(
+        text,
+        /^\{\n {2}"uid": 7,\n {2}"name": "Anna",\n {2}"rank": "R4",\n {2}"vip": 14,\n {2}"level": 30,\n {2}"avatar_url": "https:\/\/cdn\.example\/a\.jpg",\n {2}"troop_tier": 10,\n {2}"names":/,
+    );
     assert.deepEqual(parsePlayer(text, 'x'), player);
 });
 
 test('on a changed day only the squads that changed are written out, the others are just their slot', () => {
     const player = {
         uid: 7,
-        rank: null,
+        ...NOTHING_YET,
         names: [['2026-12-01', 'Anna']],
         days: [
             { date: '2026-12-01', squads: [squad(1, 30), squad(2, 20), squad(3, 10)] },
@@ -72,7 +81,7 @@ test('an "as before" squad with no such slot before it is a corrupt file and say
 test('a day whose heroes differ is written out in full, even with the same might', () => {
     const player = {
         uid: 7,
-        rank: null,
+        ...NOTHING_YET,
         names: [['2026-12-01', 'Anna']],
         days: [
             { date: '2026-12-01', squads: [squad(1, 30)] },
@@ -106,6 +115,43 @@ test('a snapshot adds a day for every member; a name change and a rank change fo
     assert.equal(anna.rank, 'R4');
     assert.deepEqual(anna.days.map((day) => day.date), ['2026-12-01', '2026-12-02', '2026-12-03']);
     assert.deepEqual(players.get(2).days, [{ date: '2026-12-02', squads: null }], 'a failed read is a day with unknown squads');
+});
+
+test('vip, level and troop tier keep the highest value ever seen, the avatar the latest; a missing value overwrites nothing', () => {
+    const { players } = run([
+        snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)], 'R1', { vip: 10, level: 25, avatar_url: 'https://cdn/a1.jpg', troop_tier: 8 })]),
+        snapshot('2026-12-02', [member(1, 'Anna', [squad(1, 30)], 'R1', { vip: 9, level: 26, avatar_url: null, troop_tier: 10 })]),
+        snapshot('2026-12-03', [member(1, 'Anna', null, 'R1', { vip: null, level: null, avatar_url: null, troop_tier: null })]), // a failed read
+    ]);
+    const anna = players.get(1);
+    assert.deepEqual([anna.vip, anna.level, anna.troop_tier, anna.avatar_url], [10, 26, 10, 'https://cdn/a1.jpg']);
+
+    const changed = run([snapshot('2026-12-04', [member(1, 'Anna', [squad(1, 30)], 'R1', { avatar_url: 'https://cdn/a2.jpg' })])], players);
+    assert.equal(changed.players.get(1).avatar_url, 'https://cdn/a2.jpg');
+});
+
+test('a player nobody has data for yet has null for all of them', () => {
+    const { players } = run([snapshot('2026-12-01', [member(1, 'Anna', null)])]);
+    const anna = players.get(1);
+    assert.deepEqual([anna.vip, anna.level, anna.troop_tier, anna.avatar_url], [null, null, null, null]);
+});
+
+test('the highest troop tier outlives the history: it stays when the days that showed it are trimmed', () => {
+    const snapshots = [snapshot('2026-06-01', [member(1, 'Anna', [squad(1, 30)], 'R1', { vip: 12, level: 28, troop_tier: 10 })])];
+    for (let index = 1; index <= HISTORY_DAYS + 5; index++) {
+        snapshots.push(snapshot(dayAfter('2026-06-01', index), [member(1, 'Anna', [squad(1, 30)], 'R1', { vip: 12, level: 28, troop_tier: 7 })]));
+    }
+    const anna = run(snapshots).players.get(1);
+    assert.equal(anna.days[0].date > '2026-06-01', true, 'the first day is gone');
+    assert.deepEqual([anna.vip, anna.level, anna.troop_tier], [12, 28, 10]);
+});
+
+test('a file from before these fields existed reads them as null and gets them on the next run', () => {
+    const old = '{"uid":1,"name":"A","rank":"R2","names":[["2026-12-01","A"]],"days":[["2026-12-01",[[1,5,1,1,1,[]]]]]}';
+    const parsed = parsePlayer(old, 'players/1.json');
+    assert.deepEqual([parsed.vip, parsed.level, parsed.avatar_url, parsed.troop_tier], [null, null, null, null]);
+    const { players } = applySnapshot(new Map([[1, parsed]]), snapshot('2026-12-02', [member(1, 'A', [squad(1, 5)], 'R2', { vip: 3, level: 20, avatar_url: 'https://cdn/x.jpg', troop_tier: 4 })]));
+    assert.deepEqual([players.get(1).vip, players.get(1).level, players.get(1).troop_tier], [3, 20, 4]);
 });
 
 test('a rerun on the same day replaces that day instead of adding a second one', () => {
