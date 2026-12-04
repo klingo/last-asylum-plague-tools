@@ -54,7 +54,9 @@ test('every text the page uses is in English; the page itself has no text of its
     assert.ok(used.size > 30);
     for (const key of used) assert.notEqual(lookup(english, key), undefined, `missing text: ${key}`);
     // the keys that are used only through a computed name
-    for (const key of ['change.up', 'change.down']) assert.notEqual(lookup(english, key), undefined, key);
+    for (const key of ['change.up', 'change.down', 'col.nth.first', 'col.nth.second', 'col.nth.third', 'detail.strongest.first', 'detail.strongest.second', 'detail.strongest.third']) {
+        assert.notEqual(lookup(english, key), undefined, key);
+    }
 
     const visible = read('index.html')
         .replace(/<(script|style|title)[\s\S]*?<\/\1>/g, '')

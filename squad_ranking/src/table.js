@@ -23,6 +23,9 @@ import { dayNumber } from './dates.js';
 /** A player's strongest squads' mights, `TOP_SQUADS` long, `null` where they have fewer. */
 const padSquads = (top) => Array.from({ length: TOP_SQUADS }, (_, index) => top[index]?.power ?? null);
 
+/** The squad numbers (the game's 1 to 4) of those strongest squads, in the same order: which squad each might is. */
+const padNumbers = (top) => Array.from({ length: TOP_SQUADS }, (_, index) => top[index]?.slot ?? null);
+
 /** Highest total first, those without one last; then by name (case-insensitive), then by uid. */
 function compareRows(a, b) {
     if ((a.total === null) !== (b.total === null)) return a.total === null ? 1 : -1;
@@ -111,6 +114,7 @@ export function buildTable(snapshots) {
             place: row.place,
             change: changeOf(row, compared, before),
             squads: padSquads(row.top),
+            squadNumbers: padNumbers(row.top),
             total: row.total,
             mightChange,
             seenAt: newestSeen(row.top),
@@ -145,14 +149,17 @@ export function buildTable(snapshots) {
             lastDate: last.date,
             member: last.date === newest.date,
             days,
-            slots: lastRow.slots.map((squad, index) => ({
-                slot: squad.slot,
-                power: squad.power,
-                soldiers: squad.soldiers,
-                soldier_load: squad.soldier_load,
-                seen_at: squad.seen_at,
-                counted: index < TOP_SQUADS,
-            })),
+            // the player's actual squads (the game's squad 1 to 4), in that order; `counted`: one of the strongest ones
+            slots: lastRow.slots
+                .map((squad, index) => ({
+                    slot: squad.slot,
+                    power: squad.power,
+                    soldiers: squad.soldiers,
+                    soldier_load: squad.soldier_load,
+                    seen_at: squad.seen_at,
+                    counted: index < TOP_SQUADS,
+                }))
+                .sort((a, b) => a.slot - b.slot),
         });
         if (last.date !== newest.date) {
             former.push({
@@ -162,6 +169,7 @@ export function buildTable(snapshots) {
                 avatar: lastRow.avatar,
                 lastDate: last.date,
                 squads: padSquads(lastRow.top),
+                squadNumbers: padNumbers(lastRow.top),
                 total: lastRow.total,
             });
         }

@@ -21,10 +21,12 @@ test('the three strongest of four squads count, strongest first (not the slot or
     const table = buildTable([day('2026-12-01', [member(1, 'Anna', [squad(1, 10), squad(2, 40), squad(3, 30), squad(4, 20)])])]);
     const row = rowOf(table, 1);
     assert.deepEqual(row.squads, [40, 30, 20]);
+    assert.deepEqual(row.squadNumbers, [2, 3, 4], 'which squad each of those mights is');
     assert.equal(row.total, 90);
+    // the details list the actual squads in their own order (1 to 4), whatever their might, and say which count
     assert.deepEqual(
         table.players[0].slots.map(({ slot, power, counted }) => [slot, power, counted]),
-        [[2, 40, true], [3, 30, true], [4, 20, true], [1, 10, false]],
+        [[1, 10, false], [2, 40, true], [3, 30, true], [4, 20, true]],
     );
 });
 
@@ -125,7 +127,7 @@ test('a leaver moves to the former members with their last values, their history
         day('2026-12-02', [withMights(2, 'Bob', [5])]),
     ]);
     assert.deepEqual(table.members.map((row) => row.uid), [2]);
-    assert.deepEqual(table.former, [{ uid: 1, name: 'Anna', rank: 'R1', avatar: null, lastDate: '2026-12-01', squads: [30, 20, 10], total: 60 }]);
+    assert.deepEqual(table.former, [{ uid: 1, name: 'Anna', rank: 'R1', avatar: null, lastDate: '2026-12-01', squads: [30, 20, 10], squadNumbers: [1, 2, 3], total: 60 }]);
     const anna = table.players.find((player) => player.uid === 1);
     assert.equal(anna.member, false);
     assert.equal(anna.lastDate, '2026-12-01');

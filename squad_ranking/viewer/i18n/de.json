@@ -11,7 +11,7 @@
       "one": "{n} Mitglied",
       "other": "{n} Mitglieder"
     },
-    "rule": "Jede Truppe zählt mit ihrer höchsten Stärke der letzten {days} Tage; die drei stärksten Truppen eines Spielers werden addiert."
+    "rule": "Jede Truppe zählt mit ihrer höchsten Stärke der letzten {days} Tage. Die drei stärksten Truppen eines Spielers werden addiert (Σ Top 3), und die Liste ist nach dieser Summe sortiert."
   },
   "msg": {
     "none": "Noch keine Daten. Der erste Schnappschuss wird vom täglichen Lauf erstellt.",
@@ -24,10 +24,16 @@
     "player": "Spieler",
     "rank": "Rang",
     "rank_title": "Allianzrang (R5 ist der höchste)",
-    "squad": "Truppe {n}",
-    "squad_title": "Die stärkste Truppe (1), die zweitstärkste (2), die drittstärkste (3)",
-    "total": "Gesamt",
-    "total_title": "Stärke der drei stärksten Truppen",
+    "top3": "Die 3 stärksten Truppen, stärkste zuerst",
+    "nth": {
+      "first": "1.",
+      "second": "2.",
+      "third": "3."
+    },
+    "squad_title": "Nach Stärke geordnet, nicht nach Truppennummer: 1. ist die stärkste Truppe des Spielers. Mit der Maus über einen Wert fahren, um zu sehen, welche Truppe es ist.",
+    "squad_tip": "Truppe {n}: {might}",
+    "total": "Σ Top 3",
+    "total_title": "Summe der Stärke der drei stärksten Truppen; die Liste ist danach sortiert",
     "might_change": "Änderung",
     "might_change_title": "Änderung der Gesamtstärke seit {date}",
     "last": "Ausgetreten nach"
@@ -56,11 +62,16 @@
     "names": "Frühere Namen: {names}",
     "since": "In den Daten seit {date}",
     "left": "Nicht mehr in der Allianz, zuletzt dort am {date}",
-    "chart_total": "Gesamtstärke",
-    "chart_squads": "Stärke der drei stärksten Truppen",
+    "chart_total": "Summe der drei stärksten Truppen",
+    "chart_squads": "Die drei stärksten Truppen",
+    "strongest": {
+      "first": "Stärkste",
+      "second": "Zweitstärkste",
+      "third": "Drittstärkste"
+    },
     "chart_place": "Platz",
     "slots": "Truppen",
-    "slot": "Slot {n}",
+    "squad": "Truppe {n}",
     "might": "Stärke",
     "soldiers": "Soldaten",
     "soldiers_title": "Soldaten in der Truppe von ihrer vollen Kapazität",

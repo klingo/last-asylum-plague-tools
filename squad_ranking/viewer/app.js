@@ -38,19 +38,25 @@ function changeCell(row) {
   return h('span', { className: up ? 'up' : 'down', title: t(up ? 'change.up' : 'change.down', { n, date }) }, `${up ? '▲' : '▼'}${n}`);
 }
 
+/** The index-th strongest squad of the players (not a squad number): 1st, 2nd, 3rd; the hover names the squad it is. */
 function squadColumn(index) {
+  const heads = [t('col.nth.first'), t('col.nth.second'), t('col.nth.third')];
   return {
     cls: 'squad',
-    head: t('col.squad', { n: index + 1 }),
+    group: true,
+    head: heads[index],
     title: t('col.squad_title'),
     cell: (row) => (row.squads[index] === null ? '—' : fmtPower(row.squads[index])),
-    tip: (row) => (row.squads[index] === null ? '' : fmt(row.squads[index])),
+    tip: (row) => (row.squads[index] === null ? '' : t('col.squad_tip', { n: row.squadNumbers[index], might: fmt(row.squads[index]) })),
     none: (row) => row.squads[index] === null,
   };
 }
 
-const totalColumn = () => ({
+/** The sum of the three strongest squads; `sorted`: the list is in the order of this column. */
+const totalColumn = (sorted = false) => ({
   cls: 'total',
+  group: true,
+  sorted,
   head: t('col.total'),
   title: t('col.total_title'),
   cell: (row) => (row.total === null ? '—' : fmtPower(row.total)),
@@ -83,7 +89,7 @@ function memberColumns() {
     squadColumn(0),
     squadColumn(1),
     squadColumn(2),
-    totalColumn(),
+    totalColumn(true),
     {
       cls: 'delta',
       head: t('col.might_change'),
@@ -140,13 +146,38 @@ function rowOf(columns, row) {
   return tr;
 }
 
+/** The header row above the columns' heads: one cell spanning the columns of the group (the top 3 squads and their sum). */
+function groupRow(columns) {
+  const first = columns.findIndex((column) => column.group);
+  if (first < 0) return null;
+  const count = columns.filter((column) => column.group).length;
+  const after = columns.length - first - count;
+  return h(
+    'tr',
+    { className: 'grouprow' },
+    first > 0 ? h('th', { className: 'groupgap', colSpan: first }) : null,
+    h('th', { className: 'group', colSpan: count }, t('col.top3')),
+    after > 0 ? h('th', { className: 'groupgap', colSpan: after }) : null,
+  );
+}
+
 function tableOf(columns, rows) {
-  const head = h('tr', {}, ...columns.map((column) => h('th', { className: column.cls, title: column.title || undefined }, column.head)));
+  const head = h(
+    'tr',
+    {},
+    ...columns.map((column) =>
+      h(
+        'th',
+        { className: `${column.cls}${column.sorted ? ' sorted' : ''}`, title: column.title || undefined, 'aria-sort': column.sorted ? 'descending' : undefined },
+        column.head,
+      ),
+    ),
+  );
   const body = h('tbody', {}, ...rows.map((row) => rowOf(columns, row)));
   for (const tr of body.querySelectorAll('tr.row')) {
     if (state.open.has(tr.dataset.uid)) openDetail(tr, columns.length);
   }
-  return h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, head), body));
+  return h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, groupRow(columns), head), body));
 }
 
 // ---- a player's details ----------------------------------------------------------------------------------------
@@ -228,7 +259,7 @@ function slotsTable(player) {
     h(
       'tr',
       {},
-      h('td', { className: 'text' }, t('detail.slot', { n: slot.slot })),
+      h('td', { className: 'text' }, t('detail.squad', { n: slot.slot })),
       h('td', { title: fmt(slot.power) }, fmtPower(slot.power)),
       h('td', {}, slot.soldiers === null ? '—' : `${fmt(slot.soldiers)} / ${fmt(slot.soldier_load ?? slot.soldiers)}`),
       h('td', { className: isStale(slot.seen_at) ? 'faint' : '' }, slot.seen_at === null ? '—' : ageText(slot.seen_at)),
@@ -244,7 +275,9 @@ function daysTable(player) {
     {},
     h('th', { className: 'text' }, ''),
     h('th', {}, t('col.place')),
-    ...[1, 2, 3].map((n) => h('th', {}, t('col.squad', { n }))),
+    h('th', {}, t('col.nth.first')),
+    h('th', {}, t('col.nth.second')),
+    h('th', {}, t('col.nth.third')),
     h('th', {}, t('col.total')),
   );
   const rows = [...player.days].reverse().map((day) =>
@@ -284,11 +317,11 @@ function detailView(player) {
     chartBox({
       title: t('detail.chart_squads'),
       dates,
-      series: [0, 1, 2].map((index) => ({
+      series: [t('detail.strongest.first'), t('detail.strongest.second'), t('detail.strongest.third')].map((label, index) => ({
         key: `squad${index + 1}`,
-        label: t('col.squad', { n: index + 1 }),
+        label,
         className: `s${index + 1}`,
-        endLabel: String(index + 1),
+        endLabel: [t('col.nth.first'), t('col.nth.second'), t('col.nth.third')][index],
         values: player.days.map((day) => day.squads[index]),
       })),
       format: fmtPower,

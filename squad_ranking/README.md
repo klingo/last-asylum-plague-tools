@@ -19,9 +19,10 @@ current; it doesn't make the squads newer.
 
 ## What the ranking shows
 
-- **Squad 1 / 2 / 3**: the player's three strongest squads (of up to four), strongest first, not in the game's slot order.
-  **Total**: their sum. The list is sorted by it, ties by name. A player with fewer than three known squads has gaps (—); one
-  without any comes last with no place.
+- **Top 3 squads: 1st / 2nd / 3rd**: the player's three strongest squads (of up to four), strongest first. These columns are a
+  ranking by might, not squad numbers: hovering a value says which squad it is ("Squad 4: 36'610'138"). **Σ Top 3**: their
+  sum, not the total of all squads. The list is sorted by it (▼), ties by name. A player with fewer than three known squads
+  has gaps (—); one without any comes last with no place.
 - **Each squad counts with its highest might of the last 7 days** (`WINDOW_DAYS`), so a temporarily weaker lineup (heroes moved
   away, soldiers lost, the snapshot at the wrong moment) doesn't cost a rank. A lasting drop shows once the strong days
   have left the window.
@@ -33,8 +34,9 @@ current; it doesn't make the squads newer.
   (lazily, about 40 KB each, with no referrer). Without an avatar, with a link that isn't `https` or one that doesn't load,
   an empty circle stands in. The avatar links are published with the page, like the names.
 - **Open a row** for the details: the total, the three squads and the place over the stored history (hover for the
-  numbers; days as a member only, gaps for the days away), every squad slot with its might, soldiers, when the tracker
-  last saw it and whether it counts, earlier names, and the day by day table.
+  numbers; days as a member only, gaps for the days away), every squad by its own number (Squad 1 to 4, in that order,
+  whatever their might) with its might, soldiers, when the tracker last saw it and whether it is one of the counted three,
+  earlier names, and the day by day table.
 - **Former members** (folded below): everyone in the data who isn't on today's roster, with their last values and history.
   They disappear 90 days after their last day (see below). If they come back, their history continues. A player is
   their `uid`, so a rename keeps the history.

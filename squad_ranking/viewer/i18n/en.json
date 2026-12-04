@@ -11,7 +11,7 @@
       "one": "{n} member",
       "other": "{n} members"
     },
-    "rule": "Each squad counts with its highest might of the last {days} days; the three strongest squads of a player are added up."
+    "rule": "Each squad counts with its highest might of the last {days} days. The three strongest squads of a player are added up (Σ Top 3), and the list is sorted by that sum."
   },
   "msg": {
     "none": "No data yet. The first snapshot is taken by the daily run.",
@@ -24,10 +24,16 @@
     "player": "Player",
     "rank": "Rank",
     "rank_title": "Alliance rank (R5 is the highest)",
-    "squad": "Squad {n}",
-    "squad_title": "The strongest squad (1), the second (2), the third (3)",
-    "total": "Total",
-    "total_title": "Might of the three strongest squads",
+    "top3": "Top 3 squads, strongest first",
+    "nth": {
+      "first": "1st",
+      "second": "2nd",
+      "third": "3rd"
+    },
+    "squad_title": "Ranked by might, not by squad number: 1st is the player's strongest squad. Hover a value to see which squad it is.",
+    "squad_tip": "Squad {n}: {might}",
+    "total": "Σ Top 3",
+    "total_title": "Sum of the might of the three strongest squads; the list is sorted by it",
     "might_change": "Change",
     "might_change_title": "Change of the total since {date}",
     "last": "Left after"
@@ -56,11 +62,16 @@
     "names": "Earlier names: {names}",
     "since": "In the data since {date}",
     "left": "Not in the alliance any more, last there on {date}",
-    "chart_total": "Total might",
-    "chart_squads": "Might of the three strongest squads",
+    "chart_total": "Sum of the three strongest squads",
+    "chart_squads": "The three strongest squads",
+    "strongest": {
+      "first": "1st strongest",
+      "second": "2nd strongest",
+      "third": "3rd strongest"
+    },
     "chart_place": "Place",
     "slots": "Squads",
-    "slot": "Slot {n}",
+    "squad": "Squad {n}",
     "might": "Might",
     "soldiers": "Soldiers",
     "soldiers_title": "Soldiers in the squad out of its full load",

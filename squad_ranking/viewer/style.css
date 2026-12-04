@@ -32,6 +32,11 @@ th, td { padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: n
 th { background: var(--surface-2); color: var(--text-2); font-weight: 600; position: sticky; top: 0; }
 th.text, td.text { text-align: left; }
 td.place, td.rank { color: var(--text-2); }
+/* the header row over the top 3 squads and their sum: one label, underlined across the group */
+tr.grouprow th { padding-bottom: 2px; }
+th.group { text-align: center; font-weight: normal; border-bottom: 2px solid #3a3f4a; }
+th.groupgap { background: transparent; }
+th.sorted::after { content: " \25BC"; font-size: 10px; }
 .player { display: inline-flex; align-items: center; gap: 8px; }
 .avatar { width: 24px; height: 24px; flex: none; border-radius: 50%; object-fit: cover; background: var(--surface-3); }
 td.total { font-weight: 600; }
