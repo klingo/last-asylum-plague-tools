@@ -1,7 +1,7 @@
 /**
  * Takes today's snapshot of the alliance's squads and adds it to the players' files in `data/players/` (and writes
  * `data/meta.json`): one request for the roster plus one per member (about 95 for 94 members), against the key's daily
- * limit. The GitHub workflow `squads.yml` runs it once a day; by hand it is the same:
+ * limit. The GitHub workflow `squads.yml` runs it twice a day; by hand it is the same:
  *
  *   npm run fetch
  *

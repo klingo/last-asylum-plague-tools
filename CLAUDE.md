@@ -41,7 +41,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 ```
 
 `unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 49 tests incl. a stubbed `fetch` and KV).
-`squad_ranking/` (the same: `npm test`, 81 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
+`squad_ranking/` (the same: `npm test`, 83 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
@@ -154,7 +154,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   + `src/store.js` (`data/players/<uid>.json`, one file per player with their last 90 days, and `data/meta.json`; committed) >
   `src/table.js` (`buildTable`, pure: all the page shows, built from snapshots that `players.snapshotsFromPlayers` rebuilds) >
   `build.js` (`api/ranking.json`, `api/players/<uid>.json` next to a copy of `viewer/`) > `viewer/` (ES modules, no build
-  step). `.github/workflows/squads.yml` fetches daily (03:30 UTC), commits to `main` as the bot and calls `pages.yml`
+  step). `.github/workflows/squads.yml` fetches twice a day (03:30 and 15:30 UTC), commits the data to the **`squad-data` branch** as the bot (not
+  to `main`; `squad_ranking/data/` is a git worktree of that branch and is git-ignored on `main`), only when a player's file changed, and then calls `pages.yml`
   (`workflow_call`), which builds the whole Pages site: `landing/` (a neutral page, three languages from the browser's,
   a card to each page) at the root, the Alliance Duel viewer at `/duel/` and the squad ranking at `/squads/`. The two
   pages stay unlinked, by the user's decision; only the landing page links to them (and nothing links back to it).
@@ -163,8 +164,9 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   they are as old as the tracker's last map sighting of them, `?fresh=1` does not change that. The alliance tag is `SoIM`
   (capital i); the snapshot costs members + 1 requests a day from a key of its own (GitHub secret `LAT_API_KEY`, not the
   Unshield Watch's).
-- The rules are in `table.js`'s header and the README; keep them there and in the tests: a squad counts with its best
-  might of the last 7 days (a dip must not cost a rank), the strongest 3 of up to 4 squads are ranked, players are their
+- The rules are in `table.js`'s header and the README; keep them there and in the tests: a squad counts with the latest
+  reading the tracker has for it (its `seen_at`, the newest snapshot on a tie), never the highest: gear moves between squads, so
+  a might isn't assumed to only go up (the user's finding; a best-of window kept stale highs alive); the strongest 3 of up to 4 squads are ranked, players are their
   `uid`, a failed profile is `squads: null` (present, adds nothing), a run that can't be complete writes nothing. A player's
   file holds only the last `HISTORY_DAYS` (90) days; one with no day left is deleted, so a leaver is gone 90 days after
   their last day (the user's decision). The format (`"="` unchanged day, `[slot]` unchanged squad, `null` failed read) is in
@@ -185,4 +187,6 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   (`star` / 5), quality `q` (frame colour) and awakening: exactly the fields `table.js` publishes in a squad's `heroes`.
 - The page shows every text from `viewer/i18n/{en,de,ru}.json` (same keys and order, plural forms as the language has them;
   a test fails otherwise, and when `index.html` holds text); player names go in as text, never markup. The files hold other
-  players' names: keep it that way only on purpose. The bot commits once a day: `git pull --rebase` before pushing.
+  players' names: keep it that way only on purpose. The bot commits to the `squad-data` branch, so `main` needs no `git pull --rebase`; local data work is in that worktree
+  (README: The data branch). A squad whose reading is more than `OUTDATED_HOURS` older than the player's newest one is marked
+  possibly outdated (amber dot in the list, amber "Last seen" on the card).

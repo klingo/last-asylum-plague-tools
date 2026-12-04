@@ -1,14 +1,21 @@
 name: Squad ranking
 
-# Once a day (after the game's 02:00 UTC reset) takes a snapshot of the alliance's squads from the Last Asylum Tracker
-# (squad_ranking/fetch.js: about one request per member) and adds it to the players' files, one per player with their
-# last 90 days (squad_ranking/data/players/<uid>.json; a leaver's file is deleted 90 days after their last day). The
-# changed files are committed and the site is published. A push with the default GITHUB_TOKEN does not start other
+# Twice a day (03:30 and 15:30 UTC; the game's reset is at 02:00 UTC) takes a snapshot of the alliance's squads from the Last
+# Asylum Tracker (squad_ranking/fetch.js: about one request per member) and adds it to the players' files, one per player
+# with their last 90 days (squad_ranking/data/players/<uid>.json; a leaver's file is deleted 90 days after their last day).
+#
+# The data lives on its own branch, `squad-data`, which only this workflow writes: its commits stay out of `main`, so
+# nothing has to be pulled before a push and the history of `main` stays about the code. squad_ranking/data is a git
+# worktree (a checkout) of that branch, here and for a person working locally (see squad_ranking/README.md). The branch is
+# created, empty, by the first run if it doesn't exist yet.
+#
+# A run commits and publishes only when a player's file changed: meta.json alone (the fetch time) is no reason, so a run
+# that finds nothing new leaves no commit and no deployment. A push with the default GITHUB_TOKEN does not start other
 # workflows, so the publish job calls pages.yml itself.
 # Needs the repository secret LAT_API_KEY: an API key of its own, not the one of the Unshield Watch.
 on:
     schedule:
-        - cron: '30 3 * * *'
+        - cron: '30 3,15 * * *'
     workflow_dispatch: {}
 
 permissions:
@@ -24,14 +31,25 @@ jobs:
         runs-on: ubuntu-latest
         permissions:
             contents: write
-        defaults:
-            run:
-                working-directory: squad_ranking
+        outputs:
+            changed: ${{ steps.commit.outputs.changed }}
         steps:
             - name: Checkout
               uses: actions/checkout@v7
               with:
                   ref: main
+
+            - name: Check out the data branch
+              run: |
+                  if git ls-remote --exit-code --heads origin squad-data > /dev/null; then
+                      git fetch --depth=1 origin squad-data
+                      git worktree add squad_ranking/data FETCH_HEAD
+                  else
+                      echo 'No squad-data branch yet: starting an empty one.'
+                      git worktree add --detach squad_ranking/data
+                      git -C squad_ranking/data checkout --orphan squad-data
+                      git -C squad_ranking/data rm -rf --quiet .
+                  fi
 
             - name: Setup Node.js
               uses: actions/setup-node@v7
@@ -39,33 +57,40 @@ jobs:
                   node-version: 24
 
             - name: Take the snapshot
+              working-directory: squad_ranking
               run: npm run fetch
               env:
                   LAT_API_KEY: ${{ secrets.LAT_API_KEY }}
 
-            - name: Commit the snapshot
+            - name: Commit the data
+              id: commit
+              working-directory: squad_ranking/data
               run: |
                   git config user.name 'github-actions[bot]'
                   git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-                  git add data
-                  if git diff --cached --quiet; then
-                      echo 'Nothing new to commit.'
+                  git add -A
+                  files=$(git diff --cached --name-only | grep -v '^meta.json$' | wc -l)
+                  if [ "$files" -eq 0 ]; then
+                      echo 'No squad reading changed: nothing to commit or publish.'
+                      echo 'changed=false' >> "$GITHUB_OUTPUT"
                       exit 0
                   fi
-                  git commit -m "chore(squads): snapshot $(date -u +%F)"
-                  # main may have moved since the checkout: rebase onto it and try again
+                  git commit -m "chore(squads): $files player file(s) changed, $(date -u +'%F %H:%MZ')"
+                  # only this workflow writes the branch, but if it moved anyway: rebase onto it and try again
                   pushed=false
                   for attempt in 1 2 3; do
-                      if git push origin HEAD:main; then
+                      if git push origin HEAD:squad-data; then
                           pushed=true
                           break
                       fi
-                      git pull --rebase origin main
+                      git pull --rebase origin squad-data
                   done
                   $pushed
+                  echo 'changed=true' >> "$GITHUB_OUTPUT"
 
     publish:
         needs: [fetch]
+        if: needs.fetch.outputs.changed == 'true'
         permissions:
             contents: read
             pages: write

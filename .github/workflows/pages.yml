@@ -3,9 +3,10 @@ name: Publish the rankings
 # Every push to main publishes one site to GitHub Pages: a neutral landing page (landing/) at the root with a card to each
 # of the two pages below it, which don't link to each other (nor does either link to the landing page): the Alliance Duel
 # rankings at `/duel/` (game_ad_ranking_capture/data: the viewer's page and one table per week, built by `export.py`, which
-# needs nothing installed beyond Python itself) and the squad ranking at `/squads/` (squad_ranking/data, built by
-# `build.js`, Node without dependencies). `squads.yml` calls this workflow after its daily commit (a push made with the
-# default token starts nothing by itself), hence `workflow_call`.
+# needs nothing installed beyond Python itself) and the squad ranking at `/squads/` (built by `build.js`, Node without
+# dependencies, from the data on the branch `squad-data`, checked out into squad_ranking/data). `squads.yml` calls this
+# workflow after each commit of new data (a push made with the default token starts nothing by itself), hence
+# `workflow_call`.
 # One-time setup in the repository: Settings > Pages > Build and deployment > Source: GitHub Actions.
 on:
     push:
@@ -30,11 +31,21 @@ jobs:
             contents: read
             pages: read
         steps:
-            # `main` explicitly: called by squads.yml right after its commit, the checkout must see that commit
+            # `main` explicitly: the code is always main's, whoever calls
             - name: Checkout
               uses: actions/checkout@v7
               with:
                   ref: main
+
+            # the squad data is its own branch (squads.yml writes it): the newest commit, called right after one or not
+            - name: Check out the squad data
+              run: |
+                  if git ls-remote --exit-code --heads origin squad-data > /dev/null; then
+                      git fetch --depth=1 origin squad-data
+                      git worktree add squad_ranking/data FETCH_HEAD
+                  else
+                      echo 'No squad-data branch yet: the squad page will say there is no data.'
+                  fi
 
             - name: Setup Python
               uses: actions/setup-python@v7

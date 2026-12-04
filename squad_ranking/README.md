@@ -23,13 +23,23 @@ current; it doesn't make the squads newer.
   ranking by might, not squad numbers: hovering a value says which squad it is ("Squad 4: 36'610'138"). **Σ Top 3**: their
   sum, not the total of all squads. The list is sorted by it (▼), ties by name. A player with fewer than three known squads
   has gaps (—); one without any comes last with no place.
-- **Each squad counts with its highest might of the last 7 days** (`WINDOW_DAYS`), so a temporarily weaker lineup (heroes moved
-  away, soldiers lost, the snapshot at the wrong moment) doesn't cost a rank. A lasting drop shows once the strong days
-  have left the window.
+- **Each squad counts with the latest reading the tracker has for it**, not the highest: a might doesn't only go up, since gear
+  moves between squads. The reading is the one the tracker saw last (the squad's `seen_at`; with the same sighting the
+  newest snapshot), so a squad that is seen again weaker is weaker from then on. A squad the tracker hasn't seen again keeps
+  its old reading, which can make the same gear count on two squads for a while (squad 1 was cached with it, then it moved to
+  squad 2): that is the tracker's gap, and the squad cards show when each squad was last seen. A squad slot that a later
+  snapshot lacks keeps its latest reading (a player never loses a slot); a failed read and an empty list add nothing.
+  The price: a lineup that is temporarily weaker (gear moved away for a moment) shows as weaker until the tracker sees it
+  again.
 - **Δ**: the places gained (▲) or lost (▼) against the newest snapshot that is at least 7 days older than the newest
   (`COMPARE_DAYS`); `=` the same, `new` for a player who wasn't a member then (a new one, or one who came back). Nothing in
   the first week, while no snapshot is that old. **Change**: the total's change over the same time.
 - A row is faded when the tracker last saw all of its counted squads more than 14 days ago.
+- **Possibly outdated readings are marked.** A squad whose reading is more than 24 hours older than the newest reading of the same
+  player (`OUTDATED_HOURS`) has been seen by the tracker before the player's other squads: gear moves between squads, so it may
+  have lost or gained gear since (squad 1 was cached with the gear, then it moved to squad 2). On its squad card the "Last seen"
+  line turns amber with a dot, and in the list an amber dot after the sum says that a squad counted in it is such a reading. The
+  numbers stay as the tracker has them: this only says how far to trust them.
 - **The table's head stays in view** while you scroll (both rows: the group label and the column heads) on screens 720 px
   wide and up. On a phone the table is wider than the screen and scrolls sideways (the player's name stays in view); its
   head scrolls away like the rest of the page, because a head can't stick below a sideways-scrolling wrapper and a scroll
@@ -59,10 +69,11 @@ current; it doesn't make the squads newer.
 
 ## The data: one file per player, the last 90 days
 
-`npm run fetch` (the workflow `squads.yml` runs it at 03:30 UTC, after the game's 02:00 UTC reset, and on demand) asks for
-the roster and every member's profile: **members + 1 requests, about 95 a day**, against the key's limit. It adds that day
+`npm run fetch` (the workflow `squads.yml` runs it **twice a day, at 03:30 and 15:30 UTC** (the game's reset is at 02:00 UTC), and on
+demand) asks for the roster and every member's profile: **members + 1 requests, about 95 a run, 190 a day**, against the key's limit. It adds that day
 to every member's file, `data/players/<uid>.json`, and writes `data/meta.json` (the run's fetch time and its failed reads).
-A rerun on the same day replaces that day.
+A run on the same day replaces that day, so the history keeps one entry per day, the day's last reading, and the second run only
+makes the newest day fresher.
 
 ```json
 {
@@ -148,7 +159,47 @@ next to the icon, so the icons can be added one at a time (and a tier without it
 2. GitHub repository > Settings > Secrets and variables > Actions > New repository secret: `LAT_API_KEY` = the key.
 3. Run the workflow once by hand (Actions > Squad ranking > Run workflow) to get the first files and the page.
 
-The bot commits to `main` once a day: **`git pull --rebase` before you push.**
+## The data branch
+
+The data (`data/`) does **not** live on `main` but on its own branch, **`squad-data`**, which only the workflow writes: its commits
+stay out of `main`, so nothing has to be pulled before a push, and `main`'s history is about the code. A run commits (to that
+branch) and publishes the site **only when a player's file changed**; `meta.json` alone (the fetch time) is no reason, so a run
+that finds nothing new leaves no commit and no deployment. `pages.yml` builds the site from `main`'s code and the newest data of
+the branch. The first run creates the branch if it doesn't exist.
+
+On your machine `squad_ranking/data/` is a **git worktree**, a checkout of that branch (`data/` is in `main`'s `.gitignore`):
+
+```bash
+# once, from the repository root: data/ becomes a checkout of the branch
+git fetch origin squad-data
+git worktree add squad_ranking/data squad-data
+
+# bring in what the workflow committed
+git -C squad_ranking/data pull
+
+# after a local `npm run fetch` (the next workflow run puts the site right again anyway):
+git -C squad_ranking/data add -A
+git -C squad_ranking/data commit -m "chore(squads): local fetch"
+git -C squad_ranking/data push
+```
+
+**Moving the data off `main` (once, if it is committed there now).** From the repository root, with your other work committed
+or stashed. The branch is made in a second checkout, so your working tree isn't touched:
+
+```bash
+git worktree add --detach ../lap-squad-data               # a second checkout, next to the repository
+cd ../lap-squad-data
+git switch --orphan squad-data                            # an empty branch with no history
+cp -r ../last-asylum-plague-tools/squad_ranking/data/. .  # the current data at the branch's root
+git add -A && git commit -m "chore(squads): data branch, starting from the existing data"
+git push -u origin squad-data
+cd ../last-asylum-plague-tools && git worktree remove --force ../lap-squad-data
+
+git rm -r --cached squad_ranking/data                     # main stops tracking the data (data/ is ignored now)
+# commit that together with the workflow changes, then:
+rm -rf squad_ranking/data                                 # it is on the branch now
+git worktree add squad_ranking/data squad-data
+```
 
 ## Commands (Node 22+, no dependencies; from this folder)
 
@@ -165,7 +216,7 @@ npm start                  # both in one: builds, then serves (npm start -- --po
 
 ## The code
 
-- `src/config.js`: server, alliance tag (`SoIM`: a capital i), the windows, the history length and the number of squads that count.
+- `src/config.js`: server, alliance tag (`SoIM`: a capital i), the history length, the comparison and fading periods and the number of squads that count.
 - `src/api.js`: the tracker calls. `src/snapshot.js`: one day's snapshot (retry, all or nothing). `src/players.js` (pure):
   the player files' format, merging a snapshot in, the 90-day trimming. `src/store.js`: reading and writing `data/`.
   `src/table.js` (pure): everything the page shows; its header comment has the rules.
