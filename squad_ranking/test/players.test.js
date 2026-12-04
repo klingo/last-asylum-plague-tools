@@ -294,7 +294,6 @@ test('the table from the stored players is the one from the snapshots themselves
                 const slot = Math.floor(random() * 4);
                 state.get(uid)[slot] = squad(slot + 1, 10_000_000 + random() * 30_000_000, { seen_at: 1796000000 + index });
             }
-            if (random() < 0.05) state.set(uid, state.get(uid).slice(0, 3)); // a squad goes away
             const name = uid === 3 && index > 50 ? 'Renamed' : `Player${uid}`;
             members.push(member(uid, name, random() < 0.1 ? null : state.get(uid), index > 60 && uid < 3 ? 'R4' : 'R2'));
         }

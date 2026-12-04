@@ -11,7 +11,7 @@
       "one": "{n} member",
       "other": "{n} members"
     },
-    "rule": "Each squad counts with its highest might of the last {days} days. The three strongest squads of a player are added up (Σ Top 3), and the list is sorted by that sum."
+    "rule": "Each squad counts with the latest might the tracker has for it, which is not always the highest. The three strongest squads of a player are added up (Σ Top 3), and the list is sorted by that sum."
   },
   "msg": {
     "none": "No data yet. The first snapshot is taken by the daily run.",
@@ -34,6 +34,7 @@
     "squad_tip": "Squad {n}: {might}",
     "total": "Σ Top 3",
     "total_title": "Sum of the might of the three strongest squads; the list is sorted by it",
+    "outdated": "At least one of the counted squads is an older reading than the newest one of this player, so the sum may be out of date: gear moves between squads.",
     "might_change": "Change",
     "might_change_title": "Change of the total since {date}",
     "last": "Left after"
@@ -83,6 +84,7 @@
     "soldiers_title": "The most soldiers the squad can lead",
     "seen": "Last seen",
     "seen_title": "When the tracker last saw this squad on the map; its might is only as new as that",
+    "outdated": "The tracker saw this squad long before it saw this player's newest squad. Gear moves between squads, so its might may be out of date.",
     "top3": "Top 3",
     "top3_title": "Whether this is one of the player's three strongest squads, which count in Σ Top 3",
     "today": "today",

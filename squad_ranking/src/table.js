@@ -3,10 +3,12 @@
  * snapshots are rebuilt from the players' files (`players.snapshotsFromPlayers`), so they reach back `HISTORY_DAYS` days.
  *
  * - A player is their `uid`: a rename keeps the history (the newest name is shown, the earlier ones are listed).
- * - On a day, each squad slot counts with its highest might of the player's snapshots in the last `WINDOW_DAYS` days
- *   (today included), so a squad that is temporarily weaker (heroes moved away, soldiers lost) doesn't cost a rank; a
- *   lasting drop shows once the strong days leave the window. A later snapshot wins a tie. The strongest `TOP_SQUADS`
- *   of a player's squads (they have up to four) are ranked; their sum is the total.
+ * - On a day, each squad slot counts with the latest information there is for it: the reading the tracker saw last (its
+ *   `seen_at`; with the same sighting the newest snapshot). A might isn't assumed to only go up: gear moves between squads,
+ *   so a squad that is seen again weaker is weaker from then on. (A squad the tracker hasn't seen again keeps its old
+ *   reading, which is how the gear can be on two squads for a while: the tracker's gap, not ours to fix.) A slot that a
+ *   later snapshot lacks keeps its latest reading (a player never loses a squad slot). The strongest `TOP_SQUADS` of a
+ *   player's squads (they have up to four) are ranked; their sum is the total.
  * - Places go by total, then name; a member with no squad data at all has no total and no place and comes last.
  * - The rank change and the might change compare with the newest snapshot at least `COMPARE_DAYS` days older than the
  *   newest (none yet while the data is younger: `null`). `change` is the places gained (negative: lost, 0: same) or
@@ -15,9 +17,9 @@
  *   stays (for `HISTORY_DAYS` days after their last day, then their file is gone), and when they come back it
  *   continues, with the days away as gaps.
  * - A snapshot lists every member of that day's roster, even one whose profile could not be read (`squads: null`), so a
- *   failed read isn't a leave; it just adds no squads to the window.
+ *   failed read isn't a leave; it just adds no squads (and neither does an empty list: that says nothing).
  */
-import { COMPARE_DAYS, TOP_SQUADS, WINDOW_DAYS } from './config.js';
+import { COMPARE_DAYS, OUTDATED_HOURS, TOP_SQUADS } from './config.js';
 import { dayNumber } from './dates.js';
 
 /** A player's strongest squads' mights, `TOP_SQUADS` long, `null` where they have fewer. */
@@ -35,19 +37,25 @@ function compareRows(a, b) {
     return a.uid - b.uid;
 }
 
-/** The slots that count on `dayNo`, strongest first: per slot the highest might of the entries in the window. */
+/**
+ * The slots that count on `dayNo`, strongest first: per slot the reading the tracker saw last (`seen_at`) in the entries up
+ * to that day, the newest entry winning a tie; the entries are in date order.
+ */
 function effectiveSlots(entries, dayNo) {
-    const best = new Map();
-    for (let index = entries.length - 1; index >= 0; index--) {
-        const age = dayNo - entries[index].dayNo;
-        if (age < 0) continue;
-        if (age >= WINDOW_DAYS) break;
-        for (const squad of entries[index].squads ?? []) {
-            // walking from the newest entry back, so the first one found wins a tie
-            if (!best.has(squad.slot) || squad.power > best.get(squad.slot).power) best.set(squad.slot, squad);
+    const latest = new Map();
+    for (const entry of entries) {
+        if (entry.dayNo > dayNo) break;
+        for (const squad of entry.squads ?? []) {
+            const known = latest.get(squad.slot);
+            if (!known || (squad.seen_at ?? -Infinity) >= (known.seen_at ?? -Infinity)) latest.set(squad.slot, squad);
         }
     }
-    return [...best.values()].sort((a, b) => b.power - a.power || a.slot - b.slot);
+    return [...latest.values()].sort((a, b) => b.power - a.power || a.slot - b.slot);
+}
+
+/** Whether a reading is more than `OUTDATED_HOURS` older than the player's newest one (`newest`, a Unix time, or null). */
+function isOutdated(squad, newest) {
+    return squad.seen_at != null && newest != null && newest - squad.seen_at > OUTDATED_HOURS * 3600;
 }
 
 /** One snapshot's members with what counts for them, ranked. */
@@ -57,6 +65,7 @@ function standing(snapshot, history) {
         const slots = effectiveSlots(history.get(member.uid), dayNo);
         const top = slots.slice(0, TOP_SQUADS);
         const total = top.length ? top.reduce((sum, squad) => sum + squad.power, 0) : null;
+        const latest = newestSeen(slots); // the player's newest reading: what the others are compared with
         const avatar = member.avatar_url ?? null;
         return {
             uid: member.uid,
@@ -70,6 +79,8 @@ function standing(snapshot, history) {
             slots,
             top,
             total,
+            latestSeen: latest,
+            outdated: top.some((squad) => isOutdated(squad, latest)), // a counted squad is an older reading than the newest
             place: null,
         };
     });
@@ -131,6 +142,7 @@ export function buildTable(snapshots) {
             total: row.total,
             mightChange,
             seenAt: newestSeen(row.top),
+            outdated: row.outdated,
         };
     });
 
@@ -180,6 +192,7 @@ export function buildTable(snapshots) {
                     // per star), quality (the frame) and awakening level; the rest of what is stored isn't published
                     heroes: squad.heroes.map(({ id, lv, star, q, awaken }) => ({ id, lv, star, q, awaken })),
                     counted: index < TOP_SQUADS,
+                    outdated: isOutdated(squad, lastRow.latestSeen),
                 }))
                 .sort((a, b) => a.slot - b.slot),
         });

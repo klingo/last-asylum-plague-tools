@@ -36,7 +36,7 @@ test('the site has the viewer, the ranking and one file per player, and replaces
         assert.equal(written.length, 3);
         const ranking = readJson(join(out, 'api', 'ranking.json'));
         assert.equal(ranking.date, '2026-12-02');
-        assert.deepEqual([ranking.alliance, ranking.windowDays, ranking.staleDays, ranking.historyDays], ['SoIM', 7, 14, 90]);
+        assert.deepEqual([ranking.alliance, ranking.staleDays, ranking.historyDays], ['SoIM', 14, 90]);
         assert.deepEqual(ranking.members.map((row) => row.name), ['Anna']);
         assert.deepEqual(ranking.former.map((row) => row.name), ['Bob']);
         assert.equal('players' in ranking, false);

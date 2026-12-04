@@ -60,7 +60,8 @@ const totalColumn = (sorted = false) => ({
   sorted,
   head: t('col.total'),
   title: t('col.total_title'),
-  cell: (row) => (row.total === null ? '—' : fmtPower(row.total)),
+  // an amber dot after the sum where a counted squad is an older reading than the player's newest one
+  cell: (row) => (row.total === null ? '—' : h('span', {}, fmtPower(row.total), row.outdated ? h('span', { className: 'outdated-dot', title: t('col.outdated') }) : null)),
   tip: (row) => (row.total === null ? '' : fmt(row.total)),
   none: (row) => row.total === null,
 });
@@ -344,7 +345,8 @@ function squadCard(slot, fallbackTier) {
       h('span', { title: t('detail.soldiers_title') }, tier == null ? null : iconOf(`soldiers/t${tier}`), `${t('detail.soldiers')} `, h('b', {}, slot.soldier_load === null ? '—' : fmt(slot.soldier_load))),
       h(
         'span',
-        { title: t('detail.seen_title'), className: isStale(slot.seen_at) ? 'faint' : '' },
+        { title: slot.outdated ? t('detail.outdated') : t('detail.seen_title'), className: `${isStale(slot.seen_at) ? 'faint' : ''}${slot.outdated ? ' outdated' : ''}`.trim() },
+        slot.outdated ? h('span', { className: 'outdated-dot' }) : null,
         `${t('detail.seen')} `,
         slot.seen_at === null ? '—' : ageText(slot.seen_at),
       ),
@@ -494,7 +496,7 @@ function render() {
   const parts = [t('info.data', { date: ranking.date })];
   if (ranking.compareDate) parts.push(t('info.compared', { date: ranking.compareDate }));
   parts.push(t('info.members', { n: ranking.members.length }));
-  el('info').replaceChildren(parts.join(' · '), h('span', { className: 'rule' }, t('info.rule', { days: ranking.windowDays })));
+  el('info').replaceChildren(parts.join(' · '), h('span', { className: 'rule' }, t('info.rule')));
   el('ranking').append(tableOf(memberColumns(), ranking.members));
   el('former').replaceChildren(
     h('summary', {}, t('former.title', { n: ranking.former.length })),

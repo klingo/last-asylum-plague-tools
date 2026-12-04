@@ -135,6 +135,10 @@ h3.table-title { font-size: 13px; margin: 14px 0 4px; }
 .squad-foot { display: flex; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 12px; color: var(--text-2); }
 .squad-foot b { color: var(--text); font-weight: 600; }
 .squad-foot .faint { color: #777; }
+/* a reading that is much older than the player's newest one, so that its might may be out of date: an amber dot, amber text */
+.outdated-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #f2a600; vertical-align: middle; }
+.squad-foot .outdated { color: #f2a600; }
+.squad-foot .outdated-dot { margin: 0 6px 0 0; }
 .detail-box td.faint { color: #777; }
 details.days { margin-top: 12px; }
 details.days summary { cursor: pointer; color: var(--text-2); }
