@@ -68,7 +68,8 @@ tr.open td { background: #262a32; }
 tr.detail > td { padding: 0; background: var(--surface-3); white-space: normal; text-align: left; }
 .detail-box { padding: 12px 16px 16px; }
 .meta { margin: 0 0 10px; color: var(--text-2); display: flex; flex-wrap: wrap; gap: 4px 18px; }
-.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; margin-bottom: 14px; }
+/* the charts one under the other, each as wide as the details: the days line up from one chart to the next */
+.charts { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 14px; }
 .chartbox { position: relative; min-width: 0; }
 .chartbox h3 { font-size: 13px; margin: 0 0 4px; color: var(--text); }
 .legend { display: flex; gap: 14px; color: var(--text-2); font-size: 12px; margin-bottom: 2px; }
@@ -97,6 +98,7 @@ svg text.end.s3 { fill: var(--series-3); }
 .swatch-3 { background: var(--series-3); }
 h3.table-title { font-size: 13px; margin: 14px 0 4px; }
 .detail-box table { width: auto; min-width: 420px; }
+.detail-box > table { margin-bottom: 18px; }
 .detail-box td.faint { color: #777; }
 details.days { margin-top: 12px; }
 details.days summary { cursor: pointer; color: var(--text-2); }
@@ -110,7 +112,8 @@ details.former > summary { cursor: pointer; font-size: 15px; font-weight: 600; p
   header h1 { font-size: 17px; }
   main { padding: 10px; }
   th, td { padding: 6px 8px; }
-  .charts { grid-template-columns: 1fr; }
+  .detail-box table { min-width: 0; }
+  .detail-box th, .detail-box td { padding: 5px 6px; } /* the small tables fit the screen without sideways scrolling */
   /* the row is as wide as the table, which scrolls sideways: the details stay as wide as the screen and in view */
   .detail-box { padding: 10px 8px 14px; position: sticky; left: 0; width: calc(100vw - 20px); box-sizing: border-box; overflow-x: auto; }
   /* the player's name stays in view while the table scrolls sideways */

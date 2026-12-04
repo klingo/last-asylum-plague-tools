@@ -149,6 +149,23 @@ test('a chart of a single day centres its point; with no value there is no chart
     assert.equal(chartModel({ dates: ['2026-12-01'], series: [{ key: 'a', label: 'A', className: 's1', values: [null] }] }), null);
 });
 
+test('the x axis labels the first and the last day and, as the width allows, days in between, never too close together', () => {
+    const dates = Array.from({ length: 90 }, (_, index) => new Date(Date.UTC(2026, 8, 1 + index)).toISOString().slice(0, 10));
+    const ticks = (width) => chartModel({ dates, series: [{ key: 'a', label: 'A', className: 's1', values: dates.map((_, index) => index) }], width }).xTicks;
+
+    const wide = ticks(1060);
+    assert.ok(wide.length >= 6, 'a wide chart has several dates');
+    assert.deepEqual([wide[0].text, wide[0].anchor, wide.at(-1).text, wide.at(-1).anchor], [dates[0], 'start', dates.at(-1), 'end']);
+    assert.ok(wide.slice(1, -1).every((tick) => tick.anchor === 'middle'));
+    for (let index = 1; index < wide.length; index++) assert.ok(wide[index].x - wide[index - 1].x >= 60, 'labels are apart');
+    assert.ok(wide.every((tick) => dates.includes(tick.text)), 'only days that exist');
+
+    const narrow = ticks(330);
+    assert.ok(narrow.length >= 2 && narrow.length < wide.length, 'a narrow chart has fewer');
+    assert.equal(chartModel({ dates: ['2026-12-01'], series: [{ key: 'a', label: 'A', className: 's1', values: [1] }] }).xTicks.length, 1);
+    assert.match(chartSvg(chartModel({ dates, series: [{ key: 'a', label: 'A', className: 's1', values: dates.map((_, index) => index) }], width: 1060 }), 'x'), /text-anchor="middle">2026-/);
+});
+
 test('an inverted chart (a place) has the best place on top', () => {
     const model = chartModel({
         dates: ['2026-12-01', '2026-12-02'],

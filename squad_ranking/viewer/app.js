@@ -194,16 +194,16 @@ function loadPlayer(uid) {
   return state.players.get(uid);
 }
 
-/** The crosshair and the tooltip of a chart: the date and every series' value at the nearest day. */
-function addHover(plot, model, format) {
+/**
+ * The crosshair and the tooltip of a chart: the date and every series' value at the nearest day. The charts of one player
+ * share a `group` (a Map), and hovering one of them shows the same day in all of them, since they all have the same days.
+ */
+function addHover(plot, model, format, group) {
   const svg = plot.querySelector('svg');
   const cursor = svg.querySelector('.cursor');
   const tooltip = h('div', { className: 'tooltip', hidden: true });
   plot.append(tooltip);
-  svg.addEventListener('pointermove', (event) => {
-    const rect = svg.getBoundingClientRect();
-    const index = nearestIndex(model, ((event.clientX - rect.left) / rect.width) * model.width);
-    if (index < 0) return;
+  const show = (index) => {
     const x = model.xs[index];
     cursor.setAttribute('x1', x);
     cursor.setAttribute('x2', x);
@@ -218,20 +218,39 @@ function addHover(plot, model, format) {
     tooltip.style.left = percent > 60 ? 'auto' : `${percent + 2}%`;
     tooltip.style.right = percent > 60 ? `${100 - percent + 2}%` : 'auto';
     tooltip.hidden = false;
-  });
-  svg.addEventListener('pointerleave', () => {
+  };
+  const hide = () => {
     cursor.setAttribute('hidden', '');
     tooltip.hidden = true;
+  };
+  group.set(plot, { show, hide }); // a chart drawn again (a new width) takes the place of its old self
+  svg.addEventListener('pointermove', (event) => {
+    const rect = svg.getBoundingClientRect();
+    const index = nearestIndex(model, ((event.clientX - rect.left) / rect.width) * model.width);
+    if (index >= 0) for (const view of group.values()) view.show(index);
+  });
+  svg.addEventListener('pointerleave', () => {
+    for (const view of group.values()) view.hide();
   });
 }
 
+const CHART_HEIGHT = 170; // px
+const PLACE_CHART_HEIGHT = 110; // px: one line, often a flat one, needs less
+
 /** A titled chart (with a legend for two or more series); null when there is nothing to draw. */
-function chartBox({ title, dates, series, invert = false, format, tipFormat }) {
-  const model = chartModel({ dates, series, invert, format });
-  if (!model) return null;
+function chartBox({ title, dates, series, invert = false, format, tipFormat, group, height = CHART_HEIGHT }) {
+  if (!series.some((line) => line.values.some((value) => value !== null))) return null;
   const plot = h('div', { className: 'plot' });
-  plot.innerHTML = chartSvg(model, title); // numbers, dates and the escaped title only
-  addHover(plot, model, tipFormat);
+  // drawn at the width the chart has (so the text keeps its size), and again when that changes
+  let drawn = 0;
+  new ResizeObserver(() => {
+    const width = Math.round(plot.clientWidth);
+    if (width < 200 || width === drawn) return; // not laid out yet, or nothing new
+    drawn = width;
+    const model = chartModel({ dates, series, invert, format, width, height });
+    plot.innerHTML = chartSvg(model, title); // numbers, dates and the escaped title only
+    addHover(plot, model, tipFormat, group);
+  }).observe(plot);
   const legend =
     series.length > 1
       ? h('div', { className: 'legend' }, ...series.map((line, index) => h('span', {}, h('i', { className: `swatch-${index + 1}` }), line.label)))
@@ -304,10 +323,12 @@ function detailView(player) {
     player.member ? null : h('span', {}, t('detail.left', { date: player.lastDate })),
     player.names.length ? h('span', {}, t('detail.names', { names: player.names.join(', ') })) : null,
   );
+  const group = new Map(); // the charts' hover views: one crosshair for all of them
   const charts = h(
     'div',
     { className: 'charts' },
     chartBox({
+      group,
       title: t('detail.chart_total'),
       dates,
       series: [{ key: 'total', label: t('col.total'), className: 's1', values: player.days.map((day) => day.total) }],
@@ -315,6 +336,7 @@ function detailView(player) {
       tipFormat: fmt,
     }),
     chartBox({
+      group,
       title: t('detail.chart_squads'),
       dates,
       series: [t('detail.strongest.first'), t('detail.strongest.second'), t('detail.strongest.third')].map((label, index) => ({
@@ -328,15 +350,18 @@ function detailView(player) {
       tipFormat: fmt,
     }),
     chartBox({
+      group,
+      height: PLACE_CHART_HEIGHT,
       title: t('detail.chart_place'),
       dates,
       invert: true,
-      series: [{ key: 'place', label: t('col.place'), className: 's1', values: player.days.map((day) => day.place) }],
+      series: [{ key: 'place', label: t('detail.chart_place'), className: 's1', values: player.days.map((day) => day.place) }],
       format: String,
       tipFormat: String,
     }),
   );
-  return h('div', { className: 'detail-box' }, meta, charts, slotsTable(player), daysTable(player));
+  // what is the case now (the squads) first, then how it came to be (the charts, the days)
+  return h('div', { className: 'detail-box' }, meta, slotsTable(player), charts, daysTable(player));
 }
 
 // ---- the page --------------------------------------------------------------------------------------------------

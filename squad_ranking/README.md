@@ -38,10 +38,12 @@ current; it doesn't make the squads newer.
 - **The player's avatar** is shown left of their name, as a small round picture loaded straight from the game's picture server
   (lazily, about 40 KB each, with no referrer). Without an avatar, with a link that isn't `https` or one that doesn't load,
   an empty circle stands in. The avatar links are published with the page, like the names.
-- **Open a row** for the details: the total, the three squads and the place over the stored history (hover for the
-  numbers; days as a member only, gaps for the days away), every squad by its own number (Squad 1 to 4, in that order,
-  whatever their might) with its might, maximum soldiers, when the tracker last saw it and whether it is in the Top 3 (yes / no),
-  earlier names, and the day by day table.
+- **Open a row** for the details, top to bottom: earlier names and the first day in the data; the player's squads by their own
+  number (Squad 1 to 4, in that order, whatever their might) with might, maximum soldiers, when the tracker last saw it and
+  whether it is in the Top 3 (yes / no); then three charts one under the other at the full width (the sum of the top 3, the
+  three strongest squads, the place), so the days line up from chart to chart. Each is drawn at the width it has and redrawn
+  when that changes. Hovering one chart marks the same day in all three, with that day's numbers; days as a member only,
+  gaps for the days away. Last the day by day table.
 - **Former members** (folded below): everyone in the data who isn't on today's roster, with their last values and history.
   They disappear 90 days after their last day (see below). If they come back, their history continues. A player is
   their `uid`, so a rename keeps the history.
