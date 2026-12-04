@@ -36,4 +36,5 @@ id = "715297c488434834be618f644bf7d990"
 
 # Every 5 minutes: the budget is spread over the day's 288 ticks (watch.js).
 [triggers]
-crons = ["*/5 * * * *"]
+crons = []
+# crons = ["*/5 * * * *"]
