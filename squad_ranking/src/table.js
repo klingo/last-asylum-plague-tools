@@ -156,6 +156,9 @@ export function buildTable(snapshots) {
                     power: squad.power,
                     soldier_load: squad.soldier_load,
                     seen_at: squad.seen_at,
+                    // what the squad cards show of a hero: the id (its picture), level, stars (the tracker counts five
+                    // per star), quality (the frame) and awakening level; the rest of what is stored isn't published
+                    heroes: squad.heroes.map(({ id, lv, star, q, awaken }) => ({ id, lv, star, q, awaken })),
                     counted: index < TOP_SQUADS,
                 }))
                 .sort((a, b) => a.slot - b.slot),

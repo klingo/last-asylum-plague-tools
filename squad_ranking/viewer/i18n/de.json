@@ -70,8 +70,10 @@
       "third": "Drittstärkste"
     },
     "chart_place": "Platz",
-    "slots": "Truppen",
     "squad": "Truppe {n}",
+    "hero": "Held {id}",
+    "hero_tip": "{name} · Level {lv} · {stars}★",
+    "hero_tip_awakened": "{name} · Level {lv} · {stars}★ · Erweckung {awaken}",
     "might": "Stärke",
     "soldiers": "Soldaten",
     "soldiers_title": "Die höchste Soldatenzahl, die die Truppe führen kann",
@@ -79,8 +81,6 @@
     "seen_title": "Wann der Tracker diese Truppe zuletzt auf der Karte gesehen hat; ihre Stärke ist nur so aktuell",
     "top3": "Top 3",
     "top3_title": "Ob dies eine der drei stärksten Truppen des Spielers ist, die in Σ Top 3 zählen",
-    "yes": "ja",
-    "no": "nein",
     "today": "heute",
     "ago": {
       "one": "vor {n} Tag",

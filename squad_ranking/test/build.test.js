@@ -12,7 +12,7 @@ const member = (uid, name, power) => ({
     name,
     rank: 'R1',
     power: 1,
-    squads: [{ slot: 1, power, soldier_load: 1, seen_at: 1000, heroes: [{ id: 1 }] }],
+    squads: [{ slot: 1, power, soldier_load: 1, seen_at: 1000, heroes: [{ id: 50010, lv: 150, star: 50, q: 5, awaken: 40, honor: 68, ue: 32, tier: 10 }] }],
 });
 
 function withTempDir(run) {
@@ -42,7 +42,9 @@ test('the site has the viewer, the ranking and one file per player, and replaces
         assert.equal('players' in ranking, false);
         const anna = readJson(join(out, 'api', 'players', '1.json'));
         assert.equal(anna.days.length, 2);
-        assert.equal(JSON.stringify(anna).includes('heroes'), false, 'the heroes are stored in the data, not published');
+        // the squad cards need the hero's id, level, stars, quality and awakening; the rest of what is stored stays out
+        assert.deepEqual(anna.slots[0].heroes, [{ id: 50010, lv: 150, star: 50, q: 5, awaken: 40 }]);
+        assert.equal(JSON.stringify(anna).includes('honor'), false);
         assert.equal(readJson(join(out, 'api', 'players', '2.json')).member, false);
     }));
 

@@ -38,12 +38,19 @@ current; it doesn't make the squads newer.
 - **The player's avatar** is shown left of their name, as a small round picture loaded straight from the game's picture server
   (lazily, about 40 KB each, with no referrer). Without an avatar, with a link that isn't `https` or one that doesn't load,
   an empty circle stands in. The avatar links are published with the page, like the names.
-- **Open a row** for the details, top to bottom: earlier names and the first day in the data; the player's squads by their own
-  number (Squad 1 to 4, in that order, whatever their might) with might, maximum soldiers, when the tracker last saw it and
-  whether it is in the Top 3 (yes / no); then three charts one under the other at the full width (the sum of the top 3, the
-  three strongest squads, the place), so the days line up from chart to chart. Each is drawn at the width it has and redrawn
-  when that changes. Hovering one chart marks the same day in all three, with that day's numbers; days as a member only,
-  gaps for the days away. Last the day by day table.
+- **Open a row** for the details, top to bottom: earlier names and the first day in the data; the player's squads as cards,
+  the way the tracker's own page shows them (Squad 1 to 4 in that order, whatever their might): the squad number, its might,
+  a **Top 3** pill where it counts in the sum (the others are dimmed), its five heroes (picture, level, stars, the awakening
+  level where there is one, a frame in the colour of the hero's quality), the maximum soldiers and when the tracker last saw
+  the squad; then three charts one under the other at the full width (the sum of the top 3, the three strongest squads, the
+  place), so the days line up from chart to chart. Each is drawn at the width it has and redrawn when that changes. Hovering
+  one chart marks the same day in all three, with that day's numbers; days as a member only, gaps for the days away. Last the
+  day by day table.
+- **Only one player is open at a time**: opening a row closes the one that was open (the clicked row stays where it was on the
+  screen, although the details above it vanish). The open player is in the address, `?player=118101311615`: a reload or a
+  shared link opens the same details and scrolls to them, and opening or closing a row updates the address in place, without
+  adding history entries. An id that isn't in the ranking is dropped from the address (of an older link with several ids,
+  the first counts), and a player who left is found in the "Former members" list, which is unfolded for them.
 - **Former members** (folded below): everyone in the data who isn't on today's roster, with their last values and history.
   They disappear 90 days after their last day (see below). If they come back, their history continues. A player is
   their `uid`, so a rename keeps the history.
@@ -99,6 +106,23 @@ A rerun on the same day replaces that day.
 - The troops (but for their highest tier) and a player's own total power aren't stored. The files hold other players' names and avatar links (the page, too: it asks
   search engines not to index it, which is a request and no protection).
 
+## Hero pictures and names
+
+The squad cards show each hero by its game id (`50010`, the `id` in the tracker's squads).
+
+- **Pictures** are files you put in **`viewer/assets/heroes/<hero id>.png`** (so `viewer/assets/heroes/50010.png`), committed with the
+  rest: `build.js` copies `viewer/` into the site, so they are published with no extra step. Square PNG (the file name is
+  fixed to `.png`); about 76 x 76 works at normal screen density, more is sharper on high-density screens (they are shown up
+  to about 56 px). A hero without a picture shows a dark tile with its name (its id where there is no name), so a new hero or a
+  missing file is visible, never broken. The game's own portraits (`game_asset_extractor`) are named by card codes
+  (`pic_card4_01`), not by these ids, so the id has to be mapped to the picture by hand.
+- **Names** are in `viewer/heroes.json` (`{ "50011": { "en": "Annie", "de": "Annie", "ru": "Анни" } }`), shown first in a hero's
+  tooltip (`Annie · level 150 · 10★ · awakening 40`) and on the tile of a hero without a picture. They are the game's own,
+  taken from its text tables, never typed in or translated: `npm run heroes` reads `HeroInfo.txt` of every language of the page
+  from `../game_asset_extractor/out/data/GameData/basedb_F` (extract the game's texts there first; `-- --from DIR` for another
+  folder) and writes the file. Run it again, and commit the result, after a game update that adds heroes: until then a new hero
+  is "Hero <id>" in its tooltip. A language the game lacks a name in falls back to English.
+
 ## Setup (once)
 
 1. Get **an API key of its own** for this tool at the tracker (a free key's 1000 a day is plenty). Don't use the Unshield
@@ -114,6 +138,7 @@ The bot commits to `main` once a day: **`git pull --rebase` before you push.**
 npm test                   # node:test: the table, the snapshot (stubbed tracker), the player files, the build, the page's helpers
 npm run fetch              # today's snapshot into data/players/ (members + 1 requests; key in .dev.vars or the environment)
 npm run build              # the site into site/ (git-ignored); --out DIR for another folder
+npm run heroes             # viewer/heroes.json from the game's text tables (see Hero pictures and names)
 npm run preview            # serves site/ on http://127.0.0.1:8080/ (--port N)
 npm start                  # both in one: builds, then serves (npm start -- --port N)
 ```

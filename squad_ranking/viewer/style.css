@@ -41,12 +41,14 @@ th.groupgap { background: var(--surface); }
    while the page scrolls; their heights are fixed so that the second row can stick right below the first. Only these
    tables: the small ones in a player's details must not stick. Not on phones: a head can't stick to the page below a
    horizontally scrolling wrapper, and a box of its own would be a scroll inside a scroll. */
-:root { --group-height: 28px; }
+:root { --group-height: 28px; --heads-height: 32px; }
 @media (min-width: 720px) {
   .scroll { overflow: visible; }
   .scroll > table > thead th { position: sticky; z-index: 2; }
   .scroll > table > thead tr.grouprow th { top: 0; height: var(--group-height); box-sizing: border-box; }
-  .scroll > table > thead tr:not(.grouprow) th { top: var(--group-height); }
+  .scroll > table > thead tr:not(.grouprow) th { top: var(--group-height); height: var(--heads-height); box-sizing: border-box; }
+  /* a row scrolled to (from the address) lands right below the sticky heads: their two fixed heights */
+  .scroll > table > tbody > tr.row { scroll-margin-top: calc(var(--group-height) + var(--heads-height)); }
 }
 th.sorted::after { content: " \25BC"; font-size: 10px; }
 .player { display: inline-flex; align-items: center; gap: 8px; }
@@ -58,7 +60,7 @@ th.change, td.change { text-align: left; }
 .up { color: var(--up); }
 .down { color: var(--down); }
 .new { color: var(--text-2); font-style: italic; }
-tr.row { cursor: pointer; }
+tr.row { cursor: pointer; scroll-margin-top: 8px; }
 tr.row:hover td, tr.row:focus-visible td { background: #262a32; }
 tr.row:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
 tr.row.stale td { color: #777; }
@@ -98,7 +100,31 @@ svg text.end.s3 { fill: var(--series-3); }
 .swatch-3 { background: var(--series-3); }
 h3.table-title { font-size: 13px; margin: 14px 0 4px; }
 .detail-box table { width: auto; min-width: 420px; }
-.detail-box > table { margin-bottom: 18px; }
+/* a player's squads as cards, the way the tracker shows them: number, might, five heroes, soldiers, last sighting. auto-fill, not
+   auto-fit: a player with one squad gets one card of the width a card has in a full row, not the whole row */
+.squads { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.squad-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.squad-card.out { opacity: 0.6; } /* not one of the Top 3: it doesn't count in the sum */
+.squad-head { display: flex; align-items: center; gap: 8px; }
+.squad-no { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; background: var(--series-1); color: #fff; font-size: 12px; font-weight: 600; }
+.pill { font-size: 11px; line-height: 1.5; padding: 0 8px; border-radius: 999px; border: 1px solid var(--series-1); color: var(--series-1); }
+.squad-might { margin-left: auto; text-align: right; font-size: 17px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.squad-might small { display: block; font-size: 9px; font-weight: normal; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.heroes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0 8px; }
+.hero { min-width: 0; text-align: center; --frame: #555; }
+.hero.q5 { --frame: #e0a030; } /* the frame's colour is the hero's quality */
+.hero.q4 { --frame: #9a6ae0; }
+.hero.q3 { --frame: #4a90e0; }
+.hero.q2 { --frame: #4caf6a; }
+.hero .frame { position: relative; }
+.portrait { display: block; width: 100%; height: auto; aspect-ratio: 1; box-sizing: border-box; border: 2px solid var(--frame); border-radius: 6px; object-fit: cover; background: var(--surface-3); }
+.portrait.blank { display: flex; align-items: center; justify-content: center; padding: 0 2px; font-size: 9px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; color: var(--text-2); overflow: hidden; } /* no picture for this hero: its name */
+.hero .lv { position: absolute; left: 2px; right: 2px; bottom: 2px; font-size: 10px; line-height: 14px; background: rgba(0, 0, 0, 0.6); border-radius: 0 0 4px 4px; color: #fff; }
+.hero .awaken { position: absolute; top: -4px; right: -3px; min-width: 16px; padding: 0 3px; box-sizing: border-box; font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; border-radius: 8px; background: #f2a600; color: #1b1d22; }
+.hero .stars { display: block; margin-top: 2px; font-size: 10px; color: #f2a600; }
+.squad-foot { display: flex; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 12px; color: var(--text-2); }
+.squad-foot b { color: var(--text); font-weight: 600; }
+.squad-foot .faint { color: #777; }
 .detail-box td.faint { color: #777; }
 details.days { margin-top: 12px; }
 details.days summary { cursor: pointer; color: var(--text-2); }

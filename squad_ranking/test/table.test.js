@@ -177,6 +177,12 @@ test('the day by day history has the places and the three squads, null where unk
     assert.equal(table.fetchedAt, '2026-12-02T03:30:00Z');
 });
 
+test('the details carry the heroes of each squad with the fields the cards show, and no more', () => {
+    const hero = { id: 50010, lv: 150, star: 50, q: 5, awaken: 40, honor: 68, ue: 32, tier: 10 };
+    const table = buildTable([day('2026-12-01', [member(1, 'Anna', [squad(1, 30, { heroes: [hero] }), squad(2, 20)])])]);
+    assert.deepEqual(table.players[0].slots.map((slot) => slot.heroes), [[{ id: 50010, lv: 150, star: 50, q: 5, awaken: 40 }], []]);
+});
+
 test('the avatar of a player is on their row, null where they have none, for members and former members alike', () => {
     const table = buildTable([
         day('2026-12-01', [withMights(1, 'Anna', [30], { avatar_url: 'https://cdn/anna.jpg' }), withMights(2, 'Bob', [20], { avatar_url: 'https://cdn/bob.jpg' })]),

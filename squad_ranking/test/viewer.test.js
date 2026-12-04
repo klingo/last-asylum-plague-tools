@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { chartModel, chartSvg, nearestIndex } from '../viewer/chart.js';
 import { ageDays, fmt, fmtChange, fmtPower, isHttpsUrl, referenceSeconds } from '../viewer/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../viewer/i18n.js';
+import { openPlayer, withOpenPlayer } from '../viewer/url.js';
 
 const VIEWER = fileURLToPath(new URL('../viewer/', import.meta.url));
 const read = (name) => readFileSync(join(VIEWER, name), 'utf8');
@@ -66,7 +67,7 @@ test('every text the page uses is in English; the page itself has no text of its
 });
 
 test('the page script is valid JavaScript', () => {
-    for (const file of ['app.js', 'chart.js', 'format.js', 'i18n.js']) {
+    for (const file of ['app.js', 'chart.js', 'format.js', 'i18n.js', 'url.js']) {
         const result = spawnSync(process.execPath, ['--check', join(VIEWER, file)], { encoding: 'utf8' });
         assert.equal(result.status, 0, `${file}: ${result.stderr}`);
     }
@@ -104,6 +105,21 @@ test('numbers are written with apostrophe thousands and short mights', () => {
     assert.equal(fmtChange(-400_000), '−400.0K');
     assert.equal(fmtChange(0), '±0');
     assert.equal(fmtChange(null), '');
+});
+
+test('the open player is read from the address: a digit string, or null; of several the first counts', () => {
+    assert.equal(openPlayer('?player=118101311615'), '118101311615');
+    assert.equal(openPlayer('?x=1&player=abc,7,12'), '7', 'an older link with several: the first valid one');
+    assert.equal(openPlayer(''), null);
+    assert.equal(openPlayer('?player='), null);
+    assert.equal(openPlayer('?player=javascript:alert(1),<b>,%22'), null);
+});
+
+test('the open player is put into the address, which keeps everything else', () => {
+    assert.equal(withOpenPlayer('https://x.github.io/repo/squads/', '1'), 'https://x.github.io/repo/squads/?player=1');
+    assert.equal(withOpenPlayer('https://x.github.io/squads/?player=1,22&lang=de#top', '22'), 'https://x.github.io/squads/?lang=de&player=22#top');
+    assert.equal(withOpenPlayer('https://x.github.io/squads/?player=1', null), 'https://x.github.io/squads/');
+    assert.equal(withOpenPlayer('https://x.github.io/squads/?a=b%20c&player=1', null), 'https://x.github.io/squads/?a=b%20c');
 });
 
 test('only https links are loaded as pictures', () => {

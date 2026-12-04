@@ -70,8 +70,10 @@
       "third": "3rd strongest"
     },
     "chart_place": "Place",
-    "slots": "Squads",
     "squad": "Squad {n}",
+    "hero": "Hero {id}",
+    "hero_tip": "{name} · level {lv} · {stars}★",
+    "hero_tip_awakened": "{name} · level {lv} · {stars}★ · awakening {awaken}",
     "might": "Might",
     "soldiers": "Soldiers",
     "soldiers_title": "The most soldiers the squad can lead",
@@ -79,8 +81,6 @@
     "seen_title": "When the tracker last saw this squad on the map; its might is only as new as that",
     "top3": "Top 3",
     "top3_title": "Whether this is one of the player's three strongest squads, which count in Σ Top 3",
-    "yes": "yes",
-    "no": "no",
     "today": "today",
     "ago": {
       "one": "{n} day ago",

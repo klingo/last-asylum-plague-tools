@@ -3,10 +3,11 @@
 import { chartModel, chartSvg, nearestIndex } from './chart.js';
 import { ageDays, fmt, fmtChange, fmtPower, isHttpsUrl, referenceSeconds } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
+import { openPlayer, withOpenPlayer } from './url.js';
 
 // ranking: the table of the API; failed: it could not be loaded; players: the details fetched so far, by uid;
-// open: the uids whose details are open (they stay open when the language changes)
-const state = { lang: 'en', dicts: {}, ranking: null, failed: false, players: new Map(), open: new Set() };
+// open: the uid whose details are open, or null (it stays open when the language changes)
+const state = { lang: 'en', dicts: {}, ranking: null, failed: false, players: new Map(), open: openPlayer(location.search), heroes: {} };
 
 const el = (id) => document.getElementById(id);
 const t = (key, vars) => translate(state.dicts, state.lang, key, vars);
@@ -115,7 +116,7 @@ function openDetail(tr, span) {
   tr.after(h('tr', { className: 'detail' }, cell));
   tr.classList.add('open');
   tr.setAttribute('aria-expanded', 'true');
-  state.open.add(tr.dataset.uid);
+  state.open = tr.dataset.uid;
   loadPlayer(tr.dataset.uid)
     .then((player) => cell.replaceChildren(detailView(player)))
     .catch(() => cell.replaceChildren(h('div', { className: 'detail-box' }, t('detail.load_failed'))));
@@ -125,7 +126,7 @@ function closeDetail(tr) {
   if (tr.nextElementSibling?.classList.contains('detail')) tr.nextElementSibling.remove();
   tr.classList.remove('open');
   tr.setAttribute('aria-expanded', 'false');
-  state.open.delete(tr.dataset.uid);
+  if (state.open === tr.dataset.uid) state.open = null;
 }
 
 function rowOf(columns, row) {
@@ -135,7 +136,17 @@ function rowOf(columns, row) {
     const text = column.cell(row);
     tr.append(h('td', { className: `${column.cls}${column.none?.(row) ? ' none' : ''}`, title: column.tip?.(row) || undefined }, text));
   }
-  const toggle = () => (tr.classList.contains('open') ? closeDetail(tr) : openDetail(tr, columns.length));
+  const toggle = () => {
+    if (tr.classList.contains('open')) {
+      closeDetail(tr);
+    } else {
+      const top = tr.getBoundingClientRect().top;
+      document.querySelectorAll('tr.row.open').forEach(closeDetail); // one player at a time
+      openDetail(tr, columns.length);
+      window.scrollBy(0, tr.getBoundingClientRect().top - top); // closing details above moved this row: keep it where it was
+    }
+    syncUrl();
+  };
   tr.addEventListener('click', toggle);
   tr.addEventListener('keydown', (event) => {
     if (event.target === tr && (event.key === 'Enter' || event.key === ' ')) {
@@ -175,7 +186,7 @@ function tableOf(columns, rows) {
   );
   const body = h('tbody', {}, ...rows.map((row) => rowOf(columns, row)));
   for (const tr of body.querySelectorAll('tr.row')) {
-    if (state.open.has(tr.dataset.uid)) openDetail(tr, columns.length);
+    if (state.open === tr.dataset.uid) openDetail(tr, columns.length);
   }
   return h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, groupRow(columns), head), body));
 }
@@ -263,29 +274,68 @@ function ageText(seenAt) {
   return days === 0 ? t('detail.today') : t('detail.ago', { n: days });
 }
 
-function slotsTable(player) {
-  if (player.slots.length === 0) return h('p', { className: 'hint' }, t('detail.no_slots'));
-  const head = h(
-    'tr',
-    {},
-    h('th', { className: 'text' }, t('detail.slots')),
-    h('th', {}, t('detail.might')),
-    h('th', { title: t('detail.soldiers_title') }, t('detail.soldiers')),
-    h('th', { title: t('detail.seen_title') }, t('detail.seen')),
-    h('th', { title: t('detail.top3_title') }, t('detail.top3')),
+/** A hero's name in the language of the page (English where the game lacks it there), else "Hero <id>". */
+function heroName(id) {
+  const names = state.heroes[id];
+  return names?.[state.lang] ?? names?.en ?? t('detail.hero', { id });
+}
+
+/**
+ * One hero of a squad: the picture `assets/heroes/<id>.png` (a tile with the id where there is none), the level, the
+ * awakening level where there is one, and the stars (the tracker counts five per star: 50 is the ten stars its own page
+ * shows). The frame's colour is the hero's quality.
+ */
+function heroTile(hero) {
+  const stars = Math.round(hero.star / 5);
+  const name = heroName(hero.id);
+  const vars = { name, lv: hero.lv, stars, awaken: hero.awaken };
+  const title = hero.awaken > 0 ? t('detail.hero_tip_awakened', vars) : t('detail.hero_tip', vars);
+  // until there is a picture the tile says who the hero is: the name, else the id
+  const blank = () => h('span', { className: 'portrait blank' }, state.heroes[hero.id] ? name : String(hero.id));
+  let portrait = blank();
+  if (Number.isInteger(hero.id)) {
+    portrait = h('img', { className: 'portrait', src: `assets/heroes/${hero.id}.png`, alt: name, loading: 'lazy', width: 44, height: 44 });
+    portrait.addEventListener('error', () => portrait.replaceWith(blank()));
+  }
+  return h(
+    'div',
+    { className: `hero q${hero.q}`, title },
+    h('div', { className: 'frame' }, portrait, h('span', { className: 'lv' }, String(hero.lv)), hero.awaken > 0 ? h('span', { className: 'awaken' }, String(hero.awaken)) : null),
+    h('span', { className: 'stars' }, `★${stars}`),
   );
-  const rows = player.slots.map((slot) =>
+}
+
+/** A squad as a card: its number, might, whether it is in the Top 3, its heroes, its maximum soldiers and last sighting. */
+function squadCard(slot) {
+  return h(
+    'div',
+    { className: `squad-card${slot.counted ? '' : ' out'}` },
     h(
-      'tr',
-      {},
-      h('td', { className: 'text' }, t('detail.squad', { n: slot.slot })),
-      h('td', { title: fmt(slot.power) }, fmtPower(slot.power)),
-      h('td', {}, slot.soldier_load === null ? '—' : fmt(slot.soldier_load)),
-      h('td', { className: isStale(slot.seen_at) ? 'faint' : '' }, slot.seen_at === null ? '—' : ageText(slot.seen_at)),
-      h('td', {}, slot.counted ? t('detail.yes') : t('detail.no')),
+      'div',
+      { className: 'squad-head' },
+      h('span', { className: 'squad-no' }, String(slot.slot)),
+      h('strong', {}, t('detail.squad', { n: slot.slot })),
+      slot.counted ? h('span', { className: 'pill', title: t('detail.top3_title') }, t('detail.top3')) : null,
+      h('span', { className: 'squad-might', title: fmt(slot.power) }, h('small', {}, t('detail.might')), fmtPower(slot.power)),
+    ),
+    h('div', { className: 'heroes' }, ...slot.heroes.map(heroTile)),
+    h(
+      'div',
+      { className: 'squad-foot' },
+      h('span', { title: t('detail.soldiers_title') }, `${t('detail.soldiers')} `, h('b', {}, slot.soldier_load === null ? '—' : fmt(slot.soldier_load))),
+      h(
+        'span',
+        { title: t('detail.seen_title'), className: isStale(slot.seen_at) ? 'faint' : '' },
+        `${t('detail.seen')} `,
+        slot.seen_at === null ? '—' : ageText(slot.seen_at),
+      ),
     ),
   );
-  return h('table', {}, h('thead', {}, head), h('tbody', {}, ...rows));
+}
+
+function squadCards(player) {
+  if (player.slots.length === 0) return h('p', { className: 'hint' }, t('detail.no_slots'));
+  return h('div', { className: 'squads' }, ...player.slots.map(squadCard));
 }
 
 function daysTable(player) {
@@ -361,10 +411,19 @@ function detailView(player) {
     }),
   );
   // what is the case now (the squads) first, then how it came to be (the charts, the days)
-  return h('div', { className: 'detail-box' }, meta, slotsTable(player), charts, daysTable(player));
+  return h('div', { className: 'detail-box' }, meta, squadCards(player), charts, daysTable(player));
 }
 
 // ---- the page --------------------------------------------------------------------------------------------------
+
+/** Puts the player whose details are open into the address, in place (no new entry in the browser's history). */
+function syncUrl() {
+  try {
+    history.replaceState(null, '', withOpenPlayer(location.href, state.open));
+  } catch {
+    // an address that can't be changed (a sandboxed frame): the page works the same without it
+  }
+}
 
 function render() {
   document.documentElement.lang = state.lang;
@@ -420,13 +479,35 @@ async function start() {
     setLanguage(lang.value);
   };
   try {
+    state.heroes = await (await fetch('heroes.json')).json();
+  } catch {
+    // without the names a hero is "Hero <id>"
+  }
+  try {
     const response = await fetch('api/ranking.json');
     if (!response.ok) throw new Error(String(response.status));
     state.ranking = await response.json();
   } catch {
     state.failed = true;
   }
+  if (state.ranking) {
+    // an address may name a player who is gone (or was never there): they are dropped from it
+    const known = new Set([...state.ranking.members, ...state.ranking.former].map((row) => String(row.uid)));
+    if (!known.has(state.open)) state.open = null;
+    // a player who left is in the folded list: unfold it, so that the details named by the address are in view
+    el('former').open = state.ranking.former.some((row) => String(row.uid) === state.open);
+    syncUrl();
+  }
   await setLanguage(pickLanguage(localStorage.getItem('sq_lang'), navigator.languages || [navigator.language]));
+  // Scrolled to the open player's row, and again once their details are in: until then the page is too short for the row
+  // to reach the top, so the first scroll stops short of it.
+  const row = document.querySelector('tr.row.open');
+  if (row) {
+    row.scrollIntoView({ block: 'start' });
+    await loadPlayer(state.open).catch(() => {});
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    row.scrollIntoView({ block: 'start' });
+  }
 }
 
 start();
