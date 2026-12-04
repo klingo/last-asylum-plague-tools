@@ -60,8 +60,9 @@ const totalColumn = (sorted = false) => ({
   sorted,
   head: t('col.total'),
   title: t('col.total_title'),
-  // an amber dot after the sum where a counted squad is an older reading than the player's newest one
-  cell: (row) => (row.total === null ? '—' : h('span', {}, fmtPower(row.total), row.outdated ? h('span', { className: 'outdated-dot', title: t('col.outdated') }) : null)),
+  // an amber dot in front of the sum (so the right-aligned numbers stay aligned) where a counted squad is an older reading than
+  // the player's newest one
+  cell: (row) => (row.total === null ? '—' : h('span', {}, row.outdated ? h('span', { className: 'outdated-dot', title: t('col.outdated') }) : null, fmtPower(row.total))),
   tip: (row) => (row.total === null ? '' : fmt(row.total)),
   none: (row) => row.total === null,
 });

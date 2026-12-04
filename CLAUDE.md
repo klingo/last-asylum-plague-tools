@@ -41,7 +41,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 ```
 
 `unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 49 tests incl. a stubbed `fetch` and KV).
-`squad_ranking/` (the same: `npm test`, 83 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
+`squad_ranking/` (the same: `npm test`, 84 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no

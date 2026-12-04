@@ -38,7 +38,7 @@ current; it doesn't make the squads newer.
 - **Possibly outdated readings are marked.** A squad whose reading is more than 24 hours older than the newest reading of the same
   player (`OUTDATED_HOURS`) has been seen by the tracker before the player's other squads: gear moves between squads, so it may
   have lost or gained gear since (squad 1 was cached with the gear, then it moved to squad 2). On its squad card the "Last seen"
-  line turns amber with a dot, and in the list an amber dot after the sum says that a squad counted in it is such a reading. The
+  line turns amber with a dot, and in the list an amber dot in front of the sum says that a squad counted in it is such a reading. The
   numbers stay as the tracker has them: this only says how far to trust them.
 - **The table's head stays in view** while you scroll (both rows: the group label and the column heads) on screens 720 px
   wide and up. On a phone the table is wider than the screen and scrolls sideways (the player's name stays in view); its

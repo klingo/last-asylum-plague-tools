@@ -138,7 +138,7 @@ h3.table-title { font-size: 13px; margin: 14px 0 4px; }
 /* a reading that is much older than the player's newest one, so that its might may be out of date: an amber dot, amber text */
 .outdated-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #f2a600; vertical-align: middle; }
 .squad-foot .outdated { color: #f2a600; }
-.squad-foot .outdated-dot { margin: 0 6px 0 0; }
+.squad-foot .outdated-dot, td.total .outdated-dot { margin: 0 6px 0 0; } /* in front of the text: the dot never moves the numbers */
 .detail-box td.faint { color: #777; }
 details.days { margin-top: 12px; }
 details.days summary { cursor: pointer; color: var(--text-2); }
