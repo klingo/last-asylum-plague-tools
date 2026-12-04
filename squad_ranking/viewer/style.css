@@ -16,26 +16,38 @@
   --down: #dc3c3d;
 }
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
-header { position: sticky; top: 0; z-index: 3; background: var(--surface-2); padding: 14px 18px; display: flex; gap: 22px; align-items: center; border-bottom: 1px solid #000; }
+header { background: var(--surface-2); padding: 14px 18px; display: flex; gap: 22px; align-items: center; border-bottom: 1px solid #000; }
 header h1 { font-size: 22px; margin: 0; }
 header select { margin-left: auto; }
 select { background: var(--surface-3); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 5px 8px; font: inherit; }
 main { max-width: 1100px; margin: 0 auto; padding: 14px; }
-.info { color: var(--text-2); margin: 0 0 12px; }
+.info { color: var(--text-2); margin: 12px 0 0; }
 .info .rule { display: block; margin-top: 4px; font-size: 12px; }
 #message { padding: 24px 0; color: #c9a227; }
 
 /* the tables: numbers right-aligned, in tabular figures */
-.scroll { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
 th, td { padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: right; }
-th { background: var(--surface-2); color: var(--text-2); font-weight: 600; position: sticky; top: 0; }
+th { background: var(--surface-2); color: var(--text-2); font-weight: 600; }
 th.text, td.text { text-align: left; }
 td.place, td.rank { color: var(--text-2); }
 /* the header row over the top 3 squads and their sum: one label, underlined across the group */
 tr.grouprow th { padding-bottom: 2px; }
 th.group { text-align: center; font-weight: normal; border-bottom: 2px solid #3a3f4a; }
-th.groupgap { background: transparent; }
+th.groupgap { background: var(--surface); }
+/* A table wider than the screen scrolls sideways in its wrapper. */
+.scroll { overflow-x: auto; }
+/* From 720 px the table fits and needs no wrapper, and its two head rows (the group label, the column heads) stay in view
+   while the page scrolls; their heights are fixed so that the second row can stick right below the first. Only these
+   tables: the small ones in a player's details must not stick. Not on phones: a head can't stick to the page below a
+   horizontally scrolling wrapper, and a box of its own would be a scroll inside a scroll. */
+:root { --group-height: 28px; }
+@media (min-width: 720px) {
+  .scroll { overflow: visible; }
+  .scroll > table > thead th { position: sticky; z-index: 2; }
+  .scroll > table > thead tr.grouprow th { top: 0; height: var(--group-height); box-sizing: border-box; }
+  .scroll > table > thead tr:not(.grouprow) th { top: var(--group-height); }
+}
 th.sorted::after { content: " \25BC"; font-size: 10px; }
 .player { display: inline-flex; align-items: center; gap: 8px; }
 .avatar { width: 24px; height: 24px; flex: none; border-radius: 50%; object-fit: cover; background: var(--surface-3); }
@@ -94,7 +106,7 @@ details.former > summary { cursor: pointer; font-size: 15px; font-weight: 600; p
 
 @media (max-width: 640px) {
   body { font-size: 13px; }
-  header { position: static; padding: 10px 12px; }
+  header { padding: 10px 12px; }
   header h1 { font-size: 17px; }
   main { padding: 10px; }
   th, td { padding: 6px 8px; }

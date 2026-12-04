@@ -30,6 +30,11 @@ current; it doesn't make the squads newer.
   (`COMPARE_DAYS`); `=` the same, `new` for a player who wasn't a member then (a new one, or one who came back). Nothing in
   the first week, while no snapshot is that old. **Change**: the total's change over the same time.
 - A row is faded when the tracker last saw all of its counted squads more than 14 days ago.
+- **The table's head stays in view** while you scroll (both rows: the group label and the column heads) on screens 720 px
+  wide and up. On a phone the table is wider than the screen and scrolls sideways (the player's name stays in view); its
+  head scrolls away like the rest of the page, because a head can't stick below a sideways-scrolling wrapper and a scroll
+  box of its own would be a scroll inside a scroll. Below the table: the date of the data, the date it is compared with,
+  the number of members and the rule of the ranking.
 - **The player's avatar** is shown left of their name, as a small round picture loaded straight from the game's picture server
   (lazily, about 40 KB each, with no referrer). Without an avatar, with a link that isn't `https` or one that doesn't load,
   an empty circle stands in. The avatar links are published with the page, like the names.
