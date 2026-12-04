@@ -35,6 +35,11 @@ export function ageDays(unixSeconds, nowSeconds) {
     return Math.max(0, Math.floor((nowSeconds - unixSeconds) / 86400));
 }
 
+/** Whole hours between a Unix time (seconds) and now (seconds); never negative. */
+export function ageHours(unixSeconds, nowSeconds) {
+    return Math.max(0, Math.floor((nowSeconds - unixSeconds) / 3600));
+}
+
 /** The reference time of a table, in Unix seconds: its fetch time, else the end of its date. */
 export function referenceSeconds(table) {
     const time = Date.parse(table.fetchedAt ?? `${table.date}T23:59:59Z`);

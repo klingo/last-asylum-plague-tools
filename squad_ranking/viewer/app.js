@@ -1,7 +1,7 @@
 // The ranking page: loads api/ranking.json, draws the table, and opens a player's details (api/players/<uid>.json) in
 // the row below. Every text comes from i18n/<language>.json; the player names are put in as text, never as markup.
 import { chartModel, chartSvg, nearestIndex } from './chart.js';
-import { ageDays, fmt, fmtChange, fmtPower, isHttpsUrl, referenceSeconds } from './format.js';
+import { ageDays, ageHours, fmt, fmtChange, fmtPower, isHttpsUrl, referenceSeconds } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
 import { openPlayer, withOpenPlayer } from './url.js';
 
@@ -289,9 +289,13 @@ function chartBox({ title, dates, series, invert = false, format, tipFormat, gro
   return h('div', { className: 'chartbox' }, h('h3', {}, title), legend, plot);
 }
 
+/** How long ago the tracker saw a squad, as the tracker's own page says it: in hours for the first day, then in days. Counted
+ *  up to now, not to the fetch: the page may be opened hours after the data was taken. */
 function ageText(seenAt) {
-  const days = ageDays(seenAt, referenceSeconds(state.ranking));
-  return days === 0 ? t('detail.today') : t('detail.ago', { n: days });
+  const now = Math.max(Date.now() / 1000, referenceSeconds(state.ranking));
+  const hours = ageHours(seenAt, now);
+  if (hours < 1) return t('detail.under_hour');
+  return hours < 24 ? t('detail.hours_ago', { n: hours }) : t('detail.ago', { n: ageDays(seenAt, now) });
 }
 
 /** A hero's name in the language of the page (English where the game lacks it there), else "Hero <id>". */

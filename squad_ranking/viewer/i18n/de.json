@@ -87,7 +87,8 @@
     "outdated": "Der Tracker hat diese Truppe lange vor der neuesten Truppe dieses Spielers gesehen. Ausrüstung wechselt zwischen Truppen, ihre Stärke kann also veraltet sein.",
     "top3": "Top 3",
     "top3_title": "Ob dies eine der drei stärksten Truppen des Spielers ist, die in Σ Top 3 zählen",
-    "today": "heute",
+    "under_hour": "vor weniger als 1 Std.",
+    "hours_ago": "vor {n} Std.",
     "ago": {
       "one": "vor {n} Tag",
       "other": "vor {n} Tagen"

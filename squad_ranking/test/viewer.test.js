@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chartModel, chartSvg, nearestIndex } from '../viewer/chart.js';
-import { ageDays, fmt, fmtChange, fmtPower, isHttpsUrl, referenceSeconds } from '../viewer/format.js';
+import { ageDays, ageHours, fmt, fmtChange, fmtPower, isHttpsUrl, referenceSeconds } from '../viewer/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../viewer/i18n.js';
 import { openPlayer, withOpenPlayer } from '../viewer/url.js';
 
@@ -166,6 +166,9 @@ test('only https links are loaded as pictures', () => {
 test('the age of a sighting is in whole days, never negative; the reference is the fetch time', () => {
     assert.equal(ageDays(0, 86400 * 3 + 5), 3);
     assert.equal(ageDays(100, 50), 0);
+    assert.equal(ageHours(0, 3600 * 22 + 59), 22);
+    assert.equal(ageHours(0, 3599), 0);
+    assert.equal(ageHours(100, 50), 0);
     assert.equal(referenceSeconds({ fetchedAt: '2026-12-04T03:30:00Z', date: '2026-12-04' }), Date.parse('2026-12-04T03:30:00Z') / 1000);
     assert.equal(referenceSeconds({ fetchedAt: null, date: '2026-12-04' }), Date.parse('2026-12-04T23:59:59Z') / 1000);
 });

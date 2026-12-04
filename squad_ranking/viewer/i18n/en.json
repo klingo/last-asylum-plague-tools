@@ -87,7 +87,8 @@
     "outdated": "The tracker saw this squad long before it saw this player's newest squad. Gear moves between squads, so its might may be out of date.",
     "top3": "Top 3",
     "top3_title": "Whether this is one of the player's three strongest squads, which count in Σ Top 3",
-    "today": "today",
+    "under_hour": "less than 1 hr. ago",
+    "hours_ago": "{n} hr. ago",
     "ago": {
       "one": "{n} day ago",
       "other": "{n} days ago"
