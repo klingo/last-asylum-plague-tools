@@ -2,7 +2,7 @@
  * The ranking page as a static site (for GitHub Pages): `npm run build [-- --out DIR]`, default `site/`.
  *
  * Copies `viewer/` (the page, its script and styles, `i18n/<language>.json`) and writes the files the page fetches:
- * `api/ranking.json` (the members, the former members, the dates and the windows the page mentions; from
+ * `api/ranking.json` (the members, the former members, the dates, the alliance tag and the windows the page mentions; from
  * `table.buildTable`) and `api/players/<uid>.json`
  * (one player's history and squads, loaded when a row is opened). The page fetches them with relative URLs, so it works
  * below any path (the workflow puts it at `<site>/squads/`). With no snapshot yet the ranking is empty and the page says
@@ -15,7 +15,7 @@ import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { HISTORY_DAYS, STALE_SQUAD_DAYS, WINDOW_DAYS } from './src/config.js';
+import { ALLIANCE, HISTORY_DAYS, STALE_SQUAD_DAYS, WINDOW_DAYS } from './src/config.js';
 import { readSnapshots, DATA_DIR } from './src/store.js';
 import { buildTable } from './src/table.js';
 
@@ -35,7 +35,7 @@ export function buildSite(snapshots, out, viewerDir = VIEWER_DIR) {
     const { players, ...ranking } = table;
     const written = [join(out, 'api', 'ranking.json')];
     // the page can't import src/config.js, so the rules it tells the reader about travel with the ranking
-    writeJson(written[0], { ...ranking, windowDays: WINDOW_DAYS, staleDays: STALE_SQUAD_DAYS, historyDays: HISTORY_DAYS });
+    writeJson(written[0], { ...ranking, alliance: ALLIANCE, windowDays: WINDOW_DAYS, staleDays: STALE_SQUAD_DAYS, historyDays: HISTORY_DAYS });
     for (const player of players) {
         const path = join(out, 'api', 'players', `${player.uid}.json`);
         writeJson(path, player);

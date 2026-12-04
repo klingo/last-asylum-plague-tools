@@ -1,9 +1,7 @@
 {
-  "page": {
-    "title": "Рейтинг отрядов"
-  },
   "header": {
-    "title": "Рейтинг отрядов",
+    "title": "{alliance} - Рейтинг отрядов",
+    "title_plain": "Рейтинг отрядов",
     "language": "Язык"
   },
   "info": {

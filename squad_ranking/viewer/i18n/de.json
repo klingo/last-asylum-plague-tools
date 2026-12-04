@@ -1,9 +1,7 @@
 {
-  "page": {
-    "title": "Squad-Rangliste"
-  },
   "header": {
-    "title": "Squad-Rangliste",
+    "title": "{alliance} - Truppen-Rangliste",
+    "title_plain": "Truppen-Rangliste",
     "language": "Sprache"
   },
   "info": {
@@ -13,7 +11,7 @@
       "one": "{n} Mitglied",
       "other": "{n} Mitglieder"
     },
-    "rule": "Jeder Squad zählt mit seiner höchsten Stärke der letzten {days} Tage; die drei stärksten Squads eines Spielers werden addiert."
+    "rule": "Jede Truppe zählt mit ihrer höchsten Stärke der letzten {days} Tage; die drei stärksten Truppen eines Spielers werden addiert."
   },
   "msg": {
     "none": "Noch keine Daten. Der erste Schnappschuss wird vom täglichen Lauf erstellt.",
@@ -26,10 +24,10 @@
     "player": "Spieler",
     "rank": "Rang",
     "rank_title": "Allianzrang (R5 ist der höchste)",
-    "squad": "Squad {n}",
-    "squad_title": "Der stärkste Squad (1), der zweitstärkste (2), der drittstärkste (3)",
+    "squad": "Truppe {n}",
+    "squad_title": "Die stärkste Truppe (1), die zweitstärkste (2), die drittstärkste (3)",
     "total": "Gesamt",
-    "total_title": "Stärke der drei stärksten Squads",
+    "total_title": "Stärke der drei stärksten Truppen",
     "might_change": "Änderung",
     "might_change_title": "Änderung der Gesamtstärke seit {date}",
     "last": "Ausgetreten nach"
@@ -59,15 +57,15 @@
     "since": "In den Daten seit {date}",
     "left": "Nicht mehr in der Allianz, zuletzt dort am {date}",
     "chart_total": "Gesamtstärke",
-    "chart_squads": "Stärke der drei stärksten Squads",
+    "chart_squads": "Stärke der drei stärksten Truppen",
     "chart_place": "Platz",
-    "slots": "Squads",
+    "slots": "Truppen",
     "slot": "Slot {n}",
     "might": "Stärke",
     "soldiers": "Soldaten",
-    "soldiers_title": "Soldaten im Squad von seiner vollen Kapazität",
+    "soldiers_title": "Soldaten in der Truppe von ihrer vollen Kapazität",
     "seen": "Zuletzt auf der Karte gesehen",
-    "seen_title": "Wann der Tracker diesen Squad zuletzt gesehen hat; seine Stärke ist nur so aktuell",
+    "seen_title": "Wann der Tracker diese Truppe zuletzt gesehen hat; ihre Stärke ist nur so aktuell",
     "counted": "Zählt",
     "yes": "ja",
     "no": "nein",
@@ -76,7 +74,7 @@
       "one": "vor {n} Tag",
       "other": "vor {n} Tagen"
     },
-    "no_slots": "Noch keine Squads bekannt.",
+    "no_slots": "Noch keine Truppen bekannt.",
     "days": "Tag für Tag",
     "away": "kein Mitglied",
     "load_failed": "Die Details konnten nicht geladen werden."

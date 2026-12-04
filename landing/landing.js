@@ -10,7 +10,7 @@ const TEXTS = {
   de: {
     title: 'Last Asylum: Plague',
     duel: { name: 'Allianz-Duell', text: 'Die täglichen Ranglisten des Allianz-Duells, Woche für Woche.' },
-    squads: { name: 'Squad-Rangliste', text: 'Die stärksten Squads der Allianz, mit ihrem Verlauf.' },
+    squads: { name: 'Truppen-Rangliste', text: 'Die stärksten Truppen der Allianz, mit ihrem Verlauf.' },
   },
   ru: {
     title: 'Last Asylum: Plague',

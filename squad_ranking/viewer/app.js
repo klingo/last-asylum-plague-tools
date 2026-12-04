@@ -298,7 +298,9 @@ function detailView(player) {
 
 function render() {
   document.documentElement.lang = state.lang;
-  document.title = t('page.title');
+  const title = state.ranking?.alliance ? t('header.title', { alliance: state.ranking.alliance }) : t('header.title_plain');
+  document.title = title;
+  el('title').textContent = title;
   document.querySelectorAll('[data-i18n]').forEach((node) => {
     node.textContent = t(node.dataset.i18n);
   });

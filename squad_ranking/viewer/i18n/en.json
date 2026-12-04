@@ -1,9 +1,7 @@
 {
-  "page": {
-    "title": "Squad ranking"
-  },
   "header": {
-    "title": "Squad ranking",
+    "title": "{alliance} - Squad ranking",
+    "title_plain": "Squad ranking",
     "language": "Language"
   },
   "info": {
