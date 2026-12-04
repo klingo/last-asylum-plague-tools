@@ -25,6 +25,11 @@ export function fmtChange(value) {
     return `${value > 0 ? '+' : MINUS}${fmtPower(Math.abs(value))}`;
 }
 
+/** Whether a value is an https link: the only kind of picture address the page loads (it comes from the tracker's data). */
+export function isHttpsUrl(value) {
+    return typeof value === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(value);
+}
+
 /** Whole days between a Unix time (seconds) and now (seconds); never negative. */
 export function ageDays(unixSeconds, nowSeconds) {
     return Math.max(0, Math.floor((nowSeconds - unixSeconds) / 86400));

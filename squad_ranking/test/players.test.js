@@ -218,6 +218,14 @@ test('a member who comes back continues their file, the days away are missing fr
     ]);
 });
 
+test('the snapshots rebuilt from the players carry the newest avatar of each', () => {
+    const { players } = run([
+        snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)], 'R1', { avatar_url: 'https://cdn/a1.jpg' })]),
+        snapshot('2026-12-02', [member(1, 'Anna', [squad(1, 30)], 'R1', { avatar_url: 'https://cdn/a2.jpg' })]),
+    ]);
+    assert.deepEqual(snapshotsFromPlayers(players, null).map((day) => day.members[0].avatar_url), ['https://cdn/a2.jpg', 'https://cdn/a2.jpg']);
+});
+
 test('the snapshots rebuilt from the players have the name of each day and the fetch time of the newest run only', () => {
     const { players } = run([
         snapshot('2026-12-01', [member(1, 'Old', [squad(1, 30)])]),

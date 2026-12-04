@@ -29,6 +29,9 @@ current; it doesn't make the squads newer.
   (`COMPARE_DAYS`); `=` the same, `new` for a player who wasn't a member then (a new one, or one who came back). Nothing in
   the first week, while no snapshot is that old. **Change**: the total's change over the same time.
 - A row is faded when the tracker last saw all of its counted squads more than 14 days ago.
+- **The player's avatar** is shown left of their name, as a small round picture loaded straight from the game's picture server
+  (lazily, about 40 KB each, with no referrer). Without an avatar, with a link that isn't `https` or one that doesn't load,
+  an empty circle stands in. The avatar links are published with the page, like the names.
 - **Open a row** for the details: the total, the three squads and the place over the stored history (hover for the
   numbers; days as a member only, gaps for the days away), every squad slot with its might, soldiers, when the tracker
   last saw it and whether it counts, earlier names, and the day by day table.
@@ -71,8 +74,8 @@ A rerun on the same day replaces that day.
 - **What a player's file remembers once** (above the days, not trimmed with them): `rank`, `vip`, `level`, `avatar_url` and
   `troop_tier`, the highest troop tier (1 to 10) of their squads. `vip`, `level` and `troop_tier` keep the **highest**
   value ever seen, the avatar the **latest**; a value the tracker doesn't give (a failed read) never overwrites one. A
-  failed profile still gets `level` and the avatar from the roster. The page doesn't show them yet. They are gone with
-  the file, 90 days after a leaver's last day.
+  failed profile still gets `level` and the avatar from the roster. The page shows the avatar (see above); `vip`, `level`
+  and `troop_tier` aren't shown yet. They are gone with the file, 90 days after a leaver's last day.
 - **Only the last 90 days** (`HISTORY_DAYS` in `src/config.js`) are kept, in every file: each run drops the older days, and a
   file with no day left is deleted. So **a player who left the alliance is gone 90 days after their last day**. What was
   dropped stays in git's history; raising `HISTORY_DAYS` keeps more from then on. The page's charts and tables reach back
@@ -83,7 +86,7 @@ A rerun on the same day replaces that day.
 - A call that fails with no answer or a 5xx is tried once more, from the tracker's cache, after 3 seconds. A 404 isn't.
 - The run is all or nothing: a rejected key (401), a used up limit (429) or no roster stops it with an error and **writes
   nothing**, so a half-empty snapshot can't pass as a mass drop. The workflow then fails and you see it in the Actions tab.
-- The troops (but for their highest tier) and a player's own total power aren't stored. The files hold other players' names (the page, too: it asks
+- The troops (but for their highest tier) and a player's own total power aren't stored. The files hold other players' names and avatar links (the page, too: it asks
   search engines not to index it, which is a request and no protection).
 
 ## Setup (once)

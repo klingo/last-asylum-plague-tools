@@ -176,7 +176,7 @@ export function applySnapshot(players, snapshot) {
 
 /**
  * The day by day snapshots the table is built from: for every date any player has, who was on the roster then, with
- * the name in force that day, their rank (the newest known) and their squads. `meta` (the newest run's `meta.json`)
+ * the name in force that day, their rank and avatar (the newest known) and their squads. `meta` (the newest run's `meta.json`)
  * gives that day its fetch time.
  */
 export function snapshotsFromPlayers(players, meta) {
@@ -184,7 +184,13 @@ export function snapshotsFromPlayers(players, meta) {
     for (const player of players.values()) {
         for (const { date, squads } of player.days) {
             if (!byDate.has(date)) byDate.set(date, []);
-            byDate.get(date).push({ uid: player.uid, name: nameOn(player, date), rank: player.rank, squads });
+            byDate.get(date).push({
+                uid: player.uid,
+                name: nameOn(player, date),
+                rank: player.rank,
+                avatar_url: player.avatar_url,
+                squads,
+            });
         }
     }
     return [...byDate.keys()].sort().map((date) => ({

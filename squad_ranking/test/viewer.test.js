@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chartModel, chartSvg, nearestIndex } from '../viewer/chart.js';
-import { ageDays, fmt, fmtChange, fmtPower, referenceSeconds } from '../viewer/format.js';
+import { ageDays, fmt, fmtChange, fmtPower, isHttpsUrl, referenceSeconds } from '../viewer/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../viewer/i18n.js';
 
 const VIEWER = fileURLToPath(new URL('../viewer/', import.meta.url));
@@ -102,6 +102,13 @@ test('numbers are written with apostrophe thousands and short mights', () => {
     assert.equal(fmtChange(-400_000), '−400.0K');
     assert.equal(fmtChange(0), '±0');
     assert.equal(fmtChange(null), '');
+});
+
+test('only https links are loaded as pictures', () => {
+    assert.equal(isHttpsUrl('https://phs-image.globallap.com/V1_ASTC6_1_2.jpg'), true);
+    for (const bad of [null, undefined, 42, '', 'http://x/a.jpg', 'javascript:alert(1)', 'data:image/png;base64,AA', '//x/a.jpg', 'https://x/a b.jpg', 'https://x/"onerror=1']) {
+        assert.equal(isHttpsUrl(bad), false, String(bad));
+    }
 });
 
 test('the age of a sighting is in whole days, never negative; the reference is the fetch time', () => {

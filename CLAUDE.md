@@ -41,7 +41,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 ```
 
 `unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 49 tests incl. a stubbed `fetch` and KV).
-`squad_ranking/` (the same: `npm test`, 64 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
+`squad_ranking/` (the same: `npm test`, 67 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
@@ -168,7 +168,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   file holds only the last `HISTORY_DAYS` (90) days; one with no day left is deleted, so a leaver is gone 90 days after
   their last day (the user's decision). The format (`"="` unchanged day, `[slot]` unchanged squad, `null` failed read) is in
   `players.js`'s header: a file must never depend on another. A file also keeps `vip`, `level`, `avatar_url` and `troop_tier`
-  once (highest ever, the avatar the latest), outside the 90 days. The heroes are stored on purpose (when a squad is new) for a
+  once (highest ever, the avatar the latest), outside the 90 days. The page shows the avatar (an `https` link only, loaded lazily with no referrer, an empty circle
+  as the fallback); the links are published with the page. The heroes are stored on purpose (when a squad is new) for a
   later lineup view: don't thin them out.
 - The page shows every text from `viewer/i18n/{en,de,ru}.json` (same keys and order, plural forms as the language has them;
   a test fails otherwise, and when `index.html` holds text); player names go in as text, never markup. The files hold other

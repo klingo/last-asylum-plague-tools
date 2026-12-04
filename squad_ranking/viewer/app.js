@@ -1,7 +1,7 @@
 // The ranking page: loads api/ranking.json, draws the table, and opens a player's details (api/players/<uid>.json) in
 // the row below. Every text comes from i18n/<language>.json; the player names are put in as text, never as markup.
 import { chartModel, chartSvg, nearestIndex } from './chart.js';
-import { ageDays, fmt, fmtChange, fmtPower, referenceSeconds } from './format.js';
+import { ageDays, fmt, fmtChange, fmtPower, isHttpsUrl, referenceSeconds } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
 
 // ranking: the table of the API; failed: it could not be loaded; players: the details fetched so far, by uid;
@@ -58,7 +58,19 @@ const totalColumn = () => ({
   none: (row) => row.total === null,
 });
 
-const nameColumn = () => ({ cls: 'text name', head: t('col.player'), cell: (row) => row.name });
+/** The player's avatar (a round picture; an empty circle where there is none or it can't be loaded) and their name. */
+function playerCell(row) {
+  const blank = () => h('span', { className: 'avatar' });
+  let avatar = blank();
+  if (isHttpsUrl(row.avatar)) {
+    // lazy: each picture is about 40 KB; no referrer: the game's picture server needn't know where it is shown
+    avatar = h('img', { className: 'avatar', src: row.avatar, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', width: 24, height: 24 });
+    avatar.addEventListener('error', () => avatar.replaceWith(blank()));
+  }
+  return h('span', { className: 'player' }, avatar, h('span', {}, row.name));
+}
+
+const nameColumn = () => ({ cls: 'text name', head: t('col.player'), cell: playerCell });
 const rankColumn = () => ({ cls: 'rank', head: t('col.rank'), title: t('col.rank_title'), cell: (row) => row.rank ?? '' });
 
 function memberColumns() {

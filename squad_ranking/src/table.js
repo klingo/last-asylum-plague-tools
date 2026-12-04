@@ -54,7 +54,8 @@ function standing(snapshot, history) {
         const slots = effectiveSlots(history.get(member.uid), dayNo);
         const top = slots.slice(0, TOP_SQUADS);
         const total = top.length ? top.reduce((sum, squad) => sum + squad.power, 0) : null;
-        return { uid: member.uid, name: member.name, rank: member.rank ?? null, slots, top, total, place: null };
+        const avatar = member.avatar_url ?? null;
+        return { uid: member.uid, name: member.name, rank: member.rank ?? null, avatar, slots, top, total, place: null };
     });
     rows.sort(compareRows);
     let place = 0;
@@ -106,6 +107,7 @@ export function buildTable(snapshots) {
             uid: row.uid,
             name: row.name,
             rank: row.rank,
+            avatar: row.avatar,
             place: row.place,
             change: changeOf(row, compared, before),
             squads: padSquads(row.top),
@@ -157,6 +159,7 @@ export function buildTable(snapshots) {
                 uid,
                 name: last.name,
                 rank: lastRow.rank,
+                avatar: lastRow.avatar,
                 lastDate: last.date,
                 squads: padSquads(lastRow.top),
                 total: lastRow.total,

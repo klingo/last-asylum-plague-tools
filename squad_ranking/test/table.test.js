@@ -125,7 +125,7 @@ test('a leaver moves to the former members with their last values, their history
         day('2026-12-02', [withMights(2, 'Bob', [5])]),
     ]);
     assert.deepEqual(table.members.map((row) => row.uid), [2]);
-    assert.deepEqual(table.former, [{ uid: 1, name: 'Anna', rank: 'R1', lastDate: '2026-12-01', squads: [30, 20, 10], total: 60 }]);
+    assert.deepEqual(table.former, [{ uid: 1, name: 'Anna', rank: 'R1', avatar: null, lastDate: '2026-12-01', squads: [30, 20, 10], total: 60 }]);
     const anna = table.players.find((player) => player.uid === 1);
     assert.equal(anna.member, false);
     assert.equal(anna.lastDate, '2026-12-01');
@@ -173,6 +173,15 @@ test('the day by day history has the places and the three squads, null where unk
         { date: '2026-12-02', member: true, place: 1, total: 55, squads: [30, 25, null] },
     ]);
     assert.equal(table.fetchedAt, '2026-12-02T03:30:00Z');
+});
+
+test('the avatar of a player is on their row, null where they have none, for members and former members alike', () => {
+    const table = buildTable([
+        day('2026-12-01', [withMights(1, 'Anna', [30], { avatar_url: 'https://cdn/anna.jpg' }), withMights(2, 'Bob', [20], { avatar_url: 'https://cdn/bob.jpg' })]),
+        day('2026-12-02', [withMights(1, 'Anna', [30], { avatar_url: 'https://cdn/anna2.jpg' }), withMights(3, 'Cleo', [10])]),
+    ]);
+    assert.deepEqual(table.members.map((row) => [row.name, row.avatar]), [['Anna', 'https://cdn/anna2.jpg'], ['Cleo', null]]);
+    assert.deepEqual(table.former.map((row) => [row.name, row.avatar]), [['Bob', 'https://cdn/bob.jpg']]);
 });
 
 test('the snapshots may come in any order', () => {
