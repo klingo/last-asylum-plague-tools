@@ -41,7 +41,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 ```
 
 `unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 49 tests incl. a stubbed `fetch` and KV).
-`squad_ranking/` (the same: `npm test`, 67 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
+`squad_ranking/` (the same: `npm test`, 68 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
@@ -158,7 +158,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   (`workflow_call`), which builds the whole Pages site: `landing/` (a neutral page, three languages from the browser's,
   a card to each page) at the root, the Alliance Duel viewer at `/duel/` and the squad ranking at `/squads/`. The two
   pages stay unlinked, by the user's decision; only the landing page links to them (and nothing links back to it).
-- The squads are the profile's undocumented `squads` (slot, `power`, `soldiers`, `soldier_load`, `heroes`, `seen_at`);
+- The squads are the profile's undocumented `squads` (slot, `power`, `soldiers`, `soldier_load`, `heroes`, `seen_at`; we keep
+  `soldier_load`, the maximum, and not the current `soldiers`);
   they are as old as the tracker's last map sighting of them, `?fresh=1` does not change that. The alliance tag is `SoIM`
   (capital i); the snapshot costs members + 1 requests a day from a key of its own (GitHub secret `LAT_API_KEY`, not the
   Unshield Watch's).

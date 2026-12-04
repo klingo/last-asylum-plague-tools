@@ -9,7 +9,7 @@
  * `days` is oldest first:
  * a day is an entry of its date because the player was on that day's roster; `squads` is their list (`[]`: the tracker
  * knows none) or `null` when their profile could not be read that day (present, squads unknown). A squad is
- * `{ slot, power, soldiers, soldier_load, seen_at, heroes }` (see `snapshot.js`), `names` is the name history
+ * `{ slot, power, soldier_load, seen_at, heroes }` (see `snapshot.js`), `names` is the name history
  * (the name in force on a day is the last one from a date up to it).
  *
  * In the file the squads are compact arrays, and a day whose squads equal the last known ones (the newest earlier day
@@ -18,11 +18,11 @@
  *
  *   { "uid": 1, "name": "Anna", "rank": "R4", "vip": 14, "level": 30, "avatar_url": "https://...", "troop_tier": 10,
  *     "names": [["2026-12-04", "Anna"]], "days": [
- *       ["2026-12-04", [[1, 34826194, 2325, 2325, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]]]],
+ *       ["2026-12-04", [[1, 34826194, 2325, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]]]],
  *       ["2026-12-05", "="], ["2026-12-06", null] ] }
  *
  * A day that isn't `"="` lists every squad it has, so a squad that disappeared is as expressible as a new one; but one
- * that is exactly as in the last known day (same might, soldiers, sighting and heroes) is only `[slot]`, since the
+ * that is exactly as in the last known day (same might, load, sighting and heroes) is only `[slot]`, since the
  * heroes are most of its text. A file never depends on another. Dropping old days is done on the expanded days and
  * encoded again afterwards, so the first day with squads of a file is always written out in full.
  */
@@ -34,20 +34,26 @@ const HERO_FIELDS = ['id', 'lv', 'star', 'q', 'awaken', 'honor', 'ue', 'tier'];
 const encodeSquad = (squad) => [
     squad.slot,
     squad.power,
-    squad.soldiers,
     squad.soldier_load,
     squad.seen_at,
     squad.heroes.map((hero) => HERO_FIELDS.map((field) => hero[field])),
 ];
 
-const decodeSquad = ([slot, power, soldiers, soldier_load, seen_at, heroes]) => ({
-    slot,
-    power,
-    soldiers,
-    soldier_load,
-    seen_at,
-    heroes: heroes.map((values) => Object.fromEntries(HERO_FIELDS.map((field, index) => [field, values[index]]))),
-});
+/**
+ * A squad from its array. Files written before the current soldier count was dropped have it as a third value
+ * (`[slot, power, soldiers, soldier_load, seen_at, heroes]`, six values, not five): it is skipped here and gone once the
+ * file is written again. Drop this when no such file is left.
+ */
+function decodeSquad(values) {
+    const [slot, power, soldier_load, seen_at, heroes] = values.length === 6 ? values.toSpliced(2, 1) : values;
+    return {
+        slot,
+        power,
+        soldier_load,
+        seen_at,
+        heroes: heroes.map((hero) => Object.fromEntries(HERO_FIELDS.map((field, index) => [field, hero[index]]))),
+    };
+}
 
 /** The name in force on `date`: the last one from a date up to it, else the first (the history may start later). */
 export function nameOn(player, date) {

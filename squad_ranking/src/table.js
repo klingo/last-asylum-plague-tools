@@ -154,7 +154,6 @@ export function buildTable(snapshots) {
                 .map((squad, index) => ({
                     slot: squad.slot,
                     power: squad.power,
-                    soldiers: squad.soldiers,
                     soldier_load: squad.soldier_load,
                     seen_at: squad.seen_at,
                     counted: index < TOP_SQUADS,

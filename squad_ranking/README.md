@@ -40,7 +40,7 @@ current; it doesn't make the squads newer.
   an empty circle stands in. The avatar links are published with the page, like the names.
 - **Open a row** for the details: the total, the three squads and the place over the stored history (hover for the
   numbers; days as a member only, gaps for the days away), every squad by its own number (Squad 1 to 4, in that order,
-  whatever their might) with its might, soldiers, when the tracker last saw it and whether it is one of the counted three,
+  whatever their might) with its might, maximum soldiers, when the tracker last saw it and whether it is in the Top 3 (yes / no),
   earlier names, and the day by day table.
 - **Former members** (folded below): everyone in the data who isn't on today's roster, with their last values and history.
   They disappear 90 days after their last day (see below). If they come back, their history continues. A player is
@@ -64,16 +64,17 @@ A rerun on the same day replaces that day.
   "troop_tier": 10,
   "names": [["2026-12-04", "QueenSirox"]],
   "days": [
-    ["2026-12-04", [[1, 34826194, 2325, 2325, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]], [2, 29849484, 2305, 2305, 1795000000, []]]],
+    ["2026-12-04", [[1, 34826194, 2325, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]], [2, 29849484, 2305, 1795000000, []]]],
     ["2026-12-05", "="],
     ["2026-12-06", null],
-    ["2026-12-07", [[1], [2, 29900000, 2305, 2305, 1796300000, []]]]
+    ["2026-12-07", [[1], [2, 29900000, 2305, 1796300000, []]]]
   ]
 }
 ```
 
-- **A day is an entry because the player was on that day's roster.** The squads are `[slot, might, soldiers, soldier_load,
-  seen_at, heroes]` (heroes: `[id, lv, star, q, awaken, honor, ue, tier]`); `"="` = the same squads as the last known
+- **A day is an entry because the player was on that day's roster.** The squads are `[slot, might, soldier_load, seen_at,
+  heroes]` (`soldier_load`: the most soldiers the squad can lead, the only soldier count kept, as the current number changes with
+  every fight; heroes: `[id, lv, star, q, awaken, honor, ue, tier]`); `"="` = the same squads as the last known
   day, most days, since the tracker only learns a squad when it sees it on the map; `null` = the profile could not be read
   (the player is present, the squads unknown, and listed in `meta.json`'s `failed`: a failed read is never a leave). On a
   day with something new, a squad that is exactly as before is only `[slot]`; a squad left out is gone. A file never

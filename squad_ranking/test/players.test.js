@@ -5,7 +5,7 @@ import { applySnapshot, currentName, formatPlayer, nameOn, parsePlayer, snapshot
 import { buildTable } from '../src/table.js';
 
 const hero = { id: 50010, lv: 150, star: 50, q: 5, awaken: 0, honor: 68, ue: 32, tier: 10 };
-const squad = (slot, power, extra = {}) => ({ slot, power, soldiers: 2300, soldier_load: 2305, seen_at: 1796222329, heroes: [hero], ...extra });
+const squad = (slot, power, extra = {}) => ({ slot, power, soldier_load: 2305, seen_at: 1796222329, heroes: [hero], ...extra });
 const member = (uid, name, squads, rank = 'R1', extra = {}) => ({ uid, name, rank, squads, ...extra });
 const snapshot = (date, members) => ({ date, fetched_at: `${date}T03:30:00Z`, members });
 const dayAfter = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
@@ -45,7 +45,7 @@ test('squads are written as compact arrays, an unchanged day as "=", a failed da
     const text = formatPlayer(player);
     const rows = JSON.parse(text).days;
     assert.deepEqual(rows.map(([, value]) => (Array.isArray(value) ? 'squads' : value)), ['squads', '=', null, '=', 'squads', 'squads', '=']);
-    assert.deepEqual(rows[0][1][0], [1, 30, 2300, 2305, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]]);
+    assert.deepEqual(rows[0][1][0], [1, 30, 2305, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]]);
     assert.equal(text.split('\n').filter((line) => line.startsWith('    [')).length, 7, 'one day per line');
     assert.match(
         text,
@@ -68,9 +68,19 @@ test('on a changed day only the squads that changed are written out, the others 
     };
     const text = formatPlayer(player);
     const rows = JSON.parse(text).days;
-    assert.deepEqual(rows[1][1].map((one) => one.length), [1, 6, 1]);
-    assert.deepEqual(rows[3][1].map((one) => one.length), [1, 6, 6], 'a missing slot is expressed by leaving it out');
+    assert.deepEqual(rows[1][1].map((one) => one.length), [1, 5, 1]);
+    assert.deepEqual(rows[3][1].map((one) => one.length), [1, 5, 5], 'a missing slot is expressed by leaving it out');
     assert.deepEqual(parsePlayer(text, 'x'), player);
+});
+
+test('a file written with the current soldier count (six values per squad) still reads, and is written again with five', () => {
+    const older = '{"uid":1,"name":"A","rank":"R2","names":[["2026-12-01","A"]],"days":[["2026-12-01",[[1,30,2000,2305,1796222329,[[50010,150,50,5,0,68,32,10]]]]],["2026-12-02","="],["2026-12-03",[[1],[2,20,2290,2305,5,[]]]]]}';
+    const player = parsePlayer(older, 'players/1.json');
+    assert.deepEqual(player.days[0].squads, [squad(1, 30)], 'the current soldiers are skipped, the maximum is kept');
+    assert.deepEqual(player.days[2].squads.map((one) => [one.slot, one.power, one.soldier_load]), [[1, 30, 2305], [2, 20, 2305]]);
+    const rewritten = JSON.parse(formatPlayer(player)).days;
+    assert.deepEqual(rewritten[0][1][0], [1, 30, 2305, 1796222329, [[50010, 150, 50, 5, 0, 68, 32, 10]]]);
+    assert.deepEqual(rewritten[2][1].map((one) => one.length), [1, 5]);
 });
 
 test('an "as before" squad with no such slot before it is a corrupt file and says which', () => {

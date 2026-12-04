@@ -253,7 +253,7 @@ function slotsTable(player) {
     h('th', {}, t('detail.might')),
     h('th', { title: t('detail.soldiers_title') }, t('detail.soldiers')),
     h('th', { title: t('detail.seen_title') }, t('detail.seen')),
-    h('th', {}, t('detail.counted')),
+    h('th', { title: t('detail.top3_title') }, t('detail.top3')),
   );
   const rows = player.slots.map((slot) =>
     h(
@@ -261,7 +261,7 @@ function slotsTable(player) {
       {},
       h('td', { className: 'text' }, t('detail.squad', { n: slot.slot })),
       h('td', { title: fmt(slot.power) }, fmtPower(slot.power)),
-      h('td', {}, slot.soldiers === null ? '—' : `${fmt(slot.soldiers)} / ${fmt(slot.soldier_load ?? slot.soldiers)}`),
+      h('td', {}, slot.soldier_load === null ? '—' : fmt(slot.soldier_load)),
       h('td', { className: isStale(slot.seen_at) ? 'faint' : '' }, slot.seen_at === null ? '—' : ageText(slot.seen_at)),
       h('td', {}, slot.counted ? t('detail.yes') : t('detail.no')),
     ),

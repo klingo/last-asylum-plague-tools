@@ -11,9 +11,10 @@
  *
  * Every member of the roster is in `members`, so a member whose profile could not be read still counts as present that
  * day: their `squads` is `null` (unknown, as against `[]`: the tracker knows none) and they are listed in `failed`.
- * A squad keeps what the tracker says: `slot`, `power`, `soldiers`, `soldier_load`, `seen_at` (when the tracker last saw
- * it on the map, as a Unix time) and its `heroes` (kept for later, the page doesn't show them); the troops aren't kept
- * but for their highest tier. The player's own total power isn't kept either: nothing uses it.
+ * A squad keeps what the tracker says: `slot`, `power`, `soldier_load` (the most soldiers it can lead: the current
+ * number, `soldiers`, goes up and down with every fight and isn't kept), `seen_at` (when the tracker last saw it on the
+ * map, as a Unix time) and its `heroes` (kept for later, the page doesn't show them); the troops aren't kept but for
+ * their highest tier. The player's own total power isn't kept either: nothing uses it.
  *
  * The run is all or nothing. A rejected key (401), an used up limit (429) or no roster stops it with an error and no
  * file, because a snapshot with half its members "failed" would only look like a mass drop. A single profile that
@@ -37,7 +38,6 @@ export function normalizeSquad(squad) {
     return {
         slot: squad.squad,
         power: squad.power,
-        soldiers: squad.soldiers ?? null,
         soldier_load: squad.soldier_load ?? null,
         seen_at: squad.seen_at ?? null,
         heroes: (squad.heroes ?? []).map(({ id, lv, star, q, awaken, honor, ue, tier }) => ({

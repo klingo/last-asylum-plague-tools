@@ -10,7 +10,6 @@ const hero = (id) => ({ id, lv: 150, star: 50, q: 5, awaken: 0, honor: 3, ue: -1
 const rawSquad = (squad, power, extra = {}) => ({
     squad,
     power,
-    soldiers: 2000,
     soldier_load: 2300,
     seen_at: 1796222329,
     heroes: [hero(50010)],
@@ -40,12 +39,11 @@ const entry = (uid, name, rank = 'R1') => ({ uid, nick_name: name, rank_label: r
 const run = (stub, sleeps = []) =>
     takeSnapshot({ apiKey: 'k', server: 127, alliance: 'SoIM', now: NOW, api: stub.api, sleep: async (ms) => sleeps.push(ms) });
 
-test('a squad keeps its slot, might, soldiers, last sighting and heroes; troops and extra fields are dropped', () => {
+test('a squad keeps its slot, might, maximum soldiers, last sighting and heroes; the current soldiers, troops and extra fields are dropped', () => {
     const squad = normalizeSquad(rawSquad(2, 29_849_484));
     assert.deepEqual(squad, {
         slot: 2,
         power: 29_849_484,
-        soldiers: 2000,
         soldier_load: 2300,
         seen_at: 1796222329,
         heroes: [{ id: 50010, lv: 150, star: 50, q: 5, awaken: 0, honor: 3, ue: -1, tier: 10 }],

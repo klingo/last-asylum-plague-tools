@@ -12,7 +12,7 @@ const member = (uid, name, power) => ({
     name,
     rank: 'R1',
     power: 1,
-    squads: [{ slot: 1, power, soldiers: 1, soldier_load: 1, seen_at: 1000, heroes: [{ id: 1 }] }],
+    squads: [{ slot: 1, power, soldier_load: 1, seen_at: 1000, heroes: [{ id: 1 }] }],
 });
 
 function withTempDir(run) {

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { HISTORY_DAYS } from '../src/config.js';
 import { readMeta, readPlayers, readSnapshots, saveSnapshot } from '../src/store.js';
 
-const squad = (slot, power) => ({ slot, power, soldiers: 1, soldier_load: 1, seen_at: 1000, heroes: [] });
+const squad = (slot, power) => ({ slot, power, soldier_load: 1, seen_at: 1000, heroes: [] });
 const dayAfter = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 const snapshot = (date, members, failed = []) => ({ date, fetched_at: `${date}T03:31:12Z`, server: 127, alliance: 'SoIM', members, failed });
 const member = (uid, name, squads) => ({ uid, name, rank: 'R1', squads });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildTable } from '../src/table.js';
 
-const squad = (slot, power, extra = {}) => ({ slot, power, soldiers: 100, soldier_load: 100, seen_at: 1000, heroes: [], ...extra });
+const squad = (slot, power, extra = {}) => ({ slot, power, soldier_load: 100, seen_at: 1000, heroes: [], ...extra });
 const member = (uid, name, squads, extra = {}) => ({ uid, name, rank: 'R1', power: 1, squads, ...extra });
 const day = (date, members) => ({ date, fetched_at: `${date}T03:30:00Z`, server: 127, alliance: 'SoIM', members, failed: [] });
 
