@@ -154,7 +154,7 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   + `src/store.js` (`data/players/<uid>.json`, one file per player with their last 90 days, and `data/meta.json`; committed) >
   `src/table.js` (`buildTable`, pure: all the page shows, built from snapshots that `players.snapshotsFromPlayers` rebuilds) >
   `build.js` (`api/ranking.json`, `api/players/<uid>.json` next to a copy of `viewer/`) > `viewer/` (ES modules, no build
-  step). `.github/workflows/squads.yml` fetches twice a day (03:30 and 15:30 UTC), commits the data to the **`squad-data` branch** as the bot (not
+  step). `.github/workflows/squads.yml` fetches twice a day (05:17 and 17:17 UTC), commits the data to the **`squad-data` branch** as the bot (not
   to `main`; `squad_ranking/data/` is a git worktree of that branch and is git-ignored on `main`), only when a player's file changed, and then calls `pages.yml`
   (`workflow_call`), which builds the whole Pages site: `landing/` (a neutral page, three languages from the browser's,
   a card to each page) at the root, the Alliance Duel viewer at `/duel/` and the squad ranking at `/squads/`. The two

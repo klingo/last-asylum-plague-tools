@@ -69,7 +69,7 @@ current; it doesn't make the squads newer.
 
 ## The data: one file per player, the last 90 days
 
-`npm run fetch` (the workflow `squads.yml` runs it **twice a day, at 03:30 and 15:30 UTC** (the game's reset is at 02:00 UTC), and on
+`npm run fetch` (the workflow `squads.yml` runs it **twice a day, at 05:17 and 17:17 UTC** (06:17 and 18:17 in Switzerland in winter, an hour later in summer; the game's reset is at 02:00 UTC), and on
 demand) asks for the roster and every member's profile: **members + 1 requests, about 95 a run, 190 a day**, against the key's limit. It adds that day
 to every member's file, `data/players/<uid>.json`, and writes `data/meta.json` (the run's fetch time and its failed reads).
 A run on the same day replaces that day, so the history keeps one entry per day, the day's last reading, and the second run only
