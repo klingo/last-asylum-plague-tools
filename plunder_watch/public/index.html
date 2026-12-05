@@ -28,15 +28,13 @@
     <p id="message" class="notice" hidden></p>
     <div id="targets" class="targets"></div>
     <form id="add">
-      <div class="row">
-        <input id="query" type="text" autocomplete="off" spellcheck="false">
-        <button id="add-submit" type="submit"></button>
-      </div>
+      <input id="query" type="text" autocomplete="off" spellcheck="false">
       <div class="amounts">
         <label class="amount"><span id="icon-grain"></span><input id="amount-grain" type="number" min="0" step="any" inputmode="decimal"></label>
         <label class="amount"><span id="icon-herb"></span><input id="amount-herb" type="number" min="0" step="any" inputmode="decimal"></label>
         <label class="amount"><span id="icon-timber"></span><input id="amount-timber" type="number" min="0" step="any" inputmode="decimal"></label>
       </div>
+      <button id="add-submit" type="submit"></button>
       <p id="add-hint" class="muted hint"></p>
       <p id="add-message" class="notice" hidden></p>
     </form>

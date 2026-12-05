@@ -35,7 +35,11 @@ main { max-width: 860px; margin: 0 auto; padding: 14px; }
 .me { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; }
 .me .label { color: var(--text-2); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
 .me .place { font-weight: 600; font-variant-numeric: tabular-nums; }
-#add { margin-top: 28px; }
+/* the form's source order is its tab order (name, the amounts, then the button); the button sits beside the name field */
+#add { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; margin-top: 28px; }
+#add #query { grid-area: 1 / 1; width: 100%; min-width: 0; box-sizing: border-box; }
+#add #add-submit { grid-area: 1 / 2; }
+#add .amounts, #add .hint, #add .notice { grid-column: 1 / -1; }
 /* the amounts the player holds, typed when adding: only their share is kept */
 .amounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
 .amount { display: flex; align-items: center; gap: 6px; min-width: 0; }

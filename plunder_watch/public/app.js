@@ -200,11 +200,14 @@ function card(target, nowSeconds) {
 function renderMe() {
   const me = state.data.me;
   const place = me && me.x !== null && me.y !== null ? `X ${me.x} : Y ${me.y}` : null;
+  // replaceChildren would write a null as the text "null": the parts that may be missing are left out of the list
   el('me').replaceChildren(
-    avatarOf(me ? avatarSrc(me.avatar_url, me.icon_id) : null, 'avatar small'),
-    h('span', { className: 'label' }, t('me.title')),
-    me ? h('span', {}, me.nick ?? me.uid) : null,
-    place ? h('span', { className: 'place' }, place) : h('span', { className: 'muted' }, t('me.unknown')),
+    ...[
+      avatarOf(me ? avatarSrc(me.avatar_url, me.icon_id) : null, 'avatar small'),
+      h('span', { className: 'label' }, t('me.title')),
+      me ? h('span', {}, me.nick ?? me.uid) : null,
+      place ? h('span', { className: 'place' }, place) : h('span', { className: 'muted' }, t('me.unknown')),
+    ].filter(Boolean),
   );
 }
 

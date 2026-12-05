@@ -144,3 +144,10 @@ test('the add form fields are in the order of the resources the bar uses', () =>
     const script = read('app.js').match(/const RESOURCES = \[([^\]]*)\]/)[1];
     assert.deepEqual(order(script, /'(\w+)'/g), RESOURCES);
 });
+
+test('the add form is tabbed name, grain, herb, timber, then the button (source order, no tabindex)', () => {
+    const html = read('index.html');
+    const form = html.slice(html.indexOf('<form id="add"'), html.indexOf('</form>', html.indexOf('<form id="add"')));
+    assert.deepEqual([...form.matchAll(/<(?:input|button)[^>]*id="([\w-]+)"/g)].map((m) => m[1]), ['query', 'amount-grain', 'amount-herb', 'amount-timber', 'add-submit']);
+    assert.ok(!/tabindex/i.test(html), 'a tabindex would change the natural tab order');
+});
