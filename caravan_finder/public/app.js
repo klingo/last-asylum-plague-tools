@@ -461,7 +461,9 @@ async function search(kid, { nocache = false } = {}) {
 
 async function enter() {
     // the visitors page is our own server (none while the config is unreadable: the notice says so); the caravans page: the address names the server (`?server=125`), else the last one looked up
-    const server = VISITORS ? state.home : serverFromSearch(location.search) ?? parseServer(localStorage.getItem(KID_KEY));
+    // (our own server, which an earlier version remembered as the last one, is not a default of the caravans page: it has its own page)
+    const last = parseServer(localStorage.getItem(KID_KEY));
+    const server = VISITORS ? state.home : serverFromSearch(location.search) ?? (last === state.home ? null : last);
     if (server !== null) await select(server);
 }
 
