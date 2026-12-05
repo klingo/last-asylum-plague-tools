@@ -142,6 +142,13 @@ function foreignerRow(player, number) {
     return tr;
 }
 
+/** A dot on the map lights up its row in the table (and the rest of its caravan) while the pointer is on it, as a row does the dot. */
+function lightsUp(node, id) {
+    node.addEventListener('mouseenter', () => setHot(id));
+    node.addEventListener('mouseleave', () => setHot(null));
+    return node;
+}
+
 /**
  * Lights up one caravan on the map (its dot, line and ring; the others fade) and in the table, `null` for none. A caravan that
  * is no longer listed lights nothing and fades nothing: the list is redrawn every few seconds under a pointer that stays.
@@ -230,7 +237,7 @@ function drawGround(drawing) {
 
 /**
  * The caravans: a dot where each one probably is now (`positionAt`), a line from it to its destination, a ring on the destination,
- * and its number from the table. Hovering a dot names the owner.
+ * and its number from the table. Hovering a dot names the owner and lights up its row.
  */
 function drawCaravans(drawing, rows, now) {
     const places = rows.map((caravan) => positionAt(caravan, now));
@@ -243,7 +250,7 @@ function drawCaravans(drawing, rows, now) {
     rows.forEach((caravan, i) => {
         const { x, y } = places[i];
         const name = t('map.caravan', { number: i + 1, name: caravan.nick, tag: caravan.tag ? ` [${caravan.tag}]` : '', from: place(caravan.from), to: place(caravan.to) });
-        drawing.append(s('g', { class: 'caravan', 'data-id': caravan.id }, s('title', {}, name), s('circle', { cx: px(x), cy: py(y), r: 11 }), s('text', { x: px(x) + 16, y: py(y) - 14 }, String(i + 1))));
+        drawing.append(lightsUp(s('g', { class: 'caravan', 'data-id': caravan.id }, s('title', {}, name), s('circle', { cx: px(x), cy: py(y), r: 11 }), s('text', { x: px(x) + 16, y: py(y) - 14 }, String(i + 1))), caravan.id));
     });
 }
 
@@ -258,11 +265,12 @@ function drawHives(drawing, hives) {
     }
 }
 
-/** The players from another server: a dot each at their place (blue if shielded, red if not), with its number from the table. Hovering a dot names the player. */
+/** The players from another server: a dot each at their place (blue if shielded, red if not), with its number from the table. Hovering a dot names the player and lights up their row. */
 function drawForeigners(drawing, rows) {
     rows.forEach((player, i) => {
         const name = t('map.foreign', { number: i + 1, name: player.nick, tag: player.tag ? ` [${player.tag}]` : '', home: player.home, place: place(player), power: fmtPower(player.power), shield: t(player.shielded ? 'shield.on' : 'shield.off') });
-        drawing.append(s('g', { class: `caravan foreigner ${player.shielded ? 'shielded' : 'unshielded'}`, 'data-id': player.id }, s('title', {}, name), s('circle', { cx: px(player.x), cy: py(player.y), r: 11 }), s('text', { x: px(player.x) + 16, y: py(player.y) - 14 }, String(i + 1))));
+        const dot = s('g', { class: `caravan foreigner ${player.shielded ? 'shielded' : 'unshielded'}`, 'data-id': player.id }, s('title', {}, name), s('circle', { cx: px(player.x), cy: py(player.y), r: 11 }), s('text', { x: px(player.x) + 16, y: py(player.y) - 14 }, String(i + 1)));
+        drawing.append(lightsUp(dot, player.id));
     });
 }
 
