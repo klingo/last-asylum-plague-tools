@@ -5,7 +5,7 @@
 // update, it notices when one has ended and loads the caravans again. Every text comes from i18n/<language>.json; names go
 // in as text, never as markup. The Worker's routes are in src/index.js.
 // Server 127 (`HOME_SERVER`, the red bubble) is the exception: its map shows the players who are from another server (/api/foreigners)
-// as dots (blue if shielded, red if not) and in the table, not the caravans.
+// as dots (blue if shielded, red if not) and in the table, not the caravans, and on it the alliance hives (a dashed square with the tag).
 import { MAP_SIZE, ageParts, durationParts, fmtPower, mapUrl, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch, updateKind } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
 
@@ -247,6 +247,17 @@ function drawCaravans(drawing, rows, now) {
     });
 }
 
+/** The alliance hives: a dashed box around the players of the base (x, y its middle, w, h its size), the alliance tag above it. Hovering names the alliance. */
+function drawHives(drawing, hives) {
+    for (const hive of hives) {
+        const title = t('map.hive', { tag: hive.tag, name: hive.name, players: hive.players, w: hive.w, h: hive.h, place: place(hive) });
+        drawing.append(
+            s('g', { class: 'hive' }, s('title', {}, title), s('rect', { x: px(hive.x) - hive.w / 2, y: py(hive.y) - hive.h / 2, width: hive.w, height: hive.h, rx: 4 }),
+                s('text', { x: px(hive.x), y: py(hive.y) - hive.h / 2 - 8, 'text-anchor': 'middle' }, hive.tag || hive.name)),
+        );
+    }
+}
+
 /** The players from another server: a dot each at their place (blue if shielded, red if not), with its number from the table. Hovering a dot names the player. */
 function drawForeigners(drawing, rows) {
     rows.forEach((player, i) => {
@@ -259,15 +270,19 @@ function drawForeigners(drawing, rows) {
 function renderMap(rows, now, foreign) {
     const box = el('map');
     box.replaceChildren();
-    box.hidden = rows.length === 0;
-    if (rows.length === 0) return;
+    const hives = foreign ? state.data.hives ?? [] : []; // the alliance hives of the map (server 127's view only)
+    box.hidden = rows.length === 0 && hives.length === 0;
+    if (box.hidden) return;
     const width = MARGIN.left + MAP_SIZE + MARGIN.right;
     const height = MARGIN.top + MAP_SIZE + MARGIN.bottom;
     const drawing = s('svg', { viewBox: `${-MARGIN.left} ${-MARGIN.top} ${width} ${height}`, role: 'img', 'aria-label': t(foreign ? 'map.foreign_label' : 'map.label') });
     drawGround(drawing);
-    if (foreign) drawForeigners(drawing, rows);
-    else drawCaravans(drawing, rows, now);
+    if (foreign) {
+        drawHives(drawing, hives);
+        drawForeigners(drawing, rows);
+    } else drawCaravans(drawing, rows, now);
     box.append(h('h2', {}, t('map.title', { server: state.data.kid })), drawing, h('p', { className: 'muted small' }, t(foreign ? 'map.foreign_hint' : 'map.hint')));
+    if (hives.length) box.append(h('p', { className: 'muted small' }, t('map.hive_hint', state.data.hiveRule)));
 }
 
 /** Every text of the page in the chosen language (the list is drawn again too). */

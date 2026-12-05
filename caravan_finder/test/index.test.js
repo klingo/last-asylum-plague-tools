@@ -330,6 +330,7 @@ test('the foreigners of a server: the players on its map who are from another se
     assert.deepEqual(body.players, [{ id: '2', nick: 'Visitor', tag: '', home: 108, power: 70_000_000, x: 543, y: 201, shielded: false }]);
     assert.equal(body.kid, 127);
     assert.equal(body.total, 2);
+    assert.deepEqual([body.hives, body.hiveRule], [[], { size: 40, min: 15, share: 40, nextShare: 20, big: 30 }]); // two players are no hive
     assert.equal(w.calls.length, 1);
     assert.equal(w.calls[0].url, 'https://lastasylumtracker.com/api/map?kid=127');
 });

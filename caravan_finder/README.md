@@ -21,6 +21,14 @@ namespace or a cron: the Worker only fetches the tracker's map of the server whe
   server the player belongs to, nearly always the map's own, so the few others are visitors.
   The position is where the tracker last saw the player (see the scan age). The update status and the link work as for every
   server.
+- **Alliance hives** (on that same map): where an alliance lives together the map shows a dashed yellow box with the alliance tag above
+  it. A hive is **at least 15 players of an alliance within a 40 × 40 square that make up 40% or more of the alliance on the map**, or
+  **more than 30** of them whatever the share; a second base of the same alliance counts with 20%. The numbers come from real maps
+  (five servers, 150 alliances; `src/hives.js` explains them), not from the game: the players of a base fill a box of about 30 × 35, and
+  alliances range from 8 to 100 players, so a fixed count misses the small bases (a rule of "more than 30" alone found 59 hives in those
+  maps, this one finds about 80, and drops one weak case). The box is drawn **around the players of the base**, not as a fixed square
+  (from 15 × 15 up to the size of the square); hovering names the alliance and the number. All players of the alliance on the map
+  count, whichever server they are from.
 - **A summary**: how many caravans match, that they are not plundered yet, how many caravans are on the map in all,
   and how old the tracker's last scan of the map is ("Map scan 11 min ago"). The positions and times are only as fresh as
   that scan.
@@ -112,7 +120,8 @@ npm test                                   # unit tests, no network
 | Route                      | What it does                                                                                       |
 | -------------------------- | -------------------------------------------------------------------------------------------------- |
 | `GET /api/update?kid=127`  | `{ kid, paused, outage, job, queuePosition, queueLength, cooldownSec }`: the status of the server's map update |
-| `GET /api/foreigners?kid=127` | `{ kid, known, serverMs, scanAt, total, players }`: the players on the map whose home server is not the map's, strongest first (`id`, `nick`, `tag`, `home`, `power`, `x`, `y`, `shielded`) |
+| `GET /api/foreigners?kid=127` | `{ kid, known, serverMs, scanAt, total, players }`: the players on the map whose home server is not the map's, strongest first (`id`, `nick`, `tag`, `home`, `power`, `x`, `y`, `shielded`), and `hives` (`aid`, `tag`, `name`, `players`, and the box around them: its middle `x`, `y` and its size `w`, `h`) with the
+  rule they follow (`hiveRule`) |
 | `GET /api/caravans?kid=127`| `{ kid, known, quality, plundered, serverMs, scanAt, total, caravans }`, the caravans soonest first |
 
 Errors are `{ error }`: `bad_kid` (400, not a number from 1 to 9999), `unknown_server` (404), `upstream_failed` (502, the
@@ -123,6 +132,7 @@ lists).
 
 - `src/caravans.js`: the quality and plunder count looked for (`CARAVAN_QUALITY` = 6, `CARAVAN_PLUNDERED` = 0), the row
   format, `findCaravans` (the filter: still on the way by the map's own clock, soonest first) and `parseKid`.
+- `src/hives.js`: `findHives`, the alliance hives of a map (the best 40 × 40 square of an alliance, found by a sweep, and the box around its players).
 - `src/foreigners.js`: `findForeigners`, the players of a map whose home server is not the map's (the row format is in its header);
   `src/index.js` answers both views of a map (`handleView`) with the same cache, `nocache` limit and errors.
 - `public/format.js`: `positionAt`, where a caravan is now. The data has no position, only the two ends and the times, so

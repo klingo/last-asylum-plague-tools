@@ -12,6 +12,8 @@
  * That is how the page script reads the data, not a documented API.
  */
 
+import { HIVE_RULE, findHives } from './hives.js';
+
 /** One row of `cities` as a player, or null where the row isn't what it should be. */
 function playerOf(row, tags) {
     if (!Array.isArray(row) || row.length < 12) return null;
@@ -23,7 +25,8 @@ function playerOf(row, tags) {
 /**
  * What the page gets for a map: the players whose home server is not the map's own, strongest first (then by name), and
  * what is needed to judge them: the server's clock, the time of the tracker's last scan of the map and how many players
- * there are in all. `known` is false for a server the tracker has no players of. Null where the data isn't a map.
+ * there are in all. The alliance hives of the map come with it (`hives`, hives.js, and the rule they follow), as the page draws
+ * them on the same map. `known` is false for a server the tracker has no players of. Null where the data isn't a map.
  */
 export function findForeigners(map, nowMs = Date.now()) {
     if (!map || typeof map !== 'object' || !Array.isArray(map.cities)) return null;
@@ -41,5 +44,7 @@ export function findForeigners(map, nowMs = Date.now()) {
         scanAt: Number.isFinite(scanSeconds) ? Math.round(scanSeconds * 1000) : null,
         total: map.cities.length,
         players,
+        hives: findHives(map),
+        hiveRule: HIVE_RULE,
     };
 }

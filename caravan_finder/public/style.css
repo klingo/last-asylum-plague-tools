@@ -12,6 +12,7 @@
     --pumpkin: #e8833a;
     --foreigner: #e5484d;
     --shielded: #3b82f6;
+    --hive: #f2c14e;
 }
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
 header { position: sticky; top: 0; z-index: 3; background: var(--surface-2); padding: 14px 18px; display: flex; gap: 22px; align-items: center; border-bottom: 1px solid #000; }
@@ -100,6 +101,9 @@ tbody tr:hover { background: var(--surface-3); }
 /* a shielded one is blue, an unshielded one stays red; the number in the table has the same colour */
 .map .foreigner.shielded circle { fill: var(--shielded); }
 .map .foreigner.shielded.hot circle { fill: #8cc4ff; }
+/* an alliance hive: a dashed square where more than N players of an alliance live close together, with the alliance tag above it */
+.map .hive rect { fill: rgba(242, 193, 78, 0.05); stroke: rgba(242, 193, 78, 0.4); stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.map .hive text { fill: var(--hive); font-size: 28px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
 .number.shielded { color: #6aa8ff; }
 .number.unshielded { color: #ff8a8a; }
 .number { color: var(--text-2); width: 1%; text-align: right; }

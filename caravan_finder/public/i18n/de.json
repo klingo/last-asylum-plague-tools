@@ -54,7 +54,9 @@
     "caravan": "{number}. {name}{tag}: {from} → {to}",
     "foreign_label": "Karte der Spieler von anderen Servern",
     "foreign_hint": "Punkt: ein Spieler von einem anderen Server, an dem Ort, wo der Tracker ihn zuletzt gesehen hat. Blau: mit Schild, rot: ohne Schild. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0.",
-    "foreign": "{number}. {name}{tag}: Server {home}, {place}, Macht {power}, {shield}"
+    "foreign": "{number}. {name}{tag}: Server {home}, {place}, Macht {power}, {shield}",
+    "hive": "{tag} · {name}: {players} Spieler in einem Feld von {w} × {h} um {place}",
+    "hive_hint": "Gestrichelter Rahmen mit Kürzel: ein Allianz-Stützpunkt, {min} oder mehr seiner Spieler auf {size} × {size}, die {share}% der Allianz oder mehr ausmachen (oder mehr als {big} sind). Der Rahmen umschließt diese Spieler."
   },
   "update": {
     "label": "Karten-Update",

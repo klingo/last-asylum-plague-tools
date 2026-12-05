@@ -74,6 +74,14 @@ test('the server clock, the last scan and the number of players come with the an
     assert.deepEqual([bare.serverMs, bare.scanAt], [NOW, null]);
 });
 
+test('the alliance hives of the map come with the answer, and the rule they follow', () => {
+    const cities = Array.from({ length: 31 }, (_, i) => city(100 + i, `P${i}`, { aid: 16806733, x: 500 + (i % 6) * 5, y: 400 + Math.floor(i / 6) * 5 }));
+    const found = findForeigners(mapOf(cities), NOW);
+    assert.deepEqual(found.hives.map((h) => [h.tag, h.players]), [['STBF', 31]]);
+    assert.deepEqual({ ...found.hiveRule }, { size: 40, min: 15, share: 40, nextShare: 20, big: 30 });
+    assert.deepEqual(findForeigners(mapOf([city(1, 'Alone')]), NOW).hives, []);
+});
+
 test('rows that are not players are skipped', () => {
     const map = mapOf([null, 'x', [], [1, 2, 3], city(1, 'NoPlace', { home: 108, x: 'far' }), city(2, 'NoHome', { home: 'elsewhere' }), city(3, 'Fine', { home: 108 })]);
     const found = findForeigners(map, NOW);

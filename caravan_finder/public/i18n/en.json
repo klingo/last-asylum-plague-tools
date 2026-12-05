@@ -54,7 +54,9 @@
     "caravan": "{number}. {name}{tag}: {from} → {to}",
     "foreign_label": "Map of the players from other servers",
     "foreign_hint": "Dot: a player from another server, at the place the tracker last saw them. Blue: shielded, red: unshielded. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0.",
-    "foreign": "{number}. {name}{tag}: server {home}, {place}, power {power}, {shield}"
+    "foreign": "{number}. {name}{tag}: server {home}, {place}, power {power}, {shield}",
+    "hive": "{tag} · {name}: {players} players in a {w} × {h} box around {place}",
+    "hive_hint": "Dashed box with a tag: an alliance hive, {min} or more of its players within {size} × {size} that make up {share}% or more of the alliance (or are more than {big}). The box is drawn around those players."
   },
   "update": {
     "label": "Map update",

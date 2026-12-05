@@ -216,7 +216,9 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 - Server 127 (`HOME_SERVER`, the user's own server, its bubble is red) is a different view: not the caravans but the players on its map
   whose home server (the last value of a `cities` row; the rows are read as the tracker's own page script `/static/map.js` reads them, see
   `src/foreigners.js`) is not 127, as dots (blue = shielded by the row's shield flag, red = not) and table rows (`src/foreigners.js`,
-  `GET /api/foreigners`). Both views of a map go through `handleView` in `src/index.js`, so the cache and the `nocache` limit are the same.
+  `GET /api/foreigners`). Its map also shows the alliance hives (`src/hives.js`: at least 15 players of one alliance in a 40 × 40 square that are 40% of it
+  (20% for a second base), or more than 30; the numbers were set from five real maps, see the file's header; a dashed box drawn around the
+  players with the tag; `hiveRule` comes with the answer so the page's text follows the rule). Both views of a map go through `handleView` in `src/index.js`, so the cache and the `nocache` limit are the same.
 - The page is translated (English, German, Russian) like the Plunder Watch: every text in `public/i18n/<language>.json` (same keys
   and order, plural forms as the language has them; `index.html` holds no text, tests fail otherwise). There is no token or secret;
   deploying (`npx wrangler deploy`) is the user's, by hand.
