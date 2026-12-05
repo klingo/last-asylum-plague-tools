@@ -50,10 +50,48 @@ test('a plural text has the forms its language needs', () => {
     }
 });
 
+/**
+ * The text of an HTML document outside its tags and comments, and without the contents of `script`, `style` and `title`.
+ * A scan, not a regex clean-up: nothing is removed and then trusted, so no fragment can be glued together by the removal
+ * (the same helper as in squad_ranking's tests; the tools share no code).
+ */
+function textOutsideTags(html) {
+    const rawText = ['script', 'style', 'title'];
+    let text = '';
+    let index = 0;
+    while (index < html.length) {
+        const open = html.indexOf('<', index);
+        if (open < 0) return text + html.slice(index);
+        text += html.slice(index, open);
+        if (html.startsWith('<!--', open)) {
+            const end = html.indexOf('-->', open + 4);
+            index = end < 0 ? html.length : end + 3;
+            continue;
+        }
+        const close = html.indexOf('>', open);
+        if (close < 0) return text; // a tag that never ends: nothing after it is text
+        const name = /^<(\/?)([a-z][a-z0-9-]*)/i.exec(html.slice(open, close));
+        index = close + 1;
+        if (name && !name[1] && rawText.includes(name[2].toLowerCase())) {
+            const end = html.toLowerCase().indexOf(`</${name[2].toLowerCase()}`, index);
+            index = end < 0 ? html.length : end; // their content isn't text of the page; the loop reads their closing tag next
+        }
+    }
+    return text;
+}
+
+test('the text scan finds the text of a page and nothing else', () => {
+    assert.equal(textOutsideTags('<p class="a">hi <b>there</b></p>'), 'hi there');
+    assert.equal(textOutsideTags('<title>t</title><style>a > b { }</style><script>if (a < b) {}</script><!-- c <b>x</b> --><p>x</p>'), 'x');
+    assert.equal(textOutsideTags('<!doctype html><html lang="en"><body></body></html>'), '');
+    // glued-together tags are the case a regex clean-up gets wrong: here what is not inside a tag is simply read as text
+    assert.equal(textOutsideTags('<scr<script>ipt>alert(1)</script>'), 'ipt>alert(1)');
+    assert.equal(textOutsideTags('text <unterminated'), 'text ');
+});
+
 test('index.html holds no text, and every text key the page script uses exists', () => {
     const html = read('index.html');
-    const outside = html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]*>/g, '').trim();
-    assert.equal(outside, '', 'index.html must hold no text; it comes from i18n/*.json');
+    assert.equal(textOutsideTags(html).trim(), '', 'index.html must hold no text; it comes from i18n/*.json');
     const english = dictionary('en');
     const used = new Set();
     for (const [, key] of read('app.js').matchAll(/\bt\('([\w.]+)'/g)) used.add(key);
