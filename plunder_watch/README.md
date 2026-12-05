@@ -1,0 +1,82 @@
+# Plunder Watch
+
+A watchlist of plunder targets. You plunder someone every day, and now and then you find a player with lots of
+resources. After Saturday's big fight such a target is often relocated, and finding them again by hand is hard. Add them
+here once: their coordinates are read again from the [Last Asylum Tracker API](https://api.lastasylumtracker.com/docs)
+every day (and whenever you press the button), shown in large type, and the list is sorted by the distance from your own
+base (the straight line on the square map, so it is nearest first).
+
+It is one Cloudflare Worker with a KV namespace, like `unshield_watch/`: the Worker keeps the list, refreshes it on a cron
+and serves the page (`public/`) and its small API from one address. Nothing runs in GitHub Actions.
+
+## What the page shows
+
+- **My base**: your own coordinates (the player named in `ME`), refreshed together with the targets.
+- **A card per target**, nearest first: the coordinates in large type, the distance, the avatar, name, `[alliance]` and
+  kingdom (`K127`, amber when it isn't yours), power, VIP, level, shield state and how old the tracker's scan is. A target
+  that moved since the last read says where it was, and a target whose last refresh failed says so (it keeps its older data).
+- **Three sliders (Grain / Timber / Herb)**: your own note of which resources the player holds, as shares that always add
+  up to 100 % (moving one moves the other two in proportion). The tracker has no resource data. It is saved when you let go.
+- **Remove**: asks a second time, then takes the player off the list.
+- **Refresh now**: reads the base and every target at once. Waits 5 minutes after the last refresh.
+- **Add**: a player name (on the Worker's `SERVER`) or a player id.
+
+A target in another kingdom than your base has no distance and comes last. The page is in English, German and Russian
+(the browser's language first). Times are shown in your own time zone.
+
+## The data and its cost
+
+`GET /v1/players/{uid}?fresh=1` gives `x`, `y`, `sid` (the kingdom), `nick`, the alliance tag, power, VIP, level, avatar,
+`shielding` and `map_updated_at`. **The position is as old as the tracker's own scan of the game map** (the "Tracker scan
+… ago" chip); a player who moved after that scan is found at the old place.
+
+One refresh costs **targets + 1** requests of the key's daily limit (1000 free, 2000 paid), errors included: a daily
+run with 20 targets is 21. Adding a player costs 1. At most **40 targets** (`MAX_TARGETS`), so a refresh stays under a
+Worker's 50 subrequests. A 401 (key rejected) or 429 (limit used up) stops the refresh; the rest stays as it was.
+The cron runs at **02:30 UTC**, 30 minutes after the game's reset, so Sunday's run sees where everyone ended up after
+Saturday's fight (`crons` in `wrangler.toml`).
+
+## Setup (once, by hand, from this folder)
+
+```bash
+npx wrangler login
+npx wrangler kv namespace create STATE      # put the printed id into wrangler.toml
+npx wrangler secret put LAT_API_KEY         # the tracker's API key (lap_...)
+npx wrangler secret put ACCESS_TOKEN        # the page's password: any text you choose
+npx wrangler deploy                         # prints https://last-asylum-plunder-watch.<you>.workers.dev
+```
+
+Open the printed address and enter the token (it is kept in the browser's `localStorage`). Set `ME` in `wrangler.toml` to
+your own player name and `SERVER` to your server. To put the page on the landing page, write its address into
+`PLUNDER_URL` in `landing/landing.js`; the card stays hidden while it is empty.
+
+The address is public, the data is not: every `/api/*` route needs `Authorization: Bearer <ACCESS_TOKEN>` (compared in
+constant time), and nothing is allowed while `ACCESS_TOKEN` is not set. The list holds other players' names and places:
+keep the address to yourself.
+
+## The API (all routes need the token)
+
+| Route                          | What it does                                                                      |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| `GET /api/list`                | `{ me, targets, refreshedAt, nextRefreshAllowedAt }`, the targets nearest first    |
+| `POST /api/targets`            | `{ query }`: adds a player by name or id (1 request); 404 / 409 (listed) / 400 (full) |
+| `DELETE /api/targets/:uid`     | removes a target                                                                  |
+| `PUT /api/targets/:uid/ratio`  | `{ grain, timber, herb }`: whole percentages adding up to 100                      |
+| `POST /api/refresh`            | refreshes the base and every target; 429 with the list during the 5-minute cooldown |
+
+State is one KV entry, `state`. A refresh reads all profiles first and merges them into the state as it is at the end, so
+a slider saved or a target removed meanwhile isn't lost.
+
+## Try it locally
+
+Put both secrets in `.dev.vars` (git-ignored: `LAT_API_KEY=...`, `ACCESS_TOKEN=...`), then:
+
+```bash
+npm run dev                                   # wrangler dev with the cron test endpoint, http://localhost:8787
+curl "http://localhost:8787/__scheduled"      # runs the daily refresh (spends real requests)
+npm test                                      # unit tests, no network
+```
+
+The code: `src/watchlist.js` (the entry, distance, sort and checks; no I/O), `src/api.js` (the tracker calls),
+`src/index.js` (the Worker: routes, refresh, KV), `public/` (the page: `app.js`, `ratio.js`, `format.js`, `i18n.js` and
+`i18n/{en,de,ru}.json`).

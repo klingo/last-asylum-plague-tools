@@ -10,10 +10,11 @@ of the webapp and never deployed with it.
 | `game_ad_ranking_capture/`| Reads the Alliance Duel's daily ranking from the game (ADB + OCR) into weekly files and shows it.     |
 | `unshield_watch/`         | A Cloudflare Worker (Last Asylum Tracker API) that posts to Discord when watched players drop their shield. |
 | `squad_ranking/`          | A GitHub Action, started twice a day by a Cloudflare Worker (Last Asylum Tracker API), that snapshots the alliance's squads and publishes a ranking page. |
-| `landing/`                | The GitHub Pages site's neutral root page: a card to the Alliance Duel page (`/duel/`) and one to the squad ranking (`/squads/`). |
+| `plunder_watch/`          | A Cloudflare Worker and page: a watchlist of plunder targets whose coordinates are refreshed daily, sorted by distance. |
+| `landing/`                | The GitHub Pages site's neutral root page: a card to the Alliance Duel page (`/duel/`), one to the squad ranking (`/squads/`) and one to the Plunder Watch. |
 
-Each Python tool has its own `requirements.txt` and `.venv`; see its README (or the top of `main.py`). `unshield_watch/` is
-JavaScript (Node 22+, deployed with `npx wrangler`): see its README. `squad_ranking/` is JavaScript too (Node 22+, no
+Each Python tool has its own `requirements.txt` and `.venv`; see its README (or the top of `main.py`). `unshield_watch/` and `plunder_watch/` are
+JavaScript (Node 22+, deployed with `npx wrangler`): see their READMEs. `squad_ranking/` is JavaScript too (Node 22+, no
 dependencies) and runs in GitHub Actions: see its README.
 
 ## Layout

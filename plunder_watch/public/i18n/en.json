@@ -1,0 +1,80 @@
+{
+  "header": {
+    "title": "Plunder Watch",
+    "language": "Language"
+  },
+  "login": {
+    "label": "Access token",
+    "submit": "Open",
+    "wrong": "The token was not accepted."
+  },
+  "toolbar": {
+    "refresh": "Refresh now",
+    "refreshing": "Refreshing …",
+    "refresh_wait": "A refresh was done a moment ago. The next one is possible at {time}.",
+    "refreshed": "Last refreshed {time}",
+    "never": "Not refreshed yet"
+  },
+  "me": {
+    "title": "My base",
+    "unknown": "Position not read yet: press “Refresh now”."
+  },
+  "add": {
+    "placeholder": "Player name or player id",
+    "submit": "Add to the list"
+  },
+  "empty": "No targets yet. Add a player above.",
+  "card": {
+    "kingdom": "K{kid}",
+    "other_kingdom": "Another kingdom: no distance",
+    "distance": "Distance {n}",
+    "no_position": "Position unknown",
+    "power": "Power {n}",
+    "vip": "VIP {n}",
+    "level": "Lv. {n}",
+    "shielded": "🛡️ Shielded",
+    "unshielded": "⚔️ Unshielded",
+    "scan": "Tracker scan {age} ago",
+    "scan_unknown": "Scan time unknown",
+    "moved": "Moved on {date}, was X {x} : Y {y}",
+    "failed": "The last refresh failed: showing older data",
+    "remove": "Remove",
+    "remove_confirm": "Really remove?"
+  },
+  "age": {
+    "min": {
+      "one": "{n} min",
+      "other": "{n} min"
+    },
+    "hour": {
+      "one": "{n} h",
+      "other": "{n} h"
+    },
+    "day": {
+      "one": "{n} day",
+      "other": "{n} days"
+    }
+  },
+  "ratio": {
+    "title": "Resources the player holds (your own note)",
+    "grain": "Grain",
+    "timber": "Timber",
+    "herb": "Herb",
+    "unset": "not set"
+  },
+  "error": {
+    "network": "The server could not be reached.",
+    "bad_query": "Enter a player name or id.",
+    "not_found": "The tracker does not know this player.",
+    "exists": "This player is already on the list.",
+    "full": "The list is full.",
+    "bad_ratio": "The share could not be saved.",
+    "no_key": "The Worker has no tracker API key (LAT_API_KEY).",
+    "tracker_rejected": "The tracker rejected the API key.",
+    "tracker_limit": "The tracker's daily request limit is used up.",
+    "lookup_failed": "The tracker could not be asked. Try again later.",
+    "unknown_target": "This player is no longer on the list.",
+    "stopped": "The refresh was stopped by the tracker (status {status}): some players were not read.",
+    "generic": "Something went wrong ({error})."
+  }
+}

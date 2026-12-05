@@ -5,8 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Last Asylum: Plague - tools
 
 Three local Python helper tools for the mobile game "Last Asylum: Plague" and its webapp, Klingo's Companion (repository
-`last-asylum-plague`, checked out next to this one as `../last-asylum-pack-solver`), plus two JavaScript tools
-(`unshield_watch/`, `squad_ranking/`). They are not part of the webapp and are never deployed with it. Each tool is a self-contained folder with its own
+`last-asylum-plague`, checked out next to this one as `../last-asylum-pack-solver`), plus three JavaScript tools
+(`unshield_watch/`, `squad_ranking/`, `plunder_watch/`). They are not part of the webapp and are never deployed with it. Each tool is a self-contained folder with its own
 requirements (`requirements.txt` and `.venv`; `package.json` for the JavaScript ones), tests and `.gitignore`; they share no code. The
 Python tools run on Windows with BlueStacks (Android emulator) through ADB.
 
@@ -21,7 +21,11 @@ Python tools run on Windows with BlueStacks (Android emulator) through ADB.
   calendar week and shows it in a local browser page. Usage is in the header of `main.py`, details in its `README.md`.
 - `squad_ranking/` takes a daily snapshot of the alliance's squads from the Last Asylum Tracker API (GitHub Action, data
   committed as JSON) and publishes a ranking page at `<site>/squads/`. README and header comments explain it.
-- `landing/` is the Pages site's neutral root page (static, no tool): a card to `duel/` and one to `squads/`.
+- `plunder_watch/` is a Cloudflare Worker (cron once a day, KV state) that serves a page: a watchlist of plunder targets
+  whose coordinates are read from the Last Asylum Tracker API daily or on demand, sorted by distance from the user's own
+  base, with a Grain / Timber / Herb share the user sets per target. README and header comments explain it.
+- `landing/` is the Pages site's neutral root page (static, no tool): a card to `duel/` and one to `squads/`, and one to the
+  Plunder Watch once `PLUNDER_URL` in `landing.js` is set.
 
 ## Git Safety
 
@@ -41,11 +45,12 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 ```
 
 `unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 49 tests incl. a stubbed `fetch` and KV).
+`plunder_watch/` (the same: `npm test`, 47 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `squad_ranking/` (the same: `npm test`, 90 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
-webapp checkout and a small screen (tests stub the webapp's folder and size the editor window themselves), and the two JavaScript tools' tests on Linux.
+webapp checkout and a small screen (tests stub the webapp's folder and size the editor window themselves), and the three JavaScript tools' tests on Linux.
 
 ## Game Asset Extractor
 
@@ -147,6 +152,22 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   `x-ratelimit-remaining` caps the batch. Keep the cap per tick (`MAX_PER_TICK`) under a Worker's 50 subrequests.
 - Secrets (`LAT_API_KEY`, `DISCORD_WEBHOOK_URL`: one URL or several, comma separated) live in Cloudflare (`wrangler secret put`) and in the git-ignored `.dev.vars`,
   never in the repository or a file here. Deploying (`npx wrangler deploy`) is the user's, by hand.
+
+## Plunder Watch
+
+- Pipeline: `src/index.js` (the Worker: `/api/*` routes behind the `ACCESS_TOKEN` bearer token, `refreshAll` for the cron and
+  the manual refresh) on `src/watchlist.js` (pure: `entryFromProfile`, `distance`, `sortTargets`, `validRatio`) and
+  `src/api.js` (the tracker); everything else is the static page in `public/` (`run_worker_first = ["/api/*"]`). State: one KV
+  entry, `state` = `{ me, meName, targets: { uid: entry }, refreshedAt, lastAttemptAt }`.
+- A refresh costs targets + 1 requests of `LAT_API_KEY`; `MAX_TARGETS` (40) keeps it under a Worker's 50 subrequests, a manual
+  one waits `REFRESH_COOLDOWN` (5 min). Profiles are fetched first and merged into the state as it is at the end (a slider or
+  a removal meanwhile stays): keep it so, never write a stale copy back.
+- The distance is the straight line on the square map, null across kingdoms (those targets come last). The Grain / Timber /
+  Herb share is the user's own note (the tracker has no resource data), whole percentages adding up to 100 (`ratio.js`).
+- The page is translated (English, German, Russian): every text in `public/i18n/<language>.json` (same keys and order, plural forms
+  as the language has them; `index.html` holds no text, a test fails otherwise). The files and the Worker hold other players'
+  names and places: keep the address private. Secrets (`LAT_API_KEY`, `ACCESS_TOKEN`) live in Cloudflare and `.dev.vars`;
+  deploying (`npx wrangler deploy`) is the user's, by hand.
 
 ## Squad Ranking
 
