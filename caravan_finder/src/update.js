@@ -10,7 +10,9 @@
  */
 
 /** How long the status of a server's update is reused (seconds): the page asks every few seconds while a job runs. */
-export const STATUS_CACHE_SECONDS = 3;
+// Longer than the page's idle poll gap (UPDATE_IDLE_MS in app.js), so a routine poll is answered from the cache, not the
+// tracker; short enough that a running job's progress and a just-finished update are still seen soon.
+export const STATUS_CACHE_SECONDS = 12;
 
 /** What the page needs of the status, or null where the data isn't one. */
 export function normalizeUpdate(body) {

@@ -15,8 +15,11 @@ const SHORTCUT_SERVERS = [98, 100, 107, 110, 113, 118, 125];
 const REDRAW_MS = 15_000;
 // How often the map update's status is read: while a job runs or waits, otherwise, and after a failure.
 const UPDATE_BUSY_MS = 3_000;
-const UPDATE_IDLE_MS = 10_000;
+const UPDATE_IDLE_MS = 30_000;
 const UPDATE_FAILED_MS = 30_000;
+// After the "Update on the site" link is clicked, poll at UPDATE_BUSY_MS for this long (the user is expected to press the
+// real button about now), then back off to UPDATE_IDLE_MS.
+const LINK_GRACE_MS = 2 * 60_000;
 // The texts of the update's states (the same as the tracker's own page tells).
 const UPDATE_TEXT = {
     ready: 'update.ready',
@@ -31,9 +34,10 @@ const UPDATE_TEXT = {
 // of the Worker's server clock has passed since; busy: a search is running; error: what the Worker answered with when the
 // last search failed (kept as it is, so the notice changes language with the page); hot: the id of the caravan whose table row
 // the pointer is on (lit up on the map); update: the last status of the map update (with `fetchedAt`), null where it could
-// not be read (undefined: not read yet, as after a switch to another server); sawJob: an update was running or waiting at the last look; updateTimer: the next look at the status; server: the
-// selected server (a number), also in the address as ?server=
-const state = { lang: 'en', dicts: {}, data: null, loadedAt: 0, busy: false, error: null, hot: null, update: null, sawJob: false, updateTimer: 0, server: null };
+// not be read (undefined: not read yet, as after a switch to another server); sawJob: an update was running or waiting at
+// the last look; updateTimer: the next look at the status; linkClickedAt: when "Update on the site" was last clicked
+// (polls faster for a while after); server: the selected server (a number), also in the address as ?server=
+const state = { lang: 'en', dicts: {}, data: null, loadedAt: 0, busy: false, error: null, hot: null, update: null, sawJob: false, updateTimer: 0, linkClickedAt: 0, server: null };
 
 const el = (id) => document.getElementById(id);
 const t = (key, vars) => translate(state.dicts, state.lang, key, vars);
@@ -253,7 +257,12 @@ function renderUpdate() {
     box.append(label, h('strong', { className: `state-${kind}` }, t(key, vars)));
     const url = mapUrl(state.data.kid);
     if ((kind === 'ready' || kind === 'pro') && url) {
-        box.append(h('a', { className: 'button-link', href: url, target: '_blank', rel: 'noopener noreferrer', title: t('update.link_title') }, t('update.link')));
+        const link = h('a', { className: 'button-link', href: url, target: '_blank', rel: 'noopener noreferrer', title: t('update.link_title') }, t('update.link'));
+        link.addEventListener('click', () => {
+            state.linkClickedAt = Date.now();
+            loadUpdate(); // polls faster right away instead of waiting out the current idle gap
+        });
+        box.append(link);
     }
 }
 
@@ -287,7 +296,8 @@ async function loadUpdate() {
         state.sawJob = false;
         if (await search(String(kid), { nocache: true })) return; // its own look at the status follows
     }
-    later(active ? UPDATE_BUSY_MS : UPDATE_IDLE_MS);
+    const inGrace = Date.now() - state.linkClickedAt < LINK_GRACE_MS;
+    later(active || inGrace ? UPDATE_BUSY_MS : UPDATE_IDLE_MS);
 }
 
 // ---- actions ----------------------------------------------------------------------------------------------------

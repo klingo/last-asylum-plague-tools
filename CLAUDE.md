@@ -203,7 +203,7 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 - Be easy on the tracker's site: the answer of a server is reused for `CACHE_SECONDS` (60) and the page never asks by itself, so
   keep it that way (no polling of the map, nothing that skips the cache). There is **no password** (the user's decision: nothing is private and
   no key is used; the landing page links to the Worker), so the cache is the only guard: `nocache=1` only asks again when the cached answer is
-  `REFRESH_MIN_AGE_MS` (10 s) old, the update status is cached `STATUS_CACHE_SECONDS` (3 s). Don't add a way around these. A server it has no players of answers an empty map: `unknown_server`.
+  `REFRESH_MIN_AGE_MS` (10 s) old, the update status is cached `STATUS_CACHE_SECONDS` (12 s, longer than the page's idle poll gap, so a routine poll is usually answered from the cache rather than the tracker). Don't add a way around these. A server it has no players of answers an empty map: `unknown_server`.
 - The page draws a map of the world (0 to 1000 both ways, Y upwards: top left X 0 : Y 1000, bottom right X 1000 : Y 0; the user's
   definition): per caravan a numbered dot, a line to the destination and a ring on it. The dot is `positionAt` (`public/format.js`): a
   point on the straight line from start to destination by the elapsed time, an assumption (the data has no position), not checked in the game.

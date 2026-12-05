@@ -24,7 +24,9 @@ namespace or a cron: the Worker only fetches the tracker's map of the server whe
   **Pointing at a row of the table lights up its caravan** on the map (bigger and brighter, the others fade).
 - **The map update**: a line "Map update: ready / next one possible in 12 min 30 s / ready for Pro members, for everybody in 12 min 30 s /
   running, 41% / waiting (2 of 3)" read
-  from the tracker (about every 10 seconds, every 3 while a job runs, not while the tab is hidden), and, while an update is
+  from the tracker (about every 30 seconds while idle, every 3 while a job runs or for two minutes after you click the link
+  below, not while the tab is hidden; the Worker also caches a server's status for a few seconds, so this stays easy on the
+  tracker's site even with the page open in several tabs), and, while an update is
   possible, a link **"Update on the site"** that opens the tracker's map in a new tab, where you press its own "Update Map"
   button (it takes about 30 seconds). A **Pro member** (Patreon) may update every 5 minutes instead of 30, so the link also comes
   back 5 minutes after the last update (`PRO_COOLDOWN_SEC` in `public/format.js`, counted from `cooldown_total_sec` less the time

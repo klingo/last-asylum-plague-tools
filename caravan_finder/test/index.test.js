@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { REFRESH_MIN_AGE_MS } from '../src/caravans.js';
 import worker from '../src/index.js';
+import { STATUS_CACHE_SECONDS } from '../src/update.js';
 
 const realFetch = globalThis.fetch;
 const realCaches = globalThis.caches;
@@ -294,7 +295,7 @@ test('the status of a map update is reused for a few seconds, and a failure is n
     const second = await (await call('/api/update?kid=99')).json();
     assert.deepEqual(second, first);
     assert.equal(w.calls.length, 1); // the tracker was asked once
-    assert.equal([...store.values()][0].headers.get('Cache-Control'), 'max-age=3');
+    assert.equal([...store.values()][0].headers.get('Cache-Control'), `max-age=${STATUS_CACHE_SECONDS}`);
     await call('/api/update?kid=98');
     await call('/api/update?kid=98');
     restore();
