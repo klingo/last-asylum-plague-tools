@@ -41,7 +41,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 ```
 
 `unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 49 tests incl. a stubbed `fetch` and KV).
-`squad_ranking/` (the same: `npm test`, 84 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
+`squad_ranking/` (the same: `npm test`, 90 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
@@ -154,7 +154,7 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   + `src/store.js` (`data/players/<uid>.json`, one file per player with their last 90 days, and `data/meta.json`; committed) >
   `src/table.js` (`buildTable`, pure: all the page shows, built from snapshots that `players.snapshotsFromPlayers` rebuilds) >
   `build.js` (`api/ranking.json`, `api/players/<uid>.json` next to a copy of `viewer/`) > `viewer/` (ES modules, no build
-  step). `.github/workflows/squads.yml` fetches twice a day (05:17 and 17:17 UTC), commits the data to the **`squad-data` branch** as the bot (not
+  step). `.github/workflows/squads.yml` (no `schedule`: GitHub's cron ran hours late; the Cloudflare Worker `squad_ranking/trigger/` dispatches it at 09:00 and 21:00 UTC) fetches, commits the data to the **`squad-data` branch** as the bot (not
   to `main`; `squad_ranking/data/` is a git worktree of that branch and is git-ignored on `main`), only when a player's file changed, and then calls `pages.yml`
   (`workflow_call`), which builds the whole Pages site: `landing/` (a neutral page, three languages from the browser's,
   a card to each page) at the root, the Alliance Duel viewer at `/duel/` and the squad ranking at `/squads/`. The two

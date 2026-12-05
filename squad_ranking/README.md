@@ -69,8 +69,8 @@ current; it doesn't make the squads newer.
 
 ## The data: one file per player, the last 90 days
 
-`npm run fetch` (the workflow `squads.yml` runs it **twice a day, at 05:17 and 17:17 UTC** (06:17 and 18:17 in Switzerland in winter, an hour later in summer; the game's reset is at 02:00 UTC), and on
-demand) asks for the roster and every member's profile: **members + 1 requests, about 95 a run, 190 a day**, against the key's limit. It adds that day
+`npm run fetch` (the workflow `squads.yml` runs it **twice a day, at 09:00 and 21:00 UTC** (10:00 and 22:00 in Switzerland in winter, 11:00 and 23:00 in summer; the game's reset is at 02:00 UTC), started by the
+[trigger](#the-trigger), and on demand) asks for the roster and every member's profile: **members + 1 requests, about 95 a run, 190 a day**, against the key's limit. It adds that day
 to every member's file, `data/players/<uid>.json`, and writes `data/meta.json` (the run's fetch time and its failed reads).
 A run on the same day replaces that day, so the history keeps one entry per day, the day's last reading, and the second run only
 makes the newest day fresher.
@@ -158,6 +158,31 @@ next to the icon, so the icons can be added one at a time (and a tier without it
    Watch's keys: they are spent to the last request.
 2. GitHub repository > Settings > Secrets and variables > Actions > New repository secret: `LAT_API_KEY` = the key.
 3. Run the workflow once by hand (Actions > Squad ranking > Run workflow) to get the first files and the page.
+4. Deploy [the trigger](#the-trigger) so that it runs twice a day.
+
+## The trigger
+
+The workflow has no `schedule` of its own: GitHub's cron ran hours late or not at all. Instead a small Cloudflare Worker
+(`trigger/`, free plan) has the cron `0 9,21 * * *` (in `trigger/wrangler.toml`) and starts the workflow through GitHub's API
+(`workflow_dispatch` on branch `main`, the same as the "Run workflow" button; a run starts within seconds).
+
+Setup, once:
+
+1. GitHub > Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token: **Only select
+   repositories**: this one; Repository permissions: **Actions: Read and write** (nothing else). Pick the longest expiry.
+2. From `squad_ranking/trigger/`:
+
+```bash
+npx wrangler login
+npx wrangler secret put GITHUB_TOKEN     # paste the token
+npx wrangler deploy
+```
+
+- **The token expires** (a year at most). Then the trigger gets a 401 and no run starts: Cloudflare > Workers > squad-ranking-trigger >
+  Logs / Observability shows `GitHub answered 401`. Make a new token and `npx wrangler secret put GITHUB_TOKEN` again.
+- A server or network error is retried (3 attempts); a 401 / 404 fails at once, with GitHub's answer in the log.
+- Test without waiting: `npx wrangler dev --test-scheduled`, then open `http://localhost:8787/__scheduled` (it starts a real run).
+- Changing the times: edit `crons` in `trigger/wrangler.toml` (UTC) and deploy again.
 
 ## The data branch
 
@@ -220,6 +245,7 @@ npm start                  # both in one: builds, then serves (npm start -- --po
 - `src/api.js`: the tracker calls. `src/snapshot.js`: one day's snapshot (retry, all or nothing). `src/players.js` (pure):
   the player files' format, merging a snapshot in, the 90-day trimming. `src/store.js`: reading and writing `data/`.
   `src/table.js` (pure): everything the page shows; its header comment has the rules.
+- `trigger/`: the Cloudflare Worker that starts the workflow twice a day (`index.js`, `wrangler.toml`; tests in `test/trigger.test.js`).
 - `fetch.js`, `build.js`, `preview.js`: the commands. `build.js` writes `api/ranking.json` and `api/players/<uid>.json` next
   to a copy of `viewer/`.
 - `viewer/`: the page (`index.html`, `app.js`, `chart.js`, `format.js`, `i18n.js`, `style.css`), all ES modules, no build

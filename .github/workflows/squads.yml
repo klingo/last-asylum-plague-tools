@@ -1,7 +1,7 @@
 name: Squad ranking
 
-# Twice a day (05:17 and 17:17 UTC: 06:17 and 18:17 in Switzerland in winter, an hour later in summer; the game's reset is at 02:00 UTC;
-# the odd minute because GitHub delays runs most at :00 and :30) takes a snapshot of the alliance's squads from the Last
+# Twice a day (09:00 and 21:00 UTC: 10:00 and 22:00 in Switzerland in winter, 11:00 and 23:00 in summer; the game's reset is at 02:00 UTC)
+# takes a snapshot of the alliance's squads from the Last
 # Asylum Tracker (squad_ranking/fetch.js: about one request per member) and adds it to the players' files, one per player
 # with their last 90 days (squad_ranking/data/players/<uid>.json; a leaver's file is deleted 90 days after their last day).
 #
@@ -13,10 +13,10 @@ name: Squad ranking
 # A run commits and publishes only when a player's file changed: meta.json alone (the fetch time) is no reason, so a run
 # that finds nothing new leaves no commit and no deployment. A push with the default GITHUB_TOKEN does not start other
 # workflows, so the publish job calls pages.yml itself.
+# Started by a Cloudflare Worker's cron (squad_ranking/trigger/) through workflow_dispatch, not by GitHub's `schedule`, which ran
+# hours late or not at all; by hand: Actions > Squad ranking > Run workflow (branch main).
 # Needs the repository secret LAT_API_KEY: an API key of its own, not the one of the Unshield Watch.
 on:
-    schedule:
-        - cron: '17 5,17 * * *'
     workflow_dispatch: {}
 
 permissions:
