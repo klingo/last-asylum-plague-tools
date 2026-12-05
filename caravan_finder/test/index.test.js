@@ -314,3 +314,59 @@ test('the status and the caravans of a server are cached apart and never answer 
     assert.equal(caravans.cooldownSec, undefined);
     assert.equal(w.calls.length, 2);
 });
+
+/** A row of the map's `cities`: id, name, power, level, alliance id, x, y, skin, ?, ?, ?, home server. */
+const cityRow = (uid, nick, home, power = 1_000_000, x = 500, y = 500) => [uid, nick, power, 30, 0, x, y, 0, 0, 0, 0, home];
+const citiesMap = (kid, cities) => ({ kid, cities, alliances: [], escorts: [], server_ms: NOW, stats: { last_updated_at: NOW / 1000 - 360 } });
+
+test('the foreigners of a server: the players on its map who are from another server', async () => {
+    const restore = quiet();
+    const w = tracker({ 127: citiesMap(127, [cityRow(1, 'Own', 127), cityRow(2, 'Visitor', 108, 70_000_000, 543, 201)]) });
+    const response = await call('/api/foreigners?kid=127');
+    restore();
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    const body = await response.json();
+    assert.deepEqual(body.players, [{ id: '2', nick: 'Visitor', tag: '', home: 108, power: 70_000_000, x: 543, y: 201, shielded: false }]);
+    assert.equal(body.kid, 127);
+    assert.equal(body.total, 2);
+    assert.equal(w.calls.length, 1);
+    assert.equal(w.calls[0].url, 'https://lastasylumtracker.com/api/map?kid=127');
+});
+
+test('the foreigners need a valid server, and an unknown server or a broken tracker is told as for the caravans', async () => {
+    const restore = quiet();
+    const w = tracker({ 1: 'down', 2: { text: '{"kid":2}' } });
+    assert.equal((await call('/api/foreigners?kid=abc')).status, 400);
+    assert.equal(w.calls.length, 0);
+    const unknown = await call('/api/foreigners?kid=4242');
+    assert.deepEqual([unknown.status, (await unknown.json()).error], [404, 'unknown_server']);
+    const down = await call('/api/foreigners?kid=1');
+    assert.deepEqual([down.status, (await down.json()).error], [502, 'upstream_failed']);
+    const changed = await call('/api/foreigners?kid=2');
+    assert.deepEqual([changed.status, (await changed.json()).error], [502, 'upstream_changed']);
+    restore();
+});
+
+test('the two views of a server are cached apart, and the foreigners keep to the same limits', async () => {
+    const restore = quiet();
+    const store = fakeCache();
+    const maps = { 127: { ...citiesMap(127, [cityRow(1, 'Own', 127), cityRow(2, 'Old', 108)]), escorts: [row('A', 6, 0, 5)] } };
+    const w = tracker(maps);
+    const caravans = await (await call('/api/caravans?kid=127')).json();
+    const first = await (await call('/api/foreigners?kid=127')).json();
+    assert.equal(caravans.players, undefined);
+    assert.equal(first.caravans, undefined);
+    assert.equal(w.calls.length, 2); // one look at the tracker for each view
+    assert.equal(store.size, 2);
+    await call('/api/foreigners?kid=127');
+    assert.equal(w.calls.length, 2); // reused within the minute
+    maps[127] = { ...citiesMap(127, [cityRow(1, 'Own', 127), cityRow(3, 'New', 121)]), escorts: [] };
+    const tooSoon = await (await call('/api/foreigners?kid=127&nocache=1')).json();
+    assert.equal(tooSoon.players[0].nick, 'Old'); // the answer is seconds old: it stays
+    await ageCache(store, REFRESH_MIN_AGE_MS + 1000);
+    const fresh = await (await call('/api/foreigners?kid=127&nocache=1')).json();
+    restore();
+    assert.equal(fresh.players[0].nick, 'New');
+    assert.equal(w.calls.length, 3);
+});

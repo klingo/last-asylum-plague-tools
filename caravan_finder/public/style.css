@@ -10,6 +10,8 @@
     --link: #6aa0d8;
     --warn: #c9a227;
     --pumpkin: #e8833a;
+    --foreigner: #e5484d;
+    --shielded: #3b82f6;
 }
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
 header { position: sticky; top: 0; z-index: 3; background: var(--surface-2); padding: 14px 18px; display: flex; gap: 22px; align-items: center; border-bottom: 1px solid #000; }
@@ -32,6 +34,9 @@ main { max-width: 1400px; margin: 0 auto; padding: 14px; }
    button keeps the width of its longest text ("Looking …"), so switching the server moves and resizes nothing */
 .server-pick { border-radius: 999px; padding: 5px 0; width: 3.8em; text-align: center; font-variant-numeric: tabular-nums; }
 .server-pick[aria-pressed='true'] { background: var(--pumpkin); border-color: var(--pumpkin); color: #1b1d22; }
+/* the bubble of server 127 is red: it shows the players from other servers, not the caravans */
+.server-pick.home { border-color: var(--foreigner); color: #ff8a8a; }
+.server-pick.home[aria-pressed='true'] { background: var(--foreigner); border-color: var(--foreigner); color: #fff; }
 .pickers #kid { width: 5.2em; flex: none; }
 #find-submit { min-width: 7em; }
 .pickers #kid.selected { border-color: var(--pumpkin); }
@@ -89,6 +94,14 @@ tbody tr:hover { background: var(--surface-3); }
 .map .target.hot { stroke: #ffb066; stroke-width: 5; }
 .map .caravan.hot circle { fill: #ffb066; r: 17px; }
 .map .caravan.hot text { font-size: 34px; }
+/* the players from other servers: the same dots (and the same lighting up), in red */
+.map .foreigner circle { fill: var(--foreigner); }
+.map .foreigner.hot circle { fill: #ff8a8a; }
+/* a shielded one is blue, an unshielded one stays red; the number in the table has the same colour */
+.map .foreigner.shielded circle { fill: var(--shielded); }
+.map .foreigner.shielded.hot circle { fill: #8cc4ff; }
+.number.shielded { color: #6aa8ff; }
+.number.unshielded { color: #ff8a8a; }
 .number { color: var(--text-2); width: 1%; text-align: right; }
 
 @media (max-width: 640px) {

@@ -13,6 +13,14 @@ namespace or a cron: the Worker only fetches the tracker's map of the server whe
   number (1 to 9999) with a "Find" button. The selected server is in the address as `?server=118`, so a bookmark or a shared link
   opens it; without the parameter the last server used (kept in the browser) is searched again when you open the page.
   The bubbles are `SHORTCUT_SERVERS` in `public/app.js`.
+- **Server 127 is different** (its bubble is red, `HOME_SERVER` in `public/app.js`; typing 127 in the field gives the same view):
+  instead of the Pumpkin Caravans its map shows the **players who are from another server**. They are dots on the map, **blue when the player is shielded and red when not**, and
+  rows in the table (player with alliance, home server, position, power; the number is blue or red as well), strongest first, and
+  pointing at a row lights up its dot, as with the caravans. The tracker's map lists every player of the server in `cities`; how a row is read (the home server, the shield flag) is taken
+  from the tracker's own page script, not from a documented API (see the header of `src/foreigners.js`). The last value is the
+  server the player belongs to, nearly always the map's own, so the few others are visitors.
+  The position is where the tracker last saw the player (see the scan age). The update status and the link work as for every
+  server.
 - **A summary**: how many caravans match, that they are not plundered yet, how many caravans are on the map in all,
   and how old the tracker's last scan of the map is ("Map scan 11 min ago"). The positions and times are only as fresh as
   that scan.
@@ -104,6 +112,7 @@ npm test                                   # unit tests, no network
 | Route                      | What it does                                                                                       |
 | -------------------------- | -------------------------------------------------------------------------------------------------- |
 | `GET /api/update?kid=127`  | `{ kid, paused, outage, job, queuePosition, queueLength, cooldownSec }`: the status of the server's map update |
+| `GET /api/foreigners?kid=127` | `{ kid, known, serverMs, scanAt, total, players }`: the players on the map whose home server is not the map's, strongest first (`id`, `nick`, `tag`, `home`, `power`, `x`, `y`, `shielded`) |
 | `GET /api/caravans?kid=127`| `{ kid, known, quality, plundered, serverMs, scanAt, total, caravans }`, the caravans soonest first |
 
 Errors are `{ error }`: `bad_kid` (400, not a number from 1 to 9999), `unknown_server` (404), `upstream_failed` (502, the
@@ -114,6 +123,8 @@ lists).
 
 - `src/caravans.js`: the quality and plunder count looked for (`CARAVAN_QUALITY` = 6, `CARAVAN_PLUNDERED` = 0), the row
   format, `findCaravans` (the filter: still on the way by the map's own clock, soonest first) and `parseKid`.
+- `src/foreigners.js`: `findForeigners`, the players of a map whose home server is not the map's (the row format is in its header);
+  `src/index.js` answers both views of a map (`handleView`) with the same cache, `nocache` limit and errors.
 - `public/format.js`: `positionAt`, where a caravan is now. The data has no position, only the two ends and the times, so
   the dot is put on the straight line between them as far as the time passed says (a steady march on a straight line is an
   **assumption**, not checked against the game); before it left / after it arrived it is at the start / the destination.

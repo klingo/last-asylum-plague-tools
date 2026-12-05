@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { MAP_SIZE, PRO_COOLDOWN_SEC, SERVER_OFFSET_HOURS, ageParts, durationParts, mapUrl, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch, updateKind } from '../public/format.js';
+import { MAP_SIZE, PRO_COOLDOWN_SEC, SERVER_OFFSET_HOURS, ageParts, durationParts, fmtPower, mapUrl, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch, updateKind } from '../public/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../public/i18n.js';
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -43,7 +43,7 @@ test('a plural text has the forms its language needs', () => {
     for (const [code] of LANGUAGES) {
         const needed = new Intl.PluralRules(code).resolvedOptions().pluralCategories;
         const dict = dictionary(code);
-        for (const [name, node] of [['summary.count', dict.summary.count], ...['min', 'hour', 'day'].map((u) => [`age.${u}`, dict.age[u]])]) {
+        for (const [name, node] of [['summary.count', dict.summary.count], ['summary.foreign_count', dict.summary.foreign_count], ...['min', 'hour', 'day'].map((u) => [`age.${u}`, dict.age[u]])]) {
             for (const form of needed) assert.ok(Object.keys(node).includes(form), `${code}.json ${name} lacks "${form}"`);
         }
     }
@@ -95,7 +95,7 @@ test('index.html holds no text, and every text key the page script uses exists',
     for (const [, key] of read('app.js').matchAll(/\bt\('([\w.]+)'/g)) used.add(key);
     for (const [, key] of read('app.js').matchAll(/'(update\.\w+)'/g)) used.add(key); // the update's states, by a table
     // the keys made of a variable: table.<column>, duration.<unit>, age.<unit>, error.<what the Worker says>
-    for (const column of ['number', 'arrives', 'owner', 'now', 'to']) used.add(`table.${column}`);
+    for (const column of ['number', 'arrives', 'owner', 'now', 'to', 'player', 'home', 'position', 'power']) used.add(`table.${column}`);
     for (const key of ['duration.h', 'duration.min', 'duration.s', 'age.min', 'age.hour', 'age.day']) used.add(key);
     for (const key of used) assert.notEqual(lookup(english, key), undefined, `en.json lacks ${key}`);
 });
@@ -165,6 +165,30 @@ test('positionAt: on the straight line from the start to the destination, by the
 
 test('the map is a square of 0 to 1000 each way, like the game world', () => {
     assert.equal(MAP_SIZE, 1000);
+});
+
+test('server 127 has a bubble of its own, after the shortcut ones, and is not one of them', () => {
+    const script = read('app.js');
+    assert.equal(Number(script.match(/const HOME_SERVER = (\d+);/)[1]), 127);
+    assert.ok(script.includes('const BUBBLES = [...SHORTCUT_SERVERS, HOME_SERVER];'));
+    assert.ok(!script.match(/const SHORTCUT_SERVERS = \[([^\]]*)\]/)[1].includes('127'));
+});
+
+test('fmtPower: a might short, plain below a thousand, a dash for none', () => {
+    assert.equal(fmtPower(70_232_288), '70.2M');
+    assert.equal(fmtPower(189_599_950), '189.6M');
+    assert.equal(fmtPower(1_250_000_000), '1.25B');
+    assert.equal(fmtPower(52_300), '52.3K');
+    assert.equal(fmtPower(999), '999');
+    assert.equal(fmtPower(0), '0');
+    for (const none of [null, undefined, NaN, 'x']) assert.equal(fmtPower(none), '—');
+});
+
+test('the counts of the players from other servers read right in every language', () => {
+    const count = (code, n) => translate({ en: dictionary('en'), [code]: dictionary(code) }, code, 'summary.foreign_count', { n });
+    assert.deepEqual([1, 2].map((n) => count('en', n)), ['1 player from another server', '2 players from other servers']);
+    assert.deepEqual([1, 5].map((n) => count('de', n)), ['1 Spieler von einem anderen Server', '5 Spieler von anderen Servern']);
+    assert.deepEqual([1, 3, 5, 21].map((n) => count('ru', n)), ['1 игрок с другого сервера', '3 игрока с другого сервера', '5 игроков с другого сервера', '21 игрок с другого сервера']);
 });
 
 test('the shortcut servers are the ones asked for, in order', () => {

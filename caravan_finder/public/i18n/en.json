@@ -6,6 +6,7 @@
   "find": {
     "label": "Server",
     "shortcuts": "Common servers",
+    "home_title": "Server {server}: the players from other servers on its map, not the caravans",
     "submit": "Find",
     "loading": "Looking …"
   },
@@ -14,7 +15,12 @@
       "one": "{n} Pumpkin Caravan on the way",
       "other": "{n} Pumpkin Caravans on the way"
     },
+    "foreign_count": {
+      "one": "{n} player from another server",
+      "other": "{n} players from other servers"
+    },
     "filter": "not plundered yet · all caravans on the map: {total}",
+    "foreign_filter": "not from server {server} · all players on the map: {total}",
     "scan": "Map scan {age} ago",
     "scan_title": "How old the tracker's last scan of the map is: the positions and times are only as fresh as this.",
     "scan_unknown": "Scan time unknown"
@@ -25,7 +31,15 @@
     "owner": "Owner",
     "now": "Now ≈",
     "now_title": "Where the caravan probably is now: on the straight line from its start to its destination, by the time passed.",
-    "to": "To"
+    "to": "To",
+    "player": "Player",
+    "home": "Server",
+    "position": "Position",
+    "power": "Power"
+  },
+  "shield": {
+    "on": "shielded",
+    "off": "unshielded"
   },
   "caravan": {
     "in": "in {time}",
@@ -37,7 +51,10 @@
     "title": "#{server} Map",
     "label": "Map of the caravans, each with a line to its destination",
     "hint": "Dot: where the caravan is now, worked out on the straight line from its start to its destination by the time passed. Ring: the destination. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0.",
-    "caravan": "{number}. {name}{tag}: {from} → {to}"
+    "caravan": "{number}. {name}{tag}: {from} → {to}",
+    "foreign_label": "Map of the players from other servers",
+    "foreign_hint": "Dot: a player from another server, at the place the tracker last saw them. Blue: shielded, red: unshielded. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0.",
+    "foreign": "{number}. {name}{tag}: server {home}, {place}, power {power}, {shield}"
   },
   "update": {
     "label": "Map update",
@@ -54,6 +71,7 @@
     "unavailable": "status not available"
   },
   "empty": "No Pumpkin Caravan that nobody has plundered is on the way right now.",
+  "empty_foreign": "Nobody from another server is on this map right now.",
   "duration": {
     "h": "{n} h",
     "min": "{n} min",

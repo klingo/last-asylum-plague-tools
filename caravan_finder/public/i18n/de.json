@@ -6,6 +6,7 @@
   "find": {
     "label": "Server",
     "shortcuts": "Häufige Server",
+    "home_title": "Server {server}: die Spieler von anderen Servern auf seiner Karte, nicht die Karawanen",
     "submit": "Suchen",
     "loading": "Suche …"
   },
@@ -14,7 +15,12 @@
       "one": "{n} Kürbis-Karawane unterwegs",
       "other": "{n} Kürbis-Karawanen unterwegs"
     },
+    "foreign_count": {
+      "one": "{n} Spieler von einem anderen Server",
+      "other": "{n} Spieler von anderen Servern"
+    },
     "filter": "noch nie geplündert · alle Karawanen auf der Karte: {total}",
+    "foreign_filter": "nicht von Server {server} · alle Spieler auf der Karte: {total}",
     "scan": "Kartenscan vor {age}",
     "scan_title": "Wie alt der letzte Scan der Karte durch den Tracker ist: Positionen und Zeiten sind nur so aktuell.",
     "scan_unknown": "Scan-Zeit unbekannt"
@@ -25,7 +31,15 @@
     "owner": "Besitzer",
     "now": "Jetzt ≈",
     "now_title": "Wo die Karawane jetzt wahrscheinlich ist: auf der Geraden von ihrem Start zu ihrem Ziel, nach der vergangenen Zeit.",
-    "to": "Nach"
+    "to": "Nach",
+    "player": "Spieler",
+    "home": "Server",
+    "position": "Position",
+    "power": "Macht"
+  },
+  "shield": {
+    "on": "mit Schild",
+    "off": "ohne Schild"
   },
   "caravan": {
     "in": "in {time}",
@@ -37,7 +51,10 @@
     "title": "#{server} Karte",
     "label": "Karte der Karawanen, jede mit einer Linie zu ihrem Ziel",
     "hint": "Punkt: wo die Karawane jetzt ist, berechnet auf der Geraden von ihrem Start zu ihrem Ziel nach der vergangenen Zeit. Ring: das Ziel. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0.",
-    "caravan": "{number}. {name}{tag}: {from} → {to}"
+    "caravan": "{number}. {name}{tag}: {from} → {to}",
+    "foreign_label": "Karte der Spieler von anderen Servern",
+    "foreign_hint": "Punkt: ein Spieler von einem anderen Server, an dem Ort, wo der Tracker ihn zuletzt gesehen hat. Blau: mit Schild, rot: ohne Schild. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0.",
+    "foreign": "{number}. {name}{tag}: Server {home}, {place}, Macht {power}, {shield}"
   },
   "update": {
     "label": "Karten-Update",
@@ -54,6 +71,7 @@
     "unavailable": "Status nicht verfügbar"
   },
   "empty": "Zurzeit ist keine ungeplünderte Kürbis-Karawane unterwegs.",
+  "empty_foreign": "Zurzeit ist niemand von einem anderen Server auf dieser Karte.",
   "duration": {
     "h": "{n} Std.",
     "min": "{n} Min.",

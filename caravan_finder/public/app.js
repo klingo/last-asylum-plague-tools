@@ -4,13 +4,18 @@
 // server's map update (/api/update, polled) with a link to the tracker's own "Update Map" button: this page never starts an
 // update, it notices when one has ended and loads the caravans again. Every text comes from i18n/<language>.json; names go
 // in as text, never as markup. The Worker's routes are in src/index.js.
-import { MAP_SIZE, ageParts, durationParts, mapUrl, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch, updateKind } from './format.js';
+// Server 127 (`HOME_SERVER`, the red bubble) is the exception: its map shows the players who are from another server (/api/foreigners)
+// as dots (blue if shielded, red if not) and in the table, not the caravans.
+import { MAP_SIZE, ageParts, durationParts, fmtPower, mapUrl, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch, updateKind } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
 
 const LANG_KEY = 'cf_lang';
 const KID_KEY = 'cf_kid';
 // The servers with a bubble of their own; any other number goes in the small field next to them.
 const SHORTCUT_SERVERS = [98, 100, 107, 110, 113, 118, 125];
+// The server whose bubble is red: its map shows the players from other servers instead of the caravans.
+const HOME_SERVER = 127;
+const BUBBLES = [...SHORTCUT_SERVERS, HOME_SERVER];
 // How often the countdowns are redrawn, and so how soon an arrived caravan leaves the list.
 const REDRAW_MS = 15_000;
 // How often the map update's status is read: while a job runs or waits, otherwise, and after a failure.
@@ -120,6 +125,23 @@ function row(caravan, number, now) {
     return tr;
 }
 
+/** One player from another server: their number on the map, name and alliance, home server, place and power. */
+function foreignerRow(player, number) {
+    const tr = h(
+        'tr',
+        {},
+        h('td', { className: player.shielded ? 'number shielded' : 'number unshielded', title: t(player.shielded ? 'shield.on' : 'shield.off') }, String(number)),
+        h('td', {}, h('span', { className: 'name' }, player.nick), player.tag ? h('span', { className: 'tag' }, ` [${player.tag}]`) : null),
+        h('td', { className: 'place' }, String(player.home)),
+        h('td', { className: 'place' }, place(player)),
+        h('td', { className: 'place' }, fmtPower(player.power)),
+    );
+    tr.dataset.id = player.id;
+    tr.addEventListener('mouseenter', () => setHot(player.id));
+    tr.addEventListener('mouseleave', () => setHot(null));
+    return tr;
+}
+
 /**
  * Lights up one caravan on the map (its dot, line and ring; the others fade) and in the table, `null` for none. A caravan that
  * is no longer listed lights nothing and fades nothing: the list is redrawn every few seconds under a pointer that stays.
@@ -136,23 +158,30 @@ function applyHot() {
     for (const node of nodes) node.classList.toggle('hot', found && node.dataset.id === state.hot);
 }
 
-/** The answer drawn: how many caravans, what is searched for, how old the scan is, and the table (or that there is none). */
+/**
+ * The answer drawn: how many caravans (or, for server 127, players from another server), what is searched for, how old the scan is,
+ * the map and the table (or that there is none).
+ */
 function renderResult() {
     const box = el('result');
     box.replaceChildren();
     const { data } = state;
     if (!data) return;
+    const foreign = Array.isArray(data.players);
     const now = serverNow();
-    const rows = data.caravans.filter((caravan) => caravan.arrivesAt > now); // an arrived one leaves the list
+    const rows = foreign ? data.players : data.caravans.filter((caravan) => caravan.arrivesAt > now); // an arrived caravan leaves the list
     const scan = data.scanAt === null ? t('summary.scan_unknown') : t('summary.scan', { age: age((now - data.scanAt) / 1000) });
+    const count = foreign ? t('summary.foreign_count', { n: rows.length }) : t('summary.count', { n: rows.length });
+    const filter = foreign ? t('summary.foreign_filter', { server: data.kid, total: data.total }) : t('summary.filter', { total: data.total });
     box.append(
-        h('p', { className: 'summary' }, h('strong', {}, t('summary.count', { n: rows.length })), ' ', h('span', { className: 'muted' }, t('summary.filter', { total: data.total }))),
+        h('p', { className: 'summary' }, h('strong', {}, count), ' ', h('span', { className: 'muted' }, filter)),
         h('p', { className: 'muted small', title: t('summary.scan_title') }, scan),
     );
-    renderMap(rows, now);
-    if (rows.length === 0) return box.append(h('p', { className: 'empty' }, t('empty')));
-    const head = ['number', 'arrives', 'owner', 'now', 'to'].map((key) => h('th', { title: key === 'now' ? t('table.now_title') : undefined }, t(`table.${key}`)));
-    const body = rows.map((caravan, i) => row(caravan, i + 1, now));
+    renderMap(rows, now, foreign);
+    if (rows.length === 0) return box.append(h('p', { className: 'empty' }, t(foreign ? 'empty_foreign' : 'empty')));
+    const columns = foreign ? ['number', 'player', 'home', 'position', 'power'] : ['number', 'arrives', 'owner', 'now', 'to'];
+    const head = columns.map((key) => h('th', { title: key === 'now' ? t('table.now_title') : undefined }, t(`table.${key}`)));
+    const body = rows.map((item, i) => (foreign ? foreignerRow(item, i + 1) : row(item, i + 1, now)));
     box.append(h('div', { className: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, ...head)), h('tbody', {}, ...body))));
     applyHot();
 }
@@ -184,20 +213,8 @@ function s(tag, attrs = {}, ...children) {
 const px = (x) => x;
 const py = (y) => MAP_SIZE - y;
 
-/**
- * The caravans on a square map of the game's world (top left X 0 : Y 1000, bottom right X 1000 : Y 0): a dot where each one
- * probably is now (`positionAt`), a line from it to its destination, a ring on the destination, and its number from the
- * table. Hovering a dot names the owner.
- */
-function renderMap(rows, now) {
-    const box = el('map');
-    box.replaceChildren();
-    box.hidden = rows.length === 0;
-    if (rows.length === 0) return;
-    const width = MARGIN.left + MAP_SIZE + MARGIN.right;
-    const height = MARGIN.top + MAP_SIZE + MARGIN.bottom;
-    const drawing = s('svg', { viewBox: `${-MARGIN.left} ${-MARGIN.top} ${width} ${height}`, role: 'img', 'aria-label': t('map.label') });
-    // the ground first (green, the two layers, the brown square), then the grid over it, then the caravans
+/** The ground of the square map of the game's world (top left X 0 : Y 1000, bottom right X 1000 : Y 0): green, the two layers, the brown square, the grid. */
+function drawGround(drawing) {
     drawing.append(s('rect', { class: 'frame', x: 0, y: 0, width: MAP_SIZE, height: MAP_SIZE }));
     for (const { className, from, to } of ZONES) {
         drawing.append(s('rect', { class: className, x: px(from), y: py(to), width: to - from, height: to - from }));
@@ -209,6 +226,13 @@ function renderMap(rows, now) {
         drawing.append(s('text', { class: 'axis', x: px(value), y: MAP_SIZE + 34, 'text-anchor': 'middle' }, String(value)));
         drawing.append(s('text', { class: 'axis', x: -12, y: py(value) + 8, 'text-anchor': 'end' }, String(value)));
     }
+}
+
+/**
+ * The caravans: a dot where each one probably is now (`positionAt`), a line from it to its destination, a ring on the destination,
+ * and its number from the table. Hovering a dot names the owner.
+ */
+function drawCaravans(drawing, rows, now) {
     const places = rows.map((caravan) => positionAt(caravan, now));
     rows.forEach((caravan, i) => {
         const { x, y } = places[i];
@@ -221,7 +245,29 @@ function renderMap(rows, now) {
         const name = t('map.caravan', { number: i + 1, name: caravan.nick, tag: caravan.tag ? ` [${caravan.tag}]` : '', from: place(caravan.from), to: place(caravan.to) });
         drawing.append(s('g', { class: 'caravan', 'data-id': caravan.id }, s('title', {}, name), s('circle', { cx: px(x), cy: py(y), r: 11 }), s('text', { x: px(x) + 16, y: py(y) - 14 }, String(i + 1))));
     });
-    box.append(h('h2', {}, t('map.title', { server: state.data.kid })), drawing, h('p', { className: 'muted small' }, t('map.hint')));
+}
+
+/** The players from another server: a dot each at their place (blue if shielded, red if not), with its number from the table. Hovering a dot names the player. */
+function drawForeigners(drawing, rows) {
+    rows.forEach((player, i) => {
+        const name = t('map.foreign', { number: i + 1, name: player.nick, tag: player.tag ? ` [${player.tag}]` : '', home: player.home, place: place(player), power: fmtPower(player.power), shield: t(player.shielded ? 'shield.on' : 'shield.off') });
+        drawing.append(s('g', { class: `caravan foreigner ${player.shielded ? 'shielded' : 'unshielded'}`, 'data-id': player.id }, s('title', {}, name), s('circle', { cx: px(player.x), cy: py(player.y), r: 11 }), s('text', { x: px(player.x) + 16, y: py(player.y) - 14 }, String(i + 1))));
+    });
+}
+
+/** The map of the displayed server: the ground, then the caravans (or, for server 127, the players from other servers). */
+function renderMap(rows, now, foreign) {
+    const box = el('map');
+    box.replaceChildren();
+    box.hidden = rows.length === 0;
+    if (rows.length === 0) return;
+    const width = MARGIN.left + MAP_SIZE + MARGIN.right;
+    const height = MARGIN.top + MAP_SIZE + MARGIN.bottom;
+    const drawing = s('svg', { viewBox: `${-MARGIN.left} ${-MARGIN.top} ${width} ${height}`, role: 'img', 'aria-label': t(foreign ? 'map.foreign_label' : 'map.label') });
+    drawGround(drawing);
+    if (foreign) drawForeigners(drawing, rows);
+    else drawCaravans(drawing, rows, now);
+    box.append(h('h2', {}, t('map.title', { server: state.data.kid })), drawing, h('p', { className: 'muted small' }, t(foreign ? 'map.foreign_hint' : 'map.hint')));
 }
 
 /** Every text of the page in the chosen language (the list is drawn again too). */
@@ -232,6 +278,7 @@ function render() {
     el('kid-label').textContent = t('find.label');
     el('find-submit').textContent = state.busy ? t('find.loading') : t('find.submit');
     el('servers').title = t('find.shortcuts');
+    el('servers').querySelector('.home')?.setAttribute('title', t('find.home_title', { server: HOME_SERVER }));
     markServer();
     renderNotice();
     renderUpdate();
@@ -304,8 +351,8 @@ async function loadUpdate() {
 
 /** The shortcut bubbles, once. */
 function buildServers() {
-    for (const server of SHORTCUT_SERVERS) {
-        const bubble = h('button', { type: 'button', className: 'server-pick' }, String(server));
+    for (const server of BUBBLES) {
+        const bubble = h('button', { type: 'button', className: server === HOME_SERVER ? 'server-pick home' : 'server-pick' }, String(server));
         bubble.addEventListener('click', () => select(server));
         el('servers').append(bubble);
     }
@@ -314,25 +361,25 @@ function buildServers() {
 /** Shows which server is selected: its bubble filled, or the field outlined where it is another number. */
 function markServer() {
     for (const bubble of el('servers').children) bubble.setAttribute('aria-pressed', String(Number(bubble.textContent) === state.server));
-    el('kid').classList.toggle('selected', state.server !== null && !SHORTCUT_SERVERS.includes(state.server));
+    el('kid').classList.toggle('selected', state.server !== null && !BUBBLES.includes(state.server));
 }
 
-/** Looks for the caravans of the server in the field. */
+/** Looks at the map of the server in the field. */
 async function find(event) {
     event?.preventDefault();
     const server = parseServer(el('kid').value);
     if (server !== null) await select(server);
 }
 
-/** Selects a server, from a bubble or the field (the field shows only a number that has no bubble), and looks for its caravans. */
+/** Selects a server, from a bubble or the field (the field shows only a number that has no bubble), and looks at its map. */
 async function select(server) {
     if (state.busy) return false;
-    el('kid').value = SHORTCUT_SERVERS.includes(server) ? '' : String(server);
+    el('kid').value = BUBBLES.includes(server) ? '' : String(server);
     return search(String(server));
 }
 
 /**
- * Loads the caravans of a server (`nocache`: the Worker asks the tracker again, for the look after a map update). False where
+ * Loads the caravans of a server, or for `HOME_SERVER` the players from other servers (`nocache`: the Worker asks the tracker again, for the look after a map update). False where
  * a search is running already and nothing was done.
  */
 async function search(kid, { nocache = false } = {}) {
@@ -345,7 +392,8 @@ async function search(kid, { nocache = false } = {}) {
     el('find-submit').disabled = true;
     state.error = null;
     render();
-    const { status, body } = await api(`/api/caravans?kid=${encodeURIComponent(kid)}${nocache ? '&nocache=1' : ''}`);
+    const view = state.server === HOME_SERVER ? 'foreigners' : 'caravans';
+    const { status, body } = await api(`/api/${view}?kid=${encodeURIComponent(kid)}${nocache ? '&nocache=1' : ''}`);
     state.busy = false;
     el('find-submit').disabled = false;
     if (status === 200) {

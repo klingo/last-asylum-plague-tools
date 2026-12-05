@@ -69,6 +69,15 @@ export function updateKind(update, cooldownSec = update.cooldownSec) {
     return update.cooldownTotalSec - cooldownSec >= PRO_COOLDOWN_SEC ? 'pro' : 'cooldown';
 }
 
+/** A might short: 189.6M, 1.25B, 52.3K; the plain number below a thousand, an em dash for none. */
+export function fmtPower(value) {
+    if (!Number.isFinite(value)) return '—';
+    if (value >= 1e9) return `${(value / 1e9).toFixed(2)}B`;
+    if (value >= 1e6) return `${(value / 1e6).toFixed(1)}M`;
+    if (value >= 1e3) return `${(value / 1e3).toFixed(1)}K`;
+    return String(Math.round(value));
+}
+
 /** A time in seconds as its largest two units: `[['min', 2], ['s', 50]]`, `[['h', 1], ['min', 5]]`; `[['s', 0]]` for none. */
 export function durationParts(seconds) {
     const total = Math.max(0, Math.round(seconds));
