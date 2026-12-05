@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_AVATAR, ageParts, avatarSrc, fmt, fmtDistance, fmtPower, isHttpsUrl, playerUrl } from '../public/format.js';
+import { DEFAULT_AVATAR, SECONDS_PER_UNIT, ageParts, avatarSrc, durationParts, fmt, fmtDistance, fmtPower, isHttpsUrl, playerUrl, travelSeconds } from '../public/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../public/i18n.js';
 
 const RESOURCES = ['grain', 'herb', 'timber'];
@@ -58,7 +58,7 @@ test('index.html holds no text, and every text key the page script uses exists',
     const used = new Set();
     for (const [, key] of read('app.js').matchAll(/\bt\('([\w.]+)'/g)) used.add(key);
     // the keys made of a variable: ratio.<resource>, age.<unit>, error.<what the Worker says>
-    for (const key of ['card.shielded', 'age.min', 'age.hour', 'age.day']) used.add(key);
+    for (const key of ['card.shielded', 'age.min', 'age.hour', 'age.day', 'duration.h', 'duration.min', 'duration.s']) used.add(key);
     for (const resource of RESOURCES) used.add(`ratio.${resource}`);
     for (const key of used) assert.notEqual(lookup(english, key), undefined, `en.json lacks ${key}`);
 });
@@ -150,4 +150,20 @@ test('the add form is tabbed name, grain, herb, timber, then the button (source 
     const form = html.slice(html.indexOf('<form id="add"'), html.indexOf('</form>', html.indexOf('<form id="add"')));
     assert.deepEqual([...form.matchAll(/<(?:input|button)[^>]*id="([\w-]+)"/g)].map((m) => m[1]), ['query', 'amount-grain', 'amount-herb', 'amount-timber', 'add-submit']);
     assert.ok(!/tabindex/i.test(html), 'a tabindex would change the natural tab order');
+});
+
+test('travelSeconds: proportional to the distance, 131.7 is the measured 2 min 50 s', () => {
+    assert.equal(travelSeconds(131.7), 170);
+    assert.equal(travelSeconds(0), 0);
+    assert.equal(travelSeconds(263.4), 340);
+    assert.ok(Math.abs(SECONDS_PER_UNIT - 1.2908) < 0.0001);
+});
+
+test('durationParts: the largest two units, a unit left out where it is 0', () => {
+    assert.deepEqual(durationParts(170), [['min', 2], ['s', 50]]);
+    assert.deepEqual(durationParts(180), [['min', 3]]);
+    assert.deepEqual(durationParts(45), [['s', 45]]);
+    assert.deepEqual(durationParts(0), [['s', 0]]);
+    assert.deepEqual(durationParts(3900), [['h', 1], ['min', 5]]);
+    assert.deepEqual(durationParts(7200 + 59), [['h', 2]]);
 });

@@ -45,7 +45,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 ```
 
 `unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 49 tests incl. a stubbed `fetch` and KV).
-`plunder_watch/` (the same: `npm test`, 56 tests; `npm run dev` runs the Worker and the page locally, see its README).
+`plunder_watch/` (the same: `npm test`, 58 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `squad_ranking/` (the same: `npm test`, 90 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
@@ -164,6 +164,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   a removal meanwhile stays): keep it so, never write a stale copy back.
 - A target who had no alliance and is in one at a refresh gets `alliance_joined_at` (`entryFromProfile`) and a red card on the
   page: such a player is not to be plundered. One first seen in an alliance isn't marked.
+- The travel time shown next to the distance is `distance * SECONDS_PER_UNIT` (`public/format.js`), a single measurement from the
+  user (131.7 = 2 min 50 s) assumed proportional: re-measure and adjust the constant if it turns out not to be.
 - The distance is the straight line on the square map, null across kingdoms (those targets come last). The Grain / Timber /
   Herb share is the user's own note (the tracker has no resource data), whole percentages adding up to 100. Adding a player
   may carry the absolute amounts held; `ratioFromAmounts` turns them into the share and only that is stored. It is set

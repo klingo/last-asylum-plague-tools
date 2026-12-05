@@ -18,6 +18,9 @@ and serves the page (`public/`) and its small API from one address. Nothing runs
   hover for what that means) and the Remove button under them. A target that moved since the last read says where it was,
   and a target whose last refresh failed says so (it keeps its older data). Power and VIP are read but not shown for now
   (`vip.png` and their texts are still there).
+- **Travel time**: next to the distance, `≈ 2 min 50 s`. It is the distance times a constant measured once in the game
+  (131.7 took 2 min 50 s, `SECONDS_PER_UNIT` in `public/format.js`), so it assumes the time grows in proportion to the
+  distance and is only as good as that one measurement; it also depends on the march, which isn't taken into account.
 - **Joined an alliance**: a player who had no alliance when last read and is in one now (the tracker's `union_abbr`) gets a
   **red border** and "Now in an alliance (TAG), seen <date>: do not plunder", and stays marked while they are in one (the
   mark is `alliance_joined_at` in the state); it goes away once a read finds them without an alliance again. A player first

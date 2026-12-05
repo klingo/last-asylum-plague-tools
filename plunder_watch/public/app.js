@@ -1,7 +1,7 @@
 // The Plunder Watch page: asks for the token, loads the list from /api/list and draws the base and the targets (nearest
 // first, the order the Worker gives). Every text comes from i18n/<language>.json; the player names go in as text, never
 // as markup. The Worker's routes are in src/index.js.
-import { ageParts, avatarSrc, fmtDistance, isHttpsUrl, playerUrl } from './format.js';
+import { ageParts, avatarSrc, durationParts, fmtDistance, isHttpsUrl, playerUrl, travelSeconds } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
 
 const RESOURCES = ['grain', 'herb', 'timber']; // the order of the add form's fields and of the bar's segments
@@ -55,6 +55,9 @@ const errorText = (body) => (body?.error ? t(`error.${body.error}`) : t('error.g
 /** A moment in the user's own time zone and language. */
 const when = (iso) => new Intl.DateTimeFormat(state.lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 const day = (iso) => new Intl.DateTimeFormat(state.lang, { dateStyle: 'medium' }).format(new Date(iso));
+
+/** A time in seconds in words: 2 min 50 s. */
+const duration = (seconds) => durationParts(seconds).map(([unit, n]) => t(`duration.${unit}`, { n })).join(' ');
 
 const age = (seconds) => {
   const { unit, n } = ageParts(seconds);
@@ -185,7 +188,7 @@ function card(target, nowSeconds) {
       { className: 'where' },
       place,
       target.distance !== null
-        ? h('div', { className: 'distance' }, t('card.distance', { n: fmtDistance(target.distance) }))
+        ? h('div', { className: 'distance' }, t('card.distance', { n: fmtDistance(target.distance) }), ' · ', h('span', { title: t('card.travel_title') }, t('card.travel', { time: duration(travelSeconds(target.distance)) })))
         : otherKingdom
           ? h('div', { className: 'distance' }, t('card.other_kingdom'))
           : null,

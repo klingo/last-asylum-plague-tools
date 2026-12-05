@@ -29,6 +29,8 @@
     "kingdom": "K{kid}",
     "other_kingdom": "Another kingdom: no distance",
     "distance": "Distance {n}",
+    "travel": "≈ {time}",
+    "travel_title": "Estimated travel time, scaled from a measured 2 min 50 s for a distance of 131.7.",
     "no_position": "Position unknown",
     "power": "Power {n}",
     "vip": "VIP {n}",
@@ -42,6 +44,11 @@
     "joined": "Now in an alliance ({tag}), seen {date}: do not plunder.",
     "remove": "Remove",
     "remove_confirm": "Really remove?"
+  },
+  "duration": {
+    "h": "{n} h",
+    "min": "{n} min",
+    "s": "{n} s"
   },
   "age": {
     "min": {

@@ -43,6 +43,28 @@ export function avatarSrc(avatarUrl, iconId) {
     return DEFAULT_AVATAR;
 }
 
+/**
+ * Seconds of travel per unit of distance, measured once in the game: a distance of 131.7 took 2 min 50 s. The time is
+ * taken as proportional to the distance (one measurement, so a second one would show whether it is).
+ */
+export const SECONDS_PER_UNIT = 170 / 131.7;
+
+/** The estimated travel time in whole seconds for a distance on the map. */
+export function travelSeconds(distance) {
+    return Math.round(distance * SECONDS_PER_UNIT);
+}
+
+/** A time in seconds as its largest two units: `[['min', 2], ['s', 50]]`, `[['h', 1], ['min', 5]]`; `[['s', 0]]` for none. */
+export function durationParts(seconds) {
+    const total = Math.max(0, Math.round(seconds));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    if (hours > 0) return minutes > 0 ? [['h', hours], ['min', minutes]] : [['h', hours]];
+    if (minutes > 0) return secs > 0 ? [['min', minutes], ['s', secs]] : [['min', minutes]];
+    return [['s', secs]];
+}
+
 /** The player's page on the tracker's site (the id is digits only, so nothing else can end up in the address). */
 export function playerUrl(uid) {
     return /^\d+$/.test(String(uid)) ? `${TRACKER_SITE}/player/${uid}` : null;
