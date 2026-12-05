@@ -10,7 +10,8 @@
   },
   "find": {
     "label": "Server",
-    "submit": "Find caravans",
+    "shortcuts": "Common servers",
+    "submit": "Find",
     "loading": "Looking …"
   },
   "summary": {

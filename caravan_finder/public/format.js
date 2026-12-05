@@ -26,6 +26,26 @@ export function positionAt({ from, to, departedAt, arrivesAt }, ms) {
 
 export const TRACKER_SITE = 'https://lastasylumtracker.com';
 
+/** A server number from text or a number (a whole number from 1 to 9999, the range the Worker accepts), else null. */
+export function parseServer(value) {
+    const text = String(value ?? '').trim();
+    if (!/^\d{1,4}$/.test(text)) return null;
+    const server = Number(text);
+    return server >= 1 ? server : null;
+}
+
+/** The server the address names with `?server=127` (null where there is none or it isn't a server number). */
+export function serverFromSearch(search) {
+    return parseServer(new URLSearchParams(search).get('server'));
+}
+
+/** The address's query with `server=<n>` set; every other parameter stays. */
+export function searchWithServer(search, server) {
+    const params = new URLSearchParams(search);
+    params.set('server', String(server));
+    return `?${params}`;
+}
+
 /** The tracker's page of a server's map, where its own "Update Map" button is; null for anything but a whole server number. */
 export function mapUrl(kid) {
     return Number.isInteger(kid) && kid > 0 ? `${TRACKER_SITE}/map?kid=${kid}` : null;

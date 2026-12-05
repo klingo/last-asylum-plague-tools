@@ -9,7 +9,10 @@ namespace or a cron: the Worker only fetches the tracker's map of the server whe
 
 ## What the page shows
 
-- **A server field** and "Find caravans". The last server is remembered in the browser and searched again when you open the page.
+- **The server**: bubbles for 98, 100, 107, 110, 113, 118 and 125 (the selected one is filled) and a small field for any other
+  number (1 to 9999) with a "Find" button. The selected server is in the address as `?server=118`, so a bookmark or a shared link
+  opens it; without the parameter the last server used (kept in the browser) is searched again when you open the page.
+  The bubbles are `SHORTCUT_SERVERS` in `public/app.js`.
 - **A summary**: how many caravans match, that they are not plundered yet, how many caravans are on the map in all,
   and how old the tracker's last scan of the map is ("Map scan 11 min ago"). The positions and times are only as fresh as
   that scan.

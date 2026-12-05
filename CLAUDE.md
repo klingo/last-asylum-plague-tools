@@ -209,6 +209,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   The table shows the same estimate as "Now ≈" (instead of the start, which is in the dot's hover text).
 - A caravan is on the way while it arrives after the map's own clock (`server_ms`, not ours); the page counts down from that clock and
   drops what has arrived. Server time is UTC−2 all year (`serverClock` in `public/format.js`, written `23:15 ST` as in the Unshield Watch).
+- The server is chosen with bubbles (`SHORTCUT_SERVERS` in `public/app.js`: 98, 100, 107, 110, 113, 118, 125, the user's list) or a small field
+  for any number, and kept in the address as `?server=` (`history.replaceState`), else in `localStorage`.
 - The page is translated (English, German, Russian) like the Plunder Watch: every text in `public/i18n/<language>.json` (same keys
   and order, plural forms as the language has them; `index.html` holds no text, tests fail otherwise). The token (`ACCESS_TOKEN`) lives
   in Cloudflare and `.dev.vars`; deploying (`npx wrangler deploy`) is the user's, by hand.

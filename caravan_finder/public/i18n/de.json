@@ -10,7 +10,8 @@
   },
   "find": {
     "label": "Server",
-    "submit": "Karawanen suchen",
+    "shortcuts": "Häufige Server",
+    "submit": "Suchen",
     "loading": "Suche …"
   },
   "summary": {

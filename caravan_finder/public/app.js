@@ -4,12 +4,14 @@
 // server's map update (/api/update, polled) with a link to the tracker's own "Update Map" button: this page never starts an
 // update, it notices when one has ended and loads the caravans again. Every text comes from i18n/<language>.json; names go
 // in as text, never as markup. The Worker's routes are in src/index.js.
-import { MAP_SIZE, ageParts, durationParts, mapUrl, positionAt, serverClock, updateKind } from './format.js';
+import { MAP_SIZE, ageParts, durationParts, mapUrl, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch, updateKind } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
 
 const TOKEN_KEY = 'cf_token';
 const LANG_KEY = 'cf_lang';
 const KID_KEY = 'cf_kid';
+// The servers with a bubble of their own; any other number goes in the small field next to them.
+const SHORTCUT_SERVERS = [98, 100, 107, 110, 113, 118, 125];
 // How often the countdowns are redrawn, and so how soon an arrived caravan leaves the list.
 const REDRAW_MS = 15_000;
 // How often the map update's status is read: while a job runs or waits, otherwise, and after a failure.
@@ -30,8 +32,9 @@ const UPDATE_TEXT = {
 // of the Worker's server clock has passed since; busy: a search is running; error: what the Worker answered with when the
 // last search failed (kept as it is, so the notice changes language with the page); hot: the id of the caravan whose table row
 // the pointer is on (lit up on the map); update: the last status of the map update (with `fetchedAt`), null where it could
-// not be read; sawJob: an update was running or waiting at the last look; updateTimer: the next look at the status
-const state = { lang: 'en', dicts: {}, data: null, loadedAt: 0, busy: false, error: null, hot: null, update: null, sawJob: false, updateTimer: 0 };
+// not be read (undefined: not read yet, as after a switch to another server); sawJob: an update was running or waiting at the last look; updateTimer: the next look at the status; server: the
+// selected server (a number), also in the address as ?server=
+const state = { lang: 'en', dicts: {}, data: null, loadedAt: 0, busy: false, error: null, hot: null, update: null, sawJob: false, updateTimer: 0, server: null };
 
 const el = (id) => document.getElementById(id);
 const t = (key, vars) => translate(state.dicts, state.lang, key, vars);
@@ -223,6 +226,8 @@ function render() {
     el('login-submit').textContent = t('login.submit');
     el('kid-label').textContent = t('find.label');
     el('find-submit').textContent = state.busy ? t('find.loading') : t('find.submit');
+    el('servers').title = t('find.shortcuts');
+    markServer();
     renderNotice();
     renderUpdate();
     renderResult();
@@ -238,6 +243,7 @@ function renderUpdate() {
     if (!state.data) return;
     const label = h('span', { className: 'muted' }, `${t('update.label')}:`);
     const { update } = state;
+    if (update === undefined) return box.append(label, h('span', { className: 'muted' }, '…')); // being read
     if (!update) return box.append(label, h('span', { className: 'muted' }, t('update.unavailable')));
     const left = Math.max(0, update.cooldownSec - (Date.now() - update.fetchedAt) / 1000);
     const kind = updateKind(update, left);
@@ -298,11 +304,33 @@ function showApp() {
     el('app').hidden = false;
 }
 
+/** The shortcut bubbles, once. */
+function buildServers() {
+    for (const server of SHORTCUT_SERVERS) {
+        const bubble = h('button', { type: 'button', className: 'server-pick' }, String(server));
+        bubble.addEventListener('click', () => select(server));
+        el('servers').append(bubble);
+    }
+}
+
+/** Shows which server is selected: its bubble filled, or the field outlined where it is another number. */
+function markServer() {
+    for (const bubble of el('servers').children) bubble.setAttribute('aria-pressed', String(Number(bubble.textContent) === state.server));
+    el('kid').classList.toggle('selected', state.server !== null && !SHORTCUT_SERVERS.includes(state.server));
+}
+
 /** Looks for the caravans of the server in the field. */
 async function find(event) {
     event?.preventDefault();
-    const kid = el('kid').value.trim();
-    if (kid) await search(kid);
+    const server = parseServer(el('kid').value);
+    if (server !== null) await select(server);
+}
+
+/** Selects a server, from a bubble or the field (the field shows only a number that has no bubble), and looks for its caravans. */
+async function select(server) {
+    if (state.busy) return false;
+    el('kid').value = SHORTCUT_SERVERS.includes(server) ? '' : String(server);
+    return search(String(server));
 }
 
 /**
@@ -311,7 +339,10 @@ async function find(event) {
  */
 async function search(kid, { nocache = false } = {}) {
     if (state.busy) return false;
+    state.server = parseServer(kid);
     localStorage.setItem(KID_KEY, kid);
+    // the address names the server, so a bookmark or a shared link opens it (no history entry per server)
+    history.replaceState(null, '', `${location.pathname}${searchWithServer(location.search, kid)}${location.hash}`);
     state.busy = true;
     el('find-submit').disabled = true;
     state.error = null;
@@ -321,7 +352,7 @@ async function search(kid, { nocache = false } = {}) {
     el('find-submit').disabled = false;
     if (status === 200) {
         if (state.data?.kid !== body.kid) {
-            state.update = null; // another server: its update status is read anew
+            state.update = undefined; // another server: its update status is read anew
             state.sawJob = false;
         }
         state.data = body;
@@ -339,11 +370,9 @@ async function search(kid, { nocache = false } = {}) {
 
 async function enter() {
     showApp();
-    const saved = localStorage.getItem(KID_KEY);
-    if (saved) {
-        el('kid').value = saved;
-        await find();
-    }
+    // the address names the server (`?server=127`), else the last one looked up
+    const server = serverFromSearch(location.search) ?? parseServer(localStorage.getItem(KID_KEY));
+    if (server !== null) await select(server);
 }
 
 async function login(event) {
@@ -383,6 +412,7 @@ async function start() {
     };
     el('login').addEventListener('submit', login);
     el('find').addEventListener('submit', find);
+    buildServers();
     const preferred = pickLanguage(localStorage.getItem(LANG_KEY), navigator.languages || [navigator.language]);
     lang.value = preferred;
     await setLanguage(preferred);

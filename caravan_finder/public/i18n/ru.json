@@ -10,7 +10,8 @@
   },
   "find": {
     "label": "Сервер",
-    "submit": "Найти караваны",
+    "shortcuts": "Частые серверы",
+    "submit": "Найти",
     "loading": "Поиск …"
   },
   "summary": {

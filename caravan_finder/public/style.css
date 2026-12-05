@@ -27,10 +27,21 @@ main { max-width: 1400px; margin: 0 auto; padding: 14px; }
 .notice { margin: 10px 0 0; color: var(--warn); }
 #login { padding: 40px 0; max-width: 420px; margin: 0 auto; }
 #login label, #find label { display: block; margin-bottom: 6px; color: var(--text-2); }
-#find { max-width: 560px; }
+#find { max-width: 760px; }
+/* the server: shortcut bubbles (the selected one filled), then a small field for any other number and the button */
+.pickers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.servers { display: flex; flex-wrap: wrap; gap: 8px; }
+/* every bubble has the same width whatever its digits or state (a bolder text or another number would move the ones after it), and the
+   button keeps the width of its longest text ("Looking …"), so switching the server moves and resizes nothing */
+.server-pick { border-radius: 999px; padding: 5px 0; width: 3.8em; text-align: center; font-variant-numeric: tabular-nums; }
+.server-pick[aria-pressed='true'] { background: var(--pumpkin); border-color: var(--pumpkin); color: #1b1d22; }
+.pickers #kid { width: 5.2em; flex: none; }
+#find-submit { min-width: 7em; }
+.pickers #kid.selected { border-color: var(--pumpkin); }
 
 /* the map update's status and the link to the tracker's own button */
-.update { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 14px; font-size: 13px; }
+/* a constant height: the line is 30 px with the link and would be 18 px without it, so it is held at 31 px, which moved everything below it */
+.update { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 14px; font-size: 13px; min-height: 31px; }
 .update strong { font-weight: 600; }
 .update .state-running, .update .state-queued { color: var(--pumpkin); }
 .update .state-cooldown { color: var(--text-2); }

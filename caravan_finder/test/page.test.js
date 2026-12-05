@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { MAP_SIZE, PRO_COOLDOWN_SEC, SERVER_OFFSET_HOURS, ageParts, durationParts, mapUrl, positionAt, serverClock, updateKind } from '../public/format.js';
+import { MAP_SIZE, PRO_COOLDOWN_SEC, SERVER_OFFSET_HOURS, ageParts, durationParts, mapUrl, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch, updateKind } from '../public/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../public/i18n.js';
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -165,6 +165,25 @@ test('positionAt: on the straight line from the start to the destination, by the
 
 test('the map is a square of 0 to 1000 each way, like the game world', () => {
     assert.equal(MAP_SIZE, 1000);
+});
+
+test('the shortcut servers are the ones asked for, in order', () => {
+    const list = read('app.js').match(/const SHORTCUT_SERVERS = \[([^\]]*)\]/)[1];
+    assert.deepEqual(list.split(',').map((n) => Number(n)), [98, 100, 107, 110, 113, 118, 125]);
+});
+
+test('parseServer takes a whole server number of 1 to 9999 and nothing else', () => {
+    assert.deepEqual([127, '127', ' 98 ', '0127', 9999].map(parseServer), [127, 127, 98, 127, 9999]);
+    for (const bad of ['', '0', 0, '10000', '-1', '1.5', '12a', 'abc', '1e2', null, undefined, NaN]) assert.equal(parseServer(bad), null, String(bad));
+});
+
+test('the selected server is in the address as ?server=, and other parameters stay', () => {
+    assert.equal(serverFromSearch('?server=118'), 118);
+    assert.equal(serverFromSearch('?a=1&server=98&b=2'), 98);
+    for (const bad of ['', '?', '?server=', '?server=abc', '?server=0', '?server=12345', '?kid=127']) assert.equal(serverFromSearch(bad), null, bad);
+    assert.equal(searchWithServer('', 127), '?server=127');
+    assert.equal(searchWithServer('?server=98', 118), '?server=118');
+    assert.equal(searchWithServer('?a=1&server=98&b=2', '125'), '?a=1&server=125&b=2');
 });
 
 test('mapUrl: the map page of the tracker for a whole server number, nothing else', () => {
