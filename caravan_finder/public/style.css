@@ -62,8 +62,9 @@ tbody tr:hover { background: var(--surface-3); }
 /* the map: a square playfield with a few grid lines; the dot is a caravan, the line leads to its destination (the ring) */
 .map h2 { font-size: 16px; margin: 0 0 8px; }
 .map svg { display: block; width: 100%; height: auto; }
-.map .frame { fill: var(--surface-2); stroke: #444; stroke-width: 2; }
-.map .grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.map .frame { fill: #1f3a28; stroke: #3b5a45; stroke-width: 2; }
+.map .center { fill: #4a3424; }
+.map .grid { stroke: rgba(255, 255, 255, 0.1); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .map .axis { fill: var(--text-2); font-size: 22px; font-variant-numeric: tabular-nums; }
 .map .route { stroke: var(--pumpkin); stroke-width: 2; opacity: 0.8; vector-effect: non-scaling-stroke; }
 .map .target { fill: none; stroke: var(--pumpkin); stroke-width: 3; vector-effect: non-scaling-stroke; }

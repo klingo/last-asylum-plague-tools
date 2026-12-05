@@ -161,6 +161,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 // The grid lines and their labels, in game coordinates; the drawing leaves room for the labels around the square.
 const GRID = [0, 250, 500, 750, 1000];
 const MARGIN = { left: 70, top: 30, right: 30, bottom: 50 };
+// The dark brown square in the middle of the map, in game coordinates: top left X 448 : Y 552, bottom right X 552 : Y 448.
+const CENTER = { left: 448, top: 552, right: 552, bottom: 448 };
 
 /** An SVG element with attributes and children (text or nodes). */
 function s(tag, attrs = {}, ...children) {
@@ -187,13 +189,15 @@ function renderMap(rows, now) {
     const width = MARGIN.left + MAP_SIZE + MARGIN.right;
     const height = MARGIN.top + MAP_SIZE + MARGIN.bottom;
     const drawing = s('svg', { viewBox: `${-MARGIN.left} ${-MARGIN.top} ${width} ${height}`, role: 'img', 'aria-label': t('map.label') });
+    // the ground first (green, with the brown square), then the grid over it, then the caravans
+    drawing.append(s('rect', { class: 'frame', x: 0, y: 0, width: MAP_SIZE, height: MAP_SIZE }));
+    drawing.append(s('rect', { class: 'center', x: px(CENTER.left), y: py(CENTER.top), width: CENTER.right - CENTER.left, height: CENTER.top - CENTER.bottom }));
     for (const value of GRID) {
         drawing.append(s('line', { class: 'grid', x1: px(value), y1: 0, x2: px(value), y2: MAP_SIZE }));
         drawing.append(s('line', { class: 'grid', x1: 0, y1: py(value), x2: MAP_SIZE, y2: py(value) }));
         drawing.append(s('text', { class: 'axis', x: px(value), y: MAP_SIZE + 34, 'text-anchor': 'middle' }, String(value)));
         drawing.append(s('text', { class: 'axis', x: -12, y: py(value) + 8, 'text-anchor': 'end' }, String(value)));
     }
-    drawing.append(s('rect', { class: 'frame', x: 0, y: 0, width: MAP_SIZE, height: MAP_SIZE }));
     const places = rows.map((caravan) => positionAt(caravan, now));
     rows.forEach((caravan, i) => {
         const { x, y } = places[i];

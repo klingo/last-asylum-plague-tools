@@ -14,7 +14,7 @@ namespace or a cron: the Worker only fetches the tracker's map of the server whe
   and how old the tracker's last scan of the map is ("Map scan 11 min ago"). The positions and times are only as fresh as
   that scan.
 - **A map** to the right of the table when the window is wide enough (from about 1060 px), else below it: a square of the game world, X 0 to 1000 from left to right and Y 0 to 1000 from bottom to
-  top (so the top left corner is X 0 : Y 1000 and the bottom right X 1000 : Y 0), with grid lines every 250. Each caravan is a
+  top (so the top left corner is X 0 : Y 1000 and the bottom right X 1000 : Y 0), with grid lines every 250. The ground is dark green with a dark brown square in the middle (X 448 to 552, Y 448 to 552). Each caravan is a
   **dot** with its number from the table (hover: owner and route), a **line** from it to its destination and a **ring** on the
   destination. The map is as wide as the table and is redrawn with the countdowns every 15 seconds, so the dots move on.
   **Pointing at a row of the table lights up its caravan** on the map (bigger and brighter, the others fade).
