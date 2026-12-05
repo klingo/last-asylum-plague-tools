@@ -13,6 +13,8 @@
  * yet and that are still on the way, soonest to arrive first.
  */
 
+import { mapBounds } from './bounds.js';
+
 /** The quality of the caravans to find (the highest tier). */
 export const CARAVAN_QUALITY = 6;
 /** How often a caravan must have been plundered already (not at all). */
@@ -79,6 +81,7 @@ export function findCaravans(map, nowMs = Date.now()) {
         serverMs,
         scanAt: Number.isFinite(scanSeconds) ? Math.round(scanSeconds * 1000) : null,
         total: map.escorts.length,
+        bounds: mapBounds(map),
         caravans,
     };
 }

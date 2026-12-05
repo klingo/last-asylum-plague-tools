@@ -31,6 +31,8 @@ test('findForeigners keeps the players whose home server is not the map\'s, stro
     const found = findForeigners(map, NOW);
     assert.deepEqual(found.players.map((p) => p.nick), ['Big', 'Amy', 'Zed']);
     assert.equal(found.total, 5);
+    assert.deepEqual(found.bounds, { min: 1, max: 1000 }); // the map has none: the default
+    assert.deepEqual(findForeigners({ ...map, bounds: { min: 1, max: 1000 } }, NOW).bounds, { min: 1, max: 1000 }); // or the tracker's own
 });
 
 test('the foreigners are the ones of another server than the map\'s own, whichever server that is', () => {

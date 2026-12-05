@@ -76,7 +76,9 @@ tbody tr:hover, tbody tr.hot { background: var(--surface-3); }
 /* the map: a square playfield with a few grid lines; the dot is a caravan, the line leads to its destination (the ring) */
 .map h2 { font-size: 16px; margin: 0 0 8px; }
 .map svg { display: block; width: 100%; height: auto; }
-.map .frame { fill: #1f3a28; stroke: #3b5a45; stroke-width: 2; }
+/* the border line around the world (X and Y 0 and the top, where nothing can stand), with the playable ground inside it */
+.map .frame { fill: #14201a; stroke: #2c4535; stroke-width: 2; }
+.map .ground { fill: #1f3a28; }
 .map .center { fill: #4a3424; }
 /* the two dark layers over the ground, on 200 to 800 and on 400 to 600: the same translucent black, so the inner square (where they
    overlap) is darker (the brown square is drawn over them) */

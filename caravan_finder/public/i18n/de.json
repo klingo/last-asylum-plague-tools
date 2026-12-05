@@ -50,10 +50,10 @@
   "map": {
     "title": "#{server} Karte",
     "label": "Karte der Karawanen, jede mit einer Linie zu ihrem Ziel",
-    "hint": "Punkt: wo die Karawane jetzt ist, berechnet auf der Geraden von ihrem Start zu ihrem Ziel nach der vergangenen Zeit. Ring: das Ziel. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0.",
+    "hint": "Punkt: wo die Karawane jetzt ist, berechnet auf der Geraden von ihrem Start zu ihrem Ziel nach der vergangenen Zeit. Ring: das Ziel. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0. Begehbar sind die Felder X und Y {min} bis {last}; der dünne äußere Rand ist die Grenze.",
     "caravan": "{number}. {name}{tag}: {from} → {to}",
     "foreign_label": "Karte der Spieler von anderen Servern",
-    "foreign_hint": "Punkt: ein Spieler von einem anderen Server, an dem Ort, wo der Tracker ihn zuletzt gesehen hat. Blau: mit Schild, rot: ohne Schild. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0.",
+    "foreign_hint": "Punkt: ein Spieler von einem anderen Server, an dem Ort, wo der Tracker ihn zuletzt gesehen hat. Blau: mit Schild, rot: ohne Schild. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0. Begehbar sind die Felder X und Y {min} bis {last}; der dünne äußere Rand ist die Grenze.",
     "foreign": "{number}. {name}{tag}: Server {home}, {place}, Macht {power}, {shield}",
     "hive": "{tag} · {name}: {players} Spieler in einem Feld von {w} × {h} um {place}",
     "hive_hint": "Gestrichelter Rahmen mit Kürzel: ein Allianz-Stützpunkt, {min} oder mehr seiner Spieler auf {size} × {size}, die {share}% der Allianz oder mehr ausmachen (oder mehr als {big} sind). Der Rahmen umschließt diese Spieler."

@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { MAP_SIZE, PRO_COOLDOWN_SEC, SERVER_OFFSET_HOURS, ageParts, durationParts, fmtPower, mapUrl, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch, updateKind } from '../public/format.js';
+import { DEFAULT_BOUNDS, PRO_COOLDOWN_SEC, SERVER_OFFSET_HOURS, ageParts, durationParts, fmtPower, mapUrl, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch, updateKind } from '../public/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../public/i18n.js';
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -163,8 +163,8 @@ test('positionAt: on the straight line from the start to the destination, by the
     assert.deepEqual(positionAt({ ...caravan, arrivesAt: 1000 }, 1000), { x: 900, y: 200, progress: 1 });
 });
 
-test('the map is a square of 0 to 1000 each way, like the game world', () => {
-    assert.equal(MAP_SIZE, 1000);
+test('the map is a square of 0 to 1000 each way, with the playable squares 1 to 999, like the game world', () => {
+    assert.deepEqual({ ...DEFAULT_BOUNDS }, { min: 1, max: 1000 });
 });
 
 test('server 127 has a bubble of its own, after the shortcut ones, and is not one of them', () => {

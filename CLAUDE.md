@@ -205,7 +205,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   no key is used; the landing page links to the Worker), so the cache is the only guard: `nocache=1` only asks again when the cached answer is
   `REFRESH_MIN_AGE_MS` (10 s) old, the update status is cached `STATUS_CACHE_SECONDS` (12 s, longer than the page's idle poll gap, so a routine poll is usually answered from the cache rather than the tracker). Don't add a way around these. A server it has no players of answers an empty map: `unknown_server`.
 - The page draws a map of the world (0 to 1000 both ways, Y upwards: top left X 0 : Y 1000, bottom right X 1000 : Y 0; the user's
-  definition): per caravan a numbered dot, a line to the destination and a ring on it. The dot is `positionAt` (`public/format.js`): a
+  definition). Its edges are the tracker's `bounds` (`src/bounds.js`, `{ min: 1, max: 1000 }`, sent on in every answer): the playable squares are `min` to
+  `max - 1` (X and Y 1 to 999, checked in the game by the user), `max` and 0 are the border line, drawn darker around the green ground: per caravan a numbered dot, a line to the destination and a ring on it. The dot is `positionAt` (`public/format.js`): a
   point on the straight line from start to destination by the elapsed time, an assumption (the data has no position), not checked in the game.
   The map is as wide as the table (side by side from 1060 px), and the row the pointer is on lights up its caravan on the map (`setHot` in `app.js`).
   The table shows the same estimate as "Now ≈" (instead of the start, which is in the dot's hover text).

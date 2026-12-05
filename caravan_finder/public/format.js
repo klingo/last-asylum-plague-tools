@@ -9,8 +9,11 @@ export function serverClock(ms) {
     return `${server.toISOString().slice(11, 16)} ST`;
 }
 
-/** The side of the game's map: x and y run from 0 to 1000. */
-export const MAP_SIZE = 1000;
+/**
+ * The map's edges where an answer has none (the tracker's `bounds`, 1 and 1000 on every server seen; `src/bounds.js`): the playable
+ * squares are `min` to `max - 1` both ways, 0 and `max` are the border line around them.
+ */
+export const DEFAULT_BOUNDS = Object.freeze({ min: 1, max: 1000 });
 
 /**
  * Where a caravan probably is at a moment (ms on the server's clock): on the straight line from its start to its

@@ -6,7 +6,7 @@
 // in as text, never as markup. The Worker's routes are in src/index.js.
 // Server 127 (`HOME_SERVER`, the red bubble) is the exception: its map shows the players who are from another server (/api/foreigners)
 // as dots (blue if shielded, red if not) and in the table, not the caravans, and on it the alliance hives (a dashed square with the tag).
-import { MAP_SIZE, ageParts, durationParts, fmtPower, mapUrl, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch, updateKind } from './format.js';
+import { DEFAULT_BOUNDS, ageParts, durationParts, fmtPower, mapUrl, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch, updateKind } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
 
 const LANG_KEY = 'cf_lang';
@@ -216,21 +216,27 @@ function s(tag, attrs = {}, ...children) {
     return node;
 }
 
-/** A game coordinate on the drawing: x to the right, y upwards (y = 1000 is the top edge, y = 0 the bottom one). */
+// The border line of the map being drawn (the answer's `bounds.max`, set by `renderMap`): the world is 0 to `world` both ways.
+let world = DEFAULT_BOUNDS.max;
+/** A game coordinate on the drawing: x to the right, y upwards (y = `world` is the top edge, y = 0 the bottom one). */
 const px = (x) => x;
-const py = (y) => MAP_SIZE - y;
+const py = (y) => world - y;
 
-/** The ground of the square map of the game's world (top left X 0 : Y 1000, bottom right X 1000 : Y 0): green, the two layers, the brown square, the grid. */
-function drawGround(drawing) {
-    drawing.append(s('rect', { class: 'frame', x: 0, y: 0, width: MAP_SIZE, height: MAP_SIZE }));
+/**
+ * The square map of the game's world (top left X 0 : Y `world`, bottom right X `world` : Y 0): the border line around it, the playable
+ * ground inside (`bounds.min` to `bounds.max - 1`) in green, the two layers, the brown square, the grid.
+ */
+function drawGround(drawing, { min, max }) {
+    drawing.append(s('rect', { class: 'frame', x: 0, y: 0, width: world, height: world }));
+    drawing.append(s('rect', { class: 'ground', x: px(min), y: py(max - 1), width: max - 1 - min, height: max - 1 - min }));
     for (const { className, from, to } of ZONES) {
         drawing.append(s('rect', { class: className, x: px(from), y: py(to), width: to - from, height: to - from }));
     }
     drawing.append(s('rect', { class: 'center', x: px(CENTER.left), y: py(CENTER.top), width: CENTER.right - CENTER.left, height: CENTER.top - CENTER.bottom }));
-    for (const value of GRID) {
-        drawing.append(s('line', { class: 'grid', x1: px(value), y1: 0, x2: px(value), y2: MAP_SIZE }));
-        drawing.append(s('line', { class: 'grid', x1: 0, y1: py(value), x2: MAP_SIZE, y2: py(value) }));
-        drawing.append(s('text', { class: 'axis', x: px(value), y: MAP_SIZE + 34, 'text-anchor': 'middle' }, String(value)));
+    for (const value of GRID.filter((v) => v <= world)) {
+        drawing.append(s('line', { class: 'grid', x1: px(value), y1: 0, x2: px(value), y2: world }));
+        drawing.append(s('line', { class: 'grid', x1: 0, y1: py(value), x2: world, y2: py(value) }));
+        drawing.append(s('text', { class: 'axis', x: px(value), y: world + 34, 'text-anchor': 'middle' }, String(value)));
         drawing.append(s('text', { class: 'axis', x: -12, y: py(value) + 8, 'text-anchor': 'end' }, String(value)));
     }
 }
@@ -281,15 +287,17 @@ function renderMap(rows, now, foreign) {
     const hives = foreign ? state.data.hives ?? [] : []; // the alliance hives of the map (server 127's view only)
     box.hidden = rows.length === 0 && hives.length === 0;
     if (box.hidden) return;
-    const width = MARGIN.left + MAP_SIZE + MARGIN.right;
-    const height = MARGIN.top + MAP_SIZE + MARGIN.bottom;
+    const bounds = state.data.bounds ?? DEFAULT_BOUNDS;
+    world = bounds.max;
+    const width = MARGIN.left + world + MARGIN.right;
+    const height = MARGIN.top + world + MARGIN.bottom;
     const drawing = s('svg', { viewBox: `${-MARGIN.left} ${-MARGIN.top} ${width} ${height}`, role: 'img', 'aria-label': t(foreign ? 'map.foreign_label' : 'map.label') });
-    drawGround(drawing);
+    drawGround(drawing, bounds);
     if (foreign) {
         drawHives(drawing, hives);
         drawForeigners(drawing, rows);
     } else drawCaravans(drawing, rows, now);
-    box.append(h('h2', {}, t('map.title', { server: state.data.kid })), drawing, h('p', { className: 'muted small' }, t(foreign ? 'map.foreign_hint' : 'map.hint')));
+    box.append(h('h2', {}, t('map.title', { server: state.data.kid })), drawing, h('p', { className: 'muted small' }, t(foreign ? 'map.foreign_hint' : 'map.hint', { min: bounds.min, last: bounds.max - 1 })));
     if (hives.length) box.append(h('p', { className: 'muted small' }, t('map.hive_hint', state.data.hiveRule)));
 }
 

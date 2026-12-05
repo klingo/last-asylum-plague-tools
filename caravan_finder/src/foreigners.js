@@ -12,6 +12,7 @@
  * That is how the page script reads the data, not a documented API.
  */
 
+import { mapBounds } from './bounds.js';
 import { HIVE_RULE, findHives } from './hives.js';
 
 /** One row of `cities` as a player, or null where the row isn't what it should be. */
@@ -43,6 +44,7 @@ export function findForeigners(map, nowMs = Date.now()) {
         serverMs: Number.isFinite(map.server_ms) ? map.server_ms : nowMs,
         scanAt: Number.isFinite(scanSeconds) ? Math.round(scanSeconds * 1000) : null,
         total: map.cities.length,
+        bounds: mapBounds(map),
         players,
         hives: findHives(map),
         hiveRule: HIVE_RULE,

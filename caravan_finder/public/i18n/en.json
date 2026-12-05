@@ -50,10 +50,10 @@
   "map": {
     "title": "#{server} Map",
     "label": "Map of the caravans, each with a line to its destination",
-    "hint": "Dot: where the caravan is now, worked out on the straight line from its start to its destination by the time passed. Ring: the destination. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0.",
+    "hint": "Dot: where the caravan is now, worked out on the straight line from its start to its destination by the time passed. Ring: the destination. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0. The playable squares are X and Y {min} to {last}; the thin outer edge is the border.",
     "caravan": "{number}. {name}{tag}: {from} → {to}",
     "foreign_label": "Map of the players from other servers",
-    "foreign_hint": "Dot: a player from another server, at the place the tracker last saw them. Blue: shielded, red: unshielded. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0.",
+    "foreign_hint": "Dot: a player from another server, at the place the tracker last saw them. Blue: shielded, red: unshielded. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0. The playable squares are X and Y {min} to {last}; the thin outer edge is the border.",
     "foreign": "{number}. {name}{tag}: server {home}, {place}, power {power}, {shield}",
     "hive": "{tag} · {name}: {players} players in a {w} × {h} box around {place}",
     "hive_hint": "Dashed box with a tag: an alliance hive, {min} or more of its players within {size} × {size} that make up {share}% or more of the alliance (or are more than {big}). The box is drawn around those players."

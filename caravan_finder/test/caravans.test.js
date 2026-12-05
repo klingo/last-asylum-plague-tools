@@ -53,6 +53,7 @@ test('findCaravans keeps the top quality with no plunder that is still on the wa
     const found = findCaravans(map, NOW);
     assert.deepEqual(found.caravans.map((c) => c.nick), ['Soon', 'Middle', 'Late']);
     assert.equal(found.total, 8);
+    assert.deepEqual(found.bounds, { min: 1, max: 1000 }); // the map has none: the default
     assert.equal(found.quality, CARAVAN_QUALITY);
     assert.equal(found.plundered, CARAVAN_PLUNDERED);
     assert.equal(CARAVAN_QUALITY, 6);
