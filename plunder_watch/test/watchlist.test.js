@@ -7,6 +7,7 @@ import {
     entryFromProfile,
     nextRefreshAllowedAt,
     parseQuery,
+    ratioFromAmounts,
     sortTargets,
     validRatio,
 } from '../src/watchlist.js';
@@ -149,4 +150,25 @@ test('nextRefreshAllowedAt is the last attempt plus the cooldown', () => {
     assert.equal(nextRefreshAllowedAt(null), null);
     const at = '2026-12-05T12:00:00.000Z';
     assert.equal(nextRefreshAllowedAt(at), new Date(new Date(at).getTime() + REFRESH_COOLDOWN).toISOString());
+});
+
+test('ratioFromAmounts: the share of what the player holds, whole percentages adding up to 100', () => {
+    assert.deepEqual(ratioFromAmounts({ grain: 5_000_000, timber: 3_000_000, herb: 2_000_000 }), { grain: 50, timber: 30, herb: 20 });
+    assert.deepEqual(ratioFromAmounts({ grain: 1, timber: 1, herb: 1 }), { grain: 34, timber: 33, herb: 33 });
+    assert.deepEqual(ratioFromAmounts({ grain: 7, timber: 0, herb: 0 }), { grain: 100, timber: 0, herb: 0 });
+    assert.deepEqual(ratioFromAmounts({ grain: 0.5, timber: 1.5, herb: 0 }), { grain: 25, timber: 75, herb: 0 });
+    for (const [grain, timber, herb] of [[1, 2, 4], [10, 20, 33], [123456, 7, 89], [2, 2, 3]]) {
+        const ratio = ratioFromAmounts({ grain, timber, herb });
+        assert.equal(ratio.grain + ratio.timber + ratio.herb, 100);
+        assert.ok(validRatio(ratio));
+    }
+});
+
+test('ratioFromAmounts is null for nothing, a negative or a non-number', () => {
+    assert.equal(ratioFromAmounts({ grain: 0, timber: 0, herb: 0 }), null);
+    assert.equal(ratioFromAmounts({ grain: -1, timber: 5, herb: 5 }), null);
+    assert.equal(ratioFromAmounts({ grain: '5', timber: 5, herb: 5 }), null);
+    assert.equal(ratioFromAmounts({ grain: null, timber: 5, herb: 5 }), null);
+    assert.equal(ratioFromAmounts({ grain: 5, timber: 5 }), null);
+    assert.equal(ratioFromAmounts(null), null);
 });

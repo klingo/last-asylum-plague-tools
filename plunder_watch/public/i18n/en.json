@@ -21,6 +21,7 @@
   },
   "add": {
     "placeholder": "Player name or player id",
+    "amounts_hint": "Optional: how much of each resource the player holds. Only the share is kept, as a percentage.",
     "submit": "Add to the list"
   },
   "empty": "No targets yet. Add a player above.",
@@ -68,6 +69,7 @@
     "not_found": "The tracker does not know this player.",
     "exists": "This player is already on the list.",
     "full": "The list is full.",
+    "bad_amounts": "Enter the amounts as numbers of 0 or more, at least one above 0.",
     "bad_ratio": "The share could not be saved.",
     "no_key": "The Worker has no tracker API key (LAT_API_KEY).",
     "tracker_rejected": "The tracker rejected the API key.",

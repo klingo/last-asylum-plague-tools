@@ -345,3 +345,36 @@ test('a target in another kingdom has no distance and is listed last', async () 
     assert.deepEqual(list.body.targets.map((t) => [t.nick, t.distance === null]), [['Bob', false], ['Anna', true]]);
     void w;
 });
+
+test('adding with the amounts a player holds keeps only their share', async () => {
+    world();
+    const env = makeEnv();
+    const amounts = { grain: 6_000_000, timber: 3_000_000, herb: 1_000_000 };
+    const { status, body } = await api(env, 'POST', '/api/targets', { body: { query: 'Anna', amounts } });
+    assert.equal(status, 200);
+    assert.deepEqual(body.targets[0].ratio, { grain: 60, timber: 30, herb: 10 });
+    const saved = (await state(env)).targets['2'];
+    assert.deepEqual(saved.ratio, { grain: 60, timber: 30, herb: 10 });
+    assert.ok(!JSON.stringify(saved).includes('6000000'), 'the amounts are not kept');
+});
+
+test('bad amounts are refused before any request is spent', async () => {
+    const w = world();
+    const env = makeEnv();
+    for (const amounts of [{ grain: 0, timber: 0, herb: 0 }, { grain: -1, timber: 2, herb: 3 }, { grain: null, timber: 2, herb: 3 }, 'lots']) {
+        const result = await api(env, 'POST', '/api/targets', { body: { query: 'Anna', amounts } });
+        assert.deepEqual([result.status, result.body.error], [400, 'bad_amounts']);
+    }
+    assert.equal(w.calls.length, 0);
+    // without amounts (or null) the player is added with no share
+    await api(env, 'POST', '/api/targets', { body: { query: 'Anna', amounts: null } });
+    assert.equal((await state(env)).targets['2'].ratio, null);
+});
+
+test('a refresh keeps the share set when adding', async () => {
+    world();
+    const env = makeEnv();
+    await api(env, 'POST', '/api/targets', { body: { query: 'Anna', amounts: { grain: 1, timber: 0, herb: 1 } } });
+    await refreshAll(env, NOON);
+    assert.deepEqual((await state(env)).targets['2'].ratio, { grain: 50, timber: 0, herb: 50 });
+});

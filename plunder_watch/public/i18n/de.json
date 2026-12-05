@@ -21,6 +21,7 @@
   },
   "add": {
     "placeholder": "Spielername oder Spieler-ID",
+    "amounts_hint": "Optional: wie viel von jeder Ressource der Spieler hat. Gespeichert wird nur der Anteil in Prozent.",
     "submit": "Zur Liste hinzufügen"
   },
   "empty": "Noch keine Ziele. Füge oben einen Spieler hinzu.",
@@ -68,6 +69,7 @@
     "not_found": "Der Tracker kennt diesen Spieler nicht.",
     "exists": "Dieser Spieler steht schon auf der Liste.",
     "full": "Die Liste ist voll.",
+    "bad_amounts": "Gib die Mengen als Zahlen ab 0 ein, mindestens eine über 0.",
     "bad_ratio": "Der Anteil konnte nicht gespeichert werden.",
     "no_key": "Der Worker hat keinen Tracker-API-Schlüssel (LAT_API_KEY).",
     "tracker_rejected": "Der Tracker hat den API-Schlüssel abgelehnt.",

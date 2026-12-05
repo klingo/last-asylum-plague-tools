@@ -23,6 +23,7 @@ import {
     entryFromProfile,
     nextRefreshAllowedAt,
     parseQuery,
+    ratioFromAmounts,
     sortTargets,
     validRatio,
 } from './watchlist.js';
@@ -152,10 +153,16 @@ export async function refreshAll(env, now = new Date()) {
     return { ok: true, stopped };
 }
 
-/** Adds the player the page's text names (an id or a name). */
+/**
+ * Adds the player the page's text names (an id or a name). `amounts` (optional: `{ grain, timber, herb }`, what the player
+ * holds of each resource) is turned into a share and only that is kept; checked before any request is spent.
+ */
 async function addTarget(request, env, now) {
-    const query = parseQuery((await request.json().catch(() => null))?.query);
+    const body = await request.json().catch(() => null);
+    const query = parseQuery(body?.query);
     if (!query) return fail('bad_query', 400);
+    const ratio = body.amounts === undefined || body.amounts === null ? null : ratioFromAmounts(body.amounts);
+    if (body.amounts !== undefined && body.amounts !== null && !ratio) return fail('bad_amounts', 400);
     const apiKey = String(env.LAT_API_KEY ?? '').trim();
     if (!apiKey) return fail('no_key', 500);
     const before = await loadState(env);
@@ -174,7 +181,7 @@ async function addTarget(request, env, now) {
     const state = await loadState(env);
     if (state.targets[uid]) return fail('exists', 409);
     if (Object.keys(state.targets).length >= MAX_TARGETS) return fail('full', 400);
-    state.targets[uid] = entryFromProfile(result.body, null, now);
+    state.targets[uid] = { ...entryFromProfile(result.body, null, now), ratio };
     await saveState(env, state);
     return json(listOf(state));
 }

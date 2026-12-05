@@ -79,6 +79,24 @@ export function validRatio(ratio) {
     return values.every((v) => Number.isInteger(v) && v >= 0 && v <= 100) && values.reduce((a, b) => a + b, 0) === 100;
 }
 
+/**
+ * The share of three absolute amounts (what the player holds of each resource) as whole percentages adding up to 100
+ * (largest remainder, the first resource on a tie); null when an amount isn't a number of 0 or more, or all are 0.
+ * Only this share is kept, never the amounts.
+ */
+export function ratioFromAmounts(amounts) {
+    if (!amounts || typeof amounts !== 'object') return null;
+    const values = RESOURCES.map((key) => amounts[key]);
+    if (!values.every((v) => Number.isFinite(v) && v >= 0)) return null;
+    const total = values.reduce((a, b) => a + b, 0);
+    if (total <= 0) return null;
+    const exact = values.map((v) => (v * 100) / total);
+    const shares = exact.map((e) => Math.floor(e + 1e-9));
+    const byRemainder = exact.map((e, i) => i).sort((a, b) => exact[b] - shares[b] - (exact[a] - shares[a]) || a - b);
+    for (let left = 100 - shares.reduce((a, b) => a + b, 0), i = 0; left > 0; left--, i++) shares[byRemainder[i]] += 1;
+    return { grain: shares[0], timber: shares[1], herb: shares[2] };
+}
+
 /** The ratio as the state keeps it (only the three shares, nothing else the client sent). */
 export function cleanRatio(ratio) {
     return { grain: ratio.grain, timber: ratio.timber, herb: ratio.herb };

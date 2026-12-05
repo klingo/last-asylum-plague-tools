@@ -61,6 +61,20 @@ const age = (seconds) => {
   return t(`age.${unit}`, { n });
 };
 
+const missingIcons = new Set(); // icons whose file isn't there: not asked for again
+
+/** A resource's icon, `assets/icons/<resource>.png`; the resource's colour swatch where there is no such file (yet). */
+function iconOf(key) {
+  const swatch = () => h('i', { className: `swatch ${key}` });
+  if (missingIcons.has(key)) return swatch();
+  const icon = h('img', { className: 'res-icon', src: `assets/icons/${key}.png`, alt: '' });
+  icon.addEventListener('error', () => {
+    missingIcons.add(key);
+    icon.replaceWith(swatch());
+  });
+  return icon;
+}
+
 /** A round or square avatar: the picture (an `https` link only; lazy, no referrer), or an empty circle where there is none. */
 function avatarOf(url, className = 'avatar') {
   const blank = () => h('span', { className });
@@ -86,7 +100,7 @@ function ratioBox(target) {
   const sliders = RESOURCES.map((key) => {
     const output = h('b');
     const input = h('input', { type: 'range', min: 0, max: 100, step: 1 });
-    const label = h('label', {}, h('span', {}, h('i', { className: `swatch ${key}` }), t(`ratio.${key}`)), output);
+    const label = h('label', {}, h('span', {}, iconOf(key), t(`ratio.${key}`)), output);
     return { key, input, output, node: h('div', { className: `slider ${key}` }, label, input) };
   });
   const draw = () => {
@@ -227,6 +241,11 @@ function render() {
   el('login-submit').textContent = t('login.submit');
   el('query').placeholder = t('add.placeholder');
   el('add-submit').textContent = t('add.submit');
+  el('add-hint').textContent = t('add.amounts_hint');
+  for (const key of RESOURCES) {
+    el(`amount-${key}`).placeholder = t(`ratio.${key}`);
+    el(`amount-${key}`).setAttribute('aria-label', t(`ratio.${key}`));
+  }
   if (!state.data) return;
   renderMe();
   renderToolbar();
@@ -285,10 +304,14 @@ async function add(event) {
   if (!query) return;
   const button = el('add-submit');
   button.disabled = true;
-  const { status, body } = await api('POST', '/api/targets', { query });
+  // what the player holds of each resource (an empty field is 0); only the share comes back and is kept
+  const typed = RESOURCES.map((key) => el(`amount-${key}`).value.trim());
+  const amounts = typed.some((value) => value !== '') ? Object.fromEntries(RESOURCES.map((key, i) => [key, typed[i] === '' ? 0 : Number(typed[i])])) : undefined;
+  const { status, body } = await api('POST', '/api/targets', { query, amounts });
   button.disabled = false;
   if (status === 200) {
     el('query').value = '';
+    for (const key of RESOURCES) el(`amount-${key}`).value = '';
     setNotice('');
     accept(body);
   } else if (status !== 401) setNotice(errorText(body));
@@ -332,6 +355,7 @@ async function start() {
     localStorage.setItem(LANG_KEY, lang.value);
     setLanguage(lang.value);
   };
+  for (const key of RESOURCES) el(`icon-${key}`).replaceChildren(iconOf(key));
   el('login').addEventListener('submit', login);
   el('add').addEventListener('submit', add);
   el('refresh').addEventListener('click', refresh);

@@ -11,14 +11,14 @@
   --link: #6aa0d8;
   --warn: #c9a227;
   --grain: #e2b83c;
-  --timber: #e76624;
-  --herb: #00a888;
+  --timber: #a9693b;
+  --herb: #58b04a;
 }
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
 header { position: sticky; top: 0; z-index: 3; background: var(--surface-2); padding: 14px 18px; display: flex; gap: 22px; align-items: center; border-bottom: 1px solid #000; }
 header h1 { font-size: 22px; margin: 0; }
 header select { margin-left: auto; }
-select, input[type='text'], input[type='password'] { background: var(--surface-3); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 7px 10px; font: inherit; }
+select, input[type='text'], input[type='password'], input[type='number'] { background: var(--surface-3); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 7px 10px; font: inherit; }
 button { background: var(--surface-2); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 7px 14px; font: inherit; cursor: pointer; }
 button:hover:not(:disabled), button:focus-visible { border-color: var(--link); outline: none; }
 button:disabled { opacity: 0.5; cursor: default; }
@@ -35,6 +35,14 @@ main { max-width: 860px; margin: 0 auto; padding: 14px; }
 .me .label { color: var(--text-2); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
 .me .place { font-weight: 600; font-variant-numeric: tabular-nums; }
 #add { margin-bottom: 4px; }
+/* the amounts the player holds, typed when adding: only their share is kept */
+.amounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.amount { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.amount input { flex: 1; min-width: 0; }
+.hint { margin: 4px 0 0; font-size: 12px; }
+/* a resource's icon (assets/icons/<resource>.png, added by the user), the colour swatch where the file is missing */
+.res-icon { width: 22px; height: 22px; flex: none; object-fit: contain; vertical-align: middle; }
+.slider .res-icon { width: 16px; height: 16px; margin-right: 5px; }
 .targets { display: grid; gap: 12px; margin-top: 14px; }
 .empty { color: var(--text-2); padding: 24px 0; text-align: center; }
 

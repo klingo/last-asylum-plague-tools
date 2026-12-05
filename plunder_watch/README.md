@@ -19,7 +19,9 @@ and serves the page (`public/`) and its small API from one address. Nothing runs
   up to 100 % (moving one moves the other two in proportion). The tracker has no resource data. It is saved when you let go.
 - **Remove**: asks a second time, then takes the player off the list.
 - **Refresh now**: reads the base and every target at once. Waits 5 minutes after the last refresh.
-- **Add**: a player name (on the Worker's `SERVER`) or a player id.
+- **Add**: a player name (on the Worker's `SERVER`) or a player id, and optionally how much Grain / Timber / Herb the
+  player holds, as plain numbers. Only their share is kept (whole percentages adding up to 100, the slider's values);
+  the numbers themselves are not stored. Left empty, the player is added with no share set.
 
 A target in another kingdom than your base has no distance and comes last. The page is in English, German and Russian
 (the browser's language first). Times are shown in your own time zone.
@@ -59,7 +61,7 @@ keep the address to yourself.
 | Route                          | What it does                                                                      |
 | ------------------------------ | --------------------------------------------------------------------------------- |
 | `GET /api/list`                | `{ me, targets, refreshedAt, nextRefreshAllowedAt }`, the targets nearest first    |
-| `POST /api/targets`            | `{ query }`: adds a player by name or id (1 request); 404 / 409 (listed) / 400 (full) |
+| `POST /api/targets`            | `{ query, amounts? }`: adds a player by name or id (1 request); `amounts` = `{ grain, timber, herb }` become the share; 404 / 409 (listed) / 400 (full, bad amounts) |
 | `DELETE /api/targets/:uid`     | removes a target                                                                  |
 | `PUT /api/targets/:uid/ratio`  | `{ grain, timber, herb }`: whole percentages adding up to 100                      |
 | `POST /api/refresh`            | refreshes the base and every target; 429 with the list during the 5-minute cooldown |
@@ -76,6 +78,10 @@ npm run dev                                   # wrangler dev with the cron test 
 curl "http://localhost:8787/__scheduled"      # runs the daily refresh (spends real requests)
 npm test                                      # unit tests, no network
 ```
+
+**Icons** (optional, added by you): `public/assets/icons/grain.png`, `timber.png` and `herb.png`, square PNGs with a transparent
+background (64 × 64 or more; shown at 16 to 22 px) in front of the resource names. Where a file is missing the page shows a
+small square in the resource's colour instead.
 
 The code: `src/watchlist.js` (the entry, distance, sort and checks; no I/O), `src/api.js` (the tracker calls),
 `src/index.js` (the Worker: routes, refresh, KV), `public/` (the page: `app.js`, `ratio.js`, `format.js`, `i18n.js` and
