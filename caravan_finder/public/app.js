@@ -157,10 +157,16 @@ function renderResult() {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // The grid lines and their labels, in game coordinates; the drawing leaves room for the labels around the square.
-const GRID = [0, 250, 500, 750, 1000];
+const GRID = [0, 200, 400, 600, 800, 1000];
 const MARGIN = { left: 70, top: 30, right: 30, bottom: 50 };
 // The dark brown square in the middle of the map, in game coordinates: top left X 448 : Y 552, bottom right X 552 : Y 448.
 const CENTER = { left: 448, top: 552, right: 552, bottom: 448 };
+// Two dark translucent layers over the ground, one inside the other (game coordinates, the same range on both axes): on 200 to 800 and on
+// 400 to 600. They add up, so the inner square is the darker one.
+const ZONES = [
+    { className: 'zone-wide', from: 200, to: 800 },
+    { className: 'zone-inner', from: 400, to: 600 },
+];
 
 /** An SVG element with attributes and children (text or nodes). */
 function s(tag, attrs = {}, ...children) {
@@ -187,8 +193,11 @@ function renderMap(rows, now) {
     const width = MARGIN.left + MAP_SIZE + MARGIN.right;
     const height = MARGIN.top + MAP_SIZE + MARGIN.bottom;
     const drawing = s('svg', { viewBox: `${-MARGIN.left} ${-MARGIN.top} ${width} ${height}`, role: 'img', 'aria-label': t('map.label') });
-    // the ground first (green, with the brown square), then the grid over it, then the caravans
+    // the ground first (green, the two layers, the brown square), then the grid over it, then the caravans
     drawing.append(s('rect', { class: 'frame', x: 0, y: 0, width: MAP_SIZE, height: MAP_SIZE }));
+    for (const { className, from, to } of ZONES) {
+        drawing.append(s('rect', { class: className, x: px(from), y: py(to), width: to - from, height: to - from }));
+    }
     drawing.append(s('rect', { class: 'center', x: px(CENTER.left), y: py(CENTER.top), width: CENTER.right - CENTER.left, height: CENTER.top - CENTER.bottom }));
     for (const value of GRID) {
         drawing.append(s('line', { class: 'grid', x1: px(value), y1: 0, x2: px(value), y2: MAP_SIZE }));

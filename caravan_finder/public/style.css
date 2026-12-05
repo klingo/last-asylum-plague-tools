@@ -72,6 +72,9 @@ tbody tr:hover { background: var(--surface-3); }
 .map svg { display: block; width: 100%; height: auto; }
 .map .frame { fill: #1f3a28; stroke: #3b5a45; stroke-width: 2; }
 .map .center { fill: #4a3424; }
+/* the two dark layers over the ground, on 200 to 800 and on 400 to 600: the same translucent black, so the inner square (where they
+   overlap) is darker (the brown square is drawn over them) */
+.map .zone-wide, .map .zone-inner { fill: rgba(0, 0, 0, 0.14); }
 .map .grid { stroke: rgba(255, 255, 255, 0.1); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .map .axis { fill: var(--text-2); font-size: 22px; font-variant-numeric: tabular-nums; }
 .map .route { stroke: var(--pumpkin); stroke-width: 2; opacity: 0.8; vector-effect: non-scaling-stroke; }
