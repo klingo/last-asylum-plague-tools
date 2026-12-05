@@ -26,6 +26,28 @@ export function isHttpsUrl(value) {
     return typeof value === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(value);
 }
 
+export const TRACKER_SITE = 'https://lastasylumtracker.com';
+/** The picture of a player without an avatar link or a default head of their own. */
+export const DEFAULT_AVATAR = `${TRACKER_SITE}/static/avatars/head_90001.png`;
+
+/**
+ * The picture address of a player: their avatar link (the tracker gives a relative `/static/...` one for a default head,
+ * which lives on its own site), else the default head their `icon_id` names, else `DEFAULT_AVATAR`. Always an https address.
+ */
+export function avatarSrc(avatarUrl, iconId) {
+    if (isHttpsUrl(avatarUrl)) return avatarUrl;
+    if (typeof avatarUrl === 'string' && /^\/static\/[\w./-]+$/.test(avatarUrl) && !avatarUrl.includes('..')) {
+        return `${TRACKER_SITE}${avatarUrl}`;
+    }
+    if (Number.isInteger(iconId) && iconId > 0) return `${TRACKER_SITE}/static/avatars/head_${iconId}.png`;
+    return DEFAULT_AVATAR;
+}
+
+/** The player's page on the tracker's site (the id is digits only, so nothing else can end up in the address). */
+export function playerUrl(uid) {
+    return /^\d+$/.test(String(uid)) ? `${TRACKER_SITE}/player/${uid}` : null;
+}
+
 /** An age in seconds as the largest whole unit: `{ unit: 'min' | 'hour' | 'day', n }` (a minute at least, never negative). */
 export function ageParts(seconds) {
     const s = Math.max(0, seconds);

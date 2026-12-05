@@ -25,6 +25,8 @@
       <span id="refreshed" class="muted"></span>
     </div>
     <section id="me" class="me"></section>
+    <p id="message" class="notice" hidden></p>
+    <div id="targets" class="targets"></div>
     <form id="add">
       <div class="row">
         <input id="query" type="text" autocomplete="off" spellcheck="false">
@@ -36,9 +38,8 @@
         <label class="amount"><span id="icon-herb"></span><input id="amount-herb" type="number" min="0" step="any" inputmode="decimal"></label>
       </div>
       <p id="add-hint" class="muted hint"></p>
+      <p id="add-message" class="notice" hidden></p>
     </form>
-    <p id="message" class="notice" hidden></p>
-    <div id="targets" class="targets"></div>
   </div>
 </main>
 <script type="module" src="app.js"></script>

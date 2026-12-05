@@ -3,11 +3,11 @@
  * square map, the sort order and the checks of what the page sends.
  *
  * An entry is what the page shows: `uid`, `nick`, `abbr` (alliance tag), `kid` (kingdom), `x`, `y`, `power`, `vip`,
- * `level`, `avatar_url`, `shielding`, `map_updated_at` (the tracker's scan, epoch seconds), `refreshed_at` (our last
+ * `level`, `avatar_url`, `icon_id` (the tracker's default head, a picture of its own when there is no avatar link), `shielding`, `map_updated_at` (the tracker's scan, epoch seconds), `refreshed_at` (our last
  * successful read, ISO), `failed_at` (a failed read since, ISO or null), `moved` (where the player was before their
- * last change of place: `{ x, y, kid, at }`, `at` = when we saw the change) and `ratio` (the user's own note of the
- * Grain / Timber / Herb share, three whole percentages adding up to 100; null until set). The tracker knows nothing of
- * a player's resources, so the ratio is only ever the user's.
+ * last change of place: `{ x, y, kid, at }`, `at` = when we saw the change) and `ratio` (the Grain / Timber / Herb share
+ * the user typed in when adding the player, three whole percentages adding up to 100; null when they typed none). The
+ * tracker knows nothing of a player's resources, so it is only ever the user's, set once and never changed.
  */
 
 /** Targets a refresh may read: with the player's own base it stays under a Worker's 50 subrequests. */
@@ -37,6 +37,7 @@ export function entryFromProfile(profile, prev, now) {
         vip: number(profile.vip) ?? prev?.vip ?? null,
         level: number(profile.level ?? profile.lv) ?? prev?.level ?? null,
         avatar_url: profile.avatar_url ?? prev?.avatar_url ?? null,
+        icon_id: number(profile.icon_id) ?? prev?.icon_id ?? null,
         shielding: number(profile.shielding) ?? prev?.shielding ?? null,
         map_updated_at: number(profile.map_updated_at) ?? prev?.map_updated_at ?? null,
         refreshed_at: now.toISOString(),
@@ -72,13 +73,6 @@ export function parseQuery(text) {
     return /^\d{9,}$/.test(query) ? { uid: query } : { name: query };
 }
 
-/** Whether a ratio is three whole percentages, 0 to 100, adding up to 100. */
-export function validRatio(ratio) {
-    if (!ratio || typeof ratio !== 'object') return false;
-    const values = RESOURCES.map((key) => ratio[key]);
-    return values.every((v) => Number.isInteger(v) && v >= 0 && v <= 100) && values.reduce((a, b) => a + b, 0) === 100;
-}
-
 /**
  * The share of three absolute amounts (what the player holds of each resource) as whole percentages adding up to 100
  * (largest remainder, the first resource on a tie); null when an amount isn't a number of 0 or more, or all are 0.
@@ -95,11 +89,6 @@ export function ratioFromAmounts(amounts) {
     const byRemainder = exact.map((e, i) => i).sort((a, b) => exact[b] - shares[b] - (exact[a] - shares[a]) || a - b);
     for (let left = 100 - shares.reduce((a, b) => a + b, 0), i = 0; left > 0; left--, i++) shares[byRemainder[i]] += 1;
     return { grain: shares[0], timber: shares[1], herb: shares[2] };
-}
-
-/** The ratio as the state keeps it (only the three shares, nothing else the client sent). */
-export function cleanRatio(ratio) {
-    return { grain: ratio.grain, timber: ratio.timber, herb: ratio.herb };
 }
 
 /** When a manual refresh is allowed again (ISO), or null while none has run. */

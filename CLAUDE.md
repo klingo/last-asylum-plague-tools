@@ -45,7 +45,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 ```
 
 `unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 49 tests incl. a stubbed `fetch` and KV).
-`plunder_watch/` (the same: `npm test`, 52 tests; `npm run dev` runs the Worker and the page locally, see its README).
+`plunder_watch/` (the same: `npm test`, 50 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `squad_ranking/` (the same: `npm test`, 90 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
@@ -160,12 +160,13 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   `src/api.js` (the tracker); everything else is the static page in `public/` (`run_worker_first = ["/api/*"]`). State: one KV
   entry, `state` = `{ me, meName, targets: { uid: entry }, refreshedAt, lastAttemptAt }`.
 - A refresh costs targets + 1 requests of `LAT_API_KEY`; `MAX_TARGETS` (40) keeps it under a Worker's 50 subrequests, a manual
-  one waits `REFRESH_COOLDOWN` (5 min). Profiles are fetched first and merged into the state as it is at the end (a slider or
+  one waits `REFRESH_COOLDOWN` (5 min). Profiles are fetched first and merged into the state as it is at the end (an addition or
   a removal meanwhile stays): keep it so, never write a stale copy back.
 - The distance is the straight line on the square map, null across kingdoms (those targets come last). The Grain / Timber /
-  Herb share is the user's own note (the tracker has no resource data), whole percentages adding up to 100 (`ratio.js`).
-  Adding a player may carry the absolute amounts held; `ratioFromAmounts` turns them into the share and only that is stored.
-  The resource icons are `public/assets/icons/<grain|timber|herb>.png`, added by the user (a colour swatch stands in while missing).
+  Herb share is the user's own note (the tracker has no resource data), whole percentages adding up to 100. Adding a player
+  may carry the absolute amounts held; `ratioFromAmounts` turns them into the share and only that is stored. It is set
+  once and read-only afterwards, by the user's decision: no route changes it (to correct it, remove and add the player again).
+  The resource icons are `public/assets/icons/<grain|timber|herb|vip>.png`, added by the user (a resource gets a colour swatch while its file is missing; `vip.png` is the squad ranking's).
 - The page is translated (English, German, Russian): every text in `public/i18n/<language>.json` (same keys and order, plural forms
   as the language has them; `index.html` holds no text, a test fails otherwise). The files and the Worker hold other players'
   names and places: keep the address private. Secrets (`LAT_API_KEY`, `ACCESS_TOKEN`) live in Cloudflare and `.dev.vars`;

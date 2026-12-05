@@ -12,16 +12,23 @@ and serves the page (`public/`) and its small API from one address. Nothing runs
 ## What the page shows
 
 - **My base**: your own coordinates (the player named in `ME`), refreshed together with the targets.
-- **A card per target**, nearest first: the coordinates in large type, the distance, the avatar, name, `[alliance]` and
-  kingdom (`K127`, amber when it isn't yours), power, VIP, level, shield state and how old the tracker's scan is. A target
-  that moved since the last read says where it was, and a target whose last refresh failed says so (it keeps its older data).
-- **Three sliders (Grain / Timber / Herb)**: your own note of which resources the player holds, as shares that always add
-  up to 100 % (moving one moves the other two in proportion). The tracker has no resource data. It is saved when you let go.
+- **A card per target**, nearest first, in three sections: the avatar with the name (a link to the player's page on lastasylumtracker.com, opened in a new tab), `[alliance]`, kingdom (`K127`, amber
+  when it isn't yours), level and a "Shielded" note (only while shielded); the share bar (below) in the middle; and the
+  coordinates in large type at the very right, with the distance, a small "Scan 1 h ago" (how old the tracker's scan is,
+  hover for what that means) and the Remove button under them. A target that moved since the last read says where it was,
+  and a target whose last refresh failed says so (it keeps its older data). Power and VIP are read but not shown for now
+  (`vip.png` and their texts are still there).
+- **The avatar**: the player's avatar link; a player without one has the tracker's default head (`avatar_url` is then a
+  relative `/static/avatars/head_<icon_id>.png`, which the page loads from `https://lastasylumtracker.com`); and where there is
+  no link and no `icon_id`, `head_90001.png` of the same site stands in (`DEFAULT_AVATAR` in `public/format.js`).
+- **The share (Grain / Timber / Herb)**: one bar with a segment per resource, its icon and percentage inside (the icon from 18 %, the percentage from 8 %; hover for the rest), only for a player added with amounts. It is read-only:
+  it is typed in once, when the player is added, and can't be changed afterwards (remove the player and add them again to
+  correct it). The tracker has no resource data, so this is your own note.
 - **Remove**: asks a second time, then takes the player off the list.
 - **Refresh now**: reads the base and every target at once. Waits 5 minutes after the last refresh.
-- **Add**: a player name (on the Worker's `SERVER`) or a player id, and optionally how much Grain / Timber / Herb the
-  player holds, as plain numbers. Only their share is kept (whole percentages adding up to 100, the slider's values);
-  the numbers themselves are not stored. Left empty, the player is added with no share set.
+- **Add** (below the list): a player name (on the Worker's `SERVER`) or a player id, and optionally how much Grain / Timber / Herb the
+  player holds, as plain numbers. Only their share is kept (whole percentages adding up to 100); the numbers themselves
+  are not stored. Left empty, the player is added with no share, and none can be set later.
 
 A target in another kingdom than your base has no distance and comes last. The page is in English, German and Russian
 (the browser's language first). Times are shown in your own time zone.
@@ -63,11 +70,10 @@ keep the address to yourself.
 | `GET /api/list`                | `{ me, targets, refreshedAt, nextRefreshAllowedAt }`, the targets nearest first    |
 | `POST /api/targets`            | `{ query, amounts? }`: adds a player by name or id (1 request); `amounts` = `{ grain, timber, herb }` become the share; 404 / 409 (listed) / 400 (full, bad amounts) |
 | `DELETE /api/targets/:uid`     | removes a target                                                                  |
-| `PUT /api/targets/:uid/ratio`  | `{ grain, timber, herb }`: whole percentages adding up to 100                      |
 | `POST /api/refresh`            | refreshes the base and every target; 429 with the list during the 5-minute cooldown |
 
 State is one KV entry, `state`. A refresh reads all profiles first and merges them into the state as it is at the end, so
-a slider saved or a target removed meanwhile isn't lost.
+a target added or removed meanwhile isn't lost.
 
 ## Try it locally
 
@@ -79,10 +85,10 @@ curl "http://localhost:8787/__scheduled"      # runs the daily refresh (spends r
 npm test                                      # unit tests, no network
 ```
 
-**Icons** (optional, added by you): `public/assets/icons/grain.png`, `timber.png` and `herb.png`, square PNGs with a transparent
-background (64 × 64 or more; shown at 16 to 22 px) in front of the resource names. Where a file is missing the page shows a
-small square in the resource's colour instead.
+**Icons** (optional, added by you): `public/assets/icons/grain.png`, `timber.png`, `herb.png` and `vip.png` (the VIP one is the squad ranking's), square PNGs with a transparent
+background (64 × 64 or more; shown at 16 to 22 px) in front of the resource names and the VIP level. Where a resource's file is missing the page shows a
+small square in its colour instead, a missing VIP icon is left out.
 
 The code: `src/watchlist.js` (the entry, distance, sort and checks; no I/O), `src/api.js` (the tracker calls),
-`src/index.js` (the Worker: routes, refresh, KV), `public/` (the page: `app.js`, `ratio.js`, `format.js`, `i18n.js` and
+`src/index.js` (the Worker: routes, refresh, KV), `public/` (the page: `app.js`, `format.js`, `i18n.js` and
 `i18n/{en,de,ru}.json`).

@@ -6,12 +6,13 @@
  * keeps the list in KV (one entry, `state`) and reads every target's profile from the Last Asylum Tracker API once a day
  * (cron, 30 minutes after the game's reset) or when the page asks (a manual refresh, at most one every 5 minutes). The
  * player's own base (`ME`, by name, then by id) is read the same way, and the list is sorted by distance from it. The
- * tracker has no resource data: the Grain / Timber / Herb share of a target is the user's own note.
+ * tracker has no resource data: the Grain / Timber / Herb share of a target is what the user typed in when adding it
+ * (only the share is kept, read-only afterwards).
  *
  * Every `/api/*` route needs `Authorization: Bearer <ACCESS_TOKEN>` (a secret; without one set, nothing is allowed): the
  * list is private and a refresh spends requests. A refresh costs targets + 1 requests (`?fresh=1`, same cost) of the
  * `LAT_API_KEY`; it stops at a 401 (key rejected) or 429 (limit used up). The profiles are fetched first and merged into
- * the state as it is at the end, so a slider saved or a target removed meanwhile isn't lost.
+ * the state as it is at the end, so a target added or removed meanwhile isn't lost.
  *
  * Secrets (`wrangler secret put`): `LAT_API_KEY`, `ACCESS_TOKEN`. State: KV `STATE`, key `state`.
  */
@@ -19,13 +20,11 @@ import { getPlayer, getPlayerByName } from './api.js';
 import {
     MAX_TARGETS,
     REFRESH_COOLDOWN,
-    cleanRatio,
     entryFromProfile,
     nextRefreshAllowedAt,
     parseQuery,
     ratioFromAmounts,
     sortTargets,
-    validRatio,
 } from './watchlist.js';
 
 const STATE_KEY = 'state';
@@ -121,7 +120,7 @@ export async function refreshAll(env, now = new Date()) {
         });
     }
 
-    // Merge into the state as it is now: a slider or a removal during the run stays.
+    // Merge into the state as it is now: an addition or a removal during the run stays.
     const state = await loadState(env);
     let moved = 0;
     for (const [uid, profile] of profiles) {
@@ -200,23 +199,13 @@ async function handleApi(request, env, now) {
         if (!result.ok) return fail(result.error, 500);
         return json({ ...listOf(await loadState(env)), stopped: result.stopped });
     }
-    const target = pathname.match(/^\/api\/targets\/(\d+)(\/ratio)?$/);
-    if (target) {
-        const [, uid, ratioRoute] = target;
+    const target = pathname.match(/^\/api\/targets\/(\d+)$/);
+    if (target && method === 'DELETE') {
         const state = await loadState(env);
-        if (!state.targets[uid]) return fail('unknown_target', 404);
-        if (method === 'DELETE' && !ratioRoute) {
-            delete state.targets[uid];
-            await saveState(env, state);
-            return json(listOf(state));
-        }
-        if (method === 'PUT' && ratioRoute) {
-            const ratio = await request.json().catch(() => null);
-            if (!validRatio(ratio)) return fail('bad_ratio', 400);
-            state.targets[uid].ratio = cleanRatio(ratio);
-            await saveState(env, state);
-            return json({ ratio: state.targets[uid].ratio });
-        }
+        if (!state.targets[target[1]]) return fail('unknown_target', 404);
+        delete state.targets[target[1]];
+        await saveState(env, state);
+        return json(listOf(state));
     }
     return fail('not_found', 404);
 }

@@ -3,10 +3,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ageParts, fmt, fmtDistance, fmtPower, isHttpsUrl } from '../public/format.js';
+import { DEFAULT_AVATAR, ageParts, avatarSrc, fmt, fmtDistance, fmtPower, isHttpsUrl, playerUrl } from '../public/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../public/i18n.js';
-import { DEFAULT_RATIO, RESOURCES, rebalance } from '../public/ratio.js';
 
+const RESOURCES = ['grain', 'timber', 'herb'];
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const read = (file) => readFileSync(join(PUBLIC, file), 'utf8');
 const dictionary = (code) => JSON.parse(read(`i18n/${code}.json`));
@@ -57,8 +57,8 @@ test('index.html holds no text, and every text key the page script uses exists',
     const english = dictionary('en');
     const used = new Set();
     for (const [, key] of read('app.js').matchAll(/\bt\('([\w.]+)'/g)) used.add(key);
-    // the keys made of a variable: card.<shield>, ratio.<resource>, age.<unit>, error.<what the Worker says>
-    for (const key of ['card.shielded', 'card.unshielded', 'age.min', 'age.hour', 'age.day']) used.add(key);
+    // the keys made of a variable: ratio.<resource>, age.<unit>, error.<what the Worker says>
+    for (const key of ['card.shielded', 'age.min', 'age.hour', 'age.day']) used.add(key);
     for (const resource of RESOURCES) used.add(`ratio.${resource}`);
     for (const key of used) assert.notEqual(lookup(english, key), undefined, `en.json lacks ${key}`);
 });
@@ -88,29 +88,6 @@ test('pickLanguage: a saved choice, else the browser, else English', () => {
     assert.equal(pickLanguage('xx', ['fr']), 'en');
 });
 
-test('rebalance keeps three whole numbers adding up to 100', () => {
-    for (const key of RESOURCES) {
-        for (let value = 0; value <= 100; value += 7) {
-            const next = rebalance({ grain: 50, timber: 30, herb: 20 }, key, value);
-            assert.equal(next.grain + next.timber + next.herb, 100, `${key} ${value}`);
-            assert.equal(next[key], value);
-            assert.ok(RESOURCES.every((r) => Number.isInteger(next[r]) && next[r] >= 0));
-        }
-    }
-});
-
-test('rebalance shares what is left in proportion, and evenly when both others are 0', () => {
-    assert.deepEqual(rebalance({ grain: 50, timber: 30, herb: 20 }, 'grain', 80), { grain: 80, timber: 12, herb: 8 });
-    assert.deepEqual(rebalance({ grain: 100, timber: 0, herb: 0 }, 'grain', 40), { grain: 40, timber: 30, herb: 30 });
-    assert.deepEqual(rebalance({ grain: 100, timber: 0, herb: 0 }, 'timber', 51), { grain: 49, timber: 51, herb: 0 });
-    assert.deepEqual(rebalance(DEFAULT_RATIO, 'herb', 150), { grain: 0, timber: 0, herb: 100 });
-    assert.deepEqual(rebalance(DEFAULT_RATIO, 'herb', -5), { grain: 51, timber: 49, herb: 0 });
-});
-
-test('the default ratio is a valid share', () => {
-    assert.equal(DEFAULT_RATIO.grain + DEFAULT_RATIO.timber + DEFAULT_RATIO.herb, 100);
-});
-
 test('number formats: apostrophe thousands, point decimals', () => {
     assert.equal(fmt(94150367), "94'150'367");
     assert.equal(fmt(999), '999');
@@ -136,4 +113,27 @@ test('ageParts: the largest whole unit, a minute at least', () => {
     assert.deepEqual(ageParts(3 * 3600 + 59), { unit: 'hour', n: 3 });
     assert.deepEqual(ageParts(2 * 86400), { unit: 'day', n: 2 });
     assert.deepEqual(ageParts(-5), { unit: 'min', n: 1 });
+});
+
+test('avatarSrc: the avatar link, the relative default head of the tracker, the head of the icon id, else the default', () => {
+    assert.equal(avatarSrc('https://phs-image.globallap.com/a.jpg', 90001), 'https://phs-image.globallap.com/a.jpg');
+    assert.equal(avatarSrc('/static/avatars/head_90001.png', 90001), 'https://lastasylumtracker.com/static/avatars/head_90001.png');
+    assert.equal(avatarSrc('', 90005), 'https://lastasylumtracker.com/static/avatars/head_90005.png');
+    assert.equal(avatarSrc(null, -1), DEFAULT_AVATAR);
+    assert.equal(avatarSrc(undefined, undefined), DEFAULT_AVATAR);
+    assert.equal(DEFAULT_AVATAR, 'https://lastasylumtracker.com/static/avatars/head_90001.png');
+});
+
+test('avatarSrc never builds an address out of something else than an https link or a /static/ path', () => {
+    for (const bad of ['http://example.test/a.png', 'javascript:alert(1)', '//evil.test/a.png', '/static/../secret', '/other/a.png', '/static/a b.png']) {
+        assert.equal(avatarSrc(bad, null), DEFAULT_AVATAR, bad);
+    }
+});
+
+test('playerUrl: the tracker page of a player id, nothing for anything else', () => {
+    assert.equal(playerUrl('127292194943'), 'https://lastasylumtracker.com/player/127292194943');
+    assert.equal(playerUrl(127292194943), 'https://lastasylumtracker.com/player/127292194943');
+    assert.equal(playerUrl('12/../x'), null);
+    assert.equal(playerUrl(''), null);
+    assert.equal(playerUrl(undefined), null);
 });

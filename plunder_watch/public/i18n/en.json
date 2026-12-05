@@ -21,7 +21,7 @@
   },
   "add": {
     "placeholder": "Player name or player id",
-    "amounts_hint": "Optional: how much of each resource the player holds. Only the share is kept, as a percentage.",
+    "amounts_hint": "Optional, and only now: how much of each resource the player holds. Only the share is kept, as a percentage, and it can’t be changed afterwards.",
     "submit": "Add to the list"
   },
   "empty": "No targets yet. Add a player above.",
@@ -34,8 +34,8 @@
     "vip": "VIP {n}",
     "level": "Lv. {n}",
     "shielded": "🛡️ Shielded",
-    "unshielded": "⚔️ Unshielded",
-    "scan": "Tracker scan {age} ago",
+    "scan": "Scan {age} ago",
+    "scan_title": "How old the tracker's last scan of the map is: the position is only as fresh as this.",
     "scan_unknown": "Scan time unknown",
     "moved": "Moved on {date}, was X {x} : Y {y}",
     "failed": "The last refresh failed: showing older data",
@@ -57,11 +57,10 @@
     }
   },
   "ratio": {
-    "title": "Resources the player holds (your own note)",
+    "title": "Resources the player held when added (typed in once)",
     "grain": "Grain",
     "timber": "Timber",
-    "herb": "Herb",
-    "unset": "not set"
+    "herb": "Herb"
   },
   "error": {
     "network": "The server could not be reached.",
@@ -70,7 +69,6 @@
     "exists": "This player is already on the list.",
     "full": "The list is full.",
     "bad_amounts": "Enter the amounts as numbers of 0 or more, at least one above 0.",
-    "bad_ratio": "The share could not be saved.",
     "no_key": "The Worker has no tracker API key (LAT_API_KEY).",
     "tracker_rejected": "The tracker rejected the API key.",
     "tracker_limit": "The tracker's daily request limit is used up.",

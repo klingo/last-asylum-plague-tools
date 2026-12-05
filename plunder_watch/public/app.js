@@ -1,14 +1,14 @@
 // The Plunder Watch page: asks for the token, loads the list from /api/list and draws the base and the targets (nearest
 // first, the order the Worker gives). Every text comes from i18n/<language>.json; the player names go in as text, never
 // as markup. The Worker's routes are in src/index.js.
-import { ageParts, fmt, fmtDistance, fmtPower, isHttpsUrl } from './format.js';
+import { ageParts, avatarSrc, fmtDistance, isHttpsUrl, playerUrl } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
-import { DEFAULT_RATIO, RESOURCES, rebalance } from './ratio.js';
 
+const RESOURCES = ['grain', 'timber', 'herb'];
 const TOKEN_KEY = 'pw_token';
 const LANG_KEY = 'pw_lang';
 // data: the last list of the Worker (null until loaded); busy: a refresh is running; cooldownTimer: re-enables the refresh button
-const state = { lang: 'en', dicts: {}, data: null, busy: false, notice: '', cooldownTimer: null };
+const state = { lang: 'en', dicts: {}, data: null, busy: false, cooldownTimer: null };
 
 const el = (id) => document.getElementById(id);
 const t = (key, vars) => translate(state.dicts, state.lang, key, vars);
@@ -63,11 +63,11 @@ const age = (seconds) => {
 
 const missingIcons = new Set(); // icons whose file isn't there: not asked for again
 
-/** A resource's icon, `assets/icons/<resource>.png`; the resource's colour swatch where there is no such file (yet). */
-function iconOf(key) {
-  const swatch = () => h('i', { className: `swatch ${key}` });
+/** A small icon, `assets/icons/<name>.png` (a resource's, or `vip`); where there is no such file (yet) the resource's colour swatch, or nothing with `swatched` false. */
+function iconOf(key, swatched = true) {
+  const swatch = () => (swatched ? h('i', { className: `swatch ${key}` }) : document.createTextNode(''));
   if (missingIcons.has(key)) return swatch();
-  const icon = h('img', { className: 'res-icon', src: `assets/icons/${key}.png`, alt: '' });
+  const icon = h('img', { className: 'icon', src: `assets/icons/${key}.png`, alt: '' });
   icon.addEventListener('error', () => {
     missingIcons.add(key);
     icon.replaceWith(swatch());
@@ -84,49 +84,28 @@ function avatarOf(url, className = 'avatar') {
   return picture;
 }
 
-function setNotice(text) {
-  state.notice = text;
-  const node = el('message');
+/** The notice above the list (refresh, remove, load), or with `id` 'add-message' the one under the add form. */
+function setNotice(text, id = 'message') {
+  const node = el(id);
   node.textContent = text;
   node.hidden = !text;
 }
 
 // ---- a target's card --------------------------------------------------------------------------------------------
 
-/** The share: a bar and three sliders; a drag moves the others to keep 100, and letting go saves it. */
-function ratioBox(target) {
-  let ratio = target.ratio ?? { ...DEFAULT_RATIO };
-  const bar = h('div', { className: 'bar' }, ...RESOURCES.map((key) => h('i', { className: key })));
-  const sliders = RESOURCES.map((key) => {
-    const output = h('b');
-    const input = h('input', { type: 'range', min: 0, max: 100, step: 1 });
-    const label = h('label', {}, h('span', {}, iconOf(key), t(`ratio.${key}`)), output);
-    return { key, input, output, node: h('div', { className: `slider ${key}` }, label, input) };
+/**
+ * The share typed in when the player was added, read-only: one bar, a segment per resource with its icon and percentage
+ * inside (the icon from 18 %, the percentage from 8 %; the hover names every segment); nothing without a share.
+ */
+function ratioBox(ratio) {
+  if (!ratio) return null;
+  const segments = RESOURCES.map((key) => {
+    const label = `${t(`ratio.${key}`)} ${ratio[key]}%`;
+    const segment = h('i', { className: key, title: label, 'aria-label': label }, ratio[key] >= 18 ? iconOf(key, false) : null, ratio[key] >= 8 ? `${ratio[key]}%` : null);
+    segment.style.width = `${ratio[key]}%`;
+    return segment;
   });
-  const draw = () => {
-    RESOURCES.forEach((key, i) => (bar.children[i].style.width = `${ratio[key]}%`));
-    for (const { key, input, output } of sliders) {
-      input.value = ratio[key];
-      output.textContent = `${ratio[key]}%`;
-    }
-  };
-  const box = h('div', { className: 'ratio' }, h('p', { className: 'ratio-title', 'data-unset': t('ratio.unset') }, t('ratio.title')), bar, h('div', { className: 'sliders' }, ...sliders.map((s) => s.node)));
-  for (const { key, input } of sliders) {
-    input.addEventListener('input', () => {
-      ratio = rebalance(ratio, key, input.value);
-      box.parentElement?.classList.remove('unset');
-      draw();
-    });
-    input.addEventListener('change', async () => {
-      const { status, body } = await api('PUT', `/api/targets/${target.uid}/ratio`, ratio);
-      if (status !== 200) {
-        setNotice(errorText(body));
-        await load();
-      } else if (state.notice) setNotice('');
-    });
-  }
-  draw();
-  return box;
+  return h('div', { className: 'bar', title: t('ratio.title') }, ...segments);
 }
 
 /** Remove: the first click asks again for a few seconds, the second one removes. */
@@ -156,10 +135,17 @@ function removeButton(target) {
   return button;
 }
 
+/** The player's name as a link to their page on the tracker, in a new tab (plain text without a valid id). */
+function nameLink(target) {
+  const name = target.nick ?? target.uid;
+  const href = playerUrl(target.uid);
+  return href ? h('a', { className: 'name-link', href, target: '_blank', rel: 'noopener noreferrer' }, name) : name;
+}
+
 function card(target, nowSeconds) {
   const hasPlace = target.x !== null && target.y !== null;
   const otherKingdom = hasPlace && target.distance === null && state.data.me?.x !== undefined && state.data.me?.x !== null;
-  const shield = target.shielding === null ? null : target.shielding > 0 ? 'shielded' : 'unshielded';
+  const shielded = target.shielding > 0; // only a shield is told: an open player is the normal case
   const failed = target.failed_at && (!target.refreshed_at || target.failed_at >= target.refreshed_at);
   const scan = target.map_updated_at === null ? t('card.scan_unknown') : t('card.scan', { age: age(nowSeconds - target.map_updated_at) });
   const home = state.data.me?.kid;
@@ -168,41 +154,42 @@ function card(target, nowSeconds) {
     : h('div', { className: 'note' }, t('card.no_position'));
   const element = h(
     'article',
-    { className: `card${target.ratio ? '' : ' unset'}` },
+    { className: 'card' },
     h(
       'div',
-      { className: 'card-head' },
-      avatarOf(target.avatar_url),
+      { className: 'who' },
+      avatarOf(avatarSrc(target.avatar_url, target.icon_id)),
       h(
         'div',
-        { className: 'who' },
-        h('h2', { className: 'name' }, target.nick ?? target.uid, target.abbr ? h('span', { className: 'tag' }, ` [${target.abbr}]`) : null),
-        target.kid === null ? null : h('span', { className: `kingdom${home !== undefined && home !== null && target.kid !== home ? ' other' : ''}` }, t('card.kingdom', { kid: target.kid })),
-      ),
-      h(
-        'div',
-        { className: 'where' },
-        place,
-        target.distance !== null
-          ? h('div', { className: 'distance' }, t('card.distance', { n: fmtDistance(target.distance) }))
-          : otherKingdom
-            ? h('div', { className: 'distance' }, t('card.other_kingdom'))
-            : null,
+        { className: 'who-text' },
+        h('h2', { className: 'name' }, nameLink(target), target.abbr ? h('span', { className: 'tag' }, ` [${target.abbr}]`) : null),
+        h(
+          'div',
+          { className: 'meta' },
+          target.kid === null ? null : h('span', { className: home !== undefined && home !== null && target.kid !== home ? 'other' : '' }, t('card.kingdom', { kid: target.kid })),
+          target.level === null ? null : h('span', {}, t('card.level', { n: target.level })),
+          shielded ? h('span', {}, t('card.shielded')) : null,
+        ),
       ),
     ),
     h(
       'div',
-      { className: 'chips' },
-      target.power === null ? null : h('span', { className: 'chip', title: fmt(target.power) }, t('card.power', { n: fmtPower(target.power) })),
-      target.vip === null ? null : h('span', { className: 'chip' }, t('card.vip', { n: target.vip })),
-      target.level === null ? null : h('span', { className: 'chip' }, t('card.level', { n: target.level })),
-      shield ? h('span', { className: 'chip' }, t(`card.${shield}`)) : null,
-      h('span', { className: 'chip' }, scan),
+      { className: 'mid' },
+      ratioBox(target.ratio),
+      target.moved ? h('p', { className: 'note' }, t('card.moved', { date: day(target.moved.at), x: target.moved.x, y: target.moved.y })) : null,
+      failed ? h('p', { className: 'note warn' }, t('card.failed')) : null,
     ),
-    target.moved ? h('p', { className: 'note' }, t('card.moved', { date: day(target.moved.at), x: target.moved.x, y: target.moved.y })) : null,
-    failed ? h('p', { className: 'note warn' }, t('card.failed')) : null,
-    ratioBox(target),
-    h('div', { className: 'card-foot' }, removeButton(target)),
+    h(
+      'div',
+      { className: 'where' },
+      place,
+      target.distance !== null
+        ? h('div', { className: 'distance' }, t('card.distance', { n: fmtDistance(target.distance) }))
+        : otherKingdom
+          ? h('div', { className: 'distance' }, t('card.other_kingdom'))
+          : null,
+      h('div', { className: 'where-foot' }, h('span', { className: 'scan', title: t('card.scan_title') }, scan), removeButton(target)),
+    ),
   );
   return element;
 }
@@ -213,7 +200,7 @@ function renderMe() {
   const me = state.data.me;
   const place = me && me.x !== null && me.y !== null ? `X ${me.x} : Y ${me.y}` : null;
   el('me').replaceChildren(
-    avatarOf(me?.avatar_url, 'avatar small'),
+    avatarOf(me ? avatarSrc(me.avatar_url, me.icon_id) : null, 'avatar small'),
     h('span', { className: 'label' }, t('me.title')),
     me ? h('span', {}, me.nick ?? me.uid) : null,
     place ? h('span', { className: 'place' }, place) : h('span', { className: 'muted' }, t('me.unknown')),
@@ -304,6 +291,7 @@ async function add(event) {
   if (!query) return;
   const button = el('add-submit');
   button.disabled = true;
+  setNotice('', 'add-message');
   // what the player holds of each resource (an empty field is 0); only the share comes back and is kept
   const typed = RESOURCES.map((key) => el(`amount-${key}`).value.trim());
   const amounts = typed.some((value) => value !== '') ? Object.fromEntries(RESOURCES.map((key, i) => [key, typed[i] === '' ? 0 : Number(typed[i])])) : undefined;
@@ -312,9 +300,9 @@ async function add(event) {
   if (status === 200) {
     el('query').value = '';
     for (const key of RESOURCES) el(`amount-${key}`).value = '';
-    setNotice('');
+    setNotice('', 'add-message');
     accept(body);
-  } else if (status !== 401) setNotice(errorText(body));
+  } else if (status !== 401) setNotice(errorText(body), 'add-message');
 }
 
 async function login(event) {

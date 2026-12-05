@@ -2,14 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     REFRESH_COOLDOWN,
-    cleanRatio,
     distance,
     entryFromProfile,
     nextRefreshAllowedAt,
     parseQuery,
     ratioFromAmounts,
     sortTargets,
-    validRatio,
 } from '../src/watchlist.js';
 
 const NOW = new Date('2026-12-05T12:00:00Z');
@@ -43,6 +41,7 @@ test('entryFromProfile keeps what the page shows, with the uid as a text', () =>
         vip: 16,
         level: 30,
         avatar_url: 'https://example.test/a.jpg',
+        icon_id: null,
         shielding: 0,
         map_updated_at: 1_796_400_000.5,
         refreshed_at: '2026-12-05T12:00:00.000Z',
@@ -131,21 +130,6 @@ test('parseQuery: nine digits or more is an id, other text a name, nothing is nu
     assert.equal(parseQuery(undefined), null);
 });
 
-test('validRatio: three whole percentages adding up to 100', () => {
-    assert.ok(validRatio({ grain: 50, timber: 30, herb: 20 }));
-    assert.ok(validRatio({ grain: 100, timber: 0, herb: 0 }));
-    assert.ok(!validRatio({ grain: 50, timber: 30, herb: 21 }));
-    assert.ok(!validRatio({ grain: 50.5, timber: 29.5, herb: 20 }));
-    assert.ok(!validRatio({ grain: 110, timber: -10, herb: 0 }));
-    assert.ok(!validRatio({ grain: '50', timber: 30, herb: 20 }));
-    assert.ok(!validRatio({ grain: 50, timber: 50 }));
-    assert.ok(!validRatio(null));
-});
-
-test('cleanRatio keeps the three shares only', () => {
-    assert.deepEqual(cleanRatio({ grain: 1, timber: 2, herb: 97, evil: true }), { grain: 1, timber: 2, herb: 97 });
-});
-
 test('nextRefreshAllowedAt is the last attempt plus the cooldown', () => {
     assert.equal(nextRefreshAllowedAt(null), null);
     const at = '2026-12-05T12:00:00.000Z';
@@ -160,7 +144,6 @@ test('ratioFromAmounts: the share of what the player holds, whole percentages ad
     for (const [grain, timber, herb] of [[1, 2, 4], [10, 20, 33], [123456, 7, 89], [2, 2, 3]]) {
         const ratio = ratioFromAmounts({ grain, timber, herb });
         assert.equal(ratio.grain + ratio.timber + ratio.herb, 100);
-        assert.ok(validRatio(ratio));
     }
 });
 

@@ -21,7 +21,7 @@
   },
   "add": {
     "placeholder": "Spielername oder Spieler-ID",
-    "amounts_hint": "Optional: wie viel von jeder Ressource der Spieler hat. Gespeichert wird nur der Anteil in Prozent.",
+    "amounts_hint": "Optional und nur jetzt: wie viel von jeder Ressource der Spieler hat. Gespeichert wird nur der Anteil in Prozent, er lässt sich danach nicht mehr ändern.",
     "submit": "Zur Liste hinzufügen"
   },
   "empty": "Noch keine Ziele. Füge oben einen Spieler hinzu.",
@@ -34,8 +34,8 @@
     "vip": "VIP {n}",
     "level": "Lv. {n}",
     "shielded": "🛡️ Mit Schild",
-    "unshielded": "⚔️ Ohne Schild",
-    "scan": "Tracker-Scan vor {age}",
+    "scan": "Scan vor {age}",
+    "scan_title": "Wie alt der letzte Scan der Karte durch den Tracker ist: die Position ist nur so aktuell.",
     "scan_unknown": "Scan-Zeit unbekannt",
     "moved": "Umgezogen am {date}, war X {x} : Y {y}",
     "failed": "Die letzte Aktualisierung ist fehlgeschlagen: ältere Daten werden gezeigt",
@@ -57,11 +57,10 @@
     }
   },
   "ratio": {
-    "title": "Ressourcen des Spielers (deine eigene Notiz)",
+    "title": "Ressourcen des Spielers beim Hinzufügen (einmal eingegeben)",
     "grain": "Getreide",
     "timber": "Holz",
-    "herb": "Kräuter",
-    "unset": "nicht gesetzt"
+    "herb": "Kräuter"
   },
   "error": {
     "network": "Der Server ist nicht erreichbar.",
@@ -70,7 +69,6 @@
     "exists": "Dieser Spieler steht schon auf der Liste.",
     "full": "Die Liste ist voll.",
     "bad_amounts": "Gib die Mengen als Zahlen ab 0 ein, mindestens eine über 0.",
-    "bad_ratio": "Der Anteil konnte nicht gespeichert werden.",
     "no_key": "Der Worker hat keinen Tracker-API-Schlüssel (LAT_API_KEY).",
     "tracker_rejected": "Der Tracker hat den API-Schlüssel abgelehnt.",
     "tracker_limit": "Das Tageslimit des Trackers ist aufgebraucht.",

@@ -180,24 +180,22 @@ test('removing a target; an unknown one is a 404', async () => {
     assert.equal((await api(env, 'DELETE', '/api/targets/2')).status, 404);
 });
 
-test('the ratio is saved when valid and refused when not', async () => {
+test('the share is read-only: there is no route to change it', async () => {
     world();
     const env = makeEnv();
-    await api(env, 'POST', '/api/targets', { body: { query: 'Anna' } });
-    const saved = await api(env, 'PUT', '/api/targets/2/ratio', { body: { grain: 50, timber: 30, herb: 20, evil: 1 } });
-    assert.deepEqual(saved.body, { ratio: { grain: 50, timber: 30, herb: 20 } });
-    assert.deepEqual((await state(env)).targets['2'].ratio, { grain: 50, timber: 30, herb: 20 });
-    assert.equal((await api(env, 'PUT', '/api/targets/2/ratio', { body: { grain: 50, timber: 30, herb: 30 } })).body.error, 'bad_ratio');
-    assert.equal((await api(env, 'PUT', '/api/targets/9/ratio', { body: { grain: 100, timber: 0, herb: 0 } })).status, 404);
-    assert.equal((await api(env, 'GET', '/api/targets/2/ratio')).status, 404);
+    await api(env, 'POST', '/api/targets', { body: { query: 'Anna', amounts: { grain: 1, timber: 1, herb: 2 } } });
+    const body = { grain: 100, timber: 0, herb: 0 };
+    assert.equal((await api(env, 'PUT', '/api/targets/2/ratio', { body })).status, 404);
+    assert.equal((await api(env, 'PUT', '/api/targets/2', { body })).status, 404);
+    assert.equal((await api(env, 'POST', '/api/targets/2', { body })).status, 404);
+    assert.deepEqual((await state(env)).targets['2'].ratio, { grain: 25, timber: 25, herb: 50 });
 });
 
-test('a refresh reads the base and every target, sorts by distance and keeps the ratio', async () => {
+test('a refresh reads the base and every target, sorts by distance and keeps the share', async () => {
     const w = world();
     const env = makeEnv();
     await api(env, 'POST', '/api/targets', { body: { query: 'Anna' } });
-    await api(env, 'POST', '/api/targets', { body: { query: 'Bob' } });
-    await api(env, 'PUT', '/api/targets/3/ratio', { body: { grain: 10, timber: 10, herb: 80 } });
+    await api(env, 'POST', '/api/targets', { body: { query: 'Bob', amounts: { grain: 1, timber: 1, herb: 8 } } });
     w.pos[2] = [900, 900];
     w.pos[3] = [505, 405];
     w.calls.length = 0;
@@ -272,8 +270,8 @@ test('a run stopped by a 401 sends no further batch', async () => {
     assert.equal(w.calls.length, 6);
 });
 
-test('a slider saved and a target removed while a refresh runs are not lost', async () => {
-    const w = world();
+test('a target added and one removed while a refresh runs are not lost', async () => {
+    const w = world({ names: { Me: 1, Anna: 2, Bob: 3, Cleo: 4 }, ids: [1, 2, 3, 4] });
     const env = makeEnv();
     await api(env, 'POST', '/api/targets', { body: { query: 'Anna' } });
     await api(env, 'POST', '/api/targets', { body: { query: 'Bob' } });
@@ -282,7 +280,7 @@ test('a slider saved and a target removed while a refresh runs are not lost', as
     globalThis.fetch = async (url, init) => {
         if (once && new URL(url).pathname === '/v1/players/2') {
             once = false;
-            await api(env, 'PUT', '/api/targets/2/ratio', { body: { grain: 1, timber: 2, herb: 97 } });
+            await api(env, 'POST', '/api/targets', { body: { query: 'Cleo', amounts: { grain: 1, timber: 2, herb: 97 } } });
             await api(env, 'DELETE', '/api/targets/3');
         }
         return inner(url, init);
@@ -290,8 +288,9 @@ test('a slider saved and a target removed while a refresh runs are not lost', as
     w.pos[2] = [600, 600];
     await refreshAll(env, NOON);
     const saved = await state(env);
-    assert.deepEqual(Object.keys(saved.targets), ['2']);
-    assert.deepEqual([saved.targets['2'].x, saved.targets['2'].ratio], [600, { grain: 1, timber: 2, herb: 97 }]);
+    assert.deepEqual(Object.keys(saved.targets).sort(), ['2', '4']);
+    assert.equal(saved.targets['2'].x, 600);
+    assert.deepEqual(saved.targets['4'].ratio, { grain: 1, timber: 2, herb: 97 });
 });
 
 test('the manual refresh is refused during the cooldown and allowed after it', async () => {
