@@ -65,9 +65,14 @@ export function durationParts(seconds) {
     return [['s', secs]];
 }
 
-/** The player's page on the tracker's site (the id is digits only, so nothing else can end up in the address). */
-export function playerUrl(uid) {
-    return /^\d+$/.test(String(uid)) ? `${TRACKER_SITE}/player/${uid}` : null;
+/**
+ * Where a target's name links to: the tracker's map at their place (`/map?kid=&x=&y=&uid=`), or their player page while
+ * the place is unknown; null without a valid id. Only whole numbers go into the address.
+ */
+export function targetUrl({ uid, kid, x, y }) {
+    if (!/^\d+$/.test(String(uid))) return null;
+    if ([kid, x, y].every((n) => Number.isInteger(n))) return `${TRACKER_SITE}/map?kid=${kid}&x=${x}&y=${y}&uid=${uid}`;
+    return `${TRACKER_SITE}/player/${uid}`;
 }
 
 /** An age in seconds as the largest whole unit: `{ unit: 'min' | 'hour' | 'day', n }` (a minute at least, never negative). */

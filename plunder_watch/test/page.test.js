@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_AVATAR, SECONDS_PER_UNIT, ageParts, avatarSrc, durationParts, fmt, fmtDistance, fmtPower, isHttpsUrl, playerUrl, travelSeconds } from '../public/format.js';
+import { DEFAULT_AVATAR, SECONDS_PER_UNIT, ageParts, avatarSrc, durationParts, fmt, fmtDistance, fmtPower, isHttpsUrl, targetUrl, travelSeconds } from '../public/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../public/i18n.js';
 
 const RESOURCES = ['grain', 'herb', 'timber'];
@@ -130,12 +130,15 @@ test('avatarSrc never builds an address out of something else than an https link
     }
 });
 
-test('playerUrl: the tracker page of a player id, nothing for anything else', () => {
-    assert.equal(playerUrl('127292194943'), 'https://lastasylumtracker.com/player/127292194943');
-    assert.equal(playerUrl(127292194943), 'https://lastasylumtracker.com/player/127292194943');
-    assert.equal(playerUrl('12/../x'), null);
-    assert.equal(playerUrl(''), null);
-    assert.equal(playerUrl(undefined), null);
+test('targetUrl: the tracker map at the place of the target, their player page without a place, nothing without an id', () => {
+    const target = { uid: '127292194943', kid: 127, x: 537, y: 422 };
+    assert.equal(targetUrl(target), 'https://lastasylumtracker.com/map?kid=127&x=537&y=422&uid=127292194943');
+    assert.equal(targetUrl({ ...target, uid: 127292194943 }), 'https://lastasylumtracker.com/map?kid=127&x=537&y=422&uid=127292194943');
+    assert.equal(targetUrl({ ...target, x: null }), 'https://lastasylumtracker.com/player/127292194943');
+    assert.equal(targetUrl({ ...target, kid: null }), 'https://lastasylumtracker.com/player/127292194943');
+    assert.equal(targetUrl({ ...target, y: '5&evil=1' }), 'https://lastasylumtracker.com/player/127292194943');
+    assert.equal(targetUrl({ ...target, uid: '12/../x' }), null);
+    assert.equal(targetUrl({ uid: undefined }), null);
 });
 
 test('the add form fields are in the order of the resources the bar uses', () => {

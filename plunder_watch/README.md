@@ -12,7 +12,7 @@ and serves the page (`public/`) and its small API from one address. Nothing runs
 ## What the page shows
 
 - **My base**: your own coordinates (the player named in `ME`), refreshed together with the targets.
-- **A card per target**, nearest first, in three sections: the avatar with the name (a link to the player's page on lastasylumtracker.com, opened in a new tab), `[alliance]`, kingdom (`K127`, amber
+- **A card per target**, nearest first, in three sections: the avatar with the name (a link to their place on lastasylumtracker.com's map, `/map?kid=&x=&y=&uid=`, opened in a new tab; their player page while the place is unknown), `[alliance]`, kingdom (`K127`, amber
   when it isn't yours), level and a "Shielded" note (only while shielded); the share bar (below) in the middle; and the
   coordinates in large type at the very right, with the distance, a small "Scan 1 h ago" (how old the tracker's scan is,
   hover for what that means) and the Remove button under them. A target that moved since the last read says where it was,

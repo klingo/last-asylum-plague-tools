@@ -1,7 +1,7 @@
 // The Plunder Watch page: asks for the token, loads the list from /api/list and draws the base and the targets (nearest
 // first, the order the Worker gives). Every text comes from i18n/<language>.json; the player names go in as text, never
 // as markup. The Worker's routes are in src/index.js.
-import { ageParts, avatarSrc, durationParts, fmtDistance, isHttpsUrl, playerUrl, travelSeconds } from './format.js';
+import { ageParts, avatarSrc, durationParts, fmtDistance, isHttpsUrl, targetUrl, travelSeconds } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
 
 const RESOURCES = ['grain', 'herb', 'timber']; // the order of the add form's fields and of the bar's segments
@@ -138,10 +138,10 @@ function removeButton(target) {
   return button;
 }
 
-/** The player's name as a link to their page on the tracker, in a new tab (plain text without a valid id). */
+/** The player's name as a link to their place on the tracker's map, in a new tab (plain text without a valid id). */
 function nameLink(target) {
   const name = target.nick ?? target.uid;
-  const href = playerUrl(target.uid);
+  const href = targetUrl(target);
   return href ? h('a', { className: 'name-link', href, target: '_blank', rel: 'noopener noreferrer' }, name) : name;
 }
 
