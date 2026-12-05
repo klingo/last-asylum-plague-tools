@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { MAP_SIZE, SERVER_OFFSET_HOURS, ageParts, durationParts, mapUrl, positionAt, serverClock, updateKind } from '../public/format.js';
+import { MAP_SIZE, PRO_COOLDOWN_SEC, SERVER_OFFSET_HOURS, ageParts, durationParts, mapUrl, positionAt, serverClock, updateKind } from '../public/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../public/i18n.js';
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -173,10 +173,17 @@ test('mapUrl: the map page of the tracker for a whole server number, nothing els
 });
 
 test('updateKind sorts the state of a map update the way the page of the tracker does', () => {
-    const status = (extra = {}) => ({ paused: false, outage: false, job: null, cooldownSec: 0, ...extra });
+    const status = (extra = {}) => ({ paused: false, outage: false, job: null, cooldownSec: 0, cooldownTotalSec: 1800, ...extra });
     assert.equal(updateKind(status()), 'ready');
-    assert.equal(updateKind(status({ cooldownSec: 316 })), 'cooldown');
+    assert.equal(updateKind(status({ cooldownSec: 1700 })), 'cooldown'); // 100 s after the last update: nobody can yet
     assert.equal(updateKind(status({ cooldownSec: 316 }), 0), 'ready'); // what is left now, not what the answer said
+    // from 5 minutes after the last update a Pro member can: 'pro' until the 30 minutes are over for everybody
+    assert.equal(PRO_COOLDOWN_SEC, 300);
+    assert.equal(updateKind(status({ cooldownSec: 1500 })), 'pro');
+    assert.equal(updateKind(status({ cooldownSec: 1501 })), 'cooldown');
+    assert.equal(updateKind(status({ cooldownSec: 316 })), 'pro');
+    assert.equal(updateKind(status({ cooldownSec: 1 })), 'pro');
+    assert.equal(updateKind(status({ cooldownSec: 1700, cooldownTotalSec: 300 })), 'cooldown'); // a total of its own
     assert.equal(updateKind(status({ job: { status: 'running', progressPct: 5 }, cooldownSec: 99 })), 'running');
     assert.equal(updateKind(status({ job: { status: 'queued', progressPct: 0 } })), 'queued');
     assert.equal(updateKind(status({ paused: true, job: { status: 'running' } })), 'paused');

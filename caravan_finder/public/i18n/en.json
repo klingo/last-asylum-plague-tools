@@ -47,6 +47,7 @@
     "label": "Map update",
     "ready": "ready",
     "cooldown": "next one possible in {time}",
+    "pro": "ready for Pro members, for everybody in {time}",
     "running": "running, {pct}%",
     "queued": "waiting ({position} of {length})",
     "queued_plain": "waiting",

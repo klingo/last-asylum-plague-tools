@@ -214,6 +214,7 @@ test('the update status of a server is read from the tracker and trimmed to what
         queuePosition: null,
         queueLength: 2,
         cooldownSec: 316,
+        cooldownTotalSec: 1800,
     });
     assert.equal(w.calls.length, 1);
     assert.equal(w.calls[0].url, 'https://lastasylumtracker.com/api/map/update/status?kid=99&token=t_caravanfinder');

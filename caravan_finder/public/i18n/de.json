@@ -47,6 +47,7 @@
     "label": "Karten-Update",
     "ready": "bereit",
     "cooldown": "nächstes in {time} möglich",
+    "pro": "bereit für Pro-Mitglieder, für alle in {time}",
     "running": "läuft, {pct}%",
     "queued": "wartet ({position} von {length})",
     "queued_plain": "wartet",

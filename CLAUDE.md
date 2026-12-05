@@ -198,6 +198,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   past it (only with the maintainer's say-so). The page reads the status (`/api/update`, `src/update.js`; only the server's cooldown is
   kept, the IP one is the Worker's) and links to the site's own button; when it has seen a job end it loads the caravans again
   with `nocache=1`.
+  The user is a Pro member (Patreon: updates every 5 minutes instead of 30), so the link also shows from `PRO_COOLDOWN_SEC` (300 s) after
+  the last update (`updateKind`'s `pro` state), not only when the 30-minute cooldown is over.
 - Be easy on the tracker's site: the answer of a server is reused for `CACHE_SECONDS` (60) and the page never asks by itself, so
   keep it that way (no polling, nothing that skips the cache). A server it has no players of answers an empty map: `unknown_server`.
 - The page draws a map of the world (0 to 1000 both ways, Y upwards: top left X 0 : Y 1000, bottom right X 1000 : Y 0; the user's

@@ -21,8 +21,15 @@ test('normalizeUpdate keeps the server cooldown and leaves out the IP one', () =
         queuePosition: null,
         queueLength: 2,
         cooldownSec: 316,
+        cooldownTotalSec: 1800,
     });
     assert.equal(normalizeUpdate(body({ cooldown_remaining_sec: 0, ip_cooldown_remaining_sec: 900 })).cooldownSec, 0);
+});
+
+test('the total length of the cooldown is kept, 1800 where the tracker does not say', () => {
+    assert.equal(normalizeUpdate(body({ cooldown_total_sec: 900 })).cooldownTotalSec, 900);
+    assert.equal(normalizeUpdate(body()).cooldownTotalSec, 1800);
+    assert.equal(normalizeUpdate(body({ cooldown_total_sec: 'x' })).cooldownTotalSec, 1800);
 });
 
 test('a job has its status and a whole percentage; a missing progress is 0', () => {

@@ -20,6 +20,7 @@ const UPDATE_FAILED_MS = 30_000;
 const UPDATE_TEXT = {
     ready: 'update.ready',
     cooldown: 'update.cooldown',
+    pro: 'update.pro',
     running: 'update.running',
     queued: 'update.queued',
     paused: 'update.paused',
@@ -244,7 +245,7 @@ function renderUpdate() {
     const vars = { pct: update.job?.progressPct ?? 0, position: update.queuePosition, length: update.queueLength, time: duration(left) };
     box.append(label, h('strong', { className: `state-${kind}` }, t(key, vars)));
     const url = mapUrl(state.data.kid);
-    if (kind === 'ready' && url) {
+    if ((kind === 'ready' || kind === 'pro') && url) {
         box.append(h('a', { className: 'button-link', href: url, target: '_blank', rel: 'noopener noreferrer', title: t('update.link_title') }, t('update.link')));
     }
 }

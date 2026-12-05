@@ -49,6 +49,7 @@
     "label": "Обновление карты",
     "ready": "готово",
     "cooldown": "следующее через {time}",
+    "pro": "готово для Pro-участников, для всех через {time}",
     "running": "идёт, {pct}%",
     "queued": "в очереди ({position} из {length})",
     "queued_plain": "в очереди",

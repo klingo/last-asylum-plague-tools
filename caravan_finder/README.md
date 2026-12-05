@@ -18,10 +18,14 @@ namespace or a cron: the Worker only fetches the tracker's map of the server whe
   **dot** with its number from the table (hover: owner and route), a **line** from it to its destination and a **ring** on the
   destination. The map is as wide as the table and is redrawn with the countdowns every 15 seconds, so the dots move on.
   **Pointing at a row of the table lights up its caravan** on the map (bigger and brighter, the others fade).
-- **The map update**: a line "Map update: ready / next one possible in 12 min 30 s / running, 41% / waiting (2 of 3)" read
+- **The map update**: a line "Map update: ready / next one possible in 12 min 30 s / ready for Pro members, for everybody in 12 min 30 s /
+  running, 41% / waiting (2 of 3)" read
   from the tracker (about every 10 seconds, every 3 while a job runs, not while the tab is hidden), and, while an update is
   possible, a link **"Update on the site"** that opens the tracker's map in a new tab, where you press its own "Update Map"
-  button (it takes about 30 seconds). This page **never starts the update itself**; it notices when one that it saw has
+  button (it takes about 30 seconds). A **Pro member** (Patreon) may update every 5 minutes instead of 30, so the link also comes
+  back 5 minutes after the last update (`PRO_COOLDOWN_SEC` in `public/format.js`, counted from `cooldown_total_sec` less the time
+  left; for everybody else the site's button is still disabled until the 30 minutes are over: that is the site's decision, the
+  link only opens its page). This page **never starts the update itself**; it notices when one that it saw has
   ended and loads the caravans again at once, skipping the one-minute reuse.
 - **A table**, soonest first: **#** (the number on the map), **Arrives** (`in 3 min 26 s`, below it the arrival as server time `16:04 ST` and in your own
   time zone), **Owner** with `[alliance]`, **Now ≈** (where the caravan probably is right now, e.g. `X 39 : Y 192`; the same estimate as its dot on the

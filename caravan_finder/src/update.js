@@ -3,7 +3,8 @@
  *
  * The answer (as the website's own page reads it) has: `updates_paused`, `game_outage`, `job` (null, or `{ status:
  * 'queued' | 'running', progress_pct, job_id }`), `queue_position` / `queue_length`, and two cooldowns in seconds: the
- * server's (`cooldown_remaining_sec`, of 1800: the same for everybody, since a new token sees it too) and the caller's IP
+ * server's (`cooldown_remaining_sec`, of `cooldown_total_sec`, 1800: the same for everybody, since a new token sees it too,
+ * so `total - remaining` is how long ago the last update was) and the caller's IP
  * (`ip_cooldown_remaining_sec`). Only the server's is kept: the IP the tracker sees is this Worker's, not the user's, so its
  * cooldown says nothing about the user's own button. What the values mean is read from the data, not documented.
  */
@@ -20,5 +21,6 @@ export function normalizeUpdate(body) {
         queuePosition: number(body.queue_position),
         queueLength: number(body.queue_length) ?? 0,
         cooldownSec: Math.max(0, Math.round(number(body.cooldown_remaining_sec) ?? 0)),
+        cooldownTotalSec: Math.max(0, Math.round(number(body.cooldown_total_sec) ?? 1800)),
     };
 }
