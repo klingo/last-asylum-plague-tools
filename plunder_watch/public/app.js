@@ -4,7 +4,7 @@
 import { ageParts, avatarSrc, fmtDistance, isHttpsUrl, playerUrl } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
 
-const RESOURCES = ['grain', 'timber', 'herb'];
+const RESOURCES = ['grain', 'herb', 'timber']; // the order of the add form's fields and of the bar's segments
 const TOKEN_KEY = 'pw_token';
 const LANG_KEY = 'pw_lang';
 // data: the last list of the Worker (null until loaded); busy: a refresh is running; cooldownTimer: re-enables the refresh button

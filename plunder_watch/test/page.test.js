@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { DEFAULT_AVATAR, ageParts, avatarSrc, fmt, fmtDistance, fmtPower, isHttpsUrl, playerUrl } from '../public/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../public/i18n.js';
 
-const RESOURCES = ['grain', 'timber', 'herb'];
+const RESOURCES = ['grain', 'herb', 'timber'];
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const read = (file) => readFileSync(join(PUBLIC, file), 'utf8');
 const dictionary = (code) => JSON.parse(read(`i18n/${code}.json`));
@@ -136,4 +136,11 @@ test('playerUrl: the tracker page of a player id, nothing for anything else', ()
     assert.equal(playerUrl('12/../x'), null);
     assert.equal(playerUrl(''), null);
     assert.equal(playerUrl(undefined), null);
+});
+
+test('the add form fields are in the order of the resources the bar uses', () => {
+    const order = (text, pattern) => [...text.matchAll(pattern)].map((m) => m[1]);
+    assert.deepEqual(order(read('index.html'), /id="amount-(\w+)"/g), RESOURCES);
+    const script = read('app.js').match(/const RESOURCES = \[([^\]]*)\]/)[1];
+    assert.deepEqual(order(script, /'(\w+)'/g), RESOURCES);
 });

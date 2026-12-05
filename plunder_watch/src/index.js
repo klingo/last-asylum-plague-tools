@@ -6,7 +6,7 @@
  * keeps the list in KV (one entry, `state`) and reads every target's profile from the Last Asylum Tracker API once a day
  * (cron, 30 minutes after the game's reset) or when the page asks (a manual refresh, at most one every 5 minutes). The
  * player's own base (`ME`, by name, then by id) is read the same way, and the list is sorted by distance from it. The
- * tracker has no resource data: the Grain / Timber / Herb share of a target is what the user typed in when adding it
+ * tracker has no resource data: the Grain / Herb / Timber share of a target is what the user typed in when adding it
  * (only the share is kept, read-only afterwards).
  *
  * Every `/api/*` route needs `Authorization: Bearer <ACCESS_TOKEN>` (a secret; without one set, nothing is allowed): the
@@ -153,7 +153,7 @@ export async function refreshAll(env, now = new Date()) {
 }
 
 /**
- * Adds the player the page's text names (an id or a name). `amounts` (optional: `{ grain, timber, herb }`, what the player
+ * Adds the player the page's text names (an id or a name). `amounts` (optional: `{ grain, herb, timber }`, what the player
  * holds of each resource) is turned into a share and only that is kept; checked before any request is spent.
  */
 async function addTarget(request, env, now) {

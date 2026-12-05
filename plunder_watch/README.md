@@ -21,12 +21,12 @@ and serves the page (`public/`) and its small API from one address. Nothing runs
 - **The avatar**: the player's avatar link; a player without one has the tracker's default head (`avatar_url` is then a
   relative `/static/avatars/head_<icon_id>.png`, which the page loads from `https://lastasylumtracker.com`); and where there is
   no link and no `icon_id`, `head_90001.png` of the same site stands in (`DEFAULT_AVATAR` in `public/format.js`).
-- **The share (Grain / Timber / Herb)**: one bar with a segment per resource, its icon and percentage inside (the icon from 18 %, the percentage from 8 %; hover for the rest), only for a player added with amounts. It is read-only:
+- **The share (Grain / Herb / Timber)**: one bar with a segment per resource, its icon and percentage inside (the icon from 18 %, the percentage from 8 %; hover for the rest), only for a player added with amounts. It is read-only:
   it is typed in once, when the player is added, and can't be changed afterwards (remove the player and add them again to
   correct it). The tracker has no resource data, so this is your own note.
 - **Remove**: asks a second time, then takes the player off the list.
 - **Refresh now**: reads the base and every target at once. Waits 5 minutes after the last refresh.
-- **Add** (below the list): a player name (on the Worker's `SERVER`) or a player id, and optionally how much Grain / Timber / Herb the
+- **Add** (below the list): a player name (on the Worker's `SERVER`) or a player id, and optionally how much Grain / Herb / Timber the
   player holds, as plain numbers. Only their share is kept (whole percentages adding up to 100); the numbers themselves
   are not stored. Left empty, the player is added with no share, and none can be set later.
 
@@ -68,7 +68,7 @@ keep the address to yourself.
 | Route                          | What it does                                                                      |
 | ------------------------------ | --------------------------------------------------------------------------------- |
 | `GET /api/list`                | `{ me, targets, refreshedAt, nextRefreshAllowedAt }`, the targets nearest first    |
-| `POST /api/targets`            | `{ query, amounts? }`: adds a player by name or id (1 request); `amounts` = `{ grain, timber, herb }` become the share; 404 / 409 (listed) / 400 (full, bad amounts) |
+| `POST /api/targets`            | `{ query, amounts? }`: adds a player by name or id (1 request); `amounts` = `{ grain, herb, timber }` become the share; 404 / 409 (listed) / 400 (full, bad amounts) |
 | `DELETE /api/targets/:uid`     | removes a target                                                                  |
 | `POST /api/refresh`            | refreshes the base and every target; 429 with the list during the 5-minute cooldown |
 
@@ -85,7 +85,7 @@ curl "http://localhost:8787/__scheduled"      # runs the daily refresh (spends r
 npm test                                      # unit tests, no network
 ```
 
-**Icons** (optional, added by you): `public/assets/icons/grain.png`, `timber.png`, `herb.png` and `vip.png` (the VIP one is the squad ranking's), square PNGs with a transparent
+**Icons** (optional, added by you): `public/assets/icons/grain.png`, `herb.png`, `timber.png` and `vip.png` (the VIP one is the squad ranking's), square PNGs with a transparent
 background (64 × 64 or more; shown at 16 to 22 px) in front of the resource names and the VIP level. Where a resource's file is missing the page shows a
 small square in its colour instead, a missing VIP icon is left out.
 

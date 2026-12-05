@@ -5,7 +5,7 @@
  * An entry is what the page shows: `uid`, `nick`, `abbr` (alliance tag), `kid` (kingdom), `x`, `y`, `power`, `vip`,
  * `level`, `avatar_url`, `icon_id` (the tracker's default head, a picture of its own when there is no avatar link), `shielding`, `map_updated_at` (the tracker's scan, epoch seconds), `refreshed_at` (our last
  * successful read, ISO), `failed_at` (a failed read since, ISO or null), `moved` (where the player was before their
- * last change of place: `{ x, y, kid, at }`, `at` = when we saw the change) and `ratio` (the Grain / Timber / Herb share
+ * last change of place: `{ x, y, kid, at }`, `at` = when we saw the change) and `ratio` (the Grain / Herb / Timber share
  * the user typed in when adding the player, three whole percentages adding up to 100; null when they typed none). The
  * tracker knows nothing of a player's resources, so it is only ever the user's, set once and never changed.
  */
@@ -15,7 +15,7 @@ export const MAX_TARGETS = 40;
 /** A manual refresh is refused for this long after the last one (milliseconds). */
 export const REFRESH_COOLDOWN = 5 * 60_000;
 
-const RESOURCES = ['grain', 'timber', 'herb'];
+const RESOURCES = ['grain', 'herb', 'timber'];
 
 const number = (value) => (Number.isFinite(value) ? value : null);
 
@@ -88,7 +88,7 @@ export function ratioFromAmounts(amounts) {
     const shares = exact.map((e) => Math.floor(e + 1e-9));
     const byRemainder = exact.map((e, i) => i).sort((a, b) => exact[b] - shares[b] - (exact[a] - shares[a]) || a - b);
     for (let left = 100 - shares.reduce((a, b) => a + b, 0), i = 0; left > 0; left--, i++) shares[byRemainder[i]] += 1;
-    return { grain: shares[0], timber: shares[1], herb: shares[2] };
+    return { grain: shares[0], herb: shares[1], timber: shares[2] };
 }
 
 /** When a manual refresh is allowed again (ISO), or null while none has run. */

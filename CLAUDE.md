@@ -23,7 +23,7 @@ Python tools run on Windows with BlueStacks (Android emulator) through ADB.
   committed as JSON) and publishes a ranking page at `<site>/squads/`. README and header comments explain it.
 - `plunder_watch/` is a Cloudflare Worker (cron once a day, KV state) that serves a page: a watchlist of plunder targets
   whose coordinates are read from the Last Asylum Tracker API daily or on demand, sorted by distance from the user's own
-  base, with a Grain / Timber / Herb share the user sets per target. README and header comments explain it.
+  base, with a Grain / Herb / Timber share the user sets per target. README and header comments explain it.
 - `landing/` is the Pages site's neutral root page (static, no tool): a card to `duel/` and one to `squads/`, and one to the
   Plunder Watch once `PLUNDER_URL` in `landing.js` is set.
 
@@ -45,7 +45,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 ```
 
 `unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 49 tests incl. a stubbed `fetch` and KV).
-`plunder_watch/` (the same: `npm test`, 50 tests; `npm run dev` runs the Worker and the page locally, see its README).
+`plunder_watch/` (the same: `npm test`, 51 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `squad_ranking/` (the same: `npm test`, 90 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
@@ -166,7 +166,7 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   Herb share is the user's own note (the tracker has no resource data), whole percentages adding up to 100. Adding a player
   may carry the absolute amounts held; `ratioFromAmounts` turns them into the share and only that is stored. It is set
   once and read-only afterwards, by the user's decision: no route changes it (to correct it, remove and add the player again).
-  The resource icons are `public/assets/icons/<grain|timber|herb|vip>.png`, added by the user (a resource gets a colour swatch while its file is missing; `vip.png` is the squad ranking's).
+  The resource icons are `public/assets/icons/<grain|herb|timber|vip>.png`, added by the user (a resource gets a colour swatch while its file is missing; `vip.png` is the squad ranking's).
 - The page is translated (English, German, Russian): every text in `public/i18n/<language>.json` (same keys and order, plural forms
   as the language has them; `index.html` holds no text, a test fails otherwise). The files and the Worker hold other players'
   names and places: keep the address private. Secrets (`LAT_API_KEY`, `ACCESS_TOKEN`) live in Cloudflare and `.dev.vars`;
