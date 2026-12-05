@@ -1,4 +1,4 @@
-// The Pumpkin Caravan Finder page: asks for the token, then for a server number, loads that server's caravans from
+// The Pumpkin Caravan Finder page: takes a server number (a bubble, the field, or `?server=` in the address), loads that server's caravans from
 // /api/caravans and draws them (soonest to arrive first, the order the Worker gives). The countdowns are worked out from
 // the Worker's server clock and redrawn every few seconds without asking again. Next to them is the status of the
 // server's map update (/api/update, polled) with a link to the tracker's own "Update Map" button: this page never starts an
@@ -7,7 +7,6 @@
 import { MAP_SIZE, ageParts, durationParts, mapUrl, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch, updateKind } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
 
-const TOKEN_KEY = 'cf_token';
 const LANG_KEY = 'cf_lang';
 const KID_KEY = 'cf_kid';
 // The servers with a bubble of their own; any other number goes in the small field next to them.
@@ -52,20 +51,15 @@ function h(tag, props = {}, ...children) {
 
 // ---- the server -------------------------------------------------------------------------------------------------
 
-/** One call of the Worker: `{ status, body }`; a 401 forgets the token and shows the login again; no answer is `status: 0`. */
+/** One call of the Worker: `{ status, body }`; no answer is `status: 0`. */
 async function api(path) {
     let response;
     try {
-        response = await fetch(path, { headers: { Authorization: `Bearer ${localStorage.getItem(TOKEN_KEY) ?? ''}` } });
+        response = await fetch(path);
     } catch {
         return { status: 0, body: { error: 'network' } };
     }
-    const answer = { status: response.status, body: await response.json().catch(() => ({})) };
-    if (answer.status === 401) {
-        localStorage.removeItem(TOKEN_KEY);
-        showLogin(false);
-    }
-    return answer;
+    return { status: response.status, body: await response.json().catch(() => ({})) };
 }
 
 /** The text of an error the Worker named (`{ error }`). */
@@ -214,7 +208,7 @@ function renderMap(rows, now) {
         const name = t('map.caravan', { number: i + 1, name: caravan.nick, tag: caravan.tag ? ` [${caravan.tag}]` : '', from: place(caravan.from), to: place(caravan.to) });
         drawing.append(s('g', { class: 'caravan', 'data-id': caravan.id }, s('title', {}, name), s('circle', { cx: px(x), cy: py(y), r: 11 }), s('text', { x: px(x) + 16, y: py(y) - 14 }, String(i + 1))));
     });
-    box.append(h('h2', {}, t('map.title')), drawing, h('p', { className: 'muted small' }, t('map.hint')));
+    box.append(h('h2', {}, t('map.title', { server: state.data.kid })), drawing, h('p', { className: 'muted small' }, t('map.hint')));
 }
 
 /** Every text of the page in the chosen language (the list is drawn again too). */
@@ -222,8 +216,6 @@ function render() {
     document.title = t('header.title');
     el('title').textContent = t('header.title');
     el('lang').title = t('header.language');
-    el('login-label').textContent = t('login.label');
-    el('login-submit').textContent = t('login.submit');
     el('kid-label').textContent = t('find.label');
     el('find-submit').textContent = state.busy ? t('find.loading') : t('find.submit');
     el('servers').title = t('find.shortcuts');
@@ -275,7 +267,7 @@ async function loadUpdate() {
     if (status !== 200) {
         state.update = null;
         renderUpdate();
-        return status === 401 ? undefined : later(UPDATE_FAILED_MS);
+        return later(UPDATE_FAILED_MS);
     }
     state.update = { ...body, fetchedAt: Date.now() };
     const kind = updateKind(state.update);
@@ -290,19 +282,6 @@ async function loadUpdate() {
 }
 
 // ---- actions ----------------------------------------------------------------------------------------------------
-
-function showLogin(wrong) {
-    el('app').hidden = true;
-    el('login').hidden = false;
-    const message = el('login-message');
-    message.textContent = wrong ? t('login.wrong') : '';
-    message.hidden = !wrong;
-}
-
-function showApp() {
-    el('login').hidden = true;
-    el('app').hidden = false;
-}
 
 /** The shortcut bubbles, once. */
 function buildServers() {
@@ -358,7 +337,7 @@ async function search(kid, { nocache = false } = {}) {
         state.data = body;
         state.loadedAt = Date.now();
         state.hot = null;
-    } else if (status !== 401) {
+    } else {
         state.data = null;
         state.error = body;
         clearTimeout(state.updateTimer);
@@ -369,24 +348,9 @@ async function search(kid, { nocache = false } = {}) {
 }
 
 async function enter() {
-    showApp();
     // the address names the server (`?server=127`), else the last one looked up
     const server = serverFromSearch(location.search) ?? parseServer(localStorage.getItem(KID_KEY));
     if (server !== null) await select(server);
-}
-
-async function login(event) {
-    event.preventDefault();
-    localStorage.setItem(TOKEN_KEY, el('token').value);
-    el('token').value = '';
-    const { status } = await api('/api/ping');
-    if (status === 200) await enter();
-    else if (status !== 401) {
-        localStorage.removeItem(TOKEN_KEY);
-        showLogin(false);
-        el('login-message').textContent = t('error.network');
-        el('login-message').hidden = false;
-    } else showLogin(true);
 }
 
 async function setLanguage(lang) {
@@ -403,6 +367,7 @@ async function setLanguage(lang) {
 }
 
 async function start() {
+    localStorage.removeItem('cf_token'); // the access token of an earlier version, no longer used: not kept in the browser
     state.dicts.en = await (await fetch('i18n/en.json')).json(); // English first: the others fall back to it
     const lang = el('lang');
     for (const [code, name] of LANGUAGES) lang.add(new Option(name, code));
@@ -410,7 +375,6 @@ async function start() {
         localStorage.setItem(LANG_KEY, lang.value);
         setLanguage(lang.value);
     };
-    el('login').addEventListener('submit', login);
     el('find').addEventListener('submit', find);
     buildServers();
     const preferred = pickLanguage(localStorage.getItem(LANG_KEY), navigator.languages || [navigator.language]);
@@ -422,8 +386,7 @@ async function start() {
         renderUpdate();
     }, REDRAW_MS);
     document.addEventListener('visibilitychange', () => state.data && !document.hidden && loadUpdate());
-    if (localStorage.getItem(TOKEN_KEY)) await enter();
-    else showLogin(false);
+    await enter();
 }
 
 start();

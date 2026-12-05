@@ -19,6 +19,12 @@ export const CARAVAN_QUALITY = 6;
 export const CARAVAN_PLUNDERED = 0;
 /** How long a server's answer is reused (seconds): the map is scanned every few minutes, so asking more often changes nothing. */
 export const CACHE_SECONDS = 60;
+/**
+ * A look "without the cache" (`nocache=1`, the page's look right after a map update) asks the tracker again only when the cached
+ * answer is at least this old (ms). There is no password, so this is what keeps the Worker from being a way to ask the tracker's
+ * site more often than that.
+ */
+export const REFRESH_MIN_AGE_MS = 10_000;
 /** The highest server number accepted (the tracker knows a few hundred). */
 export const MAX_KID = 9999;
 

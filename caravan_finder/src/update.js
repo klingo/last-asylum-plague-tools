@@ -9,6 +9,9 @@
  * cooldown says nothing about the user's own button. What the values mean is read from the data, not documented.
  */
 
+/** How long the status of a server's update is reused (seconds): the page asks every few seconds while a job runs. */
+export const STATUS_CACHE_SECONDS = 3;
+
 /** What the page needs of the status, or null where the data isn't one. */
 export function normalizeUpdate(body) {
     if (!body || typeof body !== 'object' || Array.isArray(body) || !('cooldown_remaining_sec' in body)) return null;

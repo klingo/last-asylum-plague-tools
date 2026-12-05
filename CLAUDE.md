@@ -182,8 +182,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 
 ## Caravan Finder
 
-- Pipeline: `src/index.js` (the Worker: `/api/*` behind the `ACCESS_TOKEN` bearer token; `GET /api/caravans?kid=` fetches the
-  server's map, filters it and caches the answer for 60 seconds) on `src/caravans.js` (pure: `parseKid`, `findCaravans`, the
+- Pipeline: `src/index.js` (the Worker: no password; `GET /api/caravans?kid=` fetches the
+  server's map, filters it and caches the answer for 60 seconds, `GET /api/update?kid=` reads the update status) on `src/caravans.js` (pure: `parseKid`, `findCaravans`, the
   `CARAVAN_QUALITY` / `CARAVAN_PLUNDERED` it looks for) and `src/api.js` (the map request); everything else is the static page in
   `public/` (`run_worker_first = ["/api/*"]`). Nothing is stored: no key, no KV, no cron.
 - The data is the tracker website's own `GET https://lastasylumtracker.com/api/map?kid=` (not the key API): about 1 MB per server,
@@ -201,7 +201,9 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   The user is a Pro member (Patreon: updates every 5 minutes instead of 30), so the link also shows from `PRO_COOLDOWN_SEC` (300 s) after
   the last update (`updateKind`'s `pro` state), not only when the 30-minute cooldown is over.
 - Be easy on the tracker's site: the answer of a server is reused for `CACHE_SECONDS` (60) and the page never asks by itself, so
-  keep it that way (no polling, nothing that skips the cache). A server it has no players of answers an empty map: `unknown_server`.
+  keep it that way (no polling of the map, nothing that skips the cache). There is **no password** (the user's decision: nothing is private and
+  no key is used; the landing page links to the Worker), so the cache is the only guard: `nocache=1` only asks again when the cached answer is
+  `REFRESH_MIN_AGE_MS` (10 s) old, the update status is cached `STATUS_CACHE_SECONDS` (3 s). Don't add a way around these. A server it has no players of answers an empty map: `unknown_server`.
 - The page draws a map of the world (0 to 1000 both ways, Y upwards: top left X 0 : Y 1000, bottom right X 1000 : Y 0; the user's
   definition): per caravan a numbered dot, a line to the destination and a ring on it. The dot is `positionAt` (`public/format.js`): a
   point on the straight line from start to destination by the elapsed time, an assumption (the data has no position), not checked in the game.
@@ -212,8 +214,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 - The server is chosen with bubbles (`SHORTCUT_SERVERS` in `public/app.js`: 98, 100, 107, 110, 113, 118, 125, the user's list) or a small field
   for any number, and kept in the address as `?server=` (`history.replaceState`), else in `localStorage`.
 - The page is translated (English, German, Russian) like the Plunder Watch: every text in `public/i18n/<language>.json` (same keys
-  and order, plural forms as the language has them; `index.html` holds no text, tests fail otherwise). The token (`ACCESS_TOKEN`) lives
-  in Cloudflare and `.dev.vars`; deploying (`npx wrangler deploy`) is the user's, by hand.
+  and order, plural forms as the language has them; `index.html` holds no text, tests fail otherwise). There is no token or secret;
+  deploying (`npx wrangler deploy`) is the user's, by hand.
 
 ## Squad Ranking
 

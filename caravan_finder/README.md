@@ -16,7 +16,7 @@ namespace or a cron: the Worker only fetches the tracker's map of the server whe
 - **A summary**: how many caravans match, that they are not plundered yet, how many caravans are on the map in all,
   and how old the tracker's last scan of the map is ("Map scan 11 min ago"). The positions and times are only as fresh as
   that scan.
-- **A map** to the right of the table when the window is wide enough (from about 1060 px), else below it: a square of the game world, X 0 to 1000 from left to right and Y 0 to 1000 from bottom to
+- **A map** (headed "#125 Map" for server 125) to the right of the table when the window is wide enough (from about 1060 px), else below it: a square of the game world, X 0 to 1000 from left to right and Y 0 to 1000 from bottom to
   top (so the top left corner is X 0 : Y 1000 and the bottom right X 1000 : Y 0), with grid lines every 250. The ground is dark green with a dark brown square in the middle (X 448 to 552, Y 448 to 552). Each caravan is a
   **dot** with its number from the table (hover: owner and route), a **line** from it to its destination and a **ring** on the
   destination. The map is as wide as the table and is redrawn with the countdowns every 15 seconds, so the dots move on.
@@ -74,36 +74,38 @@ site is asked at most once a minute per server, whatever the page does, and the 
 
 ```bash
 npx wrangler login
-npx wrangler secret put ACCESS_TOKEN        # the page's password: any text you choose
 npx wrangler deploy                         # prints https://last-asylum-caravan-finder.<you>.workers.dev
 ```
 
-Open the printed address and enter the token (it is kept in the browser's `localStorage`). To put the page on the landing
-page, write its address into `CARAVAN_URL` in `landing/landing.js`; the card stays hidden while it is empty.
+Open the printed address. To put the page on the landing page, write its address into `CARAVAN_URL` in `landing/landing.js`; the
+card stays hidden while it is empty.
 
-The address is public, the data is not private but every request makes the Worker ask the tracker's site: every `/api/*`
-route needs `Authorization: Bearer <ACCESS_TOKEN>` (compared in constant time), and nothing is allowed while `ACCESS_TOKEN`
-is not set, so the Worker is not an open door to the tracker. Keep the address to yourself.
+**There is no password.** Nothing here is private (the data is the tracker's public map and no key is used), but the address is
+public (the landing page links to it) and every look makes the Worker ask the tracker's site. So every answer goes through
+Cloudflare's cache: a server's caravans are reused for 60 seconds, the status of its map update for 3 seconds, and `nocache=1`
+(what the page sends right after it has seen a map update end) only asks the tracker again when the cached answer is at least
+10 seconds old (`REFRESH_MIN_AGE_MS`). That keeps anyone from making the Worker ask the tracker's site about one server more often
+than that (per Cloudflare location); it does not stop someone from looking at many servers. If it is ever abused, Cloudflare's
+rate limiting rules (dashboard: Security) can be added in front, or the access token of the earlier version of this tool put back
+(it is in the git history). The `ACCESS_TOKEN` secret of that version is no longer used: `npx wrangler secret delete ACCESS_TOKEN`.
 
 ## Try it locally
 
 ```bash
-printf 'ACCESS_TOKEN=test\n' > .dev.vars   # git-ignored
-npm run dev                                # http://127.0.0.1:8787, the token is "test"
+npm run dev                                # http://127.0.0.1:8787, needs no secret
 npm test                                   # unit tests, no network
 ```
 
-## The API (all routes need the token)
+## The API
 
 | Route                      | What it does                                                                                       |
 | -------------------------- | -------------------------------------------------------------------------------------------------- |
-| `GET /api/ping`            | `{ ok: true }`: the login's check of the token                                                     |
 | `GET /api/update?kid=127`  | `{ kid, paused, outage, job, queuePosition, queueLength, cooldownSec }`: the status of the server's map update |
 | `GET /api/caravans?kid=127`| `{ kid, known, quality, plundered, serverMs, scanAt, total, caravans }`, the caravans soonest first |
 
 Errors are `{ error }`: `bad_kid` (400, not a number from 1 to 9999), `unknown_server` (404), `upstream_failed` (502, the
 tracker didn't answer or sent something that isn't JSON), `upstream_changed` (502, the data has no `escorts` / `cities`
-lists), `unauthorized` (401).
+lists).
 
 ## Where the rules are
 
@@ -114,7 +116,7 @@ lists), `unauthorized` (401).
   **assumption**, not checked against the game); before it left / after it arrived it is at the start / the destination.
 - `src/update.js`: `normalizeUpdate`, the status of a map update as the page needs it. `public/format.js`: `updateKind` (the
   states, sorted as the tracker's page does) and `mapUrl`.
-- `src/api.js`: the map request (a client name of its own, a 25 second limit). `src/index.js`: the routes, the
-  token and the cache.
+- `src/api.js`: the map request (a client name of its own, a 25 second limit). `src/index.js`: the routes and the cache
+  (with the limits that stand in for a password: `REFRESH_MIN_AGE_MS` in `src/caravans.js`, `STATUS_CACHE_SECONDS` in `src/update.js`).
 - `public/`: the page; every text is in `i18n/{en,de,ru}.json` (same keys and order, plural forms as the language has them;
   `index.html` holds no text: tests fail otherwise). Player names go in as text, never as markup.

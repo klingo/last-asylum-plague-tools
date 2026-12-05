@@ -20,13 +20,10 @@ button { background: var(--surface-2); color: inherit; border: 1px solid #444; b
 button:hover:not(:disabled), button:focus-visible { border-color: var(--link); outline: none; }
 button:disabled { opacity: 0.5; cursor: default; }
 main { max-width: 1400px; margin: 0 auto; padding: 14px; }
-.row { display: flex; gap: 8px; }
-.row input { flex: 1; min-width: 0; }
 .muted { color: var(--text-2); }
 .small { font-size: 12px; }
 .notice { margin: 10px 0 0; color: var(--warn); }
-#login { padding: 40px 0; max-width: 420px; margin: 0 auto; }
-#login label, #find label { display: block; margin-bottom: 6px; color: var(--text-2); }
+#find label { display: block; margin-bottom: 6px; color: var(--text-2); }
 #find { max-width: 760px; }
 /* the server: shortcut bubbles (the selected one filled), then a small field for any other number and the button */
 .pickers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
+import { REFRESH_MIN_AGE_MS } from '../src/caravans.js';
 import worker from '../src/index.js';
 
 const realFetch = globalThis.fetch;
@@ -48,28 +49,13 @@ const mapOf = (kid, escorts) => ({
     stats: { last_updated_at: NOW / 1000 - 360 },
 });
 
-const env = (extra = {}) => ({ ACCESS_TOKEN: 'secret', ASSETS: { fetch: async () => new Response('the page') }, ...extra });
-const call = (path, { token = 'secret', method = 'GET', environment = env() } = {}) =>
-    worker.fetch(
-        new Request(`https://finder.test${path}`, { method, headers: token === null ? {} : { Authorization: `Bearer ${token}` } }),
-        environment,
-    );
+const env = { ASSETS: { fetch: async () => new Response('the page') } };
+const call = (path, { method = 'GET' } = {}) => worker.fetch(new Request(`https://finder.test${path}`, { method }), env);
 
-test('the page is served without a token, every /api route needs it', async () => {
-    assert.equal(await (await call('/', { token: null })).text(), 'the page');
-    for (const token of [null, 'wrong', '', 'secre']) {
-        const response = await call('/api/ping', { token });
-        assert.equal(response.status, 401, String(token));
-        assert.deepEqual(await response.json(), { error: 'unauthorized' });
-    }
-    assert.equal((await call('/api/ping')).status, 200);
-    assert.deepEqual(await (await call('/api/ping')).json(), { ok: true });
-});
-
-test('without an ACCESS_TOKEN set nothing is allowed, not even an empty token', async () => {
-    const open = env({ ACCESS_TOKEN: undefined });
-    assert.equal((await call('/api/ping', { token: '', environment: open })).status, 401);
-    assert.equal((await call('/api/ping', { token: 'secret', environment: open })).status, 401);
+test('the page and the API need no token or password', async () => {
+    assert.equal(await (await call('/')).text(), 'the page');
+    assert.equal((await call('/api/update?kid=abc')).status, 400); // the route answers, no login in front of it
+    assert.equal((await call('/api/ping')).status, 404); // the old login's check of the token is gone
 });
 
 test('an unknown route is not found, and only GET reads the caravans', async () => {
@@ -268,7 +254,15 @@ test('the Worker only ever reads from the tracker: no POST, whatever the page as
     assert.ok(w.calls.every((c) => !c.url.includes('/api/map/update?')), 'the update itself is never asked for');
 });
 
-test('nocache=1 asks the tracker again and replaces what the cache holds', async () => {
+/** Makes the cached answers look `ms` older: what the time does to them. */
+async function ageCache(store, ms) {
+    for (const [url, response] of store) {
+        const body = await response.clone().json();
+        store.set(url, new Response(JSON.stringify({ ...body, fetchedAt: body.fetchedAt - ms }), { headers: response.headers }));
+    }
+}
+
+test('nocache=1 asks the tracker again and replaces the cache, but only when the cached answer is old enough', async () => {
     const restore = quiet();
     const store = fakeCache();
     const maps = { 127: mapOf(127, [row('Old', 6, 0, 5)]) };
@@ -276,13 +270,46 @@ test('nocache=1 asks the tracker again and replaces what the cache holds', async
     const first = await (await call('/api/caravans?kid=127')).json();
     maps[127] = mapOf(127, [row('New', 6, 0, 7)]); // the tracker's map was updated meanwhile
     const cached = await (await call('/api/caravans?kid=127')).json();
+    const tooSoon = await (await call('/api/caravans?kid=127&nocache=1')).json(); // the answer is seconds old: it stays
+    assert.equal(w.calls.length, 1);
+    await ageCache(store, REFRESH_MIN_AGE_MS + 1000);
     const fresh = await (await call('/api/caravans?kid=127&nocache=1')).json();
     const after = await (await call('/api/caravans?kid=127')).json();
     restore();
     assert.equal(first.caravans[0].nick, 'Old');
     assert.equal(cached.caravans[0].nick, 'Old'); // reused within the minute
+    assert.equal(tooSoon.caravans[0].nick, 'Old'); // nobody can make the Worker ask more often than REFRESH_MIN_AGE_MS
     assert.equal(fresh.caravans[0].nick, 'New');
     assert.equal(after.caravans[0].nick, 'New'); // and the new answer is what the cache holds now
     assert.equal(w.calls.length, 2);
     assert.equal(store.size, 1);
+    assert.equal(REFRESH_MIN_AGE_MS, 10_000);
+});
+
+test('the status of a map update is reused for a few seconds, and a failure is not kept', async () => {
+    const restore = quiet();
+    const store = fakeCache();
+    const w = tracker({}, { 99: statusOf({ cooldown_remaining_sec: 316 }), 98: 'down' });
+    const first = await (await call('/api/update?kid=99')).json();
+    const second = await (await call('/api/update?kid=99')).json();
+    assert.deepEqual(second, first);
+    assert.equal(w.calls.length, 1); // the tracker was asked once
+    assert.equal([...store.values()][0].headers.get('Cache-Control'), 'max-age=3');
+    await call('/api/update?kid=98');
+    await call('/api/update?kid=98');
+    restore();
+    assert.equal(w.calls.length, 3); // a failure is asked for again
+    assert.equal(store.size, 1);
+});
+
+test('the status and the caravans of a server are cached apart and never answer for each other', async () => {
+    const restore = quiet();
+    fakeCache();
+    const w = tracker({ 127: mapOf(127, [row('A', 6, 0, 5)]) }, { 127: statusOf({ kid: 127 }) });
+    const status = await (await call('/api/update?kid=127')).json();
+    const caravans = await (await call('/api/caravans?kid=127')).json();
+    restore();
+    assert.equal(status.caravans, undefined);
+    assert.equal(caravans.cooldownSec, undefined);
+    assert.equal(w.calls.length, 2);
 });

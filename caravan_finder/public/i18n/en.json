@@ -3,11 +3,6 @@
     "title": "Pumpkin Caravan Finder",
     "language": "Language"
   },
-  "login": {
-    "label": "Access token",
-    "submit": "Open",
-    "wrong": "The token was not accepted."
-  },
   "find": {
     "label": "Server",
     "shortcuts": "Common servers",
@@ -39,7 +34,7 @@
     "clock_title": "Arrival in server time (ST, UTC−2) and in your own time zone"
   },
   "map": {
-    "title": "Map",
+    "title": "#{server} Map",
     "label": "Map of the caravans, each with a line to its destination",
     "hint": "Dot: where the caravan is now, worked out on the straight line from its start to its destination by the time passed. Ring: the destination. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0.",
     "caravan": "{number}. {name}{tag}: {from} → {to}"

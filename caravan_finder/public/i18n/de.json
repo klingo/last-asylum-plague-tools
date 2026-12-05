@@ -3,11 +3,6 @@
     "title": "Kürbis-Karawanen-Finder",
     "language": "Sprache"
   },
-  "login": {
-    "label": "Zugangs-Token",
-    "submit": "Öffnen",
-    "wrong": "Das Token wurde nicht akzeptiert."
-  },
   "find": {
     "label": "Server",
     "shortcuts": "Häufige Server",
@@ -39,7 +34,7 @@
     "clock_title": "Ankunft in Serverzeit (ST, UTC−2) und in deiner eigenen Zeitzone"
   },
   "map": {
-    "title": "Karte",
+    "title": "#{server} Karte",
     "label": "Karte der Karawanen, jede mit einer Linie zu ihrem Ziel",
     "hint": "Punkt: wo die Karawane jetzt ist, berechnet auf der Geraden von ihrem Start zu ihrem Ziel nach der vergangenen Zeit. Ring: das Ziel. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0.",
     "caravan": "{number}. {name}{tag}: {from} → {to}"
