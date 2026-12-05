@@ -1,0 +1,24 @@
+/**
+ * The status of a server's map update, from the tracker's `GET /api/map/update/status` (pure, no I/O).
+ *
+ * The answer (as the website's own page reads it) has: `updates_paused`, `game_outage`, `job` (null, or `{ status:
+ * 'queued' | 'running', progress_pct, job_id }`), `queue_position` / `queue_length`, and two cooldowns in seconds: the
+ * server's (`cooldown_remaining_sec`, of 1800: the same for everybody, since a new token sees it too) and the caller's IP
+ * (`ip_cooldown_remaining_sec`). Only the server's is kept: the IP the tracker sees is this Worker's, not the user's, so its
+ * cooldown says nothing about the user's own button. What the values mean is read from the data, not documented.
+ */
+
+/** What the page needs of the status, or null where the data isn't one. */
+export function normalizeUpdate(body) {
+    if (!body || typeof body !== 'object' || Array.isArray(body) || !('cooldown_remaining_sec' in body)) return null;
+    const job = body.job && typeof body.job === 'object' ? body.job : null;
+    const number = (value) => (Number.isFinite(Number(value)) && value !== null && value !== '' ? Number(value) : null);
+    return {
+        paused: Boolean(body.updates_paused),
+        outage: Boolean(body.game_outage),
+        job: job ? { status: String(job.status), progressPct: Math.round(number(job.progress_pct) ?? 0) } : null,
+        queuePosition: number(body.queue_position),
+        queueLength: number(body.queue_length) ?? 0,
+        cooldownSec: Math.max(0, Math.round(number(body.cooldown_remaining_sec) ?? 0)),
+    };
+}

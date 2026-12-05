@@ -1,0 +1,87 @@
+{
+  "header": {
+    "title": "Kürbis-Karawanen-Finder",
+    "language": "Sprache"
+  },
+  "login": {
+    "label": "Zugangs-Token",
+    "submit": "Öffnen",
+    "wrong": "Das Token wurde nicht akzeptiert."
+  },
+  "find": {
+    "label": "Server",
+    "submit": "Karawanen suchen",
+    "loading": "Suche …"
+  },
+  "summary": {
+    "count": {
+      "one": "{n} Kürbis-Karawane unterwegs",
+      "other": "{n} Kürbis-Karawanen unterwegs"
+    },
+    "filter": "noch nie geplündert · alle Karawanen auf der Karte: {total}",
+    "scan": "Kartenscan vor {age}",
+    "scan_title": "Wie alt der letzte Scan der Karte durch den Tracker ist: Positionen und Zeiten sind nur so aktuell.",
+    "scan_unknown": "Scan-Zeit unbekannt"
+  },
+  "table": {
+    "number": "#",
+    "arrives": "Ankunft",
+    "owner": "Besitzer",
+    "now": "Jetzt ≈",
+    "now_title": "Wo die Karawane jetzt wahrscheinlich ist: auf der Geraden von ihrem Start zu ihrem Ziel, nach der vergangenen Zeit.",
+    "to": "Nach"
+  },
+  "caravan": {
+    "in": "in {time}",
+    "place": "X {x} : Y {y}",
+    "clock": "{server} · {local}",
+    "clock_title": "Ankunft in Serverzeit (ST, UTC−2) und in deiner eigenen Zeitzone"
+  },
+  "map": {
+    "title": "Karte",
+    "label": "Karte der Karawanen, jede mit einer Linie zu ihrem Ziel",
+    "hint": "Punkt: wo die Karawane jetzt ist, berechnet auf der Geraden von ihrem Start zu ihrem Ziel nach der vergangenen Zeit. Ring: das Ziel. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0.",
+    "caravan": "{number}. {name}{tag}: {from} → {to}"
+  },
+  "update": {
+    "label": "Karten-Update",
+    "ready": "bereit",
+    "cooldown": "nächstes in {time} möglich",
+    "running": "läuft, {pct}%",
+    "queued": "wartet ({position} von {length})",
+    "queued_plain": "wartet",
+    "paused": "pausiert",
+    "outage": "Spielausfall, später erneut versuchen",
+    "link": "Auf der Seite aktualisieren",
+    "link_title": "Öffnet die Karte des Trackers in einem neuen Tab: Drücke dort „Update Map“. Diese Seite merkt, wann das Update fertig ist, und lädt die Karawanen neu.",
+    "unavailable": "Status nicht verfügbar"
+  },
+  "empty": "Zurzeit ist keine ungeplünderte Kürbis-Karawane unterwegs.",
+  "duration": {
+    "h": "{n} Std.",
+    "min": "{n} Min.",
+    "s": "{n} Sek."
+  },
+  "age": {
+    "min": {
+      "one": "{n} Min.",
+      "other": "{n} Min."
+    },
+    "hour": {
+      "one": "{n} Std.",
+      "other": "{n} Std."
+    },
+    "day": {
+      "one": "{n} Tag",
+      "other": "{n} Tagen"
+    }
+  },
+  "error": {
+    "network": "Der Server ist nicht erreichbar.",
+    "bad_kid": "Gib eine Servernummer von 1 bis 9999 ein.",
+    "unknown_server": "Der Tracker kennt diesen Server nicht.",
+    "upstream_failed": "Die Karte des Trackers konnte nicht geladen werden. Versuche es später erneut.",
+    "upstream_changed": "Die Karte des Trackers hat ein neues Format: Die Seite braucht ein Update.",
+    "generic": "Etwas ist schiefgelaufen ({error})."
+  }
+}

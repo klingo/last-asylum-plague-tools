@@ -11,9 +11,10 @@ of the webapp and never deployed with it.
 | `unshield_watch/`         | A Cloudflare Worker (Last Asylum Tracker API) that posts to Discord when watched players drop their shield. |
 | `squad_ranking/`          | A GitHub Action, started twice a day by a Cloudflare Worker (Last Asylum Tracker API), that snapshots the alliance's squads and publishes a ranking page. |
 | `plunder_watch/`          | A Cloudflare Worker and page: a watchlist of plunder targets whose coordinates are refreshed daily, sorted by distance. |
-| `landing/`                | The GitHub Pages site's neutral root page: a card to the Alliance Duel page (`/duel/`), one to the squad ranking (`/squads/`) and one to the Plunder Watch. |
+| `caravan_finder/`         | A Cloudflare Worker and page: the Pumpkin Caravans (top-tier caravans) nobody has plundered yet on a server (the tracker's map data), soonest first. |
+| `landing/`                | The GitHub Pages site's neutral root page: a card to the Alliance Duel page (`/duel/`), one to the squad ranking (`/squads/`) and one to the Plunder Watch and one to the Caravan Finder. |
 
-Each Python tool has its own `requirements.txt` and `.venv`; see its README (or the top of `main.py`). `unshield_watch/` and `plunder_watch/` are
+Each Python tool has its own `requirements.txt` and `.venv`; see its README (or the top of `main.py`). `unshield_watch/`, `plunder_watch/` and `caravan_finder/` are
 JavaScript (Node 22+, deployed with `npx wrangler`): see their READMEs. `squad_ranking/` is JavaScript too (Node 22+, no
 dependencies) and runs in GitHub Actions: see its README.
 

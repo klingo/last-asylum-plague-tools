@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title></title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <select id="lang"></select>
+</header>
+<main>
+  <form id="login" hidden>
+    <label id="login-label" for="token"></label>
+    <div class="row">
+      <input id="token" type="password" autocomplete="current-password" required>
+      <button id="login-submit" type="submit"></button>
+    </div>
+    <p id="login-message" class="notice" hidden></p>
+  </form>
+  <div id="app" hidden>
+    <form id="find">
+      <label id="kid-label" for="kid"></label>
+      <div class="row">
+        <input id="kid" type="number" min="1" max="9999" step="1" inputmode="numeric" autocomplete="off" required>
+        <button id="find-submit" type="submit"></button>
+      </div>
+    </form>
+    <p id="message" class="notice" hidden></p>
+    <section id="update" class="update" hidden></section>
+    <div class="layout">
+      <section id="result"></section>
+      <section id="map" class="map" hidden></section>
+    </div>
+  </div>
+</main>
+<script type="module" src="app.js"></script>
+</body></html>

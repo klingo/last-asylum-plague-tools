@@ -49,7 +49,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                tool: [unshield_watch, squad_ranking, plunder_watch]
+                tool: [unshield_watch, squad_ranking, plunder_watch, caravan_finder]
         defaults:
             run:
                 working-directory: ${{ matrix.tool }}

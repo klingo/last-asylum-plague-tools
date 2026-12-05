@@ -5,8 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Last Asylum: Plague - tools
 
 Three local Python helper tools for the mobile game "Last Asylum: Plague" and its webapp, Klingo's Companion (repository
-`last-asylum-plague`, checked out next to this one as `../last-asylum-pack-solver`), plus three JavaScript tools
-(`unshield_watch/`, `squad_ranking/`, `plunder_watch/`). They are not part of the webapp and are never deployed with it. Each tool is a self-contained folder with its own
+`last-asylum-plague`, checked out next to this one as `../last-asylum-pack-solver`), plus four JavaScript tools
+(`unshield_watch/`, `squad_ranking/`, `plunder_watch/`, `caravan_finder/`). They are not part of the webapp and are never deployed with it. Each tool is a self-contained folder with its own
 requirements (`requirements.txt` and `.venv`; `package.json` for the JavaScript ones), tests and `.gitignore`; they share no code. The
 Python tools run on Windows with BlueStacks (Android emulator) through ADB.
 
@@ -24,8 +24,11 @@ Python tools run on Windows with BlueStacks (Android emulator) through ADB.
 - `plunder_watch/` is a Cloudflare Worker (cron once a day, KV state) that serves a page: a watchlist of plunder targets
   whose coordinates are read from the Last Asylum Tracker API daily or on demand, sorted by distance from the user's own
   base, with a Grain / Herb / Timber share the user sets per target. README and header comments explain it.
+- `caravan_finder/` is a Cloudflare Worker (no key, no KV, no cron) that serves a page: for a server number you enter, the
+  Pumpkin Caravans (the top tier, quality 6 in the data) nobody has plundered yet, from the tracker website's map data, soonest first, with their owner, route
+  and arrival time. README and header comments explain it.
 - `landing/` is the Pages site's neutral root page (static, no tool): a card to `duel/` and one to `squads/`, and one to the
-  Plunder Watch once `PLUNDER_URL` in `landing.js` is set.
+  Plunder Watch once `PLUNDER_URL` in `landing.js` is set, and one to the Caravan Finder once `CARAVAN_URL` is set.
 
 ## Git Safety
 
@@ -46,11 +49,12 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 
 `unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 49 tests incl. a stubbed `fetch` and KV).
 `plunder_watch/` (the same: `npm test`, 59 tests; `npm run dev` runs the Worker and the page locally, see its README).
+`caravan_finder/` (the same: `npm test`, 42 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `squad_ranking/` (the same: `npm test`, 90 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
-webapp checkout and a small screen (tests stub the webapp's folder and size the editor window themselves), and the three JavaScript tools' tests on Linux.
+webapp checkout and a small screen (tests stub the webapp's folder and size the editor window themselves), and the four JavaScript tools' tests on Linux.
 
 ## Game Asset Extractor
 
@@ -175,6 +179,37 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   as the language has them; `index.html` holds no text, a test fails otherwise). The files and the Worker hold other players'
   names and places: keep the address private. Secrets (`LAT_API_KEY`, `ACCESS_TOKEN`) live in Cloudflare and `.dev.vars`;
   deploying (`npx wrangler deploy`) is the user's, by hand.
+
+## Caravan Finder
+
+- Pipeline: `src/index.js` (the Worker: `/api/*` behind the `ACCESS_TOKEN` bearer token; `GET /api/caravans?kid=` fetches the
+  server's map, filters it and caches the answer for 60 seconds) on `src/caravans.js` (pure: `parseKid`, `findCaravans`, the
+  `CARAVAN_QUALITY` / `CARAVAN_PLUNDERED` it looks for) and `src/api.js` (the map request); everything else is the static page in
+  `public/` (`run_worker_first = ["/api/*"]`). Nothing is stored: no key, no KV, no cron.
+- The data is the tracker website's own `GET https://lastasylumtracker.com/api/map?kid=` (not the key API): about 1 MB per server,
+  undocumented, no key, **no CORS headers** (so only a Worker can read it for a page) and free to change or close. Its `escorts` are the
+  caravans (rows of 14 values, listed in the header of `caravans.js`); its `mechs` are not (they look like Mecha City war records).
+  What `quality` (1 to 6; 6 = the rarest, taken as "UR+") and `plundered` (0 to 2) mean is inferred from the data, not documented:
+  say so where it matters. `?fresh=1` is not sent (it changed nothing that was seen): the data is as old as the tracker's last scan of the
+  map (`stats.last_updated_at`, shown on the page). A dedicated API refreshes a server's map data: not used yet, to be looked at.
+- Map updates: the tracker's "Update Map" button is `POST /api/map/update?kid=&token=` (`token` = a random text the site makes up per
+  browser, not a credential; `GET /api/map/update/status` shows the job and a 30-minute cooldown). **The POST answers 403 "Refresh only
+  from the site" to anyone else**: a deliberate block of the maintainer, so this tool never calls it and never fakes headers to get
+  past it (only with the maintainer's say-so). The page reads the status (`/api/update`, `src/update.js`; only the server's cooldown is
+  kept, the IP one is the Worker's) and links to the site's own button; when it has seen a job end it loads the caravans again
+  with `nocache=1`.
+- Be easy on the tracker's site: the answer of a server is reused for `CACHE_SECONDS` (60) and the page never asks by itself, so
+  keep it that way (no polling, nothing that skips the cache). A server it has no players of answers an empty map: `unknown_server`.
+- The page draws a map of the world (0 to 1000 both ways, Y upwards: top left X 0 : Y 1000, bottom right X 1000 : Y 0; the user's
+  definition): per caravan a numbered dot, a line to the destination and a ring on it. The dot is `positionAt` (`public/format.js`): a
+  point on the straight line from start to destination by the elapsed time, an assumption (the data has no position), not checked in the game.
+  The map is as wide as the table (side by side from 1060 px), and the row the pointer is on lights up its caravan on the map (`setHot` in `app.js`).
+  The table shows the same estimate as "Now ≈" (instead of the start, which is in the dot's hover text).
+- A caravan is on the way while it arrives after the map's own clock (`server_ms`, not ours); the page counts down from that clock and
+  drops what has arrived. Server time is UTC−2 all year (`serverClock` in `public/format.js`, written `23:15 ST` as in the Unshield Watch).
+- The page is translated (English, German, Russian) like the Plunder Watch: every text in `public/i18n/<language>.json` (same keys
+  and order, plural forms as the language has them; `index.html` holds no text, tests fail otherwise). The token (`ACCESS_TOKEN`) lives
+  in Cloudflare and `.dev.vars`; deploying (`npx wrangler deploy`) is the user's, by hand.
 
 ## Squad Ranking
 

@@ -1,0 +1,113 @@
+# Pumpkin Caravan Finder
+
+A page where you enter a server number and see the **Pumpkin Caravans that nobody has plundered yet** (the name used here for the top tier of caravans, quality 6 in the data) and that are
+still on their way, soonest to arrive first: the owner and alliance, where the caravan started, where it is going, and
+when it arrives (as server time and in your own time zone, with a live countdown).
+
+It is one Cloudflare Worker with the page next to it (`public/`), like `plunder_watch/`, but without a key, a KV
+namespace or a cron: the Worker only fetches the tracker's map of the server when you ask and keeps what the page shows.
+
+## What the page shows
+
+- **A server field** and "Find caravans". The last server is remembered in the browser and searched again when you open the page.
+- **A summary**: how many caravans match, that they are not plundered yet, how many caravans are on the map in all,
+  and how old the tracker's last scan of the map is ("Map scan 11 min ago"). The positions and times are only as fresh as
+  that scan.
+- **A map** to the right of the table when the window is wide enough (from about 1060 px), else below it: a square of the game world, X 0 to 1000 from left to right and Y 0 to 1000 from bottom to
+  top (so the top left corner is X 0 : Y 1000 and the bottom right X 1000 : Y 0), with grid lines every 250. Each caravan is a
+  **dot** with its number from the table (hover: owner and route), a **line** from it to its destination and a **ring** on the
+  destination. The map is as wide as the table and is redrawn with the countdowns every 15 seconds, so the dots move on.
+  **Pointing at a row of the table lights up its caravan** on the map (bigger and brighter, the others fade).
+- **The map update**: a line "Map update: ready / next one possible in 12 min 30 s / running, 41% / waiting (2 of 3)" read
+  from the tracker (about every 10 seconds, every 3 while a job runs, not while the tab is hidden), and, while an update is
+  possible, a link **"Update on the site"** that opens the tracker's map in a new tab, where you press its own "Update Map"
+  button (it takes about 30 seconds). This page **never starts the update itself**; it notices when one that it saw has
+  ended and loads the caravans again at once, skipping the one-minute reuse.
+- **A table**, soonest first: **#** (the number on the map), **Arrives** (`in 3 min 26 s`, below it the arrival as server time `16:04 ST` and in your own
+  time zone), **Owner** with `[alliance]`, **Now ≈** (where the caravan probably is right now, e.g. `X 39 : Y 192`; the same estimate as its dot on the
+  map, see below, and redrawn with the countdowns; the start is in the hover text of the dot) and **To** (the destination, in bold).
+- A caravan that has arrived leaves the list by itself (the countdowns are redrawn every 15 seconds from the server's
+  clock the answer came with; nothing is asked again). Press "Find caravans" again for a new look.
+- The page is in English, German and Russian (the browser's language first). Server time is UTC−2 all year: the game's day
+  resets at its 00:00, our 02:00 UTC (`23:15 ST` is 01:15 UTC the next day).
+
+## The data
+
+`GET https://lastasylumtracker.com/api/map?kid=<server>` is the tracker website's own map data. **It is not the
+documented API** (`api.lastasylumtracker.com`, which needs a key and counts requests): it needs no key, is undocumented
+and may change or be closed at any time. It is about 1 MB of JSON per server: every player, the alliances and, in
+`escorts`, the caravans on their way, one row of 14 values each:
+
+```
+[id, ?, quality, plundered, owner id, owner name, alliance tag, from x, from y, to x, to y, left at, arrives at, updated at]
+```
+
+What the values mean is **read from the data, not documented** (`src/caravans.js`): `quality` runs from 1 to 6 and 6 is the
+rarest (27 of 367 caravans on one look; taken here as "UR+"), `plundered` is 0, 1 or 2 and never more (the game's "plundered
+1/2" is 1), and the three times are milliseconds. If the tracker changes the format the Worker answers
+`upstream_changed` and the page says it needs an update. A server the tracker has no players of answers an empty map, which
+the Worker reports as an unknown server.
+
+The tracker's own **Update Map** button calls `POST /api/map/update?kid=&token=` (the `token` is a random text the site makes up
+per browser, not a credential) and polls `GET /api/map/update/status`. **The POST is refused to anyone but the website**
+(`403 "Refresh only from the site"`, tried once for server 99; nothing was started), so this tool does not call it and does not
+try to get around it: it only reads the status (open to everyone) and links to the site's button. A server's update has a
+**30 minute cooldown** for everybody (Pro members: 5 minutes), plus one per caller IP that isn't shown here (the IP the
+tracker sees is the Worker's, not yours). If the maintainer ever allows it, a button of our own would be a small addition.
+
+The map is **not** asked to refresh: `?fresh=1` was tried and changes nothing that was seen (the same scan time and the
+same caravans with and without it). The data is as old as the tracker's last scan of the map (a few minutes to over ten);
+the `escorts` list is trimmed as caravans arrive. The tracker has a dedicated API to refresh a server's map data; it is not
+used yet.
+
+To be easy on the tracker's site, a server's answer is reused for **60 seconds** (Cloudflare's cache, `CACHE_SECONDS`): the
+site is asked at most once a minute per server, whatever the page does, and the page never asks by itself.
+
+## Setup (once, by hand, from this folder)
+
+```bash
+npx wrangler login
+npx wrangler secret put ACCESS_TOKEN        # the page's password: any text you choose
+npx wrangler deploy                         # prints https://last-asylum-caravan-finder.<you>.workers.dev
+```
+
+Open the printed address and enter the token (it is kept in the browser's `localStorage`). To put the page on the landing
+page, write its address into `CARAVAN_URL` in `landing/landing.js`; the card stays hidden while it is empty.
+
+The address is public, the data is not private but every request makes the Worker ask the tracker's site: every `/api/*`
+route needs `Authorization: Bearer <ACCESS_TOKEN>` (compared in constant time), and nothing is allowed while `ACCESS_TOKEN`
+is not set, so the Worker is not an open door to the tracker. Keep the address to yourself.
+
+## Try it locally
+
+```bash
+printf 'ACCESS_TOKEN=test\n' > .dev.vars   # git-ignored
+npm run dev                                # http://127.0.0.1:8787, the token is "test"
+npm test                                   # unit tests, no network
+```
+
+## The API (all routes need the token)
+
+| Route                      | What it does                                                                                       |
+| -------------------------- | -------------------------------------------------------------------------------------------------- |
+| `GET /api/ping`            | `{ ok: true }`: the login's check of the token                                                     |
+| `GET /api/update?kid=127`  | `{ kid, paused, outage, job, queuePosition, queueLength, cooldownSec }`: the status of the server's map update |
+| `GET /api/caravans?kid=127`| `{ kid, known, quality, plundered, serverMs, scanAt, total, caravans }`, the caravans soonest first |
+
+Errors are `{ error }`: `bad_kid` (400, not a number from 1 to 9999), `unknown_server` (404), `upstream_failed` (502, the
+tracker didn't answer or sent something that isn't JSON), `upstream_changed` (502, the data has no `escorts` / `cities`
+lists), `unauthorized` (401).
+
+## Where the rules are
+
+- `src/caravans.js`: the quality and plunder count looked for (`CARAVAN_QUALITY` = 6, `CARAVAN_PLUNDERED` = 0), the row
+  format, `findCaravans` (the filter: still on the way by the map's own clock, soonest first) and `parseKid`.
+- `public/format.js`: `positionAt`, where a caravan is now. The data has no position, only the two ends and the times, so
+  the dot is put on the straight line between them as far as the time passed says (a steady march on a straight line is an
+  **assumption**, not checked against the game); before it left / after it arrived it is at the start / the destination.
+- `src/update.js`: `normalizeUpdate`, the status of a map update as the page needs it. `public/format.js`: `updateKind` (the
+  states, sorted as the tracker's page does) and `mapUrl`.
+- `src/api.js`: the map request (a client name of its own, a 25 second limit). `src/index.js`: the routes, the
+  token and the cache.
+- `public/`: the page; every text is in `i18n/{en,de,ru}.json` (same keys and order, plural forms as the language has them;
+  `index.html` holds no text: tests fail otherwise). Player names go in as text, never as markup.

@@ -1,0 +1,14 @@
+# The Pumpkin Caravan Finder (src/index.js, the page in public/). Setup, once, from this folder (needs a free Cloudflare account; see the README):
+#   npx wrangler login
+#   npx wrangler secret put ACCESS_TOKEN              # the page's password, a text of your choice
+#   npx wrangler deploy                               # prints the page's address, https://last-asylum-caravan-finder.<you>.workers.dev
+# No API key and no KV: the tracker's map data needs neither, and nothing is stored.
+name = "last-asylum-caravan-finder"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# The page. Only /api/* runs the Worker first; everything else is the static files.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]

@@ -1,0 +1,85 @@
+/* The page: dark, like the tools' other pages. */
+:root {
+    color-scheme: dark;
+    --surface: #1b1d22;
+    --surface-2: #23262d;
+    --surface-3: #14161a;
+    --line: #2c2f37;
+    --text: #e6e6e6;
+    --text-2: #9c9c9c;
+    --link: #6aa0d8;
+    --warn: #c9a227;
+    --pumpkin: #e8833a;
+}
+body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
+header { position: sticky; top: 0; z-index: 3; background: var(--surface-2); padding: 14px 18px; display: flex; gap: 22px; align-items: center; border-bottom: 1px solid #000; }
+header h1 { font-size: 22px; margin: 0; color: var(--pumpkin); }
+header select { margin-left: auto; }
+select, input[type='text'], input[type='password'], input[type='number'] { background: var(--surface-3); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 7px 10px; font: inherit; }
+button { background: var(--surface-2); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 7px 14px; font: inherit; cursor: pointer; }
+button:hover:not(:disabled), button:focus-visible { border-color: var(--link); outline: none; }
+button:disabled { opacity: 0.5; cursor: default; }
+main { max-width: 1400px; margin: 0 auto; padding: 14px; }
+.row { display: flex; gap: 8px; }
+.row input { flex: 1; min-width: 0; }
+.muted { color: var(--text-2); }
+.small { font-size: 12px; }
+.notice { margin: 10px 0 0; color: var(--warn); }
+#login { padding: 40px 0; max-width: 420px; margin: 0 auto; }
+#login label, #find label { display: block; margin-bottom: 6px; color: var(--text-2); }
+#find { max-width: 560px; }
+
+/* the map update's status and the link to the tracker's own button */
+.update { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 14px; font-size: 13px; }
+.update strong { font-weight: 600; }
+.update .state-running, .update .state-queued { color: var(--pumpkin); }
+.update .state-cooldown { color: var(--text-2); }
+.update .state-outage, .update .state-paused { color: var(--warn); }
+a.button-link { display: inline-block; background: var(--surface-2); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 5px 12px; text-decoration: none; }
+a.button-link:hover, a.button-link:focus-visible { border-color: var(--link); outline: none; }
+
+/* the list and the map: one column (the map under the table) in a narrow window, side by side (table left, map right) from 1060 px */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; margin-top: 18px; }
+@media (min-width: 1060px) {
+    .layout { grid-template-columns: minmax(470px, 5fr) minmax(0, 6fr); gap: 28px; align-items: start; }
+}
+.summary { margin: 0 0 2px; font-size: 16px; }
+.summary .muted { font-size: 13px; margin-left: 6px; }
+.empty { color: var(--text-2); padding: 24px 0; text-align: center; }
+
+.table-wrap { overflow-x: auto; margin-top: 12px; }
+table { width: 100%; border-collapse: collapse; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; }
+th { text-align: left; color: var(--text-2); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 8px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; font-variant-numeric: tabular-nums; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--surface-3); }
+.arrives strong { color: var(--pumpkin); white-space: nowrap; }
+.name { font-weight: 600; overflow-wrap: anywhere; }
+.tag { color: var(--text-2); }
+.place { white-space: nowrap; }
+.place.to { font-weight: 700; }
+
+/* the map: a square playfield with a few grid lines; the dot is a caravan, the line leads to its destination (the ring) */
+.map h2 { font-size: 16px; margin: 0 0 8px; }
+.map svg { display: block; width: 100%; height: auto; }
+.map .frame { fill: var(--surface-2); stroke: #444; stroke-width: 2; }
+.map .grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.map .axis { fill: var(--text-2); font-size: 22px; font-variant-numeric: tabular-nums; }
+.map .route { stroke: var(--pumpkin); stroke-width: 2; opacity: 0.8; vector-effect: non-scaling-stroke; }
+.map .target { fill: none; stroke: var(--pumpkin); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.map .caravan circle { fill: var(--pumpkin); stroke: var(--surface); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.map .caravan text { fill: var(--text); font-size: 28px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
+/* a row of the table under the pointer lights up its caravan (dot, line and ring) and fades the others */
+.map .route, .map .target, .map .caravan { transition: opacity 0.12s; }
+.map.has-hot .route, .map.has-hot .target, .map.has-hot .caravan { opacity: 0.2; }
+.map.has-hot .hot { opacity: 1; }
+.map .route.hot { stroke: #ffb066; stroke-width: 4; }
+.map .target.hot { stroke: #ffb066; stroke-width: 5; }
+.map .caravan.hot circle { fill: #ffb066; r: 17px; }
+.map .caravan.hot text { font-size: 34px; }
+.number { color: var(--text-2); width: 1%; text-align: right; }
+
+@media (max-width: 640px) {
+    header { padding: 10px 12px; gap: 12px; }
+    td, th { padding: 8px 8px; }
+}

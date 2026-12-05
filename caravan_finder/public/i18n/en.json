@@ -1,0 +1,87 @@
+{
+  "header": {
+    "title": "Pumpkin Caravan Finder",
+    "language": "Language"
+  },
+  "login": {
+    "label": "Access token",
+    "submit": "Open",
+    "wrong": "The token was not accepted."
+  },
+  "find": {
+    "label": "Server",
+    "submit": "Find caravans",
+    "loading": "Looking …"
+  },
+  "summary": {
+    "count": {
+      "one": "{n} Pumpkin Caravan on the way",
+      "other": "{n} Pumpkin Caravans on the way"
+    },
+    "filter": "not plundered yet · all caravans on the map: {total}",
+    "scan": "Map scan {age} ago",
+    "scan_title": "How old the tracker's last scan of the map is: the positions and times are only as fresh as this.",
+    "scan_unknown": "Scan time unknown"
+  },
+  "table": {
+    "number": "#",
+    "arrives": "Arrives",
+    "owner": "Owner",
+    "now": "Now ≈",
+    "now_title": "Where the caravan probably is now: on the straight line from its start to its destination, by the time passed.",
+    "to": "To"
+  },
+  "caravan": {
+    "in": "in {time}",
+    "place": "X {x} : Y {y}",
+    "clock": "{server} · {local}",
+    "clock_title": "Arrival in server time (ST, UTC−2) and in your own time zone"
+  },
+  "map": {
+    "title": "Map",
+    "label": "Map of the caravans, each with a line to its destination",
+    "hint": "Dot: where the caravan is now, worked out on the straight line from its start to its destination by the time passed. Ring: the destination. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0.",
+    "caravan": "{number}. {name}{tag}: {from} → {to}"
+  },
+  "update": {
+    "label": "Map update",
+    "ready": "ready",
+    "cooldown": "next one possible in {time}",
+    "running": "running, {pct}%",
+    "queued": "waiting ({position} of {length})",
+    "queued_plain": "waiting",
+    "paused": "paused",
+    "outage": "game outage, try again later",
+    "link": "Update on the site",
+    "link_title": "Opens the tracker's map in a new tab: press its “Update Map” button there. This page notices when the update is done and loads the caravans again.",
+    "unavailable": "status not available"
+  },
+  "empty": "No Pumpkin Caravan that nobody has plundered is on the way right now.",
+  "duration": {
+    "h": "{n} h",
+    "min": "{n} min",
+    "s": "{n} s"
+  },
+  "age": {
+    "min": {
+      "one": "{n} min",
+      "other": "{n} min"
+    },
+    "hour": {
+      "one": "{n} h",
+      "other": "{n} h"
+    },
+    "day": {
+      "one": "{n} day",
+      "other": "{n} days"
+    }
+  },
+  "error": {
+    "network": "The server could not be reached.",
+    "bad_kid": "Enter a server number from 1 to 9999.",
+    "unknown_server": "The tracker does not know this server.",
+    "upstream_failed": "The tracker's map could not be loaded. Try again later.",
+    "upstream_changed": "The tracker's map has a new format: this page needs an update.",
+    "generic": "Something went wrong ({error})."
+  }
+}
