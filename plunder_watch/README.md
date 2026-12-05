@@ -18,6 +18,11 @@ and serves the page (`public/`) and its small API from one address. Nothing runs
   hover for what that means) and the Remove button under them. A target that moved since the last read says where it was,
   and a target whose last refresh failed says so (it keeps its older data). Power and VIP are read but not shown for now
   (`vip.png` and their texts are still there).
+- **Joined an alliance**: a player who had no alliance when last read and is in one now (the tracker's `union_abbr`) gets a
+  **red border** and "Now in an alliance (TAG), seen <date>: do not plunder", and stays marked while they are in one (the
+  mark is `alliance_joined_at` in the state); it goes away once a read finds them without an alliance again. A player first
+  seen in an alliance, for example one added while in one, is not marked, and a profile that doesn't say anything about an
+  alliance changes nothing.
 - **The avatar**: the player's avatar link; a player without one has the tracker's default head (`avatar_url` is then a
   relative `/static/avatars/head_<icon_id>.png`, which the page loads from `https://lastasylumtracker.com`); and where there is
   no link and no `icon_id`, `head_90001.png` of the same site stands in (`DEFAULT_AVATAR` in `public/format.js`).

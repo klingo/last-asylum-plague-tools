@@ -46,6 +46,7 @@ test('entryFromProfile keeps what the page shows, with the uid as a text', () =>
         map_updated_at: 1_796_400_000.5,
         refreshed_at: '2026-12-05T12:00:00.000Z',
         failed_at: null,
+        alliance_joined_at: null,
         moved: null,
         ratio: null,
     });
@@ -154,4 +155,31 @@ test('ratioFromAmounts is null for nothing, a negative or a non-number', () => {
     assert.equal(ratioFromAmounts({ grain: null, timber: 5, herb: 5 }), null);
     assert.equal(ratioFromAmounts({ grain: 5, timber: 5 }), null);
     assert.equal(ratioFromAmounts(null), null);
+});
+
+test('a player who had no alliance and now has one is marked, and stays marked until they have none again', () => {
+    const none = entryFromProfile(profile({ union_abbr: '' }), null, NOW);
+    assert.equal(none.alliance_joined_at, null);
+    const joined = entryFromProfile(profile({ union_abbr: 'NML' }), none, LATER);
+    assert.equal(joined.alliance_joined_at, '2026-12-06T02:30:00.000Z');
+    const later = new Date('2026-12-07T02:30:00Z');
+    assert.equal(entryFromProfile(profile({ union_abbr: 'NML' }), joined, later).alliance_joined_at, joined.alliance_joined_at);
+    assert.equal(entryFromProfile(profile({ union_abbr: 'OTH' }), joined, later).alliance_joined_at, joined.alliance_joined_at);
+    assert.equal(entryFromProfile(profile({ union_abbr: '' }), joined, later).alliance_joined_at, null);
+});
+
+test('a player first seen in an alliance, or still in the same one, is not marked', () => {
+    const member = entryFromProfile(profile({ union_abbr: 'STBF' }), null, NOW);
+    assert.equal(member.alliance_joined_at, null);
+    assert.equal(entryFromProfile(profile({ union_abbr: 'STBF' }), member, LATER).alliance_joined_at, null);
+});
+
+test('a profile without any alliance field keeps the last tag and the mark', () => {
+    const none = entryFromProfile(profile({ union_abbr: '' }), null, NOW);
+    const joined = entryFromProfile(profile({ union_abbr: 'NML' }), none, LATER);
+    const { union_abbr, ...bare } = profile();
+    void union_abbr;
+    const kept = entryFromProfile(bare, joined, new Date('2026-12-07T02:30:00Z'));
+    assert.deepEqual([kept.abbr, kept.alliance_joined_at], ['NML', joined.alliance_joined_at]);
+    assert.equal(entryFromProfile(bare, none, LATER).alliance_joined_at, null);
 });

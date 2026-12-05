@@ -154,7 +154,7 @@ function card(target, nowSeconds) {
     : h('div', { className: 'note' }, t('card.no_position'));
   const element = h(
     'article',
-    { className: 'card' },
+    { className: `card${target.alliance_joined_at ? ' alliance' : ''}` }, // red: joined an alliance since added
     h(
       'div',
       { className: 'who' },
@@ -177,6 +177,7 @@ function card(target, nowSeconds) {
       { className: 'mid' },
       ratioBox(target.ratio),
       target.moved ? h('p', { className: 'note' }, t('card.moved', { date: day(target.moved.at), x: target.moved.x, y: target.moved.y })) : null,
+      target.alliance_joined_at ? h('p', { className: 'note alert' }, t('card.joined', { tag: target.abbr ?? '?', date: day(target.alliance_joined_at) })) : null,
       failed ? h('p', { className: 'note warn' }, t('card.failed')) : null,
     ),
     h(

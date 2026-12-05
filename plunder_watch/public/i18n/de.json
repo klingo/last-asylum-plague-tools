@@ -39,6 +39,7 @@
     "scan_unknown": "Scan-Zeit unbekannt",
     "moved": "Umgezogen am {date}, war X {x} : Y {y}",
     "failed": "Die letzte Aktualisierung ist fehlgeschlagen: ältere Daten werden gezeigt",
+    "joined": "Jetzt in einer Allianz ({tag}), gesehen am {date}: nicht plündern.",
     "remove": "Entfernen",
     "remove_confirm": "Wirklich entfernen?"
   },
@@ -59,8 +60,8 @@
   "ratio": {
     "title": "Ressourcen des Spielers beim Hinzufügen (einmal eingegeben)",
     "grain": "Getreide",
-    "timber": "Holz",
-    "herb": "Kräuter"
+    "herb": "Kräuter",
+    "timber": "Holz"
   },
   "error": {
     "network": "Der Server ist nicht erreichbar.",

@@ -29,7 +29,7 @@ function fakeKv() {
  * uid, `status` uid > an error status to answer with, `calls` records every request path, `keys` the API key sent.
  */
 function world({ names = { Me: 1, Anna: 2, Bob: 3 }, ids = [1, 2, 3] } = {}) {
-    const w = { names, ids, pos: {}, status: {}, calls: [], keys: [], remaining: '900' };
+    const w = { names, ids, pos: {}, abbr: {}, status: {}, calls: [], keys: [], remaining: '900' };
     const profile = (uid) => ({
         uid,
         nick: Object.keys(w.names).find((name) => w.names[name] === uid) ?? `P${uid}`,
@@ -37,7 +37,7 @@ function world({ names = { Me: 1, Anna: 2, Bob: 3 }, ids = [1, 2, 3] } = {}) {
         x: w.pos[uid]?.[0] ?? 500 + uid,
         y: w.pos[uid]?.[1] ?? 400 + uid,
         sid: 127,
-        union_abbr: 'STBF',
+        union_abbr: uid in w.abbr ? w.abbr[uid] : 'STBF',
         power: 100_000_000,
         map_updated_at: Date.now() / 1000 - 3600,
     });
@@ -376,4 +376,20 @@ test('a refresh keeps the share set when adding', async () => {
     await api(env, 'POST', '/api/targets', { body: { query: 'Anna', amounts: { grain: 1, timber: 0, herb: 1 } } });
     await refreshAll(env, NOON);
     assert.deepEqual((await state(env)).targets['2'].ratio, { grain: 50, timber: 0, herb: 50 });
+});
+
+test('a refresh marks a target who joined an alliance since they were added, and clears it when they leave', async () => {
+    const w = world();
+    const env = makeEnv();
+    w.abbr[2] = '';
+    await api(env, 'POST', '/api/targets', { body: { query: 'Anna' } });
+    await api(env, 'POST', '/api/targets', { body: { query: 'Bob' } });
+    assert.equal((await state(env)).targets['2'].alliance_joined_at, null);
+    w.abbr[2] = 'NML';
+    await refreshAll(env, NOON);
+    const marked = (await api(env, 'GET', '/api/list')).body.targets;
+    assert.deepEqual(marked.map((t) => [t.nick, t.alliance_joined_at]), [['Anna', NOON.toISOString()], ['Bob', null]]);
+    w.abbr[2] = '';
+    await refreshAll(env, minutes(NOON, 10));
+    assert.equal((await state(env)).targets['2'].alliance_joined_at, null);
 });

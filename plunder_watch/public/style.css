@@ -10,6 +10,7 @@
   --text-2: #9c9c9c;
   --link: #6aa0d8;
   --warn: #c9a227;
+  --danger: #e5484d;
   --grain: #e2b83c;
   --timber: #a9693b;
   --herb: #58b04a;
@@ -67,8 +68,12 @@ main { max-width: 860px; margin: 0 auto; padding: 14px; }
 .scan { color: #777; font-size: 11px; white-space: nowrap; }
 .note { margin: 4px 0 0; color: var(--text-2); font-size: 12px; }
 .note.warn { color: var(--warn); }
+/* a target who joined an alliance since they were added is not to be plundered: a red border and note */
+.card.alliance { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger) inset; }
+.card.alliance .name .tag { color: var(--danger); }
+.note.alert { color: var(--danger); font-weight: 600; }
 button.remove { padding: 0 10px; font-size: 12px; line-height: 1.8; }
-button.remove:hover:not(:disabled), button.remove.sure { border-color: #dc3c3d; color: #dc3c3d; }
+button.remove:hover:not(:disabled), button.remove.sure { border-color: var(--danger); color: var(--danger); }
 
 /* the share typed in when the player was added (read-only): one bar, each segment with its icon and percentage inside */
 .bar { display: flex; height: 22px; border-radius: 6px; overflow: hidden; background: var(--surface-3); }

@@ -5,7 +5,9 @@
  * An entry is what the page shows: `uid`, `nick`, `abbr` (alliance tag), `kid` (kingdom), `x`, `y`, `power`, `vip`,
  * `level`, `avatar_url`, `icon_id` (the tracker's default head, a picture of its own when there is no avatar link), `shielding`, `map_updated_at` (the tracker's scan, epoch seconds), `refreshed_at` (our last
  * successful read, ISO), `failed_at` (a failed read since, ISO or null), `moved` (where the player was before their
- * last change of place: `{ x, y, kid, at }`, `at` = when we saw the change) and `ratio` (the Grain / Herb / Timber share
+ * last change of place: `{ x, y, kid, at }`, `at` = when we saw the change), `alliance_joined_at` (ISO: set when a read
+ * finds a player who had no alliance before in one, kept while they stay in one, null again once they have none; a
+ * player first seen in an alliance isn't marked: the page flags a set one, as such a player is not to be plundered) and `ratio` (the Grain / Herb / Timber share
  * the user typed in when adding the player, three whole percentages adding up to 100; null when they typed none). The
  * tracker knows nothing of a player's resources, so it is only ever the user's, set once and never changed.
  */
@@ -26,10 +28,13 @@ export function entryFromProfile(profile, prev, now) {
     const kid = number(profile.sid ?? profile.kid) ?? prev?.kid ?? null;
     const placed = prev && prev.x !== null && prev.y !== null;
     const changed = placed && x !== null && y !== null && (x !== prev.x || y !== prev.y || kid !== prev.kid);
+    // a profile without any alliance field says nothing (an empty tag is a player without an alliance): the last tag stands
+    const abbr = profile.union_abbr ?? profile.alliance_abbr ?? prev?.abbr ?? null;
+    const joined = !abbr ? null : prev && !prev.abbr ? now.toISOString() : (prev?.alliance_joined_at ?? null);
     return {
         uid: String(profile.uid ?? profile.player_id),
         nick: profile.nick ?? profile.nick_name ?? prev?.nick ?? null,
-        abbr: profile.union_abbr ?? profile.alliance_abbr ?? null,
+        abbr,
         kid,
         x,
         y,
@@ -42,6 +47,7 @@ export function entryFromProfile(profile, prev, now) {
         map_updated_at: number(profile.map_updated_at) ?? prev?.map_updated_at ?? null,
         refreshed_at: now.toISOString(),
         failed_at: null,
+        alliance_joined_at: joined,
         moved: changed ? { x: prev.x, y: prev.y, kid: prev.kid, at: now.toISOString() } : (prev?.moved ?? null),
         ratio: prev?.ratio ?? null,
     };

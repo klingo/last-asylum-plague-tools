@@ -45,7 +45,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 ```
 
 `unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 49 tests incl. a stubbed `fetch` and KV).
-`plunder_watch/` (the same: `npm test`, 51 tests; `npm run dev` runs the Worker and the page locally, see its README).
+`plunder_watch/` (the same: `npm test`, 55 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `squad_ranking/` (the same: `npm test`, 90 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
@@ -162,6 +162,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 - A refresh costs targets + 1 requests of `LAT_API_KEY`; `MAX_TARGETS` (40) keeps it under a Worker's 50 subrequests, a manual
   one waits `REFRESH_COOLDOWN` (5 min). Profiles are fetched first and merged into the state as it is at the end (an addition or
   a removal meanwhile stays): keep it so, never write a stale copy back.
+- A target who had no alliance and is in one at a refresh gets `alliance_joined_at` (`entryFromProfile`) and a red card on the
+  page: such a player is not to be plundered. One first seen in an alliance isn't marked.
 - The distance is the straight line on the square map, null across kingdoms (those targets come last). The Grain / Timber /
   Herb share is the user's own note (the tracker has no resource data), whole percentages adding up to 100. Adding a player
   may carry the absolute amounts held; `ratioFromAmounts` turns them into the share and only that is stored. It is set
