@@ -1,4 +1,31 @@
 {
+ "pictures/Activity_SeasonCityWar/pic_csz_bg01": [
+  "season 2"
+ ],
+ "pictures/Activity_SeasonCityWar/pic_csz_bg02": [
+  "season 2"
+ ],
+ "pictures/Activity_SeasonCityWar/pic_csz_bg03": [
+  "season 2"
+ ],
+ "pictures/Activity_SeasonCityWar/pic_csz_bg04": [
+  "season 2"
+ ],
+ "pictures/Activity_SeasonCityWar/pic_csz_bg05": [
+  "season 2"
+ ],
+ "pictures/Activity_SeasonCityWar/pic_csz_bg06": [
+  "season 2"
+ ],
+ "pictures/BigBg/pic_s2sd_zk_bg": [
+  "season 2"
+ ],
+ "pictures/BigBg/pic_yz_ditu3": [
+  "season 2"
+ ],
+ "pictures/BurningForst/img_rs_banner2": [
+  "crystal cluster"
+ ],
  "pictures/EliminateMaster/icon_speed_jianzao": [
   "speedup"
  ],
@@ -178,6 +205,9 @@
   "hero",
   "nicole"
  ],
+ "pictures/MiddleAges_AllianceCenter/pic_s2lm_bg1": [
+  "season 2"
+ ],
  "pictures/MiddleAges_CastleGain/Icon_Item_Shield": [
   "shield"
  ],
@@ -192,6 +222,9 @@
  ],
  "pictures/Middle_Hotel/icon_tongbi": [
   "copper"
+ ],
+ "pictures/OctaClash/img_S2zy_banner": [
+  "season 2"
  ],
  "pictures/SeasonBoost/pic_sd_zengfu1": [
   "sanctuary skin"
@@ -223,6 +256,9 @@
  "pictures/SeasonBoost/pic_sd_zengfu8": [
   "claire",
   "warrior"
+ ],
+ "pictures/SeasonEliminate/pic_xcwx_bg": [
+  "season 2"
  ],
  "pictures/SoldierIcon100/pic_bingzhong01": [
   "soldier"
@@ -314,6 +350,12 @@
  "pictures/SoldierIcon144/pic_bz_sangsgi10": [
   "soldier"
  ],
+ "pictures/Temperature/pic_wd_hllx_bg": [
+  "season 2"
+ ],
+ "pictures/Temperature/pic_wd_rl_bg": [
+  "season 2"
+ ],
  "pictures/Volcano/pic_yszdz_bg": [
   "origin of the curse"
  ],
@@ -341,8 +383,14 @@
  "pictures/Zombie_Act_BurstBattle1/BurstBattle_img_winbig": [
   "win"
  ],
+ "pictures/Zombie_Act_OutPost/pic_jdz_bg": [
+  "demon"
+ ],
  "pictures/Zombie_Act_SupplyCall/icon_bjzh_yaoshi": [
   "item",
+  "surprise encounter"
+ ],
+ "pictures/Zombie_Act_SupplyCall/pic_bjzh_haibao": [
   "surprise encounter"
  ],
  "pictures/Zombie_Act_WeekendBoss/img_kbsl_boss16": [
@@ -380,6 +428,9 @@
  ],
  "pictures/Zombie_Act_WorldBoss/pic_sjboss_banner3": [
   "demon"
+ ],
+ "pictures/Zombie_Act_WorldBoss/pic_sslx_haibao": [
+  "thief"
  ],
  "pictures/Zombie_Act_WorldBoss1/pic_sjboss_haibao2": [
   "demon"
@@ -3036,6 +3087,24 @@
   "arthur",
   "skill",
   "warrior"
+ ],
+ "pictures/Zombie_Statues/pic_zydx_dx01": [
+  "statue"
+ ],
+ "pictures/Zombie_Statues/pic_zydx_dx02": [
+  "statue"
+ ],
+ "pictures/Zombie_Statues/pic_zydx_dx03": [
+  "statue"
+ ],
+ "pictures/Zombie_Statues2/pic_zydx_dx1": [
+  "statue"
+ ],
+ "pictures/Zombie_Statues2/pic_zydx_dx2": [
+  "statue"
+ ],
+ "pictures/Zombie_Statues2/pic_zydx_dx3": [
+  "statue"
  ],
  "pictures/Zombie_UAVEquip/icon_shr_xinpian1_1": [
   "raven",

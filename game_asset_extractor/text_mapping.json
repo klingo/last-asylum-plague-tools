@@ -1274,6 +1274,9 @@
  "lord_specialty:next_season.talents[combat_exp_world].name": {
   "source": "tables/LordJobSkill:1011.name"
  },
+ "lord_specialty:next_season.talents[double_exchange].name": {
+  "source": "tables/LordJobSkill:3203.name"
+ },
  "lord_specialty:next_season.talents[specialty_insight].name": {
   "source": "tables/LordJobSkill:3205.name"
  },
