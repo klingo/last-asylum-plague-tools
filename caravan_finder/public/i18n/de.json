@@ -1,12 +1,17 @@
 {
   "header": {
     "title": "Kürbis-Karawanen-Finder",
+    "visitors_title": "#{server} Besucher-Finder",
     "language": "Sprache"
+  },
+  "nav": {
+    "label": "Seiten",
+    "caravans": "Kürbis-Karawanen",
+    "visitors": "#{server} Besucher"
   },
   "find": {
     "label": "Server",
     "shortcuts": "Häufige Server",
-    "home_title": "Server {server}: die Spieler von anderen Servern auf seiner Karte, nicht die Karawanen",
     "submit": "Suchen",
     "loading": "Suche …"
   },
@@ -99,6 +104,7 @@
     "unknown_server": "Der Tracker kennt diesen Server nicht.",
     "upstream_failed": "Die Karte des Trackers konnte nicht geladen werden. Versuche es später erneut.",
     "upstream_changed": "Die Karte des Trackers hat ein neues Format: Die Seite braucht ein Update.",
+    "not_configured": "Der Worker hat keine gültige SERVER-Einstellung (wrangler.toml).",
     "generic": "Etwas ist schiefgelaufen ({error})."
   }
 }

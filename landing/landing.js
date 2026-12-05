@@ -1,5 +1,5 @@
 // The site's neutral entry page: one card to each page below it, and one to the Plunder Watch, a Cloudflare Worker with
-// an address of its own (PLUNDER_URL: the card stays hidden while it is empty), and one to the Pumpkin Caravan Finder, another
+// an address of its own (PLUNDER_URL: the card stays hidden while it is empty), and one to the Pumpkin Caravan & Visitor Finder, another
 // Worker (CARAVAN_URL, the same). It knows nothing of the pages' contents
 // and they know nothing of it (no links back). The language is the browser's (English, German or Russian, else English); the texts of
 // the page are here, none in index.html. The German name of the Alliance Duel is the game's own, the Russian one is not.
@@ -12,21 +12,21 @@ const TEXTS = {
     duel: { name: 'Alliance Duel', text: 'The daily rankings of the Alliance Duel, week by week.' },
     squads: { name: 'Squad ranking', text: "The alliance's strongest squads, with their history." },
     plunder: { name: 'Plunder Watch', text: 'Plunder targets and where they are now, nearest first.' },
-    caravans: { name: 'Pumpkin Caravan Finder', text: 'Pumpkin Caravans nobody has plundered yet, soonest first.' },
+    caravans: { name: 'Pumpkin Caravan & Visitor Finder', text: 'Pumpkin Caravans nobody has plundered yet, soonest first, and the visitors from other servers on our own server.' },
   },
   de: {
     title: 'Last Asylum: Plague',
     duel: { name: 'Allianz-Duell', text: 'Die täglichen Ranglisten des Allianz-Duells, Woche für Woche.' },
     squads: { name: 'Truppen-Rangliste', text: 'Die stärksten Truppen der Allianz, mit ihrem Verlauf.' },
     plunder: { name: 'Plünder-Wache', text: 'Plünderziele und wo sie jetzt sind, die nächsten zuerst.' },
-    caravans: { name: 'Kürbis-Karawanen-Finder', text: 'Ungeplünderte Kürbis-Karawanen, die nächsten zuerst.' },
+    caravans: { name: 'Kürbis-Karawanen- & Besucher-Finder', text: 'Ungeplünderte Kürbis-Karawanen, die nächsten zuerst, und die Besucher von anderen Servern auf unserem eigenen Server.' },
   },
   ru: {
     title: 'Last Asylum: Plague',
     duel: { name: 'Дуэль альянсов', text: 'Ежедневные рейтинги Дуэли альянсов по неделям.' },
     squads: { name: 'Рейтинг отрядов', text: 'Сильнейшие отряды альянса и их история.' },
     plunder: { name: 'Охота за добычей', text: 'Цели для грабежа и где они сейчас, ближайшие первыми.' },
-    caravans: { name: 'Поиск тыквенных караванов', text: 'Неограбленные тыквенные караваны, ближайшие первыми.' },
+    caravans: { name: 'Поиск тыквенных караванов и гостей', text: 'Неограбленные тыквенные караваны, ближайшие первыми, и гости с других серверов на нашем сервере.' },
   },
 };
 

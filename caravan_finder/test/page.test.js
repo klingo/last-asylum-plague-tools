@@ -87,9 +87,8 @@ test('the text scan finds the text of a page and nothing else', () => {
     assert.equal(textOutsideTags('text <unterminated'), 'text ');
 });
 
-test('index.html holds no text, and every text key the page script uses exists', () => {
-    const html = read('index.html');
-    assert.equal(textOutsideTags(html).trim(), '', 'index.html must hold no text; it comes from i18n/*.json');
+test('the pages hold no text, and every text key the page script uses exists', () => {
+    for (const page of ['index.html', 'visitors.html']) assert.equal(textOutsideTags(read(page)).trim(), '', `${page} must hold no text; it comes from i18n/*.json`);
     const english = dictionary('en');
     const used = new Set();
     for (const [, key] of read('app.js').matchAll(/\bt\('([\w.]+)'/g)) used.add(key);
@@ -167,11 +166,20 @@ test('the map is a square of 0 to 1000 each way, with the playable squares 1 to 
     assert.deepEqual({ ...DEFAULT_BOUNDS }, { min: 1, max: 1000 });
 });
 
-test('server 127 has a bubble of its own, after the shortcut ones, and is not one of them', () => {
+test('server 127 has a page of its own (visitors.html) instead of a bubble, and the two pages link to each other', () => {
     const script = read('app.js');
-    assert.equal(Number(script.match(/const HOME_SERVER = (\d+);/)[1]), 127);
-    assert.ok(script.includes('const BUBBLES = [...SHORTCUT_SERVERS, HOME_SERVER];'));
-    assert.ok(!script.match(/const SHORTCUT_SERVERS = \[([^\]]*)\]/)[1].includes('127'));
+    const home = readFileSync(join(PUBLIC, '..', 'wrangler.toml'), 'utf8').match(/^SERVER = "(\d+)"$/m)[1]; // our own server is set there, nowhere else
+    assert.ok(!/\b127\b/.test(script.replace(/\/\/.*$/gm, '')), 'the page script names no server of its own');
+    assert.ok(!script.match(/const SHORTCUT_SERVERS = \[([^\]]*)\]/)[1].split(',').map((n) => n.trim()).includes(home));
+    const [caravans, visitors] = [read('index.html'), read('visitors.html')];
+    assert.ok(caravans.includes('<body data-page="caravans">') && visitors.includes('<body data-page="visitors">'));
+    assert.ok(caravans.includes('id="find"') && !visitors.includes('id="find"'), 'no server to pick on the visitors page');
+    for (const page of [caravans, visitors]) assert.ok(page.includes('href="./"') && page.includes('href="visitors.html"'));
+    assert.ok(caravans.includes('href="./" aria-current="page"') && visitors.includes('href="visitors.html" aria-current="page"'));
+});
+
+test('the visitors page is titled by its server in every language', () => {
+    for (const code of ['en', 'de', 'ru']) assert.ok(translate({ en: dictionary('en'), [code]: dictionary(code) }, code, 'header.visitors_title', { server: 127 }).startsWith('#127 '), code);
 });
 
 test('fmtPower: a might short, plain below a thousand, a dash for none', () => {

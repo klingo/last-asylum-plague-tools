@@ -1,12 +1,17 @@
 {
   "header": {
     "title": "Pumpkin Caravan Finder",
+    "visitors_title": "#{server} Visitor Finder",
     "language": "Language"
+  },
+  "nav": {
+    "label": "Pages",
+    "caravans": "Pumpkin Caravans",
+    "visitors": "#{server} Visitors"
   },
   "find": {
     "label": "Server",
     "shortcuts": "Common servers",
-    "home_title": "Server {server}: the players from other servers on its map, not the caravans",
     "submit": "Find",
     "loading": "Looking …"
   },
@@ -99,6 +104,7 @@
     "unknown_server": "The tracker does not know this server.",
     "upstream_failed": "The tracker's map could not be loaded. Try again later.",
     "upstream_changed": "The tracker's map has a new format: this page needs an update.",
+    "not_configured": "The Worker has no valid SERVER setting (wrangler.toml).",
     "generic": "Something went wrong ({error})."
   }
 }

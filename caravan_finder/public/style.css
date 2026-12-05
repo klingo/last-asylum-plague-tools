@@ -15,8 +15,15 @@
     --hive: #f2c14e;
 }
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
-header { position: sticky; top: 0; z-index: 3; background: var(--surface-2); padding: 14px 18px; display: flex; gap: 22px; align-items: center; border-bottom: 1px solid #000; }
+header { position: sticky; top: 0; z-index: 3; background: var(--surface-2); padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; border-bottom: 1px solid #000; }
 header h1 { font-size: 22px; margin: 0; color: var(--pumpkin); }
+body[data-page='visitors'] header h1 { color: var(--foreigner); }
+/* the menu stays where it is whichever page (and language) is on: the title takes the width of the longest one (315 px, Russian) */
+@media (min-width: 641px) { header h1 { min-width: 330px; } }
+header nav { display: flex; gap: 6px; flex-wrap: wrap; }
+header nav a { color: var(--text-2); text-decoration: none; padding: 5px 12px; border: 1px solid transparent; border-radius: 999px; }
+header nav a:hover { color: var(--text); }
+header nav a[aria-current='page'] { color: var(--text); background: var(--surface-3); border-color: #444; }
 header select { margin-left: auto; }
 select, input[type='text'], input[type='password'], input[type='number'] { background: var(--surface-3); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 7px 10px; font: inherit; }
 button { background: var(--surface-2); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 7px 14px; font: inherit; cursor: pointer; }
@@ -36,8 +43,6 @@ main { max-width: 1400px; margin: 0 auto; padding: 14px; }
 .server-pick { border-radius: 999px; padding: 5px 0; width: 3.8em; text-align: center; font-variant-numeric: tabular-nums; }
 .server-pick[aria-pressed='true'] { background: var(--pumpkin); border-color: var(--pumpkin); color: #1b1d22; }
 /* the bubble of server 127 is red: it shows the players from other servers, not the caravans */
-.server-pick.home { border-color: var(--foreigner); color: #ff8a8a; }
-.server-pick.home[aria-pressed='true'] { background: var(--foreigner); border-color: var(--foreigner); color: #fff; }
 .pickers #kid { width: 5.2em; flex: none; }
 #find-submit { min-width: 7em; }
 .pickers #kid.selected { border-color: var(--pumpkin); }

@@ -214,7 +214,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   drops what has arrived. Server time is UTC−2 all year (`serverClock` in `public/format.js`, written `23:15 ST` as in the Unshield Watch).
 - The server is chosen with bubbles (`SHORTCUT_SERVERS` in `public/app.js`: 98, 100, 107, 110, 113, 118, 125, the user's list) or a small field
   for any number, and kept in the address as `?server=` (`history.replaceState`), else in `localStorage`.
-- Server 127 (`HOME_SERVER`, the user's own server, its bubble is red) is a different view: not the caravans but the players on its map
+- Our own server, 127 (`SERVER` in `wrangler.toml`'s `[vars]`, the only place it is set; `GET /api/config` hands it to the pages, which keep it in `state.home`), has a page of its own, `visitors.html` titled "#127 Visitor Finder" (the same `app.js`, `VISITORS` from the `<body>`'s `data-page`; no
+  server field, no `?server=`; header links between it and `index.html`; the caravans page has no bubble for 127): not the caravans but the players on its map
   whose home server (the last value of a `cities` row; the rows are read as the tracker's own page script `/static/map.js` reads them, see
   `src/foreigners.js`) is not 127, as dots (blue = shielded by the row's shield flag, red = not) and table rows (`src/foreigners.js`,
   `GET /api/foreigners`). Its map also shows the alliance hives (`src/hives.js`: at least 15 players of one alliance in a 40 × 40 square that are 40% of it

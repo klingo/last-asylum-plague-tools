@@ -13,8 +13,9 @@ namespace or a cron: the Worker only fetches the tracker's map of the server whe
   number (1 to 9999) with a "Find" button. The selected server is in the address as `?server=118`, so a bookmark or a shared link
   opens it; without the parameter the last server used (kept in the browser) is searched again when you open the page.
   The bubbles are `SHORTCUT_SERVERS` in `public/app.js`.
-- **Server 127 is different** (its bubble is red, `HOME_SERVER` in `public/app.js`; typing 127 in the field gives the same view):
-  instead of the Pumpkin Caravans its map shows the **players who are from another server**. They are dots on the map, **blue when the player is shielded and red when not**, and
+- **Two pages**, linked in the header (the current one is highlighted): the caravans (`index.html`, any server) and the **"#127 Visitor Finder"** (`visitors.html`; the same script, told apart by the `<body>`'s `data-page`; its title is red). **Our own server is `SERVER` in `wrangler.toml`** (`[vars]`, 127 now) and nowhere
+  else: the pages read it from `GET /api/config`. Typing 127 on the caravans page just gives that server's caravans. The menu keeps its place on both pages (the title has a fixed width). The visitors page has no server to pick (and
+  keeps no `?server=` or last server): instead of the Pumpkin Caravans its map shows the **players who are from another server**. They are dots on the map, **blue when the player is shielded and red when not**, and
   rows in the table (player with alliance, home server, position, power; the number is blue or red as well), strongest first, and
   pointing at a row lights up its dot, as with the caravans. The tracker's map lists every player of the server in `cities`; how a row is read (the home server, the shield flag) is taken
   from the tracker's own page script, not from a documented API (see the header of `src/foreigners.js`). The last value is the
@@ -119,6 +120,7 @@ npm test                                   # unit tests, no network
 
 | Route                      | What it does                                                                                       |
 | -------------------------- | -------------------------------------------------------------------------------------------------- |
+| `GET /api/config`          | `{ homeServer }`: `SERVER` of `wrangler.toml`, our own server (the visitors page is about it); `not_configured` (500) where it is not a server number |
 | `GET /api/update?kid=127`  | `{ kid, paused, outage, job, queuePosition, queueLength, cooldownSec }`: the status of the server's map update |
 | `GET /api/foreigners?kid=127` | `{ kid, known, serverMs, scanAt, total, players }`: the players on the map whose home server is not the map's, strongest first (`id`, `nick`, `tag`, `home`, `power`, `x`, `y`, `shielded`), and `hives` (`aid`, `tag`, `name`, `players`, and the box around them: its middle `x`, `y` and its size `w`, `h`) with the
   rule they follow (`hiveRule`) |

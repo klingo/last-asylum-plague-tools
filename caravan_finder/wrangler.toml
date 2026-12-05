@@ -6,6 +6,10 @@ name = "last-asylum-caravan-finder"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
+# Our own server: the one the visitors page is about (`GET /api/config` hands it to the pages). Change it here, nowhere else.
+[vars]
+SERVER = "127"
+
 # The page. Only /api/* runs the Worker first; everything else is the static files.
 [assets]
 directory = "./public"

@@ -50,8 +50,17 @@ const mapOf = (kid, escorts) => ({
     stats: { last_updated_at: NOW / 1000 - 360 },
 });
 
-const env = { ASSETS: { fetch: async () => new Response('the page') } };
+const env = { ASSETS: { fetch: async () => new Response('the page') }, SERVER: '127' };
 const call = (path, { method = 'GET' } = {}) => worker.fetch(new Request(`https://finder.test${path}`, { method }), env);
+
+test('/api/config hands the pages our own server from wrangler.toml, and says so when it is not a server number', async () => {
+    assert.deepEqual(await (await call('/api/config')).json(), { homeServer: 127 });
+    for (const SERVER of [undefined, '', 'abc', '0', '10000']) {
+        const response = await worker.fetch(new Request('https://finder.test/api/config'), { ...env, SERVER });
+        assert.equal(response.status, 500, String(SERVER));
+        assert.deepEqual(await response.json(), { error: 'not_configured' });
+    }
+});
 
 test('the page and the API need no token or password', async () => {
     assert.equal(await (await call('/')).text(), 'the page');

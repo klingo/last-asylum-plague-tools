@@ -6,7 +6,7 @@
  * The data is the tracker's map of the server (`GET /api/map?kid=`, see api.js and caravans.js). A browser can't read it
  * (no CORS headers), so the Worker fetches it, keeps only what the page shows (`findCaravans`) and answers
  * `GET /api/caravans?kid=<server>`. The same map has a second view, `GET /api/foreigners?kid=` (the players on it who are from
- * another server, foreigners.js), which the page shows for server 127. `GET /api/update?kid=` answers the status of the server's map update (a job running or
+ * another server, foreigners.js), which the visitors page shows for our own server (`SERVER` in wrangler.toml, handed to the pages by `GET /api/config`). `GET /api/update?kid=` answers the status of the server's map update (a job running or
  * waiting, the cooldown), read from the tracker: the page shows it and links to the site's own "Update Map" button. This
  * Worker never starts an update (the tracker refuses that from anywhere but its own site; see api.js). Nothing is stored and
  * no API key is used.
@@ -29,6 +29,12 @@ function json(body, status = 200) {
 }
 
 const fail = (error, status) => json({ error }, status);
+
+/** `GET /api/config`: what the pages need from wrangler.toml: `{ homeServer }`, our own server (`SERVER`), the one the visitors page is about. */
+function handleConfig(env) {
+    const homeServer = parseKid(env.SERVER);
+    return homeServer === null ? fail('not_configured', 500) : json({ homeServer });
+}
 
 // The cache's key for the answer of a kind (caravans, foreigners, update) for a server: a request that is never sent, only used as a name.
 const cacheKey = (kind, kid) => new Request(`https://caravan-finder.invalid/${kind}/${kid}`);
@@ -114,6 +120,7 @@ export default {
     async fetch(request, env) {
         const { pathname } = new URL(request.url);
         if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+        if (request.method === 'GET' && pathname === '/api/config') return handleConfig(env);
         if (request.method === 'GET' && pathname === '/api/caravans') return handleView('caravans', request, new Date());
         if (request.method === 'GET' && pathname === '/api/foreigners') return handleView('foreigners', request, new Date());
         if (request.method === 'GET' && pathname === '/api/update') return handleUpdate(request);
