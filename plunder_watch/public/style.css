@@ -58,6 +58,7 @@ main { max-width: 860px; margin: 0 auto; padding: 14px; }
 .map .frame { fill: #14201a; stroke: #2c4535; stroke-width: 2; }
 .map .ground { fill: #1f3a28; }
 .map .center { fill: #4a3424; }
+.map .center-core { fill: #2b1c11; }
 .map .zone-wide, .map .zone-inner { fill: rgba(0, 0, 0, 0.14); }
 .map .grid { stroke: rgba(255, 255, 255, 0.1); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .map .axis { fill: var(--text-2); font-size: 22px; font-variant-numeric: tabular-nums; }

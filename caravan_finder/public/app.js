@@ -202,6 +202,8 @@ const GRID = [0, 200, 400, 600, 800, 1000];
 const MARGIN = { left: 70, top: 30, right: 30, bottom: 50 };
 // The dark brown square in the middle of the map, in game coordinates: top left X 448 : Y 552, bottom right X 552 : Y 448.
 const CENTER = { left: 448, top: 552, right: 552, bottom: 448 };
+// The even darker brown square in the very middle, 20 by 20: top left X 490 : Y 510, bottom right X 510 : Y 490.
+const CENTER_CORE = { left: 490, top: 510, right: 510, bottom: 490 };
 // Two dark translucent layers over the ground, one inside the other (game coordinates, the same range on both axes): on 200 to 800 and on
 // 400 to 600. They add up, so the inner square is the darker one.
 const ZONES = [
@@ -225,7 +227,7 @@ const py = (y) => world - y;
 
 /**
  * The square map of the game's world (top left X 0 : Y `world`, bottom right X `world` : Y 0): the border line around it, the playable
- * ground inside (`bounds.min` to `bounds.max - 1`) in green, the two layers, the brown square, the grid.
+ * ground inside (`bounds.min` to `bounds.max - 1`) in green, the two layers, the brown square with its darker core, the grid.
  */
 function drawGround(drawing, { min, max }) {
     drawing.append(s('rect', { class: 'frame', x: 0, y: 0, width: world, height: world }));
@@ -234,6 +236,7 @@ function drawGround(drawing, { min, max }) {
         drawing.append(s('rect', { class: className, x: px(from), y: py(to), width: to - from, height: to - from }));
     }
     drawing.append(s('rect', { class: 'center', x: px(CENTER.left), y: py(CENTER.top), width: CENTER.right - CENTER.left, height: CENTER.top - CENTER.bottom }));
+    drawing.append(s('rect', { class: 'center-core', x: px(CENTER_CORE.left), y: py(CENTER_CORE.top), width: CENTER_CORE.right - CENTER_CORE.left, height: CENTER_CORE.top - CENTER_CORE.bottom }));
     for (const value of GRID.filter((v) => v <= world)) {
         drawing.append(s('line', { class: 'grid', x1: px(value), y1: 0, x2: px(value), y2: world }));
         drawing.append(s('line', { class: 'grid', x1: 0, y1: py(value), x2: world, y2: py(value) }));
