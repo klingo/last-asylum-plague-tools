@@ -91,8 +91,6 @@
         "remove_confirm": "Really remove?",
         "raven": "Raven",
         "mine": "Me",
-        "theirs": "Them",
-        "diff": "My difference",
         "no_raven": "No Raven data.",
         "rarity": "rarity"
     },

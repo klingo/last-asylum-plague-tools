@@ -25,10 +25,12 @@ key**: it reads the website's own routes (documented in `../tracker_api/openapi.
   **awakening** level, the five skills (with the skill's picture and name where known, else its generic name: Auto Attack, Ultimate,
   Active, Passive, Tenacity) and the four gear pieces, and shows both heroes' power above them. A hero they don't have is
   dimmed with only my side. The awakening row is left out while it is 0 on both sides, and the fifth skill while it is level 1 on both.
-- **The Raven** of the chosen player below the cards, side by side (theirs, then mine): level, stars, power, skill power and damage, the six
-  pieces (level in a frame of the piece's quality, progress to the next level) and the two sets, with my difference. The Raven's
-  piece and set names are the game's own English texts from the tracker (not translated). **Remove** (in its head) takes the player
-  off the list.
+- **The Raven** of the chosen player below the cards, as one more card of the same rows (theirs left, mine right, my difference between,
+  the bars against the highest level seen, or against the larger of the two for the powers): level, stars, power, skill power and
+  damage, the six pieces (level in a frame of the piece's quality, with the progress to the next level on the outer side; the bar is the level plus
+  its progress, and on the same level the higher progress leads) and the two sets. The Raven's
+  piece and set names are the game's own English texts from the tracker (not translated). **Remove** (in the player's head above it)
+  takes the player off the list.
 - **Add** (below): a player name (exact, on `SERVER`) or a player id (any server). Up to 20 players besides you. **Remove**
   is in a player's detail (asks a second time). You can't remove yourself.
 - **Refresh now** reads everyone at once; it waits 10 minutes after the last read, because every arena read is a live

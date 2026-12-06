@@ -287,32 +287,38 @@ function diffText(field, mine, theirs) {
   return a.tier !== b.tier ? `${signed(a.tier - b.tier)} ${t('detail.rarity')}` : signed(a.lv - b.lv);
 }
 
-/** One stat of a hero card: their value and bar on the left, my difference in the middle, my bar and value on the right. */
-function compareRow(field, mine, theirs, hasTheirs, heroId) {
-  const isGear = field.startsWith('g');
-  const scale = scaleOf(field);
-  const slot = Number(field.slice(1));
-  const lead = hasTheirs && theirs !== null ? (mine ?? 0) - theirs : null;
-  const state_ = lead === null || lead === 0 ? (lead === 0 ? 'level' : '') : lead > 0 ? 'ahead' : 'behind';
-  const bar = (side, value) => {
-    const node = h('i', { className: `cmp-bar ${side}${side === 'me' && state_ ? ` ${state_}` : ''}` });
-    node.style.width = `${Math.min(100, Math.round((levelOf(field, value) / scale) * 100))}%`;
+/**
+ * One row of a card: their value and bar on the left, my difference in the middle, my bar and value on the right. A side is
+ * `{ amount, nodes, title }`: the number its bar shows (against `scale`, a full bar), what its value cell holds and its hover text;
+ * `theirs` is null where they have nothing (their side stays empty). `lead` is mine minus theirs on whatever the row compares (null: nothing
+ * to compare), `diff` the text of that difference. My bar is green where I am ahead and red where I am behind.
+ */
+function barRow(label, mine, theirs, scale, lead, diff) {
+  const verdict = lead === null ? '' : lead === 0 ? 'level' : lead > 0 ? 'ahead' : 'behind';
+  const bar = (side, amount) => {
+    const node = h('i', { className: `cmp-bar ${side}${side === 'me' && verdict ? ` ${verdict}` : ''}` });
+    node.style.width = `${Math.min(100, Math.round((amount / scale) * 100))}%`;
     return node;
   };
-  const value = (side, v) => {
-    const title = isGear && v !== null && v !== undefined ? gearLabel(v, slot) : '';
-    return h('span', { className: `cmp-value ${side}`, title }, ...[].concat(fieldContent(field, v)));
-  };
+  const value = (side, v) => h('span', { className: `cmp-value ${side}`, title: v.title ?? '' }, ...v.nodes);
   return h(
     'div',
     { className: 'cmp-row' },
-    statLabel(field, heroId),
-    hasTheirs ? value('them', theirs) : h('span', {}),
-    h('span', { className: 'cmp-track them' }, hasTheirs ? bar('them', theirs) : null),
-    h('span', { className: `cmp-diff ${state_ === 'level' ? '' : state_}` }, lead === null || lead === 0 ? '' : diffText(field, mine, theirs)),
-    h('span', { className: 'cmp-track' }, bar('me', mine)),
+    label,
+    theirs ? value('them', theirs) : h('span', {}),
+    h('span', { className: 'cmp-track them' }, theirs ? bar('them', theirs.amount) : null),
+    h('span', { className: `cmp-diff ${verdict === 'level' ? '' : verdict}` }, verdict === '' || verdict === 'level' ? '' : diff),
+    h('span', { className: 'cmp-track' }, bar('me', mine.amount)),
     value('me', mine),
   );
+}
+
+/** One stat of a hero card (the stars, the awakening, a skill or a gear piece of a hero). */
+function compareRow(field, mine, theirs, hasTheirs, heroId) {
+  const slot = Number(field.slice(1));
+  const side = (v) => ({ amount: levelOf(field, v), nodes: [].concat(fieldContent(field, v)), title: field.startsWith('g') && v !== null && v !== undefined ? gearLabel(v, slot) : '' });
+  const lead = hasTheirs && theirs !== null ? (mine ?? 0) - theirs : null;
+  return barRow(statLabel(field, heroId), side(mine), hasTheirs ? side(theirs) : null, scaleOf(field), lead, lead === null ? '' : diffText(field, mine, theirs));
 }
 
 /** The small line of a hero's own power above the bars. */
@@ -375,43 +381,62 @@ function renderCards() {
 
 // ---- one player against me ---------------------------------------------------------------------------------------
 
-/** A Raven piece: the level in a frame of its quality, the progress to the next level beneath. */
-function pieceCell(piece) {
-  if (!piece) return h('td', {}, '—');
-  return h('td', { title: piece.exp !== undefined ? t('raven.progress', { n: piece.exp }) : '' }, h('span', { className: `q q${piece.q}` }, String(piece.lv)), piece.exp !== undefined ? h('span', { className: 'q-note' }, `${piece.exp}%`) : null);
+// A full bar of the Raven's level, stars and piece levels (the highest seen); its powers are drawn against the larger of the two numbers.
+const RAVEN_SCALES = { lv: 150, stars: 5, piece: 9 };
+
+/** A change of a number with its sign and a unit after it: +5★, −394%. */
+const signedUnit = (value, unit) => `${value > 0 ? '+' : '−'}${Math.abs(value)}${unit}`;
+
+/** A Raven stat that is a plain number (`key` of the Raven's snapshot): level, stars, power, skill power or skill damage. */
+function ravenNumberRow(label, key, mine, theirs, { scale, format, diffOf }) {
+  const [a, b] = [mine ? mine[key] : null, theirs ? theirs[key] : null];
+  const side = (v) => ({ amount: v ?? 0, nodes: [v === null ? '—' : format(v)], title: '' });
+  const lead = a !== null && b !== null ? a - b : null;
+  return barRow(h('span', { className: 'cmp-label', title: label }, label), side(a), theirs ? side(b) : null, scale ?? Math.max(a ?? 0, b ?? 0, 1), lead, lead === null ? '' : diffOf(lead));
 }
 
-function ravenTable(me, them) {
+/**
+ * A Raven gear piece or set: the level in a frame of its quality, with the progress to the next level for a piece. The two sides mirror
+ * each other (their progress is outermost on the left, mine on the right, the level beside the bar on both). The bar is the level plus
+ * its progress. The higher level leads; on the same level the higher progress does (a set has none: its quality).
+ */
+function ravenPieceRow(label, mine, theirs, withProgress) {
+  const side = (piece, mirrored) => {
+    if (!piece) return { amount: 0, nodes: ['—'], title: '' };
+    const frame = h('span', { className: `q q${piece.q}` }, String(piece.lv));
+    const progress = withProgress ? h('span', { className: 'q-note' }, `${piece.exp}%`) : null;
+    return { amount: piece.lv + (withProgress ? piece.exp / 100 : 0), nodes: (mirrored ? [progress, frame] : [frame, progress]).filter(Boolean), title: withProgress ? t('raven.progress', { n: piece.exp }) : '' };
+  };
+  let lead = null;
+  let diff = '';
+  if (mine && theirs) {
+    if (mine.lv !== theirs.lv) [lead, diff] = [mine.lv - theirs.lv, signed(mine.lv - theirs.lv)];
+    else if (withProgress) [lead, diff] = [mine.exp - theirs.exp, signedUnit(mine.exp - theirs.exp, '%')];
+    else [lead, diff] = [mine.q - theirs.q, signed(mine.q - theirs.q)];
+  }
+  return barRow(h('span', { className: 'cmp-label', title: label }, label), side(mine, false), theirs ? side(theirs, true) : null, RAVEN_SCALES.piece, lead, diff);
+}
+
+/** The Raven of the chosen player against mine as a card of the same rows as a hero's. */
+function ravenCard(me, them) {
   const [a, b] = [playerSnap(me)?.raven ?? null, playerSnap(them)?.raven ?? null];
   if (!a && !b) return [h('h3', {}, t('detail.raven')), h('p', { className: 'muted' }, t('detail.no_raven'))];
   const names = state.data.names;
-  const diffCell = (x, y, short = false) => {
-    if (x === undefined || y === undefined || x === y) return h('td', {}, '');
-    return h('td', { className: y > x ? 'above' : 'below' }, signed(y - x, short));
-  };
-  const plain = (label, key, format = (v) => fmt(v), short = false) =>
-    h('tr', {}, h('td', {}, label), h('td', {}, b ? format(b[key]) : '—'), h('td', {}, a ? format(a[key]) : '—'), diffCell(b?.[key], a?.[key], short));
-  const pieces = (list, count, label, nameOf) =>
-    Array.from({ length: count }, (_, i) => {
-      const [mine, theirs] = [a?.[list][i], b?.[list][i]];
-      const diff = theirs && mine ? (theirs.lv !== mine.lv ? mine.lv - theirs.lv : mine.q - theirs.q) : undefined;
-      return h('tr', {}, h('td', {}, nameOf(i) ?? t(label, { n: i + 1 })), pieceCell(theirs), pieceCell(mine), diff === undefined || diff === 0 ? h('td', {}, '') : h('td', { className: diff > 0 ? 'above' : 'below' }, signed(diff)));
-    });
+  const group = (text) => h('div', { className: 'cmp-group' }, text);
   const rows = [
-    plain(t('raven.level'), 'lv'),
-    plain(t('raven.stars'), 'stars'),
-    plain(t('raven.power'), 'power', fmtPower, true),
-    plain(t('raven.skill_power'), 'skillPower', fmtPower, true),
-    plain(t('raven.skill_pct'), 'skillPct', (v) => `${v.toFixed(1)}%`),
-    h('tr', { className: 'group' }, h('td', { colSpan: 4 }, t('raven.gear'))),
-    ...pieces('gear', 6, 'raven.piece', (i) => names?.gear?.[i]),
-    h('tr', { className: 'group' }, h('td', { colSpan: 4 }, t('raven.sets'))),
-    ...pieces('sets', 2, 'raven.set', (i) => names?.sets?.[i]),
+    ravenNumberRow(t('raven.level'), 'lv', a, b, { scale: RAVEN_SCALES.lv, format: fmt, diffOf: (d) => signed(d) }),
+    ravenNumberRow(t('raven.stars'), 'stars', a, b, { scale: RAVEN_SCALES.stars, format: (v) => `${v}★`, diffOf: (d) => signedUnit(d, '★') }),
+    ravenNumberRow(t('raven.power'), 'power', a, b, { format: fmtPower, diffOf: (d) => signed(d, true) }),
+    ravenNumberRow(t('raven.skill_power'), 'skillPower', a, b, { format: fmtPower, diffOf: (d) => signed(d, true) }),
+    ravenNumberRow(t('raven.skill_pct'), 'skillPct', a, b, { format: (v) => `${v.toFixed(1)}%`, diffOf: (d) => signedUnit(Math.round(d), '%') }),
+    group(t('raven.gear')),
+    ...Array.from({ length: 6 }, (_, i) => ravenPieceRow(names?.gear?.[i] ?? t('raven.piece', { n: i + 1 }), a?.gear[i], b?.gear[i], true)),
+    group(t('raven.sets')),
+    ...Array.from({ length: 2 }, (_, i) => ravenPieceRow(names?.sets?.[i] ?? t('raven.set', { n: i + 1 }), a?.sets[i], b?.sets[i], false)),
   ];
-  return [
-    h('h3', {}, t('detail.raven')),
-    h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, t('detail.theirs')), h('th', {}, t('detail.mine')), h('th', {}, t('detail.diff')))), h('tbody', {}, ...rows))),
-  ];
+  // the names sit over the two sides, on the same six columns as the rows: theirs over the left, mine over the right
+  const head = h('div', { className: 'cmp-head' }, h('span', { className: 'them' }, them.name ?? them.uid), h('span', { className: 'me' }, t('detail.mine')));
+  return [h('h3', {}, t('detail.raven')), h('div', { className: 'cards' }, h('article', { className: 'hcard' }, head, ...rows))];
 }
 
 /** Remove: the first click asks again for a few seconds, the second one removes. */
@@ -453,7 +478,7 @@ function renderDetail() {
   const me = state.data.players.find((player) => player.isMe);
   el('detail').replaceChildren(
     h('div', { className: 'detail-head' }, avatarOf(them.avatar_url), h('h2', {}, t('detail.title', { name: them.name ?? them.uid })), h('span', { className: 'spacer' }), removeButton(them)),
-    ...ravenTable(me, them),
+    ...ravenCard(me, them),
   );
 }
 
