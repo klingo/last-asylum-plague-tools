@@ -1,10 +1,11 @@
 // The site's neutral entry page: one card to each page below it, and one to the Plunder Watch, a Cloudflare Worker with
 // an address of its own (PLUNDER_URL: the card stays hidden while it is empty), and one to the Pumpkin Caravan & Visitor Finder, another
-// Worker (CARAVAN_URL, the same). It knows nothing of the pages' contents
+// Worker (CARAVAN_URL, the same), and one to the Arena Compare, a third Worker (ARENA_URL, the same). It knows nothing of the pages' contents
 // and they know nothing of it (no links back). The language is the browser's (English, German or Russian, else English); the texts of
 // the page are here, none in index.html. The German name of the Alliance Duel is the game's own, the Russian one is not.
 const PLUNDER_URL = 'https://last-asylum-plunder-watch.klingo.workers.dev';
 const CARAVAN_URL = 'https://last-asylum-caravan-finder.klingo.workers.dev';
+const ARENA_URL = 'https://last-asylum-arena-compare.klingo.workers.dev';
 
 const TEXTS = {
   en: {
@@ -13,6 +14,7 @@ const TEXTS = {
     squads: { name: 'Squad ranking', text: "The alliance's strongest squads, with their history." },
     plunder: { name: 'Plunder Watch', text: 'Plunder targets and where they are now, nearest first.' },
     caravans: { name: 'Pumpkin Caravan & Visitor Finder', text: 'Pumpkin Caravans nobody has plundered yet, soonest first, and the visitors from other servers on our own server.' },
+    arena: { name: 'Arena Compare', text: 'My arena teams and Raven against other players: skills, gear and Raven.' },
   },
   de: {
     title: 'Last Asylum: Plague',
@@ -20,6 +22,7 @@ const TEXTS = {
     squads: { name: 'Truppen-Rangliste', text: 'Die stärksten Truppen der Allianz, mit ihrem Verlauf.' },
     plunder: { name: 'Plünder-Wache', text: 'Plünderziele und wo sie jetzt sind, die nächsten zuerst.' },
     caravans: { name: 'Kürbis-Karawanen- & Besucher-Finder', text: 'Ungeplünderte Kürbis-Karawanen, die nächsten zuerst, und die Besucher von anderen Servern auf unserem eigenen Server.' },
+    arena: { name: 'Arena-Vergleich', text: 'Meine Arena-Teams und mein Rabe im Vergleich mit anderen Spielern: Skills, Ausrüstung und Rabe.' },
   },
   ru: {
     title: 'Last Asylum: Plague',
@@ -27,6 +30,7 @@ const TEXTS = {
     squads: { name: 'Рейтинг отрядов', text: 'Сильнейшие отряды альянса и их история.' },
     plunder: { name: 'Охота за добычей', text: 'Цели для грабежа и где они сейчас, ближайшие первыми.' },
     caravans: { name: 'Поиск тыквенных караванов и гостей', text: 'Неограбленные тыквенные караваны, ближайшие первыми, и гости с других серверов на нашем сервере.' },
+    arena: { name: 'Сравнение арены', text: 'Мои команды арены и ворон в сравнении с другими игроками: навыки, снаряжение и ворон.' },
   },
 };
 
@@ -41,7 +45,7 @@ document.querySelectorAll('[data-i18n]').forEach((node) => {
   node.textContent = node.dataset.i18n.split('.').reduce((value, part) => value[part], text);
 });
 
-for (const [id, url] of [['plunder', PLUNDER_URL], ['caravans', CARAVAN_URL]]) {
+for (const [id, url] of [['plunder', PLUNDER_URL], ['caravans', CARAVAN_URL], ['arena', ARENA_URL]]) {
   if (!url) continue;
   const card = document.getElementById(id);
   card.href = url;

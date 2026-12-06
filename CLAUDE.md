@@ -34,7 +34,7 @@ Python tools run on Windows with BlueStacks (Android emulator) through ADB.
   every field with what it means (the undocumented ones marked), anonymized examples, and a probe that reports new routes and
   fields. It is not deployed. See "Tracker API reference" below.
 - `landing/` is the Pages site's neutral root page (static, no tool): a card to `duel/` and one to `squads/`, and one to the
-  Plunder Watch once `PLUNDER_URL` in `landing.js` is set, and one to the Caravan Finder once `CARAVAN_URL` is set.
+  Plunder Watch once `PLUNDER_URL` in `landing.js` is set, one to the Caravan Finder once `CARAVAN_URL` is set, and one to the Arena Compare once `ARENA_URL` is set.
 
 ## Git Safety
 

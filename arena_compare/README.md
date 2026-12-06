@@ -66,9 +66,9 @@ npx wrangler deploy                         # prints https://last-asylum-arena-c
 
 Set `ME` in `wrangler.toml` to your own player name and `SERVER` to your server (looked up once, then followed by id).
 Open the printed address, enter the token (kept in the browser's `localStorage`), press "Refresh now", then add players.
-The address is public, the data is not: every `/api/*` route needs `Authorization: Bearer <ACCESS_TOKEN>` (compared in
-constant time) and nothing is allowed while `ACCESS_TOKEN` is not set. The list holds other players' names and arena
-details: keep the address to yourself.
+The address is public (the landing page links to it, `ARENA_URL` in `landing/landing.js`), the data is not: every `/api/*` route
+needs `Authorization: Bearer <ACCESS_TOKEN>` (compared in constant time) and nothing is allowed while `ACCESS_TOKEN` is not set.
+The list holds other players' names and arena details: keep the token to yourself.
 
 After a game update that adds heroes: run `npm run heroes` in `squad_ranking/` and copy its `viewer/heroes.json` (and any new
 portraits from `viewer/assets/heroes/`) here. The gear pictures in `public/assets/gear/` are copies of the webapp's `items/gear/` (R, SR, SSR, UR) and `gear/slots/`.
