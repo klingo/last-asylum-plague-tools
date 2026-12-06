@@ -66,8 +66,14 @@
     },
     "field": {
         "star": "Stars",
-        "awaken": "Awakening",
-        "skill": "Skill {n}"
+        "awaken": "Awakening"
+    },
+    "skill": {
+        "auto": "Auto Attack",
+        "ultimate": "Ultimate Skill",
+        "active": "Active Skill",
+        "passive": "Passive Skill",
+        "tenacity": "Tenacity"
     },
     "gear": {
         "sword": "Sword",

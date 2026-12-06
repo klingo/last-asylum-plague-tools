@@ -57,7 +57,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 `plunder_watch/` (the same: `npm test`, 61 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `caravan_finder/` (the same: `npm test`, 42 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `squad_ranking/` (the same: `npm test`, 90 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
-`arena_compare/` (the same: `npm test`, 50 tests; `npm run dev` runs the Worker and the page locally, see its README).
+`arena_compare/` (the same: `npm test`, 54 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `tracker_api/` (the same: `npm test`, 24 tests on the spec and the checks; `npm run probe` calls the live API, about 8 requests of the key, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
@@ -266,7 +266,10 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   The arena rests two weeks of every four: whether teams stay readable then is unverified.
 - A day is the game day (reset 02:00 UTC); a read on the same day replaces it. Gear is compared by rarity, then level (a piece's id =
   `1 0 <rarity> <slot>`: 2 R, 3 SR, 4 SSR, 5 UR; slots 1 to 4 Sword, Armor, Gauntlets, Boots; the game's EquipmentBase table; the API has no gear stars). Hero names / portraits are copies of squad_ranking's `heroes.json` and `assets/heroes/` (the tools share no
-  code; refresh them by hand after a game update). The Raven's piece names are the game's English texts from the answer, never translated.
+  code; refresh them by hand after a game update). The skill rows use the game's slots (1 Auto Attack, 2 Ultimate, 3 Active, 4 Passive,
+  5 Tenacity; a skill is `hero id * 100 + slot * 10 + level` in its `HeroSkillBase` table): `npm run skills` writes `public/skills.json` (names
+  in the page's languages, only for the UR heroes the readable tables number this way) and copies the webapp's skill pictures; other
+  heroes show the generic slot name. The Raven's piece names are the game's English texts from the answer, never translated.
 - The page is translated (English, German, Russian) like the Plunder Watch: every text in `public/i18n/<language>.json` (same keys and order, plural
   forms as the language has them; `index.html` holds no text, tests fail otherwise, also for a text nothing uses). The list holds other
   players' names: keep the address private; deploying (`npx wrangler deploy`) is the user's, by hand.

@@ -99,15 +99,16 @@ button.remove:hover:not(:disabled), button.remove.sure { border-color: var(--dan
 /* the hero cards: their levels as bars growing from the middle to the left, mine to the right, my difference between */
 .picker { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
 .picker select { min-width: 12em; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 12px; margin-bottom: 8px; }
 .hcard { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
 .hcard.missing { opacity: 0.55; }
 .hcard-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-bottom: 8px; }
 .hcard-head .side { font-size: 12px; color: var(--text-2); }
 .hcard-head .side.left { text-align: right; }
 .hcard-head .note { grid-column: 1 / -1; font-size: 12px; color: var(--text-2); margin-top: -4px; }
-.cmp-row { display: grid; grid-template-columns: 7em 3.2em 1fr 4.4em 1fr 3.2em; align-items: center; gap: 6px; padding: 2px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
-.cmp-label { color: var(--text-2); font-size: 12px; white-space: nowrap; }
+.cmp-row { display: grid; grid-template-columns: 10em 3.2em 1fr 4.4em 1fr 3.2em; align-items: center; gap: 6px; padding: 2px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cmp-label { color: var(--text-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skill-icon { width: 22px; height: 22px; border-radius: 4px; object-fit: cover; vertical-align: middle; margin-right: 5px; }
 .cmp-label .gear-icon { width: 16px; height: 16px; }
 .cmp-value { white-space: nowrap; }
 .cmp-value.them { text-align: right; }

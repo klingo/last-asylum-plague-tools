@@ -66,8 +66,14 @@
     },
     "field": {
         "star": "Sterne",
-        "awaken": "Erweckung",
-        "skill": "Skill {n}"
+        "awaken": "Erweckung"
+    },
+    "skill": {
+        "auto": "Auto-Angriff",
+        "ultimate": "Ultimative Fähigkeit",
+        "active": "Aktive Fähigkeit",
+        "passive": "Passive Fähigkeit",
+        "tenacity": "Hartnäckigkeit"
     },
     "gear": {
         "sword": "Schwert",

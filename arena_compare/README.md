@@ -22,7 +22,8 @@ key**: it reads the website's own routes (documented in `../tracker_api/openapi.
   their teams): their values as **bars growing from the middle to the left, mine to the right**,
   the number between them is **my difference** (mine minus theirs, **green and positive where I am ahead, red and negative where I
   am behind**; where a gear piece's rarity differs, the rarity step). Each card has a row for the **stars** (in whole stars), the
-  **awakening** level, the five skills and the four gear pieces, and shows both heroes' power above them. A hero they don't have is
+  **awakening** level, the five skills (with the skill's picture and name where known, else its generic name: Auto Attack, Ultimate,
+  Active, Passive, Tenacity) and the four gear pieces, and shows both heroes' power above them. A hero they don't have is
   dimmed with only my side. The awakening row is left out while it is 0 on both sides, and the fifth skill while it is level 1 on both.
 - **The Raven** of the chosen player below the cards, side by side (theirs, then mine): level, stars, power, skill power and damage, the six
   pieces (level in a frame of the piece's quality, progress to the next level) and the two sets, with my difference. The Raven's
@@ -51,6 +52,11 @@ are `public/heroes.json` (the game's own texts, copied from `squad_ranking/viewe
   the slots are Sword, Armor, Gauntlets, Boots, as in the game's own table. The columns show the slot's picture, each cell the
   piece's picture (its rarity) and level. The Raven quality colours (4 purple, 5 gold, 6 red) are an assumption.
 - **Gear has no star level.** The tracker gives a piece only as an id and a level (0 to 60, the highest level depends on the tier), never its stars (0 to 5). A piece's level above 44 / 48 / 52 / 56 means at least 1 / 2 / 3 / 4 stars (the UR gear caps of the webapp), but a lower level can have any stars, so the page compares rarity and level only.
+- **A hero's five skills are the game's own slots**: 1 Auto Attack, 2 Ultimate, 3 Active, 4 Passive, 5 Tenacity (its text table numbers
+  a skill `hero id * 100 + slot * 10 + level`; the arena's `skills` are `[slot, level]` pairs of the same slots, which the data bears out:
+  slot 1 is the lowest on most heroes, slot 5 is level 1 on all). The names are the game's, but only the UR heroes' skills are numbered
+  that way in its readable tables, and the pictures are the webapp's, so about half of the heroes in the arena teams (the SSR and
+  SR ones) show the generic slot name and no picture.
 - **Skills count all five slots** of a hero (the fifth is level 1 on every hero seen).
 
 ## Cost and limits
@@ -76,7 +82,7 @@ The address is public (the landing page links to it, `ARENA_URL` in `landing/lan
 needs `Authorization: Bearer <ACCESS_TOKEN>` (compared in constant time) and nothing is allowed while `ACCESS_TOKEN` is not set.
 The list holds other players' names and arena details: keep the token to yourself.
 
-After a game update that adds heroes: run `npm run heroes` in `squad_ranking/` and copy its `viewer/heroes.json` (and any new
+After a game update that adds heroes: run `npm run heroes` in `squad_ranking/` and copy its `viewer/heroes.json`, then run `npm run skills` here (it rewrites `public/skills.json` and copies the skill pictures from the webapp) (and any new
 portraits from `viewer/assets/heroes/`) here. The gear pictures in `public/assets/gear/` are copies of the webapp's `items/gear/` (R, SR, SSR, UR) and `gear/slots/`.
 
 ## The API (all routes need the token)

@@ -85,6 +85,7 @@ test('index.html holds no text, and every text key the page script uses exists',
         used.add(`tip.${key}`);
     }
     for (const piece of ['sword', 'armor', 'gauntlets', 'boots']) used.add(`gear.${piece}`);
+    for (const slot of ['auto', 'ultimate', 'active', 'passive', 'tenacity']) used.add(`skill.${slot}`);
     for (const key of ['raven.piece', 'raven.set']) used.add(key);
     for (const key of used) assert.notEqual(lookup(english, key), undefined, `en.json lacks ${key}`);
 });
@@ -100,7 +101,7 @@ test('every error the Worker answers with has a text', () => {
 
 test('every dictionary key is used by the page (no dead texts)', () => {
     const app = read('app.js');
-    const dynamic = [/^col\./, /^tip\./, /^gear\.(sword|armor|gauntlets|boots)$/, /^raven\.(piece|set)$/, /^error\./];
+    const dynamic = [/^col\./, /^tip\./, /^gear\.(sword|armor|gauntlets|boots)$/, /^skill\./, /^raven\.(piece|set)$/, /^error\./];
     for (const [path] of leaves(dictionary('en'))) {
         const key = path.replace(/\.(one|other)$/, '');
         if (dynamic.some((pattern) => pattern.test(key))) continue;
@@ -169,4 +170,17 @@ test('every CSS variable the stylesheet uses is defined (an undefined colour dra
     const used = new Set([...css.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]));
     const defined = new Set([...css.matchAll(/^\s*--([\w-]+):/gm)].map((m) => m[1]));
     assert.deepEqual([...used].filter((name) => !defined.has(name)), []);
+});
+
+test('skills.json: every picture it names, and the Tenacity one, is in assets/skills/; every hero has names in every language', () => {
+    const skills = JSON.parse(read('skills.json'));
+    const languages = LANGUAGES.map(([code]) => code);
+    assert.ok(Object.keys(skills).length >= 15);
+    for (const [hero, bySlot] of Object.entries(skills)) {
+        for (const [slot, { name, icon }] of Object.entries(bySlot)) {
+            assert.deepEqual(Object.keys(name).sort(), [...languages].sort(), `${hero} slot ${slot}`);
+            if (icon) assert.ok(existsSync(join(PUBLIC, 'assets', 'skills', `${icon}.png`)), `${icon}.png`);
+        }
+    }
+    assert.ok(existsSync(join(PUBLIC, 'assets', 'skills', 'tenacity.png')));
 });

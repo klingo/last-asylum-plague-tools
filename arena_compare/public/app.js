@@ -9,7 +9,7 @@ const TOKEN_KEY = 'ac_token';
 const LANG_KEY = 'ac_lang';
 const POWER_METRICS = new Set(['power', 'ravenPower']); // shown short (189.6M)
 // data: the last list of the Worker; sort: the overview's order of the other players; open: the uid of the player in detail
-const state = { lang: 'en', dicts: {}, heroes: {}, data: null, sort: { key: 'power', dir: -1 }, open: null, chosen: null, busy: false, cooldownTimer: null };
+const state = { lang: 'en', dicts: {}, heroes: {}, skills: {}, data: null, sort: { key: 'power', dir: -1 }, open: null, chosen: null, busy: false, cooldownTimer: null };
 
 const el = (id) => document.getElementById(id);
 const t = (key, vars) => translate(state.dicts, state.lang, key, vars);
@@ -251,12 +251,26 @@ function renderOverview() {
 const SCALES = { star: 50, awaken: 40, skill: 40, gear: 60 };
 const scaleOf = (field) => SCALES[field] ?? (field.startsWith('g') ? SCALES.gear : SCALES.skill);
 
-/** The label of a stat row: "Stars", "Awakening", "Skill 3", or a gear slot's picture and name. */
-function statLabel(field) {
+// The names of the game's five skill slots (texts skill.<name>): Auto Attack, Ultimate, Active, Passive and Tenacity.
+const SKILL_SLOTS = ['auto', 'ultimate', 'active', 'passive', 'tenacity'];
+
+/**
+ * The label of a stat row: "Stars", "Awakening", a skill (its picture and name where the game's tables give them for this hero, else the
+ * slot's generic name: "Active Skill"; the hover has both), or a gear slot's picture and name.
+ */
+function statLabel(field, heroId) {
   const slot = Number(field.slice(1));
   if (field === 'star') return h('span', { className: 'cmp-label' }, t('field.star'));
   if (field === 'awaken') return h('span', { className: 'cmp-label' }, t('field.awaken'));
-  if (field.startsWith('s')) return h('span', { className: 'cmp-label' }, t('field.skill', { n: slot }));
+  if (field.startsWith('s')) {
+    const kind = t(`skill.${SKILL_SLOTS[slot - 1]}`);
+    const known = state.skills[heroId]?.[slot];
+    const name = known ? (known.name[state.lang] ?? known.name.en) : null;
+    const icon = slot === 5 ? 'tenacity' : known?.icon;
+    const picture = icon && /^[a-z0-9_]+$/.test(icon) ? h('img', { className: 'skill-icon', src: `assets/skills/${icon}.png`, alt: '', loading: 'lazy' }) : null;
+    picture?.addEventListener('error', () => picture.remove());
+    return h('span', { className: 'cmp-label', title: name && name !== kind ? `${kind}: ${name}` : kind }, picture, name ?? kind);
+  }
   const picture = h('img', { className: 'gear-icon', src: gearSlotPicture(slot), alt: '' });
   picture.addEventListener('error', () => picture.remove());
   return h('span', { className: 'cmp-label', title: t(`gear.${GEAR_PIECES[slot - 1]}`) }, picture, t(`gear.${GEAR_PIECES[slot - 1]}`));
@@ -274,7 +288,7 @@ function diffText(field, mine, theirs) {
 }
 
 /** One stat of a hero card: their value and bar on the left, my difference in the middle, my bar and value on the right. */
-function compareRow(field, mine, theirs, hasTheirs) {
+function compareRow(field, mine, theirs, hasTheirs, heroId) {
   const isGear = field.startsWith('g');
   const scale = scaleOf(field);
   const slot = Number(field.slice(1));
@@ -292,7 +306,7 @@ function compareRow(field, mine, theirs, hasTheirs) {
   return h(
     'div',
     { className: 'cmp-row' },
-    statLabel(field),
+    statLabel(field, heroId),
     hasTheirs ? value('them', theirs) : h('span', {}),
     h('span', { className: 'cmp-track them' }, hasTheirs ? bar('them', theirs) : null),
     h('span', { className: `cmp-diff ${state_ === 'level' ? '' : state_}` }, lead === null || lead === 0 ? '' : diffText(field, mine, theirs)),
@@ -323,7 +337,7 @@ function heroCard({ hero, theirs }, themName) {
       h('span', { className: 'side' }, heroSummary(hero)),
       theirs ? null : h('span', { className: 'note' }, t('cards.missing', { name: themName })),
     ),
-    ...fields.map((field) => compareRow(field, mine[field], other ? other[field] : null, Boolean(other))),
+    ...fields.map((field) => compareRow(field, mine[field], other ? other[field] : null, Boolean(other), hero.id)),
   );
 }
 
@@ -561,6 +575,7 @@ async function setLanguage(lang) {
 async function start() {
   state.dicts.en = await (await fetch('i18n/en.json')).json(); // English first: the others fall back to it
   state.heroes = await fetch('heroes.json').then((response) => response.json()).catch(() => ({}));
+  state.skills = await fetch('skills.json').then((response) => response.json()).catch(() => ({}));
   state.open = openPlayerFrom(location.search);
   const lang = el('lang');
   for (const [code, name] of LANGUAGES) lang.add(new Option(name, code));
