@@ -266,4 +266,4 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   a test fails otherwise, and when `index.html` holds text); player names go in as text, never markup. The files hold other
   players' names: keep it that way only on purpose. The bot commits to the `squad-data` branch, so `main` needs no `git pull --rebase`; local data work is in that worktree
   (README: The data branch). A squad whose reading is more than `OUTDATED_HOURS` older than the player's newest one is marked
-  possibly outdated (amber dot in the list, amber "Last seen" on the card).
+  possibly outdated (amber dot in the list, amber "Last seen" on the card). The same flag is `mixed` on each day of a player's history (charts: hollow point, dashed lines; day table: amber dot) and `mightUncertain` on a row whose compared days include one (the Change shown faint with "~"); totals are never adjusted for it.

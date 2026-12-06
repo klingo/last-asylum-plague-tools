@@ -39,7 +39,11 @@ current; it doesn't make the squads newer.
   player (`OUTDATED_HOURS`) has been seen by the tracker before the player's other squads: gear moves between squads, so it may
   have lost or gained gear since (squad 1 was cached with the gear, then it moved to squad 2). On its squad card the "Last seen"
   line turns amber with a dot, and in the list an amber dot in front of the sum says that a squad counted in it is such a reading. The
-  numbers stay as the tracker has them: this only says how far to trust them.
+  numbers stay as the tracker has them: this only says how far to trust them. The same flag runs through the history: in a
+  player's charts a day whose sum counted such a squad is a **hollow point with dashed lines** into and out of it (the hover
+  says why; a note appears under the charts), in the day-by-day table it has the amber dot, and a list row's **Change** is
+  shown faint with a "~" when either of the two days it compares is such a day. Nothing is dropped or smoothed: a real jump
+  stays visible.
 - **The header (title, language) always stays at the top, and the table's head stays in view below it** while you scroll (both rows: the group label and the column heads) on screens 720 px
   wide and up. On a phone the table is wider than the screen and scrolls sideways (the player's name stays in view); its
   head scrolls away like the rest of the page, because a head can't stick below a sideways-scrolling wrapper and a scroll
@@ -180,7 +184,7 @@ npx wrangler deploy
 
 - **The token expires** (a year at most). Then the trigger gets a 401 and no run starts: Cloudflare > Workers > squad-ranking-trigger >
   Logs / Observability shows `GitHub answered 401`. Make a new token and `npx wrangler secret put GITHUB_TOKEN` again.
-- A server or network error is retried (3 attempts); a 401 / 404 fails at once, with GitHub's answer in the log.
+- A server or network error is retried (3 attempts); a 401 / 404 fails at once, with GitHub's answer in the log. The log is Workers Logs, switched on by `[observability.logs]` in `wrangler.toml` (it records from the deploy on).
 - Test without waiting: `npx wrangler dev --test-scheduled`, then open `http://localhost:8787/__scheduled` (it starts a real run).
 - Changing the times: edit `crons` in `trigger/wrangler.toml` (UTC) and deploy again.
 

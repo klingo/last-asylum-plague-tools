@@ -181,8 +181,8 @@ test('the day by day history has the places and the three squads, null where unk
     ]);
     const anna = table.players.find((player) => player.uid === 1);
     assert.deepEqual(anna.days, [
-        { date: '2026-12-01', member: true, place: 2, total: 30, squads: [30, null, null] },
-        { date: '2026-12-02', member: true, place: 1, total: 55, squads: [30, 25, null] },
+        { date: '2026-12-01', member: true, place: 2, total: 30, squads: [30, null, null], mixed: false },
+        { date: '2026-12-02', member: true, place: 1, total: 55, squads: [30, 25, null], mixed: false },
     ]);
     assert.equal(table.fetchedAt, '2026-12-02T03:30:00Z');
 });
@@ -207,6 +207,28 @@ test('a squad read more than 24 hours before the newest reading of the same play
     assert.deepEqual(slotFlags(3), [false, false]);
     // the row says it only when a squad that counts in the sum is outdated
     assert.deepEqual(table.members.map((row) => [row.name, row.outdated]), [['Anna', false], ['Bob', true], ['Cleo', false]]);
+});
+
+test('a day with a possibly outdated counted squad is mixed in the history, and the might change over it is uncertain', () => {
+    const hour = 3600;
+    const clean = (power) => [squad(1, power, { seen_at: 400 * hour }), squad(2, 20, { seen_at: 400 * hour })];
+    const table = buildTable([
+        day('2026-12-01', [member(1, 'Anna', clean(30)), member(2, 'Bob', clean(30))]),
+        day('2026-12-02', [
+            member(1, 'Anna', [squad(1, 30, { seen_at: 500 * hour }), squad(2, 20, { seen_at: 400 * hour })]), // squad 2: 100 hours older
+            member(2, 'Bob', [squad(1, 40, { seen_at: 500 * hour }), squad(2, 20, { seen_at: 500 * hour })]),
+        ]),
+        day('2026-12-09', [
+            member(1, 'Anna', [squad(1, 50, { seen_at: 900 * hour }), squad(2, 20, { seen_at: 900 * hour })]),
+            member(2, 'Bob', [squad(1, 50, { seen_at: 900 * hour }), squad(2, 20, { seen_at: 900 * hour })]),
+        ]),
+    ]);
+    const mixed = (uid) => table.players.find((player) => player.uid === uid).days.map((entry) => entry.mixed);
+    assert.deepEqual(mixed(1), [false, true, false]);
+    assert.deepEqual(mixed(2), [false, false, false]);
+    // compared with 2026-12-02 (7 days before): Anna's old side is mixed, Bob's isn't
+    assert.equal(table.compareDate, '2026-12-02');
+    assert.deepEqual(table.members.map((row) => [row.name, row.mightChange, row.mightUncertain]), [['Anna', 20, true], ['Bob', 10, false]]);
 });
 
 test('the details carry the troop tier of each squad (null where unknown)', () => {

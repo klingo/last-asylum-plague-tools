@@ -37,6 +37,7 @@
     "outdated": "Mindestens eine der gezählten Truppen ist eine ältere Messung als die neueste dieses Spielers, die Summe kann also veraltet sein: Ausrüstung wechselt zwischen Truppen.",
     "might_change": "Änderung",
     "might_change_title": "Änderung der Gesamtstärke seit {date}",
+    "might_uncertain": "Unsicher: Eine an einem der beiden Tage gezählte Truppe ist eine ältere Messung als die neueste, z. B. wegen Ausrüstung, die zwischen Truppen wechselt.",
     "last": "Ausgetreten nach"
   },
   "change": {
@@ -96,6 +97,8 @@
     "no_slots": "Noch keine Truppen bekannt.",
     "days": "Tag für Tag",
     "away": "kein Mitglied",
+    "mixed_hint": "Hohle Punkte und gestrichelte Linien: An diesem Tag zählte eine Truppe, die mehr als 24 Stunden vor der neuesten des Spielers gemessen wurde, Ausrüstung beim Wechsel zwischen Truppen kann also doppelt oder gar nicht gezählt sein.",
+    "mixed_tip": "möglicherweise veraltet: Ausrüstung im Wechsel",
     "load_failed": "Die Details konnten nicht geladen werden."
   }
 }

@@ -56,6 +56,7 @@ th.sorted::after { content: " \25BC"; font-size: 10px; }
 td.total { font-weight: 600; }
 td.none { color: #555; }
 td.delta { color: var(--text-2); }
+td.delta .uncertain { opacity: 0.6; }
 th.change, td.change { text-align: left; }
 .up { color: var(--up); }
 .down { color: var(--down); }
@@ -99,12 +100,15 @@ svg .s3.line, svg .s3.dot { stroke: var(--series-3); }
 svg .dot.s1 { fill: var(--series-1); }
 svg .dot.s2 { fill: var(--series-2); }
 svg .dot.s3 { fill: var(--series-3); }
+svg .line.mixed { stroke-dasharray: 4 4; }
+svg .dot.hollow { fill: var(--surface-3); }
 svg text.end.s1 { fill: var(--series-1); }
 svg text.end.s2 { fill: var(--series-2); }
 svg text.end.s3 { fill: var(--series-3); }
 .tooltip { position: absolute; top: 0; z-index: 2; pointer-events: none; background: var(--surface-2); border: 1px solid #474747; border-radius: 4px; padding: 6px 9px; font-size: 12px; white-space: nowrap; }
 .tooltip b { display: block; margin-bottom: 2px; }
 .tooltip div { display: flex; gap: 12px; justify-content: space-between; }
+.tooltip .mixed-note { color: #f2a600; }
 .swatch-1 { background: var(--series-1); }
 .swatch-2 { background: var(--series-2); }
 .swatch-3 { background: var(--series-3); }

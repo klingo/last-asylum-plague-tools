@@ -37,6 +37,7 @@
     "outdated": "At least one of the counted squads is an older reading than the newest one of this player, so the sum may be out of date: gear moves between squads.",
     "might_change": "Change",
     "might_change_title": "Change of the total since {date}",
+    "might_uncertain": "Uncertain: a squad counted on one of the two days is an older reading than the newest one, e.g. gear moving between squads.",
     "last": "Left after"
   },
   "change": {
@@ -96,6 +97,8 @@
     "no_slots": "No squads known yet.",
     "days": "Day by day",
     "away": "not a member",
+    "mixed_hint": "Hollow points and dashed lines: that day counted a squad read more than 24 hours before the player's newest one, so gear moving between squads may be counted twice or missing.",
+    "mixed_tip": "possibly out of date: gear in transit",
     "load_failed": "The details could not be loaded."
   }
 }

@@ -54,6 +54,18 @@ function segmentsOf(points) {
     return segments;
 }
 
+/** A run of points as its solid and dashed parts: a step with a mixed day at either end is dashed. */
+function lineParts(segment) {
+    const parts = [];
+    for (let index = 1; index < segment.length; index++) {
+        const [from, to] = [segment[index - 1], segment[index]];
+        const dashed = from.mixed || to.mixed;
+        if (parts.length && parts.at(-1).dashed === dashed) parts.at(-1).points.push(to);
+        else parts.push({ dashed, points: [from, to] });
+    }
+    return parts;
+}
+
 /** End labels at the right end of the series that have a `label`, pushed apart so they don't overlap. */
 function endLabels(series) {
     const labels = series
@@ -72,10 +84,11 @@ function endLabels(series) {
 
 /**
  * The geometry of a chart: `dates` (ISO days, ascending), `series` `[{ key, label, className, values, endLabel? }]`
- * (a value is a number or null for a gap), `invert` (the smaller value on top: a place), `format` (the axis labels).
- * Null when there is no value to draw.
+ * (a value is a number or null for a gap), `mixed` (per date: the day's numbers may be gear in transit between squads; the
+ * lines go dashed into and out of it and its marker is hollow), `invert` (the smaller value on top: a place), `format` (the
+ * axis labels). Null when there is no value to draw.
  */
-export function chartModel({ dates, series, invert = false, format = String, width = 640, height = 170 }) {
+export function chartModel({ dates, series, mixed = [], invert = false, format = String, width = 640, height = 170 }) {
     const all = series.flatMap((line) => line.values).filter((value) => value !== null);
     if (all.length === 0) return null;
 
@@ -91,7 +104,7 @@ export function chartModel({ dates, series, invert = false, format = String, wid
     const y = (value) => MARGIN.top + ((invert ? value - lo : hi - value) / (hi - lo)) * inner.height;
 
     const lines = series.map((line) => {
-        const points = line.values.map((value, index) => (value === null ? null : { index, x: xs[index], y: y(value), value }));
+        const points = line.values.map((value, index) => (value === null ? null : { index, x: xs[index], y: y(value), value, mixed: mixed[index] === true }));
         return { ...line, points, segments: segmentsOf(points) };
     });
     const tickValues = [...new Set([low, (low + high) / 2, high].map((value) => (invert ? Math.round(value) : value)))];
@@ -99,6 +112,7 @@ export function chartModel({ dates, series, invert = false, format = String, wid
         width,
         height,
         dates,
+        mixed: dates.map((_, index) => mixed[index] === true),
         xs,
         series: lines,
         ticks: tickValues.map((value) => ({ y: y(value), text: format(value) })),
@@ -133,15 +147,14 @@ export function chartSvg(model, label) {
     }
     for (const line of model.series) {
         for (const segment of line.segments) {
-            if (segment.length > 1) {
-                const path = segment.map((point, index) => `${index ? 'L' : 'M'}${px(point.x)} ${px(point.y)}`).join('');
-                out.push(`<path class="line ${line.className}" d="${path}"/>`);
+            for (const part of lineParts(segment)) {
+                const path = part.points.map((point, index) => `${index ? 'L' : 'M'}${px(point.x)} ${px(point.y)}`).join('');
+                out.push(`<path class="line ${line.className}${part.dashed ? ' mixed' : ''}" d="${path}"/>`);
             }
-            // a lone point has no line; with few days every point gets a marker
-            if (segment.length === 1 || model.dates.length <= MARKERS_UNTIL) {
-                for (const point of segment) {
-                    out.push(`<circle class="dot ${line.className}" cx="${px(point.x)}" cy="${px(point.y)}" r="4"/>`);
-                }
+            // a lone point has no line; with few days every point gets a marker, and a mixed day always
+            for (const point of segment) {
+                if (segment.length !== 1 && model.dates.length > MARKERS_UNTIL && !point.mixed) continue;
+                out.push(`<circle class="dot ${line.className}${point.mixed ? ' hollow' : ''}" cx="${px(point.x)}" cy="${px(point.y)}" r="4"/>`);
             }
         }
     }

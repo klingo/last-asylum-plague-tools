@@ -196,6 +196,18 @@ test('a chart has a line per run without a gap, markers for lone points, and end
     assert.equal(svg.match(/<circle class="dot s1"/g).length, 3);
 });
 
+test('a mixed day gets a hollow marker even among many days, and the lines into and out of it are dashed', () => {
+    const dates = Array.from({ length: 50 }, (_, index) => `2026-${index < 30 ? '11' : '12'}-${String((index % 30) + 1).padStart(2, '0')}`);
+    const mixed = dates.map((_, index) => index === 10);
+    const svg = chartSvg(chartModel({ dates, mixed, series: [{ key: 'a', label: 'A', className: 's1', values: dates.map((_, index) => index) }] }), 'x');
+    assert.equal(svg.match(/<circle/g).length, 1, 'no marker for the other days, as there are more than 40');
+    assert.match(svg, /<circle class="dot s1 hollow"/);
+    assert.equal(svg.match(/<path class="line s1 mixed"/g).length, 1);
+    assert.equal(svg.match(/<path class="line s1"/g).length, 2, 'solid before and after');
+    const plain = chartSvg(chartModel({ dates, series: [{ key: 'a', label: 'A', className: 's1', values: dates.map((_, index) => index) }] }), 'x');
+    assert.doesNotMatch(plain, /mixed|hollow/);
+});
+
 test('a chart of a single day centres its point; with no value there is no chart', () => {
     const model = chartModel({ dates: ['2026-12-01'], series: [{ key: 'a', label: 'A', className: 's1', values: [5] }] });
     assert.equal(model.xs[0], (model.plot.left + model.plot.right) / 2);

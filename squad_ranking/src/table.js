@@ -18,6 +18,9 @@
  *   continues, with the days away as gaps.
  * - A snapshot lists every member of that day's roster, even one whose profile could not be read (`squads: null`), so a
  *   failed read isn't a leave; it just adds no squads (and neither does an empty list: that says nothing).
+ * - A day (or a row) is `mixed` (`outdated` on a row) when a counted squad's reading is more than `OUTDATED_HOURS` older than the
+ *   player's newest: gear in transit between squads may be counted twice or not at all. The totals stay as they are; the
+ *   charts and the might change only mark such days (`mightUncertain`: the might change has a mixed day at either end).
  */
 import { COMPARE_DAYS, OUTDATED_HOURS, TOP_SQUADS } from './config.js';
 import { dayNumber } from './dates.js';
@@ -141,6 +144,7 @@ export function buildTable(snapshots) {
             squadNumbers: padNumbers(row.top),
             total: row.total,
             mightChange,
+            mightUncertain: mightChange !== null && (row.outdated || before.outdated),
             seenAt: newestSeen(row.top),
             outdated: row.outdated,
         };
@@ -162,6 +166,7 @@ export function buildTable(snapshots) {
                 place: row?.place ?? null,
                 total: row?.total ?? null,
                 squads: padSquads(row?.top ?? []),
+                mixed: row?.outdated ?? false,
             });
         }
         const earlier = [...new Set(entries.map((entry) => entry.name))].filter((name) => name !== last.name);

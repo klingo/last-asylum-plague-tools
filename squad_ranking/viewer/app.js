@@ -115,8 +115,8 @@ function memberColumns() {
       cls: 'delta',
       head: t('col.might_change'),
       title: date ? t('col.might_change_title', { date }) : '',
-      cell: (row) => fmtChange(row.mightChange),
-      tip: (row) => (row.mightChange === null ? '' : fmt(row.mightChange)),
+      cell: (row) => (row.mightUncertain ? h('span', { className: 'uncertain' }, `~${fmtChange(row.mightChange)}`) : fmtChange(row.mightChange)),
+      tip: (row) => (row.mightChange === null ? '' : `${fmt(row.mightChange)}${row.mightUncertain ? ` · ${t('col.might_uncertain')}` : ''}`),
     },
   ];
 }
@@ -244,6 +244,7 @@ function addHover(plot, model, format, group) {
       ...model.series.map((line) =>
         h('div', {}, h('span', {}, line.label), h('span', {}, line.values[index] === null ? '—' : format(line.values[index]))),
       ),
+      model.mixed[index] ? h('div', { className: 'mixed-note' }, t('detail.mixed_tip')) : null,
     );
     const percent = (x / model.width) * 100;
     tooltip.style.left = percent > 60 ? 'auto' : `${percent + 2}%`;
@@ -269,7 +270,7 @@ const CHART_HEIGHT = 170; // px
 const PLACE_CHART_HEIGHT = 110; // px: one line, often a flat one, needs less
 
 /** A titled chart (with a legend for two or more series); null when there is nothing to draw. */
-function chartBox({ title, dates, series, invert = false, format, tipFormat, group, height = CHART_HEIGHT }) {
+function chartBox({ title, dates, series, mixed, invert = false, format, tipFormat, group, height = CHART_HEIGHT }) {
   if (!series.some((line) => line.values.some((value) => value !== null))) return null;
   const plot = h('div', { className: 'plot' });
   // drawn at the width the chart has (so the text keeps its size), and again when that changes
@@ -278,7 +279,7 @@ function chartBox({ title, dates, series, invert = false, format, tipFormat, gro
     const width = Math.round(plot.clientWidth);
     if (width < 200 || width === drawn) return; // not laid out yet, or nothing new
     drawn = width;
-    const model = chartModel({ dates, series, invert, format, width, height });
+    const model = chartModel({ dates, series, mixed, invert, format, width, height });
     plot.innerHTML = chartSvg(model, title); // numbers, dates and the escaped title only
     addHover(plot, model, tipFormat, group);
   }).observe(plot);
@@ -383,7 +384,7 @@ function daysTable(player) {
           h('td', { className: 'text' }, day.date),
           h('td', {}, day.place ?? '—'),
           ...day.squads.map((power) => h('td', { title: power === null ? '' : fmt(power) }, fmtPower(power))),
-          h('td', { title: day.total === null ? '' : fmt(day.total) }, fmtPower(day.total)),
+          h('td', { title: day.total === null ? '' : fmt(day.total) }, day.mixed ? h('span', { className: 'outdated-dot', title: t('detail.mixed_tip') }) : null, fmtPower(day.total)),
         )
       : h('tr', {}, h('td', { className: 'text' }, day.date), h('td', { className: 'faint text', colSpan: 5 }, t('detail.away'))),
   );
@@ -426,12 +427,14 @@ function profileHeader(player) {
 
 function detailView(player) {
   const dates = player.days.map((day) => day.date);
+  const mixed = player.days.map((day) => day.mixed);
   const group = new Map(); // the charts' hover views: one crosshair for all of them
   const charts = h(
     'div',
     { className: 'charts' },
     chartBox({
       group,
+      mixed,
       title: t('detail.chart_total'),
       dates,
       series: [{ key: 'total', label: t('col.total'), className: 's1', values: player.days.map((day) => day.total) }],
@@ -440,6 +443,7 @@ function detailView(player) {
     }),
     chartBox({
       group,
+      mixed,
       title: t('detail.chart_squads'),
       dates,
       series: [t('detail.strongest.first'), t('detail.strongest.second'), t('detail.strongest.third')].map((label, index) => ({
@@ -454,6 +458,7 @@ function detailView(player) {
     }),
     chartBox({
       group,
+      mixed,
       height: PLACE_CHART_HEIGHT,
       title: t('detail.chart_place'),
       dates,
@@ -464,7 +469,8 @@ function detailView(player) {
     }),
   );
   // what is the case now (the squads) first, then how it came to be (the charts, the days)
-  return h('div', { className: 'detail-box' }, profileHeader(player), squadCards(player), charts, daysTable(player));
+  const note = mixed.some(Boolean) ? h('p', { className: 'hint' }, t('detail.mixed_hint')) : null;
+  return h('div', { className: 'detail-box' }, profileHeader(player), squadCards(player), charts, note, daysTable(player));
 }
 
 // ---- the page --------------------------------------------------------------------------------------------------
