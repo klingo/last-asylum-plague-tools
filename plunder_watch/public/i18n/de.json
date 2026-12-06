@@ -19,6 +19,16 @@
     "title": "Meine Basis",
     "unknown": "Position noch nicht gelesen: „Jetzt aktualisieren“ drücken."
   },
+  "map": {
+    "title": "Karte",
+    "label": "Karte meiner Basis und der Ziele",
+    "me": "Meine Basis",
+    "hint": "Punktfarbe: die Ressource mit dem größten Anteil. Roter Ring: einer Allianz beigetreten, nicht plündern. Klicke einen Punkt, um zu seiner Karte zu springen.",
+    "no_share": "Kein Anteil bekannt",
+    "mixed": "Kein Anteil oder Gleichstand",
+    "joined": "Einer Allianz beigetreten: nicht plündern",
+    "others": "{n} Ziele in anderen Königreichen sind nicht auf dieser Karte."
+  },
   "add": {
     "placeholder": "Spielername oder Spieler-ID",
     "amounts_hint": "Optional und nur jetzt: wie viel von jeder Ressource der Spieler hat. Gespeichert wird nur der Anteil in Prozent, er lässt sich danach nicht mehr ändern.",

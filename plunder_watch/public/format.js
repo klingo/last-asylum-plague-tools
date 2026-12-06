@@ -82,3 +82,26 @@ export function ageParts(seconds) {
     if (s >= 3600) return { unit: 'hour', n: Math.floor(s / 3600) };
     return { unit: 'min', n: Math.max(1, Math.floor(s / 60)) };
 }
+
+/** A place as the game writes it: `X 427 : Y 527`. */
+export const fmtCoords = (x, y) => `X ${x} : Y ${y}`;
+
+/** The resource with the largest share of a ratio (`{ grain, herb, timber }`), or null for no share or a tie at the top. */
+export function dominantResource(ratio) {
+  if (!ratio) return null;
+  const shares = ['grain', 'herb', 'timber'].map((key) => [key, Number(ratio[key]) || 0]);
+  const top = Math.max(...shares.map(([, share]) => share));
+  const leaders = shares.filter(([, share]) => share === top);
+  return top > 0 && leaders.length === 1 ? leaders[0][0] : null;
+}
+
+/**
+ * The targets the map draws: those with a place, in the kingdom of the player's base (all of them while the base's kingdom is
+ * unknown, and a target whose kingdom is unknown). `others` counts the placed targets left off because they are in another kingdom.
+ */
+export function mapTargets(targets, me) {
+  const placed = targets.filter((target) => Number.isInteger(target.x) && Number.isInteger(target.y));
+  const home = Number.isInteger(me?.kid) ? me.kid : null;
+  const shown = home === null ? placed : placed.filter((target) => !Number.isInteger(target.kid) || target.kid === home);
+  return { targets: shown, others: placed.length - shown.length };
+}

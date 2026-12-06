@@ -19,6 +19,16 @@
     "title": "My base",
     "unknown": "Position not read yet: press “Refresh now”."
   },
+  "map": {
+    "title": "Map",
+    "label": "Map of my base and the targets",
+    "me": "My base",
+    "hint": "Dot colour: the resource with the largest share. A red ring: joined an alliance, do not plunder. Click a dot to jump to its card.",
+    "no_share": "No share known",
+    "mixed": "No share, or tied",
+    "joined": "Joined an alliance: do not plunder",
+    "others": "{n} targets in other kingdoms are not on this map."
+  },
   "add": {
     "placeholder": "Player name or player id",
     "amounts_hint": "Optional, and only now: how much of each resource the player holds. Only the share is kept, as a percentage, and it can’t be changed afterwards.",

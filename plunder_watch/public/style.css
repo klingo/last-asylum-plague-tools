@@ -14,6 +14,7 @@
   --grain: #e2b83c;
   --timber: #a9693b;
   --herb: #58b04a;
+  --mixed: #8a8f98;
 }
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
 header { position: sticky; top: 0; z-index: 3; background: var(--surface-2); padding: 14px 18px; display: flex; gap: 22px; align-items: center; border-bottom: 1px solid #000; }
@@ -47,6 +48,35 @@ main { max-width: 860px; margin: 0 auto; padding: 14px; }
 .hint { margin: 4px 0 0; font-size: 12px; }
 /* an icon (assets/icons/<name>.png: grain, timber, herb and vip, added by the user), the colour swatch where a resource's file is missing */
 .icon { width: 22px; height: 22px; flex: none; object-fit: contain; vertical-align: middle; }
+
+/* the map of the targets: a square playfield with a few grid lines; a dot per target in the colour of its largest resource share
+   (grey: no share, or a tie), a red ring for one that joined an alliance, a white ring for my own base */
+.small { font-size: 12px; }
+.map { margin-bottom: 12px; }
+.map h2 { font-size: 16px; margin: 0 0 8px; }
+.map svg { display: block; width: 100%; height: auto; max-width: 720px; margin: 0 auto; }
+.map .frame { fill: #14201a; stroke: #2c4535; stroke-width: 2; }
+.map .ground { fill: #1f3a28; }
+.map .center { fill: #4a3424; }
+.map .zone-wide, .map .zone-inner { fill: rgba(0, 0, 0, 0.14); }
+.map .grid { stroke: rgba(255, 255, 255, 0.1); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.map .axis { fill: var(--text-2); font-size: 22px; font-variant-numeric: tabular-nums; }
+.map .dot { cursor: pointer; }
+.map .dot circle { stroke: var(--surface); stroke-width: 3; vector-effect: non-scaling-stroke; transition: r 0.12s; }
+.map .dot:hover circle, .map .dot:focus-visible circle { r: 16px; }
+.map .dot:focus-visible { outline: none; }
+.map .dot.grain circle { fill: var(--grain); }
+.map .dot.herb circle { fill: var(--herb); }
+.map .dot.timber circle { fill: var(--timber); }
+.map .dot.mixed circle { fill: var(--mixed); }
+.map .dot.joined circle { stroke: var(--danger); stroke-width: 4; }
+.map .me .ring { fill: none; stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; }
+.map .me .core { fill: #fff; }
+.map .me text { fill: var(--text); font-size: 28px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; }
+.legend-item { white-space: nowrap; }
+.swatch.mixed { background: var(--mixed); }
+.card.flash { box-shadow: 0 0 0 2px var(--link) inset; }
 
 /* a target is one full-width card of three sections: who (avatar, name, kingdom, level), the share bar (centered in the card), and the coordinates
    large at the very right with the distance, the scan's age and Remove under them */

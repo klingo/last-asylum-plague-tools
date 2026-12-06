@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_AVATAR, SECONDS_PER_UNIT, ageParts, avatarSrc, durationParts, fmt, fmtDistance, fmtPower, isHttpsUrl, targetUrl, travelSeconds } from '../public/format.js';
+import { DEFAULT_AVATAR, SECONDS_PER_UNIT, ageParts, avatarSrc, durationParts, fmt, fmtCoords, fmtDistance, fmtPower, dominantResource, isHttpsUrl, mapTargets, targetUrl, travelSeconds } from '../public/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../public/i18n.js';
 
 const RESOURCES = ['grain', 'herb', 'timber'];
@@ -94,7 +94,7 @@ test('index.html holds no text, and every text key the page script uses exists',
     assert.equal(textOutsideTags(html).trim(), '', 'index.html must hold no text; it comes from i18n/*.json');
     const english = dictionary('en');
     const used = new Set();
-    for (const [, key] of read('app.js').matchAll(/\bt\('([\w.]+)'/g)) used.add(key);
+    for (const file of ['app.js', 'map.js']) for (const [, key] of read(file).matchAll(/\bt\('([\w.]+)'/g)) used.add(key);
     // the keys made of a variable: ratio.<resource>, age.<unit>, error.<what the Worker says>
     for (const key of ['card.shielded', 'age.min', 'age.hour', 'age.day', 'duration.h', 'duration.min', 'duration.s']) used.add(key);
     for (const resource of RESOURCES) used.add(`ratio.${resource}`);
@@ -207,4 +207,25 @@ test('durationParts: the largest two units, a unit left out where it is 0', () =
     assert.deepEqual(durationParts(0), [['s', 0]]);
     assert.deepEqual(durationParts(3900), [['h', 1], ['min', 5]]);
     assert.deepEqual(durationParts(7200 + 59), [['h', 2]]);
+});
+
+test('the dominant resource is the largest share; none for no share or a tie at the top', () => {
+    assert.equal(dominantResource({ grain: 50, herb: 30, timber: 20 }), 'grain');
+    assert.equal(dominantResource({ grain: 10, herb: 30, timber: 60 }), 'timber');
+    assert.equal(dominantResource({ grain: 0, herb: 100, timber: 0 }), 'herb');
+    assert.equal(dominantResource({ grain: 50, herb: 50, timber: 0 }), null);
+    assert.equal(dominantResource({ grain: 34, herb: 33, timber: 33 }), 'grain');
+    assert.equal(dominantResource({ grain: 0, herb: 0, timber: 0 }), null);
+    assert.equal(dominantResource(null), null);
+});
+
+test('the map shows the placed targets of the base\'s kingdom and counts the others', () => {
+    const target = (uid, x, y, kid) => ({ uid, x, y, kid });
+    const targets = [target('1', 10, 20, 127), target('2', null, null, 127), target('3', 5, 5, 99), target('4', 7, 7, null)];
+    const shown = mapTargets(targets, { kid: 127 });
+    assert.deepEqual(shown.targets.map((x) => x.uid), ['1', '4']); // no place: not drawn; unknown kingdom: drawn
+    assert.equal(shown.others, 1);
+    assert.deepEqual(mapTargets(targets, null).targets.map((x) => x.uid), ['1', '3', '4']); // the base's kingdom unknown: all with a place
+    assert.equal(mapTargets(targets, null).others, 0);
+    assert.equal(fmtCoords(427, 527), 'X 427 : Y 527');
 });

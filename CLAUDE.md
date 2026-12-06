@@ -54,7 +54,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 ```
 
 `unshield_watch/` (Node 22+, no dependencies): `npm test` in its folder (`node:test`, 49 tests incl. a stubbed `fetch` and KV).
-`plunder_watch/` (the same: `npm test`, 59 tests; `npm run dev` runs the Worker and the page locally, see its README).
+`plunder_watch/` (the same: `npm test`, 61 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `caravan_finder/` (the same: `npm test`, 42 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `squad_ranking/` (the same: `npm test`, 90 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
 `arena_compare/` (the same: `npm test`, 48 tests; `npm run dev` runs the Worker and the page locally, see its README).
@@ -191,6 +191,10 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   page: such a player is not to be plundered. One first seen in an alliance isn't marked.
 - The travel time shown next to the distance is `distance * SECONDS_PER_UNIT` (`public/format.js`), a single measurement from the
   user (131.7 = 2 min 50 s) assumed proportional: re-measure and adjust the constant if it turns out not to be.
+- The page's map (`public/map.js`, drawing only; what it draws is chosen by `mapTargets` / `dominantResource` in `public/format.js`, which the
+  tests cover) is a copy of the Caravan Finder's drawing (the tools share no code). A dot is coloured by the target's largest share, grey for
+  no share or a tie at the top (never a guess), with a red ring for `alliance_joined_at`; targets of another kingdom than the base are left
+  off, counted in a note.
 - The distance is the straight line on the square map, null across kingdoms (those targets come last). The Grain / Timber /
   Herb share is the user's own note (the tracker has no resource data), whole percentages adding up to 100. Adding a player
   may carry the absolute amounts held; `ratioFromAmounts` turns them into the share and only that is stored. It is set

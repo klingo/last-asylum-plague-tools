@@ -1,8 +1,9 @@
 // The Plunder Watch page: asks for the token, loads the list from /api/list and draws the base and the targets (nearest
 // first, the order the Worker gives). Every text comes from i18n/<language>.json; the player names go in as text, never
 // as markup. The Worker's routes are in src/index.js.
-import { ageParts, avatarSrc, durationParts, fmtDistance, isHttpsUrl, targetUrl, travelSeconds } from './format.js';
+import { ageParts, avatarSrc, durationParts, fmtDistance, isHttpsUrl, mapTargets, targetUrl, travelSeconds } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
+import { renderMap } from './map.js';
 
 const RESOURCES = ['grain', 'herb', 'timber']; // the order of the add form's fields and of the bar's segments
 const TOKEN_KEY = 'pw_token';
@@ -157,7 +158,7 @@ function card(target, nowSeconds) {
     : h('div', { className: 'note' }, t('card.no_position'));
   const element = h(
     'article',
-    { className: `card${target.alliance_joined_at ? ' alliance' : ''}` }, // red: joined an alliance since added
+    { id: `target-${target.uid}`, className: `card${target.alliance_joined_at ? ' alliance' : ''}` }, // red: joined an alliance since added
     h(
       'div',
       { className: 'who' },
@@ -214,6 +215,20 @@ function renderMe() {
   );
 }
 
+/** A click on a dot of the map: the target's card scrolls into view and flashes for a moment. */
+function showCard(uid) {
+  const card = document.getElementById(`target-${uid}`);
+  if (!card) return;
+  card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  card.classList.add('flash');
+  setTimeout(() => card.classList.remove('flash'), 1600);
+}
+
+/** The map: the base and the targets of its kingdom, each dot in the colour of the target's largest resource share. */
+function renderTargetsMap() {
+  renderMap(el('map'), { ...mapTargets(state.data.targets, state.data.me), me: state.data.me }, t, showCard);
+}
+
 /** The refresh button and the time of the last refresh; the button waits until the Worker's cooldown is over. */
 function renderToolbar() {
   const { refreshedAt, nextRefreshAllowedAt } = state.data;
@@ -242,6 +257,7 @@ function render() {
   }
   if (!state.data) return;
   renderMe();
+  renderTargetsMap();
   renderToolbar();
   const nowSeconds = Date.now() / 1000;
   el('targets').replaceChildren(...(state.data.targets.length ? state.data.targets.map((target) => card(target, nowSeconds)) : [h('p', { className: 'empty' }, t('empty'))]));

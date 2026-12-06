@@ -12,6 +12,10 @@ and serves the page (`public/`) and its small API from one address. Nothing runs
 ## What the page shows
 
 - **My base**: your own coordinates (the player named in `ME`), refreshed together with the targets.
+- **The map**: the square map of the game's world (the drawing of the Caravan Finder's page, copied), with your base as a white
+  ring and a dot per target of your kingdom, coloured by the resource with the **largest share** (Grain yellow, Herb green,
+  Timber brown; grey for no share or a tie at the top). A **red ring** marks a player who joined an alliance. Hover a dot for the
+  name, place and share, click it to jump to the player's card. Targets in another kingdom aren't on it (a note says how many).
 - **A card per target**, nearest first, in three sections: the avatar with the name (a link to their place on lastasylumtracker.com's map, `/map?kid=&x=&y=&uid=`, opened in a new tab; their player page while the place is unknown), `[alliance]`, kingdom (`K127`, amber
   when it isn't yours), level and a "Shielded" note (only while shielded); the share bar (below) in the middle; and the
   coordinates in large type at the very right, with the distance, a small "Scan 1 h ago" (how old the tracker's scan is,
