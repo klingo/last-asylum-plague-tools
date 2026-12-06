@@ -128,7 +128,7 @@ is short of the goal, and **whoever reaches phase 9 on every day is never listed
 ten. The order is: most misses, then most days below phase 9, then the lowest average, then the name. A day filled in with
 0 points (member missing from the ranking) counts; a day before a member joined does not. **R2** (the vacation flag) is
 shown with a highlighted rank and a tooltip but ranked like everyone else; R1 is treated normally. Each week's average is
-shown too, its heading links to that week's details.
+shown too, its heading links to that week's details. The week columns run from the newest on the left to the oldest on the right.
 
 Every page has the same header (`viewer/base.css`): the title, the links to the overview, the details and the bottom 10, and the language
 selector. On the details page a bar below it has the week selector and the info line (preliminary days, last scan), and a bar
@@ -136,7 +136,9 @@ above the table the "My alliance" filter and the colour legend.
 
 Above the table, a panel shows the week's duel (yours blue, the other red; the "My alliance" filter does not change
 it), built by `viewer/week-panel.js` like the overview's rows. Left: the calendar week, its dates and "In progress" while a day
-is not finished. In the middle the score: a won day gives points (Monday 1, Saturday 4, the other days 2), only finished days count,
+is not finished; once the week is over (Saturday's game day has ended, `over` in the week table) a week with a day missing or
+not final shows "Incomplete" instead, as nothing more will come. In the table below, a finished week also gets a column for
+every weekday without any data (empty cells, "Nov 28 missing" under the weekday in the same red as the badge). In the middle the score: a won day gives points (Monday 1, Saturday 4, the other days 2), only finished days count,
 yours first; whoever reaches 7 of the 13 points has won and gets `win.png` beside their tag. Right: the points of the week so
 far with each one's share bar, the average and median per member and the members with 0 points (a member's total for the week; your
 alliance counts its roster members with 0 points, the other the players the lists show, plus, if you enter
@@ -146,7 +148,7 @@ bar; hover a bar for the two point totals), with `win.png` on the side of the wi
 
 **Overview** (`index.html`, the start page; the "Overview" link in the details page's header): one panel per week, newest first: the
 calendar week and its dates, the two alliances with the score of the duel (`win.png` beside the winner once it is decided,
-"In progress" while a day is not finished), and their total points and average / median per member. A panel opens the
+"In progress" while a day is not finished, "Incomplete" for a finished week with missing days; the score's two numbers have a fixed width so the win / lose icons line up from week to week), and their total points and average / median per member. A panel opens the
 details page (`details.html?week=<week>`) with that week selected. The panel is the same as the details page's (`viewer/week-panel.js`, `week-panel.css`), without the days and the share bar; the numbers come from `viewer/compare.js`.
 
 **Languages**: English, German and Russian. The page starts in the browser's language (the first of its preferred

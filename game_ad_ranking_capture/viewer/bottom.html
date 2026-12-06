@@ -86,7 +86,7 @@ const weekNumber = (week) => Number(week.split("-W")[1]);
 function render() {
   const data = state.data;
   if (!data) return;
-  const weeks = data.weeks;
+  const weeks = data.weeks.slice().reverse();   // the API lists them oldest first; the columns run newest to oldest, the oldest on the right
   const tr = document.createElement("tr");
   tr.append(head("#"), head(t("col.player"), "text"), head(t("col.rank"), "text"), head(t("col.days")),
     head(t("col.below", { phase: data.minimum })), head(t("col.below", { phase: data.target })), head(t("col.average")));
@@ -113,7 +113,7 @@ function render() {
   });
   const info = [];
   if (weeks.length) {
-    info.push(t("bottom.window", { first: weekNumber(weeks[0]), last: weekNumber(weeks[weeks.length - 1]), n: data.days }));
+    info.push(t("bottom.window", { first: weekNumber(weeks[weeks.length - 1]), last: weekNumber(weeks[0]), n: data.days }));
     info.push(t("bottom.rule", { minimum: data.minimum, target: data.target }));
     if (data.early) info.push(t("bottom.early", { n: data.early }));
   }

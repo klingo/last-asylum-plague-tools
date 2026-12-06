@@ -47,7 +47,10 @@ function weekPanel(data, { t, lang, detailed = false, link = false }) {
   add(when, t("duel.week", { n: Number(data.week.split("-W")[1]) }), "nr");
   add(when, dateRange(data.start, lang), "dates");
   const done = duel && DAYS.every((day) => data.days.includes(day) && data.final[day]);
-  if (!done) add(when, t("duel.in_progress"), "live").title = t("duel.in_progress_title");
+  if (!done) {   // a week that has ended can no longer progress: what is missing stays missing
+    const badge = add(when, data.over ? t("duel.incomplete") : t("duel.in_progress"), data.over ? "live incomplete" : "live");
+    badge.title = data.over ? t("duel.incomplete_title") : t("duel.in_progress_title");
+  }
   if (!duel) return panel;
   const row = add(panel, "", "duel");
   row.title = t("compare.score_title", { first: WIN_POINTS.mon, last: WIN_POINTS.sat, other: WIN_POINTS.tue });

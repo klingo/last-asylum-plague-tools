@@ -5,6 +5,7 @@ a.week:hover { background: #262a32; border-color: #444; text-decoration: none; }
 .week .when .nr { font-size: 18px; font-weight: 600; }
 .week .when .dates { color: #9aa; }
 .week .when .live { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 3px; font-size: 12px; background: #4a3a14; color: #d9a441; }
+.week .when .live.incomplete { background: #3a2a2a; color: #c08a8a; }
 .week .duel { flex: 1 1 380px; display: flex; align-items: center; justify-content: center; gap: 14px; }
 .week .duel .side { flex: 1 1 0; display: flex; align-items: center; gap: 10px; }   /* the score stays in the middle: both sides take the same room */
 .week .duel .side.s0 { justify-content: flex-end; text-align: right; color: #6aa0d8; }
@@ -15,8 +16,9 @@ a.week:hover { background: #262a32; border-color: #444; text-decoration: none; }
 .week .duel .tag { color: inherit; font-size: 18px; font-weight: 600; }   /* the side's color, over the members table's grey .tag of details.html */
 .week .duel .name { font-size: 14px; white-space: nowrap; }
 .week .duel .score { font-size: 44px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
-.week .duel .score .s0 { color: #6aa0d8; }
-.week .duel .score .s1 { color: #e0685f; }
+.week .duel .score .s0, .week .duel .score .s1 { display: inline-block; min-width: 2ch; }   /* two digits each (up to 13), so every week's score is as wide and the icons beside it line up across the weeks */
+.week .duel .score .s0 { color: #6aa0d8; text-align: right; }
+.week .duel .score .s1 { color: #e0685f; text-align: left; }
 .week .duel img { height: 24px; flex: none; }
 .week .stats { flex: 1 1 340px; max-width: 400px; display: grid; grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1fr); gap: 3px 20px; align-content: start; }
 .week .stats > div { text-align: right; white-space: nowrap; }

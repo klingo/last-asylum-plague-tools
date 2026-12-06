@@ -263,6 +263,15 @@ def test_saturday_is_final_when_its_game_day_ends_in_winter_and_summer_alike(tmp
         assert before["final"]["sat"] is False and before["early"] == []
         assert after["final"]["sat"] is True and after["early"] == ["sat"]
         assert after["final"]["fri"] is False  # only the day that cannot be read again
+        assert before["over"] is False and after["over"] is True  # the week ends with Saturday's game day, scanned or not
+
+
+def test_a_week_without_any_saturday_is_over_once_saturdays_game_day_ended():
+    week = store.new_week("2026-W47", date(2026, 11, 16))
+    week["meta"] = {"my_alliance": "Mice", "my_tag": "SolM"}
+    store.put_day(week, "mon", date(2026, 11, 16), rows((1, "Ann", 5)), utc(2026, 11, 16, 12), False, True)
+    table = aggregate.week_table(week, corrections.Corrections(), R.Roster(), utc(2026, 11, 23))
+    assert table["over"] is True and "sat" not in table["final"]
 
 
 def test_a_saturday_that_is_final_already_is_not_early():

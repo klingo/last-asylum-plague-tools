@@ -14,6 +14,7 @@ th.text, td.text { text-align: left; }
 td.num { text-align: right; }
 th small { display: block; font-weight: normal; color: #8a93a0; }
 th.live small { color: #d9a441; }
+th.missing small { color: #c08a8a; }   /* the same red as the overview's Incomplete badge */
 th.sorted .label::after { content: " \25BC"; font-size: 10px; }   /* on the label, so it stays on the first line */
 th.sorted.asc .label::after { content: " \25B2"; }
 td.none { color: #555; }
@@ -154,6 +155,7 @@ function head(columns) {
     if (column.title) th.title = column.title;
     if (state.sortKey === column.key) th.className += " sorted" + (state.ascending ? " asc" : "");
     if (column.live) th.className += " live";
+    if (column.missing) th.className += " missing";
     const label = document.createElement("span");
     label.className = "label";
     label.textContent = column.label;
@@ -179,7 +181,12 @@ function render() {
   const columns = [{ key: "rank", label: "#" }, { key: "name", label: t("col.player"), text: true },
     { key: "alliance_rank", label: t("col.rank"), left: true, title: t("col.rank_title") },
     { key: "alliance", label: t("col.alliance"), text: true }];
-  for (const day of data.days) {
+  const shown = DAYS.filter((day) => data.days.includes(day) || data.over);   // a finished week shows the days it never got, too
+  for (const day of shown) {
+    if (!data.days.includes(day)) {
+      columns.push({ key: day, label: t("weekday." + day), missing: true, sub: shortDate(dayDate(day)) + " " + t("day.missing"), title: t("day.missing_title") });
+      continue;
+    }
     columns.push({
       key: day, label: t("weekday." + day), live: !data.final[day],
       sub: shortDate(data.dates[day]) + (data.final[day] ? "" : " " + t("day.preliminary")),
@@ -211,8 +218,8 @@ function render() {
       alliance.className += " tagged";
       alliance.replaceChildren(tag, name);
     }
-    for (const day of data.days) {
-      const value = player.points[day];
+    for (const day of shown) {
+      const value = player.points[day] ?? null;   // undefined: the day is missing
       const td = cell(tr, value === null ? "-" : fmt(value), "num" + (value === null ? " none" : ""), value, day, player);
       if (mine && value !== null) td.prepend(statusIcon(player.phase[day]));
     }
@@ -240,6 +247,12 @@ async function load(week) {
 
 // the date without its year, in the order of the language (16. Nov or Nov 16)
 const shortDate = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(state.lang, { day: "numeric", month: "short" });
+
+// the date (ISO) of a weekday of the shown week, also for a day without data
+const dayDate = (day) => {
+  const [year, month, date] = state.data.start.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, date + DAYS.indexOf(day))).toISOString().slice(0, 10);
+};
 
 // a UTC timestamp as the viewer's local date and time, in the order of the language (17.11., 19:04)
 const moment = (iso) => new Date(iso).toLocaleString(state.lang, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });

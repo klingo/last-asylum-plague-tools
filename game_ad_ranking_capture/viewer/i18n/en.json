@@ -23,7 +23,9 @@
   "duel": {
     "week": "Week {n}",
     "in_progress": "In progress",
-    "in_progress_title": "Not every day of this week is finished yet, so the score and the points can still change"
+    "in_progress_title": "Not every day of this week is finished yet, so the score and the points can still change",
+    "incomplete": "Incomplete",
+    "incomplete_title": "This week is over, but some of its days are missing or were not read after they ended, so the score and the points may be off"
   },
   "header": {
     "title": "Alliance Duel",
@@ -53,7 +55,9 @@
   "day": {
     "scanned": "Last scanned: {time}",
     "preliminary": "preliminary",
-    "preliminary_title": "Preliminary: the game day has not ended yet (or was not read after it ended), so these numbers can still change"
+    "preliminary_title": "Preliminary: the game day has not ended yet (or was not read after it ended), so these numbers can still change",
+    "missing": "missing",
+    "missing_title": "Missing: this day was never read, and the game shows no ranking after its game day"
   },
   "color": {
     "red": "red",

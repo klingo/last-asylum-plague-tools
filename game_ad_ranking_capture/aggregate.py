@@ -9,6 +9,8 @@ player's latest day.
 `final` says which days can no longer change: those stored as final, and Saturday from the moment its game day ends
 (02:00 UTC, whatever the clock in Europe says), whenever it was last scanned, because nothing can be read after its reset
 (`closed_days`; `early` lists such a day). So the week is complete and Saturday's duel points count without a scan after it.
+`over` says the week itself has ended (Saturday's game day is over): a week that is over but has a day missing or not
+final is incomplete for good, not in progress.
 
 The daily points and the average are put on a colour scale from the Duel's daily reward phases
 (`config.PHASES`, `config.COLOR_SCALE`): `heat` is 0 (red) at the first anchor's points, 0.5 (amber) at the second's, 1
@@ -163,6 +165,7 @@ def week_table(
         "dates": {day: week["days"][day]["date"] for day in days},
         "final": final,
         "early": early,
+        "over": now >= weeks.day_end(weeks.day_date(date.fromisoformat(week["start"]), C.DAYS[-1])),
         "captured_at": {day: week["days"][day]["captured_at"] for day in days},
         "phases": list(C.PHASES),
         "scale": [{"color": color, "phase": number, "points": C.PHASES[number - 1]} for color, number in C.COLOR_SCALE],
