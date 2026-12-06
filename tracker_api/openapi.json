@@ -449,7 +449,7 @@
         "security": [],
         "x-cost": 0,
         "x-freshness": "Fresher than the key API's cached answer; `map_updated_at` and each squad's `seen_at` are still the tracker's own scan times.",
-        "x-used-by": []
+        "x-used-by": ["arena_compare/src/api.js#getProfile"]
       }
     },
     "/api/players/{uid}/trend": {
@@ -482,7 +482,7 @@
         "operationId": "getSitePlayerArena",
         "tags": ["Website"],
         "summary": "A player's arena teams and Raven, with hero detail",
-        "description": "The arena lineup the tracker read from the game: `teams[]` of five heroes with their own power, `cap`, skill levels and gear levels, and the player's `raven` (level, stars, gear). A different, more detailed source than `squads` (hero `power`, `skills`, `gear` that the squads don't have), but it is its own reading with its own age: `fetched_at` (seconds) was 45 hours old when seen, `stale: true` / `state: \"refreshing\"` say that a refresh is on its way. `?fresh=1` asks for one (the site's script sends it; not tried by us). Hero ids are the same as in `squads` (10007 = Arthur).",
+        "description": "The arena lineups the tracker read from the game: `teams[]` of up to five heroes with their own power, `cap`, skill levels and gear levels, and the player's `raven` (level, stars, gear). More detailed than `squads` (hero `power`, `skills`, `gear`), but **a different thing, not a fresher copy of the squads**: the arena teams are the lineups the player registered for the Triangular Arena. Compared over a whole alliance (91 members), only 50 of 219 arena teams had exactly the hero set of a squad (33 of them in the same slot number); 94 teams shared fewer than 3 heroes with any squad. Where a lineup does coincide, the arena `power` was a current reading of that squad (median +0.1%, from -12% to +46% against squad readings 2 to 20 days old). Many players have fewer than three teams (59 had 3, 26 had 2, 3 had 1, 3 had none: `teams` is empty and `power` 0) and a team can have fewer than five heroes. **Age:** `fetched_at` followed our own request times to the second (2 s apart for requests 2 s apart), so the route reads the game live on each call, and `fetched_at` says nothing about when the player last changed the lineup. An older `fetched_at` (45 hours seen) comes with `stale: true` / `state: \"refreshing\"`: the stored copy is served while a refresh runs. A live read per call is work for the tracker and the game: ask once per player and not in bulk loops (91 players were read 2 s apart, twice). `?fresh=1` is what the site's script sends; not tried by us. Hero ids are the same as in `squads` (10007 = Arthur). The arena is only played for two weeks, then it rests for two weeks; whether the registered teams stay readable during the break was not checked.",
         "x-undocumented": true,
         "servers": [{ "url": "https://lastasylumtracker.com" }],
         "parameters": [{ "$ref": "#/components/parameters/SiteUid" }, { "name": "fresh", "in": "query", "required": false, "schema": { "type": "boolean" }, "description": "Ask for a live read (the site's script sends `?fresh=1`; not tried by us, so its cost and effect are unknown)." }],
@@ -533,8 +533,8 @@
         },
         "security": [],
         "x-cost": 0,
-        "x-freshness": "Its own `fetched_at`; was 45 hours old when seen.",
-        "x-used-by": []
+        "x-freshness": "A live read per call (`fetched_at` = the time of the request); a stored copy (hours old, `stale`) is served while it refreshes. Says nothing about when the player last changed the lineup.",
+        "x-used-by": ["arena_compare/src/api.js#getArena"]
       }
     },
     "/api/players/{uid}/refresh/status": {
@@ -750,7 +750,7 @@
         },
         "security": [],
         "x-cost": 0,
-        "x-used-by": []
+        "x-used-by": ["arena_compare/src/api.js#searchPlayers"]
       }
     },
     "/api/servers": {
@@ -1766,7 +1766,7 @@
         "properties": {
           "ok": { "type": "boolean" },
           "status": { "type": "string", "x-seen-values": ["ok"] },
-          "fetched_at": { "type": "number", "description": "When the tracker read the arena data (seconds); 45 hours old when seen." },
+          "fetched_at": { "type": "number", "description": "When the tracker read the arena data (seconds). The time of the request itself on a live read; hours old (45 seen) together with `stale` while the stored copy is served." },
           "arena": {
             "type": "object",
             "required": ["arena_id", "player_id", "teams", "power", "raven", "multi"],
@@ -1806,8 +1806,8 @@
           "awaken": { "type": "integer" },
           "power": { "type": "integer", "description": "The hero's own power." },
           "cap": { "type": "integer", "x-meaning": "unknown", "x-seen-values": [454], "description": "454 on every hero seen: likely the hero's level cap or a stat cap." },
-          "skills": { "type": "array", "items": { "type": "array", "items": { "type": "integer" }, "description": "`[slot, level]`" }, "description": "The five skills as `[slot, level]` pairs (slot 5 is the hero's own skill at level 1)." },
-          "gear": { "type": "array", "items": { "type": "array", "items": { "type": "integer" }, "description": "`[gear id, level]`" }, "description": "The four gear pieces as `[item id, level]`: 1005xx is the hero's gear set." }
+          "skills": { "type": "array", "items": { "type": "array", "items": { "type": "integer" }, "description": "`[slot, level]`" }, "description": "The five skills as `[slot, level]` pairs. Level 1 to 40 seen (the highest 40); slot 5 was level 1 on every hero seen." },
+          "gear": { "type": "array", "items": { "type": "array", "items": { "type": "integer" }, "description": "`[gear id, level]`" }, "description": "The gear pieces worn, as `[item id, level]` (up to four; a hero can wear fewer). The id reads as `1 0 <rarity> <slot>` (confirmed by the game's own EquipmentBase table): rarity 2 R, 3 SR, 4 SSR, 5 UR (a UR piece at 5 stars is shown by the game as MR, which the id does not tell); slot 1 Sword, 2 Armor, 3 Gauntlets, 4 Boots. So 100503 is a UR Gauntlets, 100401 an SSR Sword (rarities 2 to 5 seen). Levels up to 60 seen, and the highest level depends on the rarity: SR up to 15, SSR up to 30, UR up to 60 (4347 pieces checked). **An entry has only these two numbers: there is no star level (0 to 5) in the answer.** A piece's stars can only be bounded from its level: the webapp's UR gear data caps the level at 44 / 48 / 52 / 56 / 60 for 0 to 4 stars, so a level above 44 means at least 1 star, above 48 at least 2, above 52 at least 3, above 56 at least 4; a level of 44 or less can have any number." }
         }
       },
       "ArenaRaven": {

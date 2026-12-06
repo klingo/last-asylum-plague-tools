@@ -102,3 +102,17 @@ test('the ignored routes are prefixes', () => {
     assert.ok(Array.isArray(spec['x-ignored-routes']));
     for (const prefix of spec['x-ignored-routes']) assert.ok(prefix.startsWith('/'), prefix);
 });
+
+test('every x-used-by names a file of the repository and a function it exports', () => {
+    const root = fileURLToPath(new URL('../../', import.meta.url));
+    let checked = 0;
+    for (const { operation } of operations) {
+        for (const reference of operation['x-used-by'] ?? []) {
+            const [file, name] = reference.split('#');
+            const source = readFileSync(`${root}${file}`, 'utf8');
+            assert.match(source, new RegExp(`export (async )?(function|const) ${name}[\\s(]`), `${reference}: no such export`);
+            checked++;
+        }
+    }
+    assert.ok(checked >= 10);
+});

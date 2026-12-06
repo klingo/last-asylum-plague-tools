@@ -5,8 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Last Asylum: Plague - tools
 
 Three local Python helper tools for the mobile game "Last Asylum: Plague" and its webapp, Klingo's Companion (repository
-`last-asylum-plague`, checked out next to this one as `../last-asylum-pack-solver`), plus four JavaScript tools
-(`unshield_watch/`, `squad_ranking/`, `plunder_watch/`, `caravan_finder/`) and the `tracker_api/` reference of the API they use. They are not part of the webapp and are never deployed with it. Each tool is a self-contained folder with its own
+`last-asylum-plague`, checked out next to this one as `../last-asylum-pack-solver`), plus five JavaScript tools
+(`unshield_watch/`, `squad_ranking/`, `plunder_watch/`, `caravan_finder/`, `arena_compare/`) and the `tracker_api/` reference of the API they use. They are not part of the webapp and are never deployed with it. Each tool is a self-contained folder with its own
 requirements (`requirements.txt` and `.venv`; `package.json` for the JavaScript ones), tests and `.gitignore`; they share no code. The
 Python tools run on Windows with BlueStacks (Android emulator) through ADB.
 
@@ -27,6 +27,9 @@ Python tools run on Windows with BlueStacks (Android emulator) through ADB.
 - `caravan_finder/` is a Cloudflare Worker (no key, no KV, no cron) that serves a page: for a server number you enter, the
   Pumpkin Caravans (the top tier, quality 6 in the data) nobody has plundered yet, from the tracker website's map data, soonest first, with their owner, route
   and arrival time. README and header comments explain it.
+- `arena_compare/` is a Cloudflare Worker (cron once a day, KV state) that serves a private page: the user's own arena teams (hero
+  skill and gear levels) and Raven against chosen players, read from the tracker website's arena route, 30 days of history.
+  README and header comments explain it.
 - `tracker_api/` is our own OpenAPI reference of the Last Asylum Tracker (the key API and the website's routes): every route,
   every field with what it means (the undocumented ones marked), anonymized examples, and a probe that reports new routes and
   fields. It is not deployed. See "Tracker API reference" below.
@@ -54,11 +57,12 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 `plunder_watch/` (the same: `npm test`, 59 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `caravan_finder/` (the same: `npm test`, 42 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `squad_ranking/` (the same: `npm test`, 90 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
-`tracker_api/` (the same: `npm test`, 23 tests on the spec and the checks; `npm run probe` calls the live API, about 8 requests of the key, see its README).
+`arena_compare/` (the same: `npm test`, 48 tests; `npm run dev` runs the Worker and the page locally, see its README).
+`tracker_api/` (the same: `npm test`, 24 tests on the spec and the checks; `npm run probe` calls the live API, about 8 requests of the key, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
-webapp checkout and a small screen (tests stub the webapp's folder and size the editor window themselves), and the JavaScript tools' tests (the four and `tracker_api/`) on Linux.
+webapp checkout and a small screen (tests stub the webapp's folder and size the editor window themselves), and the JavaScript tools' tests (the five and `tracker_api/`) on Linux.
 
 ## Tracker API reference
 
@@ -241,6 +245,27 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 - The page is translated (English, German, Russian) like the Plunder Watch: every text in `public/i18n/<language>.json` (same keys
   and order, plural forms as the language has them; `index.html` holds no text, tests fail otherwise). There is no token or secret;
   deploying (`npx wrangler deploy`) is the user's, by hand.
+
+## Arena Compare
+
+- Pipeline: `src/index.js` (the Worker: `/api/*` routes behind the `ACCESS_TOKEN` bearer token, `refreshAll` for the cron and the manual
+  refresh) on `src/state.js` (pure: the state, 30 days of history per player, one entry per game day, the limits), `src/snapshot.js`
+  (pure: what is kept of an arena answer) and `src/api.js` (the website calls); the comparison maths is `public/compare.js`, which the
+  Worker and the page both import (the only file outside `src/` the Worker imports); everything else is the static page in `public/`
+  (`run_worker_first = ["/api/*"]`). State: one KV entry, `state`.
+- **It uses the website's routes, not the key API** (no `LAT_API_KEY`): `GET /api/players/{uid}/arena`, `/api/players/{uid}`,
+  `/api/search`. The arena route reads the game live on every call, so a run asks once per player; `MAX_PLAYERS` (20) keeps it under a
+  Worker's 50 subrequests (two reads per player + the KV), a manual refresh waits `REFRESH_COOLDOWN` (10 min). Never poll it, never
+  loop it for a whole alliance. Fields: `tracker_api/openapi.json`.
+- Arena teams are the lineups a player registered for the Triangular Arena, not their squads (the squad ranking stays on the profile's
+  `squads`): don't mix them. A failed read keeps the last good day and marks the player; an empty `teams` is a valid day ("no team").
+  The arena rests two weeks of every four: whether teams stay readable then is unverified.
+- A day is the game day (reset 02:00 UTC); a read on the same day replaces it. Gear is compared by rarity, then level (a piece's id =
+  `1 0 <rarity> <slot>`: 2 R, 3 SR, 4 SSR, 5 UR; slots 1 to 4 Sword, Armor, Gauntlets, Boots; the game's EquipmentBase table; the API has no gear stars). Hero names / portraits are copies of squad_ranking's `heroes.json` and `assets/heroes/` (the tools share no
+  code; refresh them by hand after a game update). The Raven's piece names are the game's English texts from the answer, never translated.
+- The page is translated (English, German, Russian) like the Plunder Watch: every text in `public/i18n/<language>.json` (same keys and order, plural
+  forms as the language has them; `index.html` holds no text, tests fail otherwise, also for a text nothing uses). The list holds other
+  players' names: keep the address private; deploying (`npx wrangler deploy`) is the user's, by hand.
 
 ## Squad Ranking
 
