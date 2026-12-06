@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { METRICS, changeOf, dayAtLeast, gearScore, heroFields, median, metricsOf, series, standing, teamsAgainst } from '../public/compare.js';
+import { METRICS, changeOf, dayAtLeast, gearScore, heroFields, median, metricsOf, series, standing, heroPairs } from '../public/compare.js';
 import { snapshotFromArena } from '../src/snapshot.js';
 import { arenaAnswer, arenaHero } from './helpers.js';
 
@@ -75,17 +75,18 @@ test('a hero\'s fields: skills, gear by slot, gear not worn is null', () => {
     const snap = snapOf([[{ ...arenaHero(1), gear: [[100503, 9]] }]]);
     const fields = heroFields(snap.teams[0].heroes[0]);
     assert.equal(fields.s1, 20);
+    assert.deepEqual([fields.star, fields.awaken], [50, 0]);
     assert.equal(fields.s5, 1);
     assert.equal(fields.g3, 5009);
     assert.equal(fields.g1, null);
 });
 
-test('their teams against my version of each hero', () => {
-    const mine = snapOf([[arenaHero(1, { power: 5 }), arenaHero(1, { power: 9 })]]);
-    const theirs = snapOf([[arenaHero(1), arenaHero(7)], []]);
-    const [team1, team2] = teamsAgainst(theirs, mine);
-    assert.equal(team1[0].mine.power, 9);
-    assert.equal(team1[1].mine, null);
-    assert.deepEqual(team2, []);
-    assert.deepEqual(teamsAgainst(null, mine), []);
+test('hero pairs: my heroes in my team order, each with their strongest copy of the same hero or null', () => {
+    const mine = snapOf([[arenaHero(1), arenaHero(2)], [arenaHero(3)]]);
+    const theirs = snapOf([[arenaHero(9), arenaHero(1, { power: 10 })], [arenaHero(1, { power: 50 }), arenaHero(3)]]);
+    const pairs = heroPairs(mine, theirs);
+    assert.deepEqual(pairs.map((p) => [p.team, p.hero.id, p.theirs?.id ?? null]), [[0, 1, 1], [0, 2, null], [1, 3, 3]]);
+    assert.equal(pairs[0].theirs.power, 50); // the strongest copy of hero 1, from their second team
+    assert.deepEqual(heroPairs(mine, null).map((p) => p.theirs), [null, null, null]);
+    assert.deepEqual(heroPairs(null, theirs), []);
 });

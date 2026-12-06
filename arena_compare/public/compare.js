@@ -2,8 +2,8 @@
  * The maths of the comparison (pure, no DOM, no I/O). It lives in `public/` because the page and the Worker both use it:
  * the page imports it as `./compare.js`, `src/index.js` as `../public/compare.js` (wrangler bundles it).
  *
- * A snapshot (src/snapshot.js) becomes a row of `METRICS`; a row is ranked against the others; a player's heroes are set against
- * my copy of the same hero (by id, in any team). A value that is not there is `null` and never ranks.
+ * A snapshot (src/snapshot.js) becomes a row of `METRICS`; a row is ranked against the others; my heroes are set against the
+ * same hero (by id, in any team) of another player (`heroPairs`). A value that is not there is `null` and never ranks.
  */
 
 /** The columns of the overview, in order. `skillSum` counts the five skill slots of every hero, `gearSum` the levels of every worn piece. */
@@ -83,19 +83,20 @@ export function heroesOf(snap) {
     return snap ? snap.teams.flatMap((team, index) => team.heroes.map((hero) => ({ team: index, hero }))) : [];
 }
 
-/** A hero's numbers as the comparison reads them: `{ lv, star, awaken, power, s1..s5, g1..g4 }` (gear as `gearScore`, null where not worn). */
+/**
+ * The numbers of a hero as the cards read them: `star` (in fifths, as the tracker counts), `awaken`, `s1` to `s5` (skill levels) and
+ * `g1` to `g4` (a `gearScore`, null where not worn).
+ */
 export function heroFields(hero) {
-    const fields = { lv: hero.lv, star: hero.star, awaken: hero.awaken, power: hero.power };
+    const fields = { star: hero.star, awaken: hero.awaken };
     hero.skills.forEach((level, i) => (fields[`s${i + 1}`] = level));
     for (let slot = 1; slot <= 4; slot++) fields[`g${slot}`] = gearScore(hero.gear.find((piece) => piece.slot === slot));
     return fields;
 }
 
-export const HERO_FIELDS = ['lv', 'star', 'awaken', 'power', 's1', 's2', 's3', 's4', 's5', 'g1', 'g2', 'g3', 'g4'];
-
-/** A player's hero set against mine, by id: `[{ hero, mine: hero | null }]` in their teams' order, one list per team. */
-export function teamsAgainst(theirSnap, mySnap) {
-    const mine = new Map();
-    for (const { hero } of heroesOf(mySnap)) if (!mine.has(hero.id) || hero.power > mine.get(hero.id).power) mine.set(hero.id, hero);
-    return (theirSnap?.teams ?? []).map((team) => team.heroes.map((hero) => ({ hero, mine: mine.get(hero.id) ?? null })));
+/** My heroes in my team order, each with the same hero of a player (by id, their strongest copy) or null: `[{ team, hero, theirs }]`. */
+export function heroPairs(mySnap, theirSnap) {
+    const byId = new Map();
+    for (const { hero } of heroesOf(theirSnap)) if (!byId.has(hero.id) || hero.power > byId.get(hero.id).power) byId.set(hero.id, hero);
+    return heroesOf(mySnap).map(({ team, hero }) => ({ team, hero, theirs: byId.get(hero.id) ?? null }));
 }

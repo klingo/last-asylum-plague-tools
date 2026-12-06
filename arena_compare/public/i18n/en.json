@@ -56,13 +56,18 @@
         "ravenPower": "The Raven's power",
         "ravenGearSum": "All levels of the Raven's six gear pieces"
     },
+    "cards": {
+        "title": "My heroes against one player",
+        "pick": "Compare with",
+        "team": "Team {n}",
+        "missing": "{name} does not have this hero",
+        "none": "Nobody to compare with yet: add players and press “Refresh now”.",
+        "hint": "Left theirs, right my skill, awakening, stars and gear levels; the number in the middle is my difference (mine minus theirs), green where I am ahead and red where I am behind. Gear shows its rarity as a picture; where the rarity differs, the difference is the rarity step."
+    },
     "field": {
-        "lv": "Lv.",
         "star": "Stars",
-        "awaken": "Awak.",
-        "power": "Power",
-        "skill": "Skill {n}",
-        "s": "S{n}"
+        "awaken": "Awakening",
+        "skill": "Skill {n}"
     },
     "gear": {
         "sword": "Sword",
@@ -76,13 +81,8 @@
     },
     "detail": {
         "title": "{name} against me",
-        "close": "Close",
         "remove": "Remove",
         "remove_confirm": "Really remove?",
-        "team": "Team {n}",
-        "no_teams": "No arena team set.",
-        "not_mine": "Not in my teams",
-        "hint": "The number in brackets is my difference to theirs (mine minus theirs): green and positive where I am ahead, red and negative where I am behind. For gear it is the level, or the rarity steps (R, SR, SSR, UR) when the rarity differs. Hover a gear number for the pieces.",
         "raven": "Raven",
         "mine": "Me",
         "theirs": "Them",

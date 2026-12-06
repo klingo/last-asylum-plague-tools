@@ -57,7 +57,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 `plunder_watch/` (the same: `npm test`, 61 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `caravan_finder/` (the same: `npm test`, 42 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `squad_ranking/` (the same: `npm test`, 90 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
-`arena_compare/` (the same: `npm test`, 48 tests; `npm run dev` runs the Worker and the page locally, see its README).
+`arena_compare/` (the same: `npm test`, 50 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `tracker_api/` (the same: `npm test`, 24 tests on the spec and the checks; `npm run probe` calls the live API, about 8 requests of the key, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when

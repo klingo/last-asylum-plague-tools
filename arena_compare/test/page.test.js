@@ -84,7 +84,6 @@ test('index.html holds no text, and every text key the page script uses exists',
         used.add(`col.${key}`);
         used.add(`tip.${key}`);
     }
-    for (const key of ['lv', 'star', 'awaken', 'power', 's', 'skill']) used.add(`field.${key}`);
     for (const piece of ['sword', 'armor', 'gauntlets', 'boots']) used.add(`gear.${piece}`);
     for (const key of ['raven.piece', 'raven.set']) used.add(key);
     for (const key of used) assert.notEqual(lookup(english, key), undefined, `en.json lacks ${key}`);
@@ -101,7 +100,7 @@ test('every error the Worker answers with has a text', () => {
 
 test('every dictionary key is used by the page (no dead texts)', () => {
     const app = read('app.js');
-    const dynamic = [/^col\./, /^tip\./, /^field\./, /^gear\.(sword|armor|gauntlets|boots)$/, /^raven\.(piece|set)$/, /^error\./];
+    const dynamic = [/^col\./, /^tip\./, /^gear\.(sword|armor|gauntlets|boots)$/, /^raven\.(piece|set)$/, /^error\./];
     for (const [path] of leaves(dictionary('en'))) {
         const key = path.replace(/\.(one|other)$/, '');
         if (dynamic.some((pattern) => pattern.test(key))) continue;
@@ -123,7 +122,7 @@ test('pickLanguage: a saved choice, else the browser, else English', () => {
     assert.equal(pickLanguage('xx', ['fr']), 'en');
 });
 
-test('number formats: apostrophe thousands, short powers, signed changes, whole stars', () => {
+test('number formats: apostrophe thousands, short powers, signed changes', () => {
     assert.equal(fmt(94150367), "94'150'367");
     assert.equal(fmtPower(189_600_000), '189.6M');
     assert.equal(fmtPower(1_250_000_000), '1.25B');
@@ -163,4 +162,11 @@ test("gear: the slots and rarities are the game's (Sword, Armor, Gauntlets, Boot
     assert.equal(gearSlotPicture(0), null);
     for (const tier of [2, 3, 4, 5]) for (let slot = 1; slot <= 4; slot++) assert.ok(existsSync(join(PUBLIC, gearPicture(tier, slot))), gearPicture(tier, slot));
     for (let slot = 1; slot <= 4; slot++) assert.ok(existsSync(join(PUBLIC, gearSlotPicture(slot))));
+});
+
+test('every CSS variable the stylesheet uses is defined (an undefined colour draws nothing)', () => {
+    const css = read('style.css');
+    const used = new Set([...css.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]));
+    const defined = new Set([...css.matchAll(/^\s*--([\w-]+):/gm)].map((m) => m[1]));
+    assert.deepEqual([...used].filter((name) => !defined.has(name)), []);
 });

@@ -13,6 +13,7 @@
   --warn: #c9a227;
   --danger: #e5484d;
   --good: #58b04a;
+  --mixed: #8a8f98;
   --q3: #4a90d9;
   --q4: #a06be0;
   --q5: #e2b83c;
@@ -82,7 +83,6 @@ a.name-link:hover, a.name-link:focus-visible { color: var(--link); text-decorati
 .hero { display: flex; align-items: center; gap: 8px; }
 .portrait { width: 30px; height: 30px; flex: none; border-radius: 4px; object-fit: cover; background: var(--surface-3); }
 .portrait.blank { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--text-2); }
-.hero small { display: inline; margin-left: 6px; }
 .gear-icon { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; margin-right: 3px; }
 .gear-cell small { display: inline; margin-right: 3px; color: var(--text-2); }
 
@@ -96,7 +96,30 @@ a.name-link:hover, a.name-link:focus-visible { color: var(--link); text-decorati
 .detail-head .spacer { flex: 1; }
 button.remove { padding: 2px 10px; font-size: 12px; }
 button.remove:hover:not(:disabled), button.remove.sure { border-color: var(--danger); color: var(--danger); }
-.diff { font-size: 12px; margin-left: 4px; }
+/* the hero cards: their levels as bars growing from the middle to the left, mine to the right, my difference between */
+.picker { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.picker select { min-width: 12em; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.hcard { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.hcard.missing { opacity: 0.55; }
+.hcard-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-bottom: 8px; }
+.hcard-head .side { font-size: 12px; color: var(--text-2); }
+.hcard-head .side.left { text-align: right; }
+.hcard-head .note { grid-column: 1 / -1; font-size: 12px; color: var(--text-2); margin-top: -4px; }
+.cmp-row { display: grid; grid-template-columns: 7em 3.2em 1fr 4.4em 1fr 3.2em; align-items: center; gap: 6px; padding: 2px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cmp-label { color: var(--text-2); font-size: 12px; white-space: nowrap; }
+.cmp-label .gear-icon { width: 16px; height: 16px; }
+.cmp-value { white-space: nowrap; }
+.cmp-value.them { text-align: right; }
+.cmp-track { height: 10px; background: var(--surface-3); border-radius: 3px; display: flex; }
+.cmp-track.them { justify-content: flex-end; }
+.cmp-bar { height: 100%; border-radius: 3px; background: #5b6b82; }
+.cmp-bar.me.ahead { background: var(--good); }
+.cmp-bar.me.behind { background: var(--danger); }
+.cmp-bar.me.level { background: var(--mixed); }
+.cmp-diff { text-align: center; font-weight: 600; font-size: 12px; line-height: 1.1; }
+.cmp-diff.ahead { color: var(--good); }
+.cmp-diff.behind { color: var(--danger); }
 
 @media (max-width: 640px) {
   header { padding: 10px 12px; gap: 12px; }

@@ -1,7 +1,7 @@
 // The Arena Compare page: asks for the token, loads the list from /api/list and draws two things from it: where I stand among
 // the players (the overview) and, for the player that is open, their teams and Raven against mine. The comparison maths is compare.js (the Worker uses it too); every text comes from i18n/<language>.json;
 // player names go in as text, never as markup. The Worker's routes are in src/index.js.
-import { HERO_FIELDS, METRICS, metricsOf, standing, teamsAgainst, heroFields } from './compare.js';
+import { METRICS, heroFields, heroPairs, metricsOf, standing } from './compare.js';
 import { GEAR_PIECES, avatarSrc, decodeGear, fmt, fmtPower, gearPicture, gearSlotPicture, openPlayerFrom, playerUrl, rarityName, signed, stars } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
 
@@ -9,7 +9,7 @@ const TOKEN_KEY = 'ac_token';
 const LANG_KEY = 'ac_lang';
 const POWER_METRICS = new Set(['power', 'ravenPower']); // shown short (189.6M)
 // data: the last list of the Worker; sort: the overview's order of the other players; open: the uid of the player in detail
-const state = { lang: 'en', dicts: {}, heroes: {}, data: null, sort: { key: 'power', dir: -1 }, open: null, busy: false, cooldownTimer: null };
+const state = { lang: 'en', dicts: {}, heroes: {}, data: null, sort: { key: 'power', dir: -1 }, open: null, chosen: null, busy: false, cooldownTimer: null };
 
 const el = (id) => document.getElementById(id);
 const t = (key, vars) => translate(state.dicts, state.lang, key, vars);
@@ -65,11 +65,11 @@ function setNotice(text, id = 'message') {
 const heroName = (id) => state.heroes[id]?.[state.lang] ?? state.heroes[id]?.en ?? t('hero.unknown', { id });
 
 /** A hero's portrait (`assets/heroes/<id>.png`, added by the user) with the name; a tile with the name's first letters where there is no picture. */
-function heroLabel(id, extra = null) {
+function heroLabel(id) {
   const name = heroName(id);
   const picture = h('img', { className: 'portrait', src: `assets/heroes/${id}.png`, alt: '', loading: 'lazy' });
   picture.addEventListener('error', () => picture.replaceWith(h('span', { className: 'portrait blank' }, name.slice(0, 2))));
-  return h('div', { className: 'hero' }, picture, h('span', {}, name, extra));
+  return h('div', { className: 'hero' }, picture, h('span', {}, name));
 }
 
 /** A round avatar (an `https` link only; lazy, no referrer), the tracker's default head where there is none. */
@@ -127,29 +127,15 @@ function gearLabel(score, slot) {
   return t('gear.label', { rarity: rarityName(tier) ?? `T${tier}`, piece: t(`gear.${GEAR_PIECES[slot - 1]}`), lv });
 }
 
-/** A hero field's value as a cell's content: stars in whole stars, gear as its picture and level, powers short. */
+/** A value of a hero card as a cell's content: stars in whole stars, gear as its picture and level, any other as its number, an em dash for none. */
 function fieldContent(field, value) {
   if (value === null || value === undefined) return '—';
-  if (field === 'star') return stars(value);
-  if (field === 'power') return fmtPower(value);
+  if (field === 'star') return `${stars(value)}★`;
   if (field.startsWith('g')) {
     const { tier, lv } = decodeGear(value);
     return [gearIcon(tier, Number(field.slice(1))), String(lv)];
   }
   return String(value);
-}
-
-/** The label of a hero field's column: Lv., Stars, Awak., Power, S1 to S5, and the four gear slots as pictures (the name on hover). */
-function fieldHead(field) {
-  const slot = field.slice(1);
-  if (/^s\d$/.test(field)) return h('th', { title: t('field.skill', { n: slot }) }, t('field.s', { n: slot }));
-  if (/^g\d$/.test(field)) {
-    const name = t(`gear.${GEAR_PIECES[slot - 1]}`);
-    const picture = h('img', { className: 'gear-icon', src: gearSlotPicture(Number(slot)), alt: name });
-    picture.addEventListener('error', () => picture.replaceWith(name));
-    return h('th', { title: name }, picture);
-  }
-  return h('th', {}, t(`field.${field}`));
 }
 
 const playerSnap = (player) => player?.latest?.snap ?? null;
@@ -176,10 +162,21 @@ function setSort(key) {
   renderOverview();
 }
 
-function toggleOpen(uid) {
-  state.open = state.open === uid ? null : uid;
-  history.replaceState(null, '', state.open ? `?player=${state.open}` : location.pathname);
+/** The player in comparison: the one clicked (or named in the address), else the strongest other player; null with no other player. */
+function selectedPlayer() {
+  const others = state.data.players.filter((player) => !player.isMe);
+  const power = (player) => metricsOf(playerSnap(player)).power ?? -1;
+  return others.find((player) => player.uid === state.open) ?? [...others].sort((a, b) => power(b) - power(a))[0] ?? null;
+}
+
+/** Compares with another player: the table's highlight, the hero cards and the Raven follow; the address keeps the choice. */
+function selectPlayer(uid) {
+  if (state.chosen === uid) return;
+  state.open = uid;
+  history.replaceState(null, '', `?player=${uid}`);
+  state.chosen = uid;
   renderOverview();
+  renderCards();
   renderDetail();
 }
 
@@ -203,7 +200,7 @@ function metricCell(row, key) {
 
 function playerRow(row) {
   const { player } = row;
-  const tr = h('tr', { className: `player${player.isMe ? ' me' : ''}${state.open === player.uid ? ' open' : ''}` });
+  const tr = h('tr', { className: `player${player.isMe ? ' me' : ''}${state.chosen === player.uid ? ' open' : ''}` });
   const who = h(
     'div',
     { className: 'who' },
@@ -211,7 +208,7 @@ function playerRow(row) {
     h('div', {}, h('div', { className: 'name', title: player.latest ? t('overview.day', { day: player.latest.day }) : '' }, player.isMe ? `${t('overview.me')} · ` : null, nameLink(player), player.tag ? h('span', { className: 'tag' }, ` [${player.tag}]`) : null), statusNote(player)),
   );
   tr.append(h('td', {}, who), ...METRICS.map((key) => metricCell(row, key)), h('td', {}, sparkline(player.trend.map((day) => day.power))));
-  if (!player.isMe) tr.addEventListener('click', () => toggleOpen(player.uid));
+  if (!player.isMe) tr.addEventListener('click', () => selectPlayer(player.uid));
   return tr;
 }
 
@@ -248,39 +245,121 @@ function renderOverview() {
   el('empty').textContent = t('empty');
 }
 
-// ---- one player against me ---------------------------------------------------------------------------------------
+// ---- my heroes against one player -------------------------------------------------------------------------------
 
-/**
- * Their value with my difference to it in brackets, from my side: mine minus theirs, green and positive where I am ahead, red and
- * negative where I am behind (they have 60, I have 20: `60 (−40)`).
- */
-function versus(field, theirs, mine) {
-  const isGear = field.startsWith('g');
+// The highest level seen of each stat: a full bar (a bar is the level against these, whatever the rarity of a piece). Stars are in fifths.
+const SCALES = { star: 50, awaken: 40, skill: 40, gear: 60 };
+const scaleOf = (field) => SCALES[field] ?? (field.startsWith('g') ? SCALES.gear : SCALES.skill);
+
+/** The label of a stat row: "Stars", "Awakening", "Skill 3", or a gear slot's picture and name. */
+function statLabel(field) {
   const slot = Number(field.slice(1));
-  const hover = isGear && theirs !== null ? [gearLabel(theirs, slot), mine === null || mine === undefined ? null : gearLabel(mine, slot)].filter(Boolean).join('  |  ') : '';
-  const cell = h('td', { className: isGear ? 'gear-cell' : '', title: hover }, ...[].concat(fieldContent(field, theirs)));
-  if (theirs === null || mine === null || mine === undefined || theirs === mine) return cell;
-  let text;
-  if (isGear) {
-    const [a, b] = [decodeGear(theirs), decodeGear(mine)];
-    text = a.tier !== b.tier ? `${signed(b.tier - a.tier)} ${t('detail.rarity')}` : signed(b.lv - a.lv);
-  } else if (field === 'star') text = `${mine > theirs ? '+' : '−'}${stars(Math.abs(mine - theirs))}`;
-  else text = signed(mine - theirs, field === 'power');
-  cell.append(h('span', { className: `diff ${mine > theirs ? 'above' : 'below'}` }, `(${text})`));
-  return cell;
+  if (field === 'star') return h('span', { className: 'cmp-label' }, t('field.star'));
+  if (field === 'awaken') return h('span', { className: 'cmp-label' }, t('field.awaken'));
+  if (field.startsWith('s')) return h('span', { className: 'cmp-label' }, t('field.skill', { n: slot }));
+  const picture = h('img', { className: 'gear-icon', src: gearSlotPicture(slot), alt: '' });
+  picture.addEventListener('error', () => picture.remove());
+  return h('span', { className: 'cmp-label', title: t(`gear.${GEAR_PIECES[slot - 1]}`) }, picture, t(`gear.${GEAR_PIECES[slot - 1]}`));
 }
 
-function teamTable(team, index) {
-  const rows = team.map(({ hero, mine }) => {
-    const theirs = heroFields(hero);
-    const mineFields = mine ? heroFields(mine) : null;
-    return h('tr', {}, h('td', {}, heroLabel(hero.id, mine ? null : h('small', { className: 'muted-cell' }, t('detail.not_mine')))), ...HERO_FIELDS.map((field) => versus(field, theirs[field], mineFields ? mineFields[field] : null)));
-  });
-  return [
-    h('h3', {}, t('detail.team', { n: index + 1 })),
-    h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, ''), ...HERO_FIELDS.map(fieldHead))), h('tbody', {}, ...rows))),
-  ];
+/** The number a value stands for on a bar: a gear score's level, any other as it is. */
+const levelOf = (field, value) => (value === null || value === undefined ? 0 : field.startsWith('g') ? decodeGear(value).lv : value);
+
+/** My difference as text: the levels, or the rarity steps where a gear piece's rarity differs. */
+function diffText(field, mine, theirs) {
+  if (field === 'star') return `${mine > theirs ? '+' : '−'}${stars(Math.abs(mine - theirs))}★`;
+  if (!field.startsWith('g')) return signed(mine - theirs);
+  const [a, b] = [decodeGear(mine ?? 0), decodeGear(theirs)];
+  return a.tier !== b.tier ? `${signed(a.tier - b.tier)} ${t('detail.rarity')}` : signed(a.lv - b.lv);
 }
+
+/** One stat of a hero card: their value and bar on the left, my difference in the middle, my bar and value on the right. */
+function compareRow(field, mine, theirs, hasTheirs) {
+  const isGear = field.startsWith('g');
+  const scale = scaleOf(field);
+  const slot = Number(field.slice(1));
+  const lead = hasTheirs && theirs !== null ? (mine ?? 0) - theirs : null;
+  const state_ = lead === null || lead === 0 ? (lead === 0 ? 'level' : '') : lead > 0 ? 'ahead' : 'behind';
+  const bar = (side, value) => {
+    const node = h('i', { className: `cmp-bar ${side}${side === 'me' && state_ ? ` ${state_}` : ''}` });
+    node.style.width = `${Math.min(100, Math.round((levelOf(field, value) / scale) * 100))}%`;
+    return node;
+  };
+  const value = (side, v) => {
+    const title = isGear && v !== null && v !== undefined ? gearLabel(v, slot) : '';
+    return h('span', { className: `cmp-value ${side}`, title }, ...[].concat(fieldContent(field, v)));
+  };
+  return h(
+    'div',
+    { className: 'cmp-row' },
+    statLabel(field),
+    hasTheirs ? value('them', theirs) : h('span', {}),
+    h('span', { className: 'cmp-track them' }, hasTheirs ? bar('them', theirs) : null),
+    h('span', { className: `cmp-diff ${state_ === 'level' ? '' : state_}` }, lead === null || lead === 0 ? '' : diffText(field, mine, theirs)),
+    h('span', { className: 'cmp-track' }, bar('me', mine)),
+    value('me', mine),
+  );
+}
+
+/** The small line of a hero's own power above the bars. */
+const heroSummary = (hero) => fmtPower(hero.power);
+
+/** One of my heroes against the same hero of the other player (their side on the left, mine on the right; a dimmed card with only my side where they don't have it). */
+function heroCard({ hero, theirs }, themName) {
+  const mine = heroFields(hero);
+  const other = theirs ? heroFields(theirs) : null;
+  // awakening is 0 on most heroes and the fifth skill is level 1 on every hero seen: each is only shown where it differs from that
+  const fields = ['star', 'awaken', 's1', 's2', 's3', 's4', 's5', 'g1', 'g2', 'g3', 'g4'].filter(
+    (field) => (field !== 'awaken' || mine.awaken > 0 || (other && other.awaken > 0)) && (field !== 's5' || mine.s5 !== 1 || (other && other.s5 !== 1)),
+  );
+  return h(
+    'article',
+    { className: `hcard${theirs ? '' : ' missing'}` },
+    h(
+      'div',
+      { className: 'hcard-head' },
+      h('span', { className: 'side left' }, theirs ? heroSummary(theirs) : ''),
+      heroLabel(hero.id),
+      h('span', { className: 'side' }, heroSummary(hero)),
+      theirs ? null : h('span', { className: 'note' }, t('cards.missing', { name: themName })),
+    ),
+    ...fields.map((field) => compareRow(field, mine[field], other ? other[field] : null, Boolean(other))),
+  );
+}
+
+/** My arena heroes as cards against the chosen player, my teams in order. */
+function renderCards() {
+  const box = el('cards');
+  const me = state.data.players.find((player) => player.isMe);
+  const them = state.data.players.find((player) => player.uid === state.chosen && !player.isMe);
+  if (!hasTeams(playerSnap(me))) {
+    box.replaceChildren();
+    return;
+  }
+  const title = t('cards.title');
+  if (!them) {
+    box.replaceChildren(h('h2', {}, title), h('p', { className: 'muted' }, t('cards.none')));
+    return;
+  }
+  const themName = them.name ?? them.uid;
+  const picker = h('select', { id: 'compare-with', 'aria-label': t('cards.pick') });
+  for (const other of state.data.players.filter((player) => !player.isMe)) picker.add(new Option(`${other.name ?? other.uid}${other.tag ? ` [${other.tag}]` : ''}`, other.uid));
+  picker.value = them.uid;
+  picker.addEventListener('change', () => selectPlayer(picker.value));
+  const groups = [];
+  let team = -1;
+  for (const pair of heroPairs(playerSnap(me), playerSnap(them))) {
+    if (pair.team !== team) {
+      team = pair.team;
+      groups.push(h('h3', {}, t('cards.team', { n: team + 1 })), h('div', { className: 'cards' }));
+    }
+    groups.at(-1).append(heroCard(pair, themName));
+  }
+  // replaceChildren would write a null as the text "null": the parts that may be missing are left out of the list
+  box.replaceChildren(h('h2', {}, title), h('label', { className: 'picker' }, t('cards.pick'), picker), ...groups, h('p', { className: 'muted hint' }, t('cards.hint')));
+}
+
+// ---- one player against me ---------------------------------------------------------------------------------------
 
 /** A Raven piece: the level in a frame of its quality, the progress to the next level beneath. */
 function pieceCell(piece) {
@@ -297,12 +376,12 @@ function ravenTable(me, them) {
     return h('td', { className: y > x ? 'above' : 'below' }, signed(y - x, short));
   };
   const plain = (label, key, format = (v) => fmt(v), short = false) =>
-    h('tr', {}, h('td', {}, label), h('td', {}, a ? format(a[key]) : '—'), h('td', {}, b ? format(b[key]) : '—'), diffCell(b?.[key], a?.[key], short));
+    h('tr', {}, h('td', {}, label), h('td', {}, b ? format(b[key]) : '—'), h('td', {}, a ? format(a[key]) : '—'), diffCell(b?.[key], a?.[key], short));
   const pieces = (list, count, label, nameOf) =>
     Array.from({ length: count }, (_, i) => {
       const [mine, theirs] = [a?.[list][i], b?.[list][i]];
       const diff = theirs && mine ? (theirs.lv !== mine.lv ? mine.lv - theirs.lv : mine.q - theirs.q) : undefined;
-      return h('tr', {}, h('td', {}, nameOf(i) ?? t(label, { n: i + 1 })), pieceCell(mine), pieceCell(theirs), diff === undefined || diff === 0 ? h('td', {}, '') : h('td', { className: diff > 0 ? 'above' : 'below' }, signed(diff)));
+      return h('tr', {}, h('td', {}, nameOf(i) ?? t(label, { n: i + 1 })), pieceCell(theirs), pieceCell(mine), diff === undefined || diff === 0 ? h('td', {}, '') : h('td', { className: diff > 0 ? 'above' : 'below' }, signed(diff)));
     });
   const rows = [
     plain(t('raven.level'), 'lv'),
@@ -317,7 +396,7 @@ function ravenTable(me, them) {
   ];
   return [
     h('h3', {}, t('detail.raven')),
-    h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, t('detail.mine')), h('th', {}, t('detail.theirs')), h('th', {}, t('detail.diff')))), h('tbody', {}, ...rows))),
+    h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, t('detail.theirs')), h('th', {}, t('detail.mine')), h('th', {}, t('detail.diff')))), h('tbody', {}, ...rows))),
   ];
 }
 
@@ -352,20 +431,14 @@ function removeButton(player) {
 }
 
 function renderDetail() {
-  const them = state.data.players.find((player) => player.uid === state.open && !player.isMe);
+  const them = state.data.players.find((player) => player.uid === state.chosen && !player.isMe);
   if (!them) {
     el('detail').replaceChildren();
     return;
   }
   const me = state.data.players.find((player) => player.isMe);
-  const teams = teamsAgainst(playerSnap(them), playerSnap(me));
-  const shown = teams.filter((team) => team.length);
-  const close = h('button', { type: 'button' }, t('detail.close'));
-  close.addEventListener('click', () => toggleOpen(them.uid));
   el('detail').replaceChildren(
-    h('div', { className: 'detail-head' }, avatarOf(them.avatar_url), h('h2', {}, t('detail.title', { name: them.name ?? them.uid })), h('span', { className: 'spacer' }), removeButton(them), close),
-    ...(shown.length ? shown.flatMap((team) => teamTable(team, teams.indexOf(team))) : [h('p', { className: 'muted' }, t('detail.no_teams'))]),
-    h('p', { className: 'muted hint' }, t('detail.hint')),
+    h('div', { className: 'detail-head' }, avatarOf(them.avatar_url), h('h2', {}, t('detail.title', { name: them.name ?? them.uid })), h('span', { className: 'spacer' }), removeButton(them)),
     ...ravenTable(me, them),
   );
 }
@@ -396,7 +469,9 @@ function render() {
   if (!state.data) return;
   el('add-hint').textContent = t('add.hint', { n: state.data.maxPlayers });
   renderToolbar();
+  state.chosen = selectedPlayer()?.uid ?? null;
   renderOverview();
+  renderCards();
   renderDetail();
 }
 
