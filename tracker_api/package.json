@@ -1,0 +1,14 @@
+{
+  "name": "tracker-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Our own OpenAPI reference of the Last Asylum Tracker (the key API and the website's own routes), plus a probe that finds drift.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
+    "probe": "node probe.js"
+  }
+}

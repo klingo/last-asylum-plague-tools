@@ -5,6 +5,8 @@
  * client gets a Cloudflare 403 before the key is checked) and may answer with plain text (a 502 came back as
  * `error code: 502`), so a body that isn't JSON is `null`. `?fresh=1` asks for a live lookup (slower, same cost).
  * This is its own small copy of unshield_watch's client: the tools share no code.
+ *
+ * What the answers hold, field by field: `tracker_api/openapi.json`.
  */
 
 export const API = 'https://api.lastasylumtracker.com';

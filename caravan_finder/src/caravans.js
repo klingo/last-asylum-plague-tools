@@ -5,9 +5,10 @@
  * a key): one JSON with every player (`cities`), the alliances and, in `escorts`, the caravans that are on their way.
  * A caravan is a row of 14 values:
  *
- *   [id, ?, quality, plundered, owner id, owner name, alliance tag, from x, from y, to x, to y, left at, arrives at, updated at]
+ *   [id, kind, quality, plundered, owner id, owner name, alliance tag, from x, from y, to x, to y, left at, arrives at, updated at]
  *
- * with the three times in milliseconds. What the values mean is read from the data, not documented: `quality` runs from
+ * with the three times in milliseconds (`kind` 2 is a train, 1 a caravan: from the site's own script, not used here; `id` and
+ * owner id are strings). Every position is described in `tracker_api/openapi.json` (`MapEscortRow`). What the values mean is read from the data, not documented: `quality` runs from
  * 1 to 6 (6 is the rarest tier: 27 of 367 caravans on one look, taken here as "UR+") and `plundered` from 0 to 2 (never
  * more), so the game's "plundered 1/2" is 1. The finder keeps the caravans of `CARAVAN_QUALITY` that nobody has plundered
  * yet and that are still on the way, soonest to arrive first.

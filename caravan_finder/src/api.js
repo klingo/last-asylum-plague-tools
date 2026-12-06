@@ -11,6 +11,8 @@
  * The status's `token` is not a credential: the website makes up a random one per browser (`t_` + random text) and sends
  * it along; one fixed text of our own does the same. The tracker wants a normal `User-Agent` and may answer with plain
  * text (a proxy's error page), so a body that isn't JSON is `null`. This is its own small client: the tools share no code.
+ *
+ * What the answers hold, field by field (the map's rows position by position): `tracker_api/openapi.json`.
  */
 
 export const SITE = 'https://lastasylumtracker.com';

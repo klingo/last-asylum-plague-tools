@@ -5,6 +5,8 @@
  * Every `/v1` call counts against the key's daily limit, errors included, so the caller counts them. The API wants a
  * normal `User-Agent` (a bare client gets a Cloudflare 403 before the key is checked) and may answer with plain text
  * (a 502 came back as `error code: 502`), so a body that isn't JSON is `null`.
+ *
+ * What the answers hold, field by field (the undocumented `shielding` included): `tracker_api/openapi.json`.
  */
 
 export const API = 'https://api.lastasylumtracker.com';

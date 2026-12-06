@@ -9,7 +9,7 @@
  * The position is where the tracker last saw the player. `shielding` is truthy while the player has a shield (`shield type` 1: a
  * permanent one). The alliance id is looked up in the map's `alliances` (`{ aid, abbr, name, n }`); 0 means none. The page script
  * calls a player whose home server (above 0) is another one than the map's a "visitor": on server 127's map a handful of players.
- * That is how the page script reads the data, not a documented API.
+ * That is how the page script reads the data, not a documented API. The rows of the whole map: `tracker_api/openapi.json`.
  */
 
 import { mapBounds } from './bounds.js';

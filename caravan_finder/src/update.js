@@ -5,7 +5,7 @@
  * 'queued' | 'running', progress_pct, job_id }`), `queue_position` / `queue_length`, and two cooldowns in seconds: the
  * server's (`cooldown_remaining_sec`, of `cooldown_total_sec`, 1800: the same for everybody, since a new token sees it too,
  * so `total - remaining` is how long ago the last update was) and the caller's IP
- * (`ip_cooldown_remaining_sec`). Only the server's is kept: the IP the tracker sees is this Worker's, not the user's, so its
+ * (`ip_cooldown_remaining_sec`; the whole answer is in `tracker_api/openapi.json`, `MapUpdateStatus`). Only the server's is kept: the IP the tracker sees is this Worker's, not the user's, so its
  * cooldown says nothing about the user's own button. What the values mean is read from the data, not documented.
  */
 

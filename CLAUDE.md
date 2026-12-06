@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Three local Python helper tools for the mobile game "Last Asylum: Plague" and its webapp, Klingo's Companion (repository
 `last-asylum-plague`, checked out next to this one as `../last-asylum-pack-solver`), plus four JavaScript tools
-(`unshield_watch/`, `squad_ranking/`, `plunder_watch/`, `caravan_finder/`). They are not part of the webapp and are never deployed with it. Each tool is a self-contained folder with its own
+(`unshield_watch/`, `squad_ranking/`, `plunder_watch/`, `caravan_finder/`) and the `tracker_api/` reference of the API they use. They are not part of the webapp and are never deployed with it. Each tool is a self-contained folder with its own
 requirements (`requirements.txt` and `.venv`; `package.json` for the JavaScript ones), tests and `.gitignore`; they share no code. The
 Python tools run on Windows with BlueStacks (Android emulator) through ADB.
 
@@ -27,6 +27,9 @@ Python tools run on Windows with BlueStacks (Android emulator) through ADB.
 - `caravan_finder/` is a Cloudflare Worker (no key, no KV, no cron) that serves a page: for a server number you enter, the
   Pumpkin Caravans (the top tier, quality 6 in the data) nobody has plundered yet, from the tracker website's map data, soonest first, with their owner, route
   and arrival time. README and header comments explain it.
+- `tracker_api/` is our own OpenAPI reference of the Last Asylum Tracker (the key API and the website's routes): every route,
+  every field with what it means (the undocumented ones marked), anonymized examples, and a probe that reports new routes and
+  fields. It is not deployed. See "Tracker API reference" below.
 - `landing/` is the Pages site's neutral root page (static, no tool): a card to `duel/` and one to `squads/`, and one to the
   Plunder Watch once `PLUNDER_URL` in `landing.js` is set, and one to the Caravan Finder once `CARAVAN_URL` is set.
 
@@ -51,10 +54,25 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 `plunder_watch/` (the same: `npm test`, 59 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `caravan_finder/` (the same: `npm test`, 42 tests; `npm run dev` runs the Worker and the page locally, see its README).
 `squad_ranking/` (the same: `npm test`, 90 tests; also `npm run fetch` / `build` / `preview`, `npm start` = build + preview, see its README).
+`tracker_api/` (the same: `npm test`, 23 tests on the spec and the checks; `npm run probe` calls the live API, about 8 requests of the key, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
-webapp checkout and a small screen (tests stub the webapp's folder and size the editor window themselves), and the four JavaScript tools' tests on Linux.
+webapp checkout and a small screen (tests stub the webapp's folder and size the editor window themselves), and the JavaScript tools' tests (the four and `tracker_api/`) on Linux.
+
+## Tracker API reference
+
+- **Look a field up in `tracker_api/openapi.json` before using or changing a tracker call** (grep the `operationId` or the field
+  name; the README lists the greps). It holds both hosts (the key API `/v1/...` and the website's `/api/...`), every response
+  schema, what each field means, and examples. `x-undocumented` marks what the tracker's own docs and site never explain,
+  `x-meaning: inferred` / `unknown` what is a guess (say so where it matters), `x-used-by` which tool file calls a route.
+- **A newly found route or field goes into the spec in the same change as the code that uses it**: schema, anonymized
+  example (the test checks it against the schema; made-up names, ids and tags, the repository is public), the markers, `x-used-by`.
+  Then `npm run probe` in `tracker_api/` must say "No drift" (it costs about 8 requests of the key; never run it in a loop or in CI).
+- The field meanings live there and in the code that reads them, not in a tool's CLAUDE.md section: keep a section to the
+  tool's own rules and point at the spec.
+- `x-never-called` routes (the map update, the refresh buttons) are never called, by hand or by a script, and no header is faked
+  to get past a refusal (only with the maintainer's say-so).
 
 ## Game Asset Extractor
 
@@ -149,9 +167,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 - Pipeline: `src/index.js` (`scheduled` > `runTick`: rosters once a UTC day > unresolved names > the next profiles in rotation >
   the Discord post > the KV state) on `src/watch.js` (pure: the day's request budget spread over the 288 ticks, rotation,
   shielded > unshielded and move detection, the `Name:TAG` leave check, the message text) and `src/api.js` (the tracker and the webhook).
-- The shield state is `shielding` on `GET /v1/players/{uid}`, undocumented (found by probing; the alliance roster has none and
-  its `online` / `last_online_at` are always empty). Its data is as old as the tracker's map scan (`map_updated_at`), so every
-  alert shows that age. The API wants a normal `User-Agent` and sometimes answers with plain text (502).
+- The shield state is `shielding` on the profile only, not on the alliance roster (fields: `tracker_api/openapi.json`). Its data
+  is as old as the tracker's map scan (`map_updated_at`), so every alert shows that age.
 - Every `/v1` call counts against the key's daily limit (1000, or 2000 paid; `DAILY_BUDGET` is 1900 in `wrangler.toml`), errors included: `used` is counted before the call and the API's
   `x-ratelimit-remaining` caps the batch. Keep the cap per tick (`MAX_PER_TICK`) under a Worker's 50 subrequests.
 - Secrets (`LAT_API_KEY`, `DISCORD_WEBHOOK_URL`: one URL or several, comma separated) live in Cloudflare (`wrangler secret put`) and in the git-ignored `.dev.vars`,
@@ -188,9 +205,9 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   `public/` (`run_worker_first = ["/api/*"]`). Nothing is stored: no key, no KV, no cron.
 - The data is the tracker website's own `GET https://lastasylumtracker.com/api/map?kid=` (not the key API): about 1 MB per server,
   undocumented, no key, **no CORS headers** (so only a Worker can read it for a page) and free to change or close. Its `escorts` are the
-  caravans (rows of 14 values, listed in the header of `caravans.js`); its `mechs` are not (they look like Mecha City war records).
-  What `quality` (1 to 6; 6 = the rarest, taken as "UR+") and `plundered` (0 to 2) mean is inferred from the data, not documented:
-  say so where it matters. `?fresh=1` is not sent (it changed nothing that was seen): the data is as old as the tracker's last scan of the
+  caravans, its `mechs` are not (they look like Mecha City war records); the rows, and what `quality` (1 to 6; 6 = the rarest,
+  taken as "UR+") and `plundered` (0 to 2) mean, are in `tracker_api/openapi.json` (inferred from the data, not documented:
+  say so where it matters). `?fresh=1` is not sent (it changed nothing that was seen): the data is as old as the tracker's last scan of the
   map (`stats.last_updated_at`, shown on the page). A dedicated API refreshes a server's map data: not used yet, to be looked at.
 - Map updates: the tracker's "Update Map" button is `POST /api/map/update?kid=&token=` (`token` = a random text the site makes up per
   browser, not a credential; `GET /api/map/update/status` shows the job and a 30-minute cooldown). **The POST answers 403 "Refresh only
@@ -236,8 +253,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   (`workflow_call`), which builds the whole Pages site: `landing/` (a neutral page, three languages from the browser's,
   a card to each page) at the root, the Alliance Duel viewer at `/duel/` and the squad ranking at `/squads/`. The two
   pages stay unlinked, by the user's decision; only the landing page links to them (and nothing links back to it).
-- The squads are the profile's undocumented `squads` (slot, `power`, `soldiers`, `soldier_load`, `heroes`, `seen_at`; we keep
-  `soldier_load`, the maximum, and not the current `soldiers`);
+- The squads are the profile's undocumented `squads` (fields: `tracker_api/openapi.json`; we keep `soldier_load`, the maximum,
+  and not the current `soldiers`);
   they are as old as the tracker's last map sighting of them, `?fresh=1` does not change that. The alliance tag is `SoIM`
   (capital i); the snapshot costs members + 1 requests a day from a key of its own (GitHub secret `LAT_API_KEY`, not the
   Unshield Watch's).

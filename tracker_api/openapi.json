@@ -1,0 +1,2007 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Last Asylum Tracker: our reference",
+    "version": "2026-12-06",
+    "description": "Our own description of the Last Asylum Tracker (https://lastasylumtracker.com) as the tools in this repository use it. The tracker's official spec (https://api.lastasylumtracker.com/openapi.json) lists the routes but gives every response an empty schema `{}`; the schemas here are written from real answers, from the website's own scripts and from what the tools learned. Examples are anonymized (made-up names, ids and tags; hero ids, troop ids and codes are real game data).\n\nTwo hosts:\n- `https://api.lastasylumtracker.com`: the documented key API (`/v1/...`). Header `X-API-Key`; every call counts against the key's daily limit (1000 free, 2000 paid), errors included. Needs a normal `User-Agent` (a bare client gets a Cloudflare 403 before the key is checked).\n- `https://lastasylumtracker.com`: the website's own routes (`/api/...`). No key, no quota, no CORS headers (a browser page on another site can't read them; a Worker can). Undocumented, free to change or close; be easy on them (the tools cache and never poll).\n\nMarkers (grep for them):\n- `x-undocumented: true`: a route or field the tracker's own docs and site don't explain; found by probing.\n- `x-meaning: inferred`: what it means was read from the data or a script, not confirmed. The reasoning is in the description. `x-meaning: unknown`: seen, not understood.\n- `x-seen-values`: the values or range observed (not a guarantee).\n- `x-always-empty: true`: present in every answer seen, but never carries anything.\n- `x-never-called: true`: a route that starts work at the tracker or is refused to others; documented so nobody calls it by mistake. The probe skips it.\n- `x-used-by`: the tool files that call the route (so a change shows whom it affects).\n- `x-cost`: requests of the key's quota one call takes.\n- `x-freshness`: how old the data can be and what changes it.\n\nTimes: seconds since the epoch (a decimal) in the key API and on the website's player and alliance routes; milliseconds in the map's rows (`server_ms`, escorts, mechs, resources). Ids (`uid`, `aid`) are whole numbers that fit a JSON number, except a map escort's own `id` and owner, which are strings.\n\nHow it is kept: `npm run probe` (in `tracker_api/`) calls every route once, checks the answers against these schemas and looks for routes that aren't here; `npm test` checks that this file is consistent and that each example matches its schema. See README.md.",
+    "license": { "name": "Notes on a third-party API, not affiliated with it" }
+  },
+  "servers": [
+    { "url": "https://api.lastasylumtracker.com", "description": "The key API (documented routes, X-API-Key)" },
+    { "url": "https://lastasylumtracker.com", "description": "The website's own routes (no key, no CORS)" }
+  ],
+  "x-ignored-routes": ["/", "/auth/", "/account", "/docs", "/openapi.json", "/static/", "/health"],
+  "tags": [
+    { "name": "Players", "description": "A player's profile with squads, history and alliance." },
+    { "name": "Alliances", "description": "An alliance with its member roster." },
+    { "name": "Service", "description": "Quota and health." },
+    { "name": "Map", "description": "The website's map of a server: every player, caravan, resource node and Mecha City." },
+    { "name": "Website", "description": "The website's other routes: fresher player and alliance data, trends, arena, search, leaderboard." }
+  ],
+  "paths": {
+    "/v1/players/{uid}": {
+      "get": {
+        "operationId": "getPlayer",
+        "tags": ["Players"],
+        "summary": "A player's profile by uid",
+        "description": "The profile with `squads`, the last 40 `history` entries, the player's `alliance` and its whole roster (`alliance_members`). One call gives everything the key API knows of a player, the alliance's roster included, so a call for one member is also a (stale) roster.\n\nThe answer is cached (`cached`, `age_seconds`, `cache_seconds`: 3600). A cached answer older than the cache time is still served while the tracker refreshes it (`refreshing: true`, response header `x-cache: stale`): measured, a non-fresh answer was 9.6 hours old and listed 94 alliance members when the website had 91. `?fresh=1` waits for a live lookup of the profile (`cached: false`, `age_seconds: 0`) at the same cost. It makes the profile current (`power`, `shielding`, ...), not the squads: those stay as old as their `seen_at`.",
+        "parameters": [{ "$ref": "#/components/parameters/Uid" }, { "$ref": "#/components/parameters/Fresh" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Player" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "502": { "$ref": "#/components/responses/BadGateway" }
+        },
+        "security": [{ "ApiKey": [] }],
+        "x-cost": 1,
+        "x-freshness": "Cached for an hour and served stale while refreshing; ?fresh=1 is live. Position, shield and power are as old as `map_updated_at` (the tracker's own scan of the game map); squads as old as each `seen_at`.",
+        "x-used-by": ["squad_ranking/src/api.js#getPlayer", "unshield_watch/src/api.js#getPlayer", "plunder_watch/src/api.js#getPlayer"]
+      }
+    },
+    "/v1/players/name/{name}": {
+      "get": {
+        "operationId": "getPlayerByName",
+        "tags": ["Players"],
+        "summary": "A player's profile by name (any server)",
+        "description": "The same answer as `getPlayer`. The name is looked up without a server, so a name that exists on several servers can't be told apart: which one is returned has not been checked. Use `getPlayerOnServer` when the server is known.",
+        "parameters": [{ "$ref": "#/components/parameters/Name" }, { "$ref": "#/components/parameters/Fresh" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Player" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        },
+        "security": [{ "ApiKey": [] }],
+        "x-cost": 1,
+        "x-freshness": "As getPlayer.",
+        "x-used-by": []
+      }
+    },
+    "/v1/players/{server}/{name}": {
+      "get": {
+        "operationId": "getPlayerOnServer",
+        "tags": ["Players"],
+        "summary": "A player's profile by server and name",
+        "description": "The same answer as `getPlayer`, for the player of that name on that server (`sid`). Unknown name: 404 `player_not_found`.",
+        "parameters": [{ "$ref": "#/components/parameters/Server" }, { "$ref": "#/components/parameters/Name" }, { "$ref": "#/components/parameters/Fresh" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Player" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        },
+        "security": [{ "ApiKey": [] }],
+        "x-cost": 1,
+        "x-freshness": "As getPlayer.",
+        "x-used-by": ["unshield_watch/src/api.js#getPlayerByName", "plunder_watch/src/api.js#getPlayerByName"]
+      }
+    },
+    "/v1/players/{uid}/squads": {
+      "get": {
+        "operationId": "getPlayerSquads",
+        "tags": ["Players"],
+        "summary": "Only a player's squads",
+        "description": "The `squads` of the profile in a small answer. Measured against `getPlayer` for the same player: the `squads` are identical, `seen_at` included, so it is no fresher; it is only smaller (no `history`, no 94-entry `alliance_members`) and the squads are documented here. It has no `fresh` parameter (`?fresh=1` is accepted and changes nothing). It has no profile fields (VIP, avatar, rank), so a tool that needs those still needs `getPlayer`. A cached answer can be days old (`age_seconds` 174571 was seen).",
+        "parameters": [{ "$ref": "#/components/parameters/Uid" }],
+        "responses": {
+          "200": {
+            "description": "The player's squads with the cache fields.",
+            "headers": { "x-ratelimit-remaining": { "$ref": "#/components/headers/RateLimitRemaining" } },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlayerSquads" },
+                "example": {
+                  "ok": true,
+                  "uid": 100000000001,
+                  "nick": "ExamplePlayer",
+                  "server": 127,
+                  "squads": [
+                    {
+                      "squad": 1,
+                      "power": 26399485,
+                      "soldiers": 2270,
+                      "soldier_load": 2270,
+                      "heroes": [
+                        { "id": 10007, "lv": 150, "star": 50, "q": 5, "awaken": 0, "honor": 44, "ue": -1, "tier": 10, "name": "Arthur" },
+                        { "id": 50001, "lv": 150, "star": 50, "q": 5, "awaken": 0, "honor": 2, "ue": 30, "tier": 10, "name": "Daskal" }
+                      ],
+                      "troops": [{ "id": 1010, "tier": 10, "n": 2270 }],
+                      "sid": 127,
+                      "seen_at": 1796375034
+                    }
+                  ],
+                  "cached": true,
+                  "age_seconds": 62329,
+                  "refreshing": false,
+                  "cache_seconds": 3600,
+                  "quota": { "limit": 2000, "used": 224, "remaining": 1776, "patron": true, "resets": "00:00 UTC" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        },
+        "security": [{ "ApiKey": [] }],
+        "x-cost": 1,
+        "x-freshness": "Each squad is as old as its `seen_at` (the tracker's last sighting of it on the game map); nothing refreshes it.",
+        "x-used-by": []
+      }
+    },
+    "/v1/alliances/{server}/{tag}": {
+      "get": {
+        "operationId": "getAllianceByTag",
+        "tags": ["Alliances"],
+        "summary": "An alliance by server and tag, with its roster",
+        "description": "The alliance and `members[]`. The roster has no squads and no shield state (`shielding` is on the profile only), and its `online` / `last_online_at` are empty; per member it gives rank, position, power and avatar. Cached like the profile (`cached`, `age_seconds`, stale while refreshing); `?fresh=1` waits for a live lookup. Unknown tag: 404 `alliance_not_found`. The tag is case-sensitive (ours is `SoIM`, with a capital I).",
+        "parameters": [{ "$ref": "#/components/parameters/Server" }, { "$ref": "#/components/parameters/Tag" }, { "$ref": "#/components/parameters/Fresh" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Alliance" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        },
+        "security": [{ "ApiKey": [] }],
+        "x-cost": 1,
+        "x-freshness": "Cached for an hour and served stale while refreshing (9.6 hours old was seen); ?fresh=1 is live. Positions are as old as the tracker's map scan.",
+        "x-used-by": ["squad_ranking/src/api.js#getAlliance", "unshield_watch/src/api.js#getAlliance"]
+      }
+    },
+    "/v1/alliances/name/{name}": {
+      "get": {
+        "operationId": "getAllianceByName",
+        "tags": ["Alliances"],
+        "summary": "An alliance by its full name",
+        "description": "The same answer as `getAllianceByTag`, looked up by the alliance's `name` (not the tag), without a server. Which alliance is returned when two servers have one of that name has not been checked.",
+        "parameters": [{ "$ref": "#/components/parameters/Name" }, { "$ref": "#/components/parameters/Fresh" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Alliance" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        },
+        "security": [{ "ApiKey": [] }],
+        "x-cost": 1,
+        "x-freshness": "As getAllianceByTag.",
+        "x-used-by": []
+      }
+    },
+    "/v1/alliances/{aid}": {
+      "get": {
+        "operationId": "getAlliance",
+        "tags": ["Alliances"],
+        "summary": "An alliance by its id",
+        "description": "The same answer as `getAllianceByTag`, looked up by `union_id` (`aid` on a player).",
+        "parameters": [{ "$ref": "#/components/parameters/Aid" }, { "$ref": "#/components/parameters/Fresh" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Alliance" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        },
+        "security": [{ "ApiKey": [] }],
+        "x-cost": 1,
+        "x-freshness": "As getAllianceByTag.",
+        "x-used-by": []
+      }
+    },
+    "/v1/quota": {
+      "get": {
+        "operationId": "getQuota",
+        "tags": ["Service"],
+        "summary": "The key's daily limit and what is left",
+        "description": "Also counts as a request (the `used` it reports includes it). The same `x-ratelimit-*` headers come with every `/v1` answer, which is how the tools cap their batches without asking.",
+        "responses": {
+          "200": {
+            "description": "The quota.",
+            "headers": {
+              "x-ratelimit-limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "x-ratelimit-remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "x-ratelimit-reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/QuotaAnswer" },
+                "example": {
+                  "ok": true,
+                  "cached": true,
+                  "age_seconds": 0,
+                  "refreshing": false,
+                  "cache_seconds": 3600,
+                  "quota": { "limit": 2000, "used": 224, "remaining": 1776, "patron": true, "resets": "00:00 UTC" }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        },
+        "security": [{ "ApiKey": [] }],
+        "x-cost": 1,
+        "x-freshness": "Live.",
+        "x-used-by": []
+      }
+    },
+    "/v1/status": {
+      "get": {
+        "operationId": "getStatus",
+        "tags": ["Service"],
+        "summary": "Whether the game is reachable for the tracker",
+        "description": "No key needed. `state` is `ok` normally; the other values are not known (only `ok` was seen). `since` is when a problem began and `recovered_at` when it ended (null while there was none). The same data is `getGameStatus` on the website.",
+        "x-undocumented": true,
+        "responses": { "200": { "$ref": "#/components/responses/GameStatus" } },
+        "security": [],
+        "x-cost": 0,
+        "x-freshness": "Live.",
+        "x-used-by": []
+      }
+    },
+    "/api/game-status": {
+      "get": {
+        "operationId": "getGameStatus",
+        "tags": ["Service"],
+        "summary": "The same game status, on the website",
+        "description": "The website's own copy of `getStatus` (the site's script reads it). Answers on both hosts.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "responses": { "200": { "$ref": "#/components/responses/GameStatus" } },
+        "security": [],
+        "x-cost": 0,
+        "x-freshness": "Live.",
+        "x-used-by": []
+      }
+    },
+    "/api/map": {
+      "get": {
+        "operationId": "getMap",
+        "tags": ["Map"],
+        "summary": "A server's whole map",
+        "description": "Every player (`cities`), alliance, resource node, Mecha City (`mechs`), caravan (`escorts`) and thief camp the tracker knows on a server, in one JSON of about 1 MB (2.6 MB measured on server 127, 14'681 players). It is what the website's own map page draws, and the one place with caravans and all players' positions. **No CORS headers**: only a server-side caller (a Worker) can read it for a page.\n\nThe rows (`cities`, `resources`, `thieves`, `mechs`, `escorts`) are arrays, not objects (`pack: 1` says the cities are packed like that); the position of each value is in the row schema (`prefixItems`), taken from the site's own script `/static/map.js` (`unpackCities` and the code after it). An unknown server number answers an empty map (no players).\n\nThe data is as old as the tracker's last scan of the map (`stats.last_updated_at`, seconds); `?fresh=1` is not used (it changed nothing). A scan of a server can be started on the website (`postMapUpdate`), which is refused to everybody but the website.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/Kid" }],
+        "responses": {
+          "200": {
+            "description": "The map.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MapResponse" },
+                "example": {
+                  "kid": 127,
+                  "sid": 127,
+                  "pack": 1,
+                  "bounds": { "min": 1, "max": 1000 },
+                  "temple": [500, 500],
+                  "cities": [
+                    [100000000001, "ExamplePlayer", 101248101, 10, 20000001, 427, 527, 1001, 0, 0, 1604236, 127],
+                    [100000000002, "AnotherPlayer", 12327795, 12, 0, 936, 991, 0, 1, 1, null, 130]
+                  ],
+                  "alliances": [{ "aid": 20000001, "abbr": "EXMP", "name": "Example Alliance", "n": 91 }],
+                  "skins": { "1001": "/static/hq/skin_1001.png" },
+                  "resources": [
+                    [968, 896, 102, 270000, 0, "", 0, 0],
+                    [564, 36, 305, 337500, 100000000001, "ExamplePlayer", 160919, 1796553564094]
+                  ],
+                  "thieves": [],
+                  "mechs": [[1001, 5, 50000, 20, 20000001, "EXMP", "Example Alliance", 1785694276093, 1785698535023, "[EX]Example Alliance"]],
+                  "escorts": [
+                    ["342283937617543295", 1, 6, 0, "100000000001", "ExamplePlayer", "EXMP", 954, 64, 135, 941, 1796580259270, 1796582419187, 1796580422270]
+                  ],
+                  "server_ms": 1796582301604,
+                  "objects": [],
+                  "stats": { "sid": 127, "cities": 14681, "last_updated_at": 1796580448.9924586 },
+                  "layers": ["cities"],
+                  "world": [1, 1000]
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-freshness": "As old as the tracker's last scan of the server's map (`stats.last_updated_at`); the Worker in caravan_finder reuses an answer for 60 seconds.",
+        "x-used-by": ["caravan_finder/src/api.js#getMap"]
+      }
+    },
+    "/api/map/update/status": {
+      "get": {
+        "operationId": "getMapUpdateStatus",
+        "tags": ["Map"],
+        "summary": "The state of a server's map update and its cooldowns",
+        "description": "What the site's \"Update Map\" button reads: whether an update job is queued or running, and the cooldowns. `token` is a random text the site makes up per browser, not a credential; any `t_...` text works. The server's cooldown (`cooldown_total_sec` 1800) is the same for everybody; the IP cooldown is the caller's address (a Worker's, not the user's).",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/Kid" }, { "name": "token", "in": "query", "required": true, "schema": { "type": "string", "examples": ["t_probe"] }, "description": "A random text (`t_` + letters), made up by the caller." }],
+        "responses": {
+          "200": {
+            "description": "The update status.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MapUpdateStatus" },
+                "example": {
+                  "sid": 127,
+                  "kid": 127,
+                  "updates_paused": false,
+                  "game_outage": false,
+                  "crawl_running": false,
+                  "update_available": true,
+                  "cooldown_remaining_sec": 0,
+                  "cooldown_total_sec": 1800,
+                  "ip_cooldown_remaining_sec": 0,
+                  "ip_cooldown_total_sec": 1800,
+                  "job": null,
+                  "queue_position": null,
+                  "queue_length": 1,
+                  "request_token": "t_probe",
+                  "ok": true
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-freshness": "Live; caravan_finder caches it for 12 seconds.",
+        "x-used-by": ["caravan_finder/src/api.js#getUpdateStatus"]
+      }
+    },
+    "/api/map/update": {
+      "post": {
+        "operationId": "postMapUpdate",
+        "tags": ["Map"],
+        "summary": "Start a map update (BLOCKED: never call it)",
+        "description": "The site's \"Update Map\" button: `POST /api/map/update?kid=&token=`. It answers 403 \"Refresh only from the site\" to anyone but the website: a deliberate block of the maintainer. **Our tools never call it and never fake headers to get past it** (only with the maintainer's say-so). It is in this file so nobody tries it by mistake. Not called, so the answer is not known beyond the 403 text.",
+        "x-undocumented": true,
+        "x-never-called": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/Kid" }, { "name": "token", "in": "query", "required": true, "schema": { "type": "string" }, "description": "The caller's made-up token." }],
+        "responses": { "403": { "description": "`Refresh only from the site`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "detail": "Refresh only from the site" } } } } },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/players/{uid}": {
+      "get": {
+        "operationId": "getSitePlayer",
+        "tags": ["Website"],
+        "summary": "The website's own profile of a player",
+        "description": "The same profile as `getPlayer`, but **fresher at the same moment**: measured side by side, the website's alliance roster had 91 members and a current `updated_at` while the key API served a 9.6 hour old one with 94. It has no key and no quota, but also no `cached` / `quota` fields (`cooldown_remaining_sec` / `cooldown_total_sec` instead: the refresh cooldown of 600 s) and the squads' heroes have no `name`. Free to change or close, no CORS: only a Worker can read it for a page.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/SiteUid" }],
+        "responses": {
+          "200": {
+            "description": "The profile (without hero names in the squads).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SitePlayer" },
+                "example": {
+                  "player_id": 100000000001,
+                  "nick": "ExamplePlayer",
+                  "power": 101317336,
+                  "level": 30,
+                  "sid": 127,
+                  "union_id": 20000001,
+                  "union_name": "Example Alliance",
+                  "union_abbr": "EXMP",
+                  "x": 427,
+                  "y": 527,
+                  "kills": 1604236,
+                  "shielding": 0,
+                  "icon_id": -1,
+                  "skin_id": 1020,
+                  "map_updated_at": 1796580433.7789793,
+                  "first_seen_at": 1792296174.8115165,
+                  "last_seen_at": 1796582300.5876107,
+                  "avatar_name": "V1_ASTC6_100000000001_1796554291615.jpg",
+                  "shield_type": 0,
+                  "frame_id": 5001,
+                  "home_sid": 127,
+                  "vip": 12,
+                  "uid": 100000000001,
+                  "nick_name": "ExamplePlayer",
+                  "kid": 127,
+                  "aid": 20000001,
+                  "alliance_name": "Example Alliance",
+                  "alliance_abbr": "EXMP",
+                  "lv": 30,
+                  "skin_name": "Lunar Palace",
+                  "hq_skin": "/static/hq/castle_7.png",
+                  "city_skin_icon": "/static/hq/castle_7.png",
+                  "avatar_url": "https://phs-image.globallap.com/V1_ASTC6_100000000001_1796554291615.jpg",
+                  "frame_url": "/static/frames/frame_5001.png",
+                  "likes": 4343,
+                  "online": true,
+                  "language": "en",
+                  "gender": "Female",
+                  "power_breakdown": [],
+                  "ranks": { "heroes": { "rank": 61, "score": "66002471" } },
+                  "kingdom_flag": "1",
+                  "history": [
+                    { "id": 65367191, "player_id": 100000000001, "observed_at": 1796582300.5876107, "nick": "ExamplePlayer", "power": 101317336, "level": 30, "sid": 127, "union_id": 20000001, "union_abbr": "EXMP", "x": null, "y": null, "kills": 1604236, "change_flags": "might", "vip": 12 }
+                  ],
+                  "squads": [
+                    {
+                      "squad": 1,
+                      "power": 26399485,
+                      "soldiers": 2270,
+                      "soldier_load": 2270,
+                      "heroes": [{ "id": 10007, "lv": 150, "star": 50, "q": 5, "awaken": 0, "honor": 44, "ue": -1, "tier": 10 }],
+                      "troops": [{ "id": 1010, "tier": 10, "n": 2270 }],
+                      "sid": 127,
+                      "seen_at": 1796375034
+                    }
+                  ],
+                  "alliance_badge_url": "/static/alliance/badge_102.png",
+                  "alliance": { "union_id": 20000001, "sid": 127, "name": "Example Alliance", "abbr": "EXMP", "power": 7326720564, "member_count": 91, "capacity": 100, "language": "all", "leader_id": 100000000001, "leader_name": "ExamplePlayer", "bulletin": "Welcome!", "updated_at": 1796582300.3754692, "badge_id": 102 },
+                  "alliance_members": [
+                    { "uid": 100000000002, "player_id": 100000000002, "nick_name": "AnotherPlayer", "power": 194165766, "lv": 30, "level": 30, "kid": 127, "sid": 127, "x": 409, "y": 545, "kills": 22823048, "rank_code": 104, "rank_label": "R4", "online": false, "last_online_at": null, "joined_at": null, "active": 1630, "daily_honor": 1000, "daily_tech": 6700, "avatar_url": "https://phs-image.globallap.com/V1_ASTC6_100000000002_1796063252808.jpg", "frame_url": "/static/frames/frame_5001.png", "aid": 20000001 }
+                  ],
+                  "alliance_member_count": 91,
+                  "server_badge_url": "/static/kingdom/badge_1.png",
+                  "cooldown_remaining_sec": 530.4,
+                  "cooldown_total_sec": 600
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-freshness": "Fresher than the key API's cached answer; `map_updated_at` and each squad's `seen_at` are still the tracker's own scan times.",
+        "x-used-by": []
+      }
+    },
+    "/api/players/{uid}/trend": {
+      "get": {
+        "operationId": "getSitePlayerTrend",
+        "tags": ["Website"],
+        "summary": "A player's power, level and kills over the last days",
+        "description": "The points of the chart on a player's page: about 7 days at about 3 hours apart (51 points seen), oldest first. `gain` is the power gained over the window, `kills_gain` the kills. `levels` was always empty.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/SiteUid" }],
+        "responses": {
+          "200": {
+            "description": "The trend.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlayerTrend" },
+                "example": { "days": 7, "points": [{ "t": 1795975737.5839953, "might": 97510102, "level": 30, "kills": 1545896 }], "gain": 3807234, "kills_gain": 58340, "levels": [] }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/players/{uid}/arena": {
+      "get": {
+        "operationId": "getSitePlayerArena",
+        "tags": ["Website"],
+        "summary": "A player's arena teams and Raven, with hero detail",
+        "description": "The arena lineup the tracker read from the game: `teams[]` of five heroes with their own power, `cap`, skill levels and gear levels, and the player's `raven` (level, stars, gear). A different, more detailed source than `squads` (hero `power`, `skills`, `gear` that the squads don't have), but it is its own reading with its own age: `fetched_at` (seconds) was 45 hours old when seen, `stale: true` / `state: \"refreshing\"` say that a refresh is on its way. `?fresh=1` asks for one (the site's script sends it; not tried by us). Hero ids are the same as in `squads` (10007 = Arthur).",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/SiteUid" }, { "name": "fresh", "in": "query", "required": false, "schema": { "type": "boolean" }, "description": "Ask for a live read (the site's script sends `?fresh=1`; not tried by us, so its cost and effect are unknown)." }],
+        "responses": {
+          "200": {
+            "description": "The arena data.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlayerArena" },
+                "example": {
+                  "ok": true,
+                  "status": "ok",
+                  "fetched_at": 1796418767,
+                  "arena": {
+                    "arena_id": 4001,
+                    "player_id": 100000000001,
+                    "teams": [
+                      {
+                        "power": 26431165,
+                        "hero_power": 17165195,
+                        "troops": 2270,
+                        "heroes": [{ "seat": 1, "id": 10007, "lv": 150, "star": 50, "q": 5, "awaken": 0, "power": 3301224, "cap": 454, "skills": [[1, 21], [2, 30], [3, 30], [4, 30], [5, 1]], "gear": [[100501, 30], [100502, 30], [100503, 30], [100504, 30]] }]
+                      }
+                    ],
+                    "power": 67663475,
+                    "raven": {
+                      "level_id": 239,
+                      "lv": 135,
+                      "stars": 5,
+                      "power": 8126357,
+                      "skill_power": 1004000,
+                      "skill_pct": 1894.2,
+                      "skin": 6003,
+                      "skin_url": "/static/raven/skin_6003.png",
+                      "skill_icon": "/static/raven/skill.png",
+                      "gear": [{ "slot": 0, "lv": 8, "q": 6, "exp_pct": 52, "icon": "/static/raven/gear_0_4.png", "frame": "/static/raven/frame_6.png" }],
+                      "sets": [{ "slot": 0, "lv": 8, "q": 6, "icon": "/static/raven/set_0_4.png", "frame": "/static/raven/frame_6.png" }]
+                    },
+                    "multi": true
+                  },
+                  "names": { "arena4001": "Triangular Arena", "gear0": "Heart of Wisdom", "skill": "Raven Fireworks", "skill_des": "Targets the 2 enemies with the highest HP, dealing {pct}% ATK Physical", "star1": "Increases damage taken by affected targets by 12% for 5s" },
+                  "stale": true,
+                  "state": "refreshing"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-freshness": "Its own `fetched_at`; was 45 hours old when seen.",
+        "x-used-by": []
+      }
+    },
+    "/api/players/{uid}/refresh/status": {
+      "get": {
+        "operationId": "getSitePlayerRefreshStatus",
+        "tags": ["Website"],
+        "summary": "The refresh queue and cooldown of one player",
+        "description": "What the site's \"Refresh\" button of a player's page reads (the button itself is a POST to `/api/players/{uid}/refresh`, never called by us). `cooldown_total_sec` is 600.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/SiteUid" }],
+        "responses": {
+          "200": {
+            "description": "The refresh status.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlayerRefreshStatus" },
+                "example": { "ok": true, "uid": 100000000001, "cooldown_remaining_sec": 528.3, "cooldown_total_sec": 600, "queued": false, "started": false, "position": 0, "ahead": 0, "wait_sec": 0, "eta_sec": null }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/alliances/{aid}": {
+      "get": {
+        "operationId": "getSiteAlliance",
+        "tags": ["Website"],
+        "summary": "The website's own alliance and roster",
+        "description": "The same alliance as `getAlliance`, fresher at the same moment (see `getSitePlayer`), without `cached` / `quota`, with the refresh cooldown (`cooldown_remaining_sec`, `cooldown_total_sec` 600) instead.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/SiteAid" }],
+        "responses": {
+          "200": {
+            "description": "The alliance.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SiteAlliance" },
+                "example": {
+                  "union_id": 20000001,
+                  "sid": 127,
+                  "name": "Example Alliance",
+                  "abbr": "EXMP",
+                  "power": 7326720564,
+                  "member_count": 91,
+                  "capacity": 100,
+                  "language": "all",
+                  "leader_id": 100000000001,
+                  "leader_name": "ExamplePlayer",
+                  "bulletin": "Welcome!",
+                  "updated_at": 1796582300.3754692,
+                  "badge_id": 102,
+                  "badge_url": "/static/alliance/badge_102.png",
+                  "server_badge_url": "/static/kingdom/badge_1.png",
+                  "members": [
+                    { "uid": 100000000002, "player_id": 100000000002, "nick_name": "AnotherPlayer", "power": 194165766, "lv": 30, "level": 30, "kid": 127, "sid": 127, "x": 409, "y": 545, "kills": 22823048, "rank_code": 104, "rank_label": "R4", "online": false, "last_online_at": null, "joined_at": null, "active": 1630, "daily_honor": 1000, "daily_tech": 6700, "avatar_url": "https://phs-image.globallap.com/V1_ASTC6_100000000002_1796063252808.jpg", "frame_url": "/static/frames/frame_5001.png", "aid": 20000001 }
+                  ],
+                  "live": true,
+                  "join": { "auto": false, "power": 0, "castle_level": 24 },
+                  "level": 10,
+                  "gift_level": 28,
+                  "rank": { "rank": 1, "score": "7326302974" },
+                  "declaration": "Welcome!\n\nWe are friendly.",
+                  "cooldown_remaining_sec": 527.8,
+                  "cooldown_total_sec": 600
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-freshness": "Fresher than the key API's cached answer.",
+        "x-used-by": []
+      }
+    },
+    "/api/alliances/{aid}/trend": {
+      "get": {
+        "operationId": "getSiteAllianceTrend",
+        "tags": ["Website"],
+        "summary": "An alliance's power and level over the last days",
+        "description": "Like the player trend: `points` about 3 hours apart over `days` (7), `gain` the power gained, `tracked_since` when the tracker began to follow the alliance.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/SiteAid" }],
+        "responses": {
+          "200": {
+            "description": "The trend.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AllianceTrend" },
+                "example": { "days": 7, "points": [{ "t": 1795975751.8459089, "might": 7241044861, "level": 91 }], "gain": 90672658, "levels": [], "tracked_since": 1794196446.952583 }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/alliances/{aid}/history": {
+      "get": {
+        "operationId": "getSiteAllianceHistory",
+        "tags": ["Website"],
+        "summary": "An alliance's day-by-day power and member changes",
+        "description": "One entry per day (`day` = midnight UTC, seconds) with the power, the member count, how many joined and left that day and the change against the day before; `renames` lists the alliance's earlier names (empty so far).",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/SiteAid" }],
+        "responses": {
+          "200": {
+            "description": "The history.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AllianceHistory" },
+                "example": { "days": [{ "day": 1796515200, "might": 7331717519, "members": 91, "joined": 1, "left": 3, "might_delta": -120036134, "members_delta": -2 }], "renames": [], "tracked_since": 1794196446.952583 }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/alliances/{aid}/events": {
+      "get": {
+        "operationId": "getSiteAllianceEvents",
+        "tags": ["Website"],
+        "summary": "Who joined and who left an alliance",
+        "description": "The newest joins and leaves first, with the player as he or she was then (`nick_then`, `power`) and now (`now_aid`, `now_abbr`: where the player is today, so a leaver's new alliance shows). `limit` (the site sends 40) caps the list, `more` says there are older ones. `summary` counts the last week and month. Useful for who left and where to.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/SiteAid" }, { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "examples": [40] }, "description": "How many events (the site's script sends 40). The maximum has not been checked." }],
+        "responses": {
+          "200": {
+            "description": "The events.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AllianceEvents" },
+                "example": {
+                  "events": [{ "t": 1796580425.322316, "kind": "leave", "uid": 100000000003, "nick_name": "LeavingPlayer", "nick_then": "LeavingPlayer", "power": 141033752, "lv": 30, "kid": 127, "other_aid": 20000002, "other_abbr": "OTHR", "now_aid": 20000002, "now_abbr": "OTHR", "avatar_url": "https://phs-image.globallap.com/ASTC6_100000000003_1786737373135.jpg", "frame_url": "/static/frames/frame_5010.png" }],
+                  "more": true,
+                  "summary": { "week": { "joined": 5, "left": 5 }, "month": { "joined": 12, "left": 17 } },
+                  "first_at": 1794143413.8158646
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/alliances/{aid}/refresh/status": {
+      "get": {
+        "operationId": "getSiteAllianceRefreshStatus",
+        "tags": ["Website"],
+        "summary": "The refresh queue and cooldown of one alliance",
+        "description": "Like `getSitePlayerRefreshStatus`, for the alliance's \"Refresh\" button (a POST to `/api/alliances/{aid}/refresh`, never called by us).",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/SiteAid" }],
+        "responses": {
+          "200": {
+            "description": "The refresh status.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AllianceRefreshStatus" },
+                "example": { "ok": true, "aid": 20000001, "cooldown_remaining_sec": 525.3, "cooldown_total_sec": 600, "queued": false, "started": false, "position": 0, "ahead": 0, "wait_sec": 0, "eta_sec": null }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/search": {
+      "get": {
+        "operationId": "searchSite",
+        "tags": ["Website"],
+        "summary": "Search players by name",
+        "description": "Up to 40 players whose name contains `q`, on every server (`kind: player`), each as a full profile row (the `PlayerCore` fields, no squads or history). `unions` was empty for a player search; the site may also search alliances (not tried). `deep` was 0.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "name": "q", "in": "query", "required": true, "schema": { "type": "string" }, "description": "Part of a name." }],
+        "responses": {
+          "200": {
+            "description": "The matches.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SearchResult" },
+                "example": {
+                  "query": "Example",
+                  "kind": "player",
+                  "deep": 0,
+                  "results": [
+                    { "player_id": 100000000001, "nick": "ExamplePlayer", "power": 101317336, "level": 30, "sid": 127, "union_id": 20000001, "union_name": "Example Alliance", "union_abbr": "EXMP", "x": 427, "y": 527, "kills": 1604236, "shielding": 0, "icon_id": -1, "skin_id": 1020, "map_updated_at": 1796580433.7789793, "first_seen_at": 1792296174.8115165, "last_seen_at": 1796582300.5876107, "avatar_name": "V1_ASTC6_100000000001_1796554291615.jpg", "shield_type": 0, "frame_id": 5001, "home_sid": 127, "vip": null, "uid": 100000000001, "nick_name": "ExamplePlayer", "kid": 127, "aid": 20000001, "alliance_name": "Example Alliance", "alliance_abbr": "EXMP", "lv": 30, "skin_name": "Lunar Palace", "hq_skin": "/static/hq/castle_7.png", "city_skin_icon": "/static/hq/castle_7.png", "avatar_url": "https://phs-image.globallap.com/V1_ASTC6_100000000001_1796554291615.jpg", "frame_url": "/static/frames/frame_5001.png" }
+                  ],
+                  "unions": []
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/servers": {
+      "get": {
+        "operationId": "getSiteServers",
+        "tags": ["Website"],
+        "summary": "Every server the tracker knows, with its player count",
+        "description": "One entry per server (`sid`): `n` players known and the bounding box of their positions. 457 servers seen. `world` is the map's coordinate range `[min, max]`; `default_sid` the server the site opens with.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "responses": {
+          "200": {
+            "description": "The servers.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServerList" },
+                "example": { "world": [1, 1000], "servers": [{ "sid": 455, "n": 15868, "minx": 2, "maxx": 998, "miny": 2, "maxy": 998 }], "default_sid": 1 }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/servers/catalog": {
+      "get": {
+        "operationId": "getSiteServerCatalog",
+        "tags": ["Website"],
+        "summary": "The server directory with kings and totals (paged)",
+        "description": "The site's Servers page: one card per server with its age, its king (the leader of the strongest alliance, the \"throne\"), player and alliance counts and power. `limit` is at most 60 (more answers a 422); `offset` pages, `total` is the number of servers (458 seen). `sort` defaults to `sid`; the other values the page offers are not known.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [
+          { "name": "q", "in": "query", "required": false, "schema": { "type": "string" }, "description": "A name filter." },
+          { "name": "sort", "in": "query", "required": false, "schema": { "type": "string", "default": "sid" }, "description": "The order; `sid` is the only value known." },
+          { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "maximum": 60 }, "description": "Servers per page, at most 60 (the site sends 24)." },
+          { "name": "offset", "in": "query", "required": false, "schema": { "type": "integer" }, "description": "Servers to skip." },
+          { "name": "sid_min", "in": "query", "required": false, "schema": { "type": "integer" }, "description": "The lowest server number." },
+          { "name": "sid_max", "in": "query", "required": false, "schema": { "type": "integer" }, "description": "The highest server number." }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of servers.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServerCatalog" },
+                "example": {
+                  "total": 458,
+                  "servers": [
+                    { "sid": 1, "name": "", "open_time_ms": 1766462400000, "age_days": 348, "king_uid": 100000000005, "king_name": "ExampleKing", "union_id": 170, "union_name": "Example Peace", "union_abbr": "EXPE", "union_sid": 1, "migration_open": false, "players": 4116, "power": 84760156152, "alliances": 54, "event_count": 0, "kingdom_flag": 1, "badge_url": "/static/kingdom/badge_1.png", "updated_at": 1796567345.6384947 }
+                  ],
+                  "directory_at": 1796567345.6384947,
+                  "directory_count": 458,
+                  "busy": false
+                }
+              }
+            }
+          },
+          "422": { "$ref": "#/components/responses/ValidationError" }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/servers/catalog/{sid}": {
+      "get": {
+        "operationId": "getSiteServer",
+        "tags": ["Website"],
+        "summary": "One server: its king and throne alliance",
+        "description": "The directory entry of a server plus the king's power and avatar and the throne alliance's power and badge.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/Sid" }],
+        "responses": {
+          "200": {
+            "description": "The server.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServerDetail" },
+                "example": { "sid": 127, "name": "", "open_time_ms": 1774101600000, "age_days": 260, "king_uid": 100000000001, "king_name": "ExamplePlayer", "union_id": 20000001, "union_name": "Example Alliance", "union_abbr": "EXMP", "union_sid": 127, "migration_open": false, "players": 14681, "power": 117836378040, "alliances": 40, "event_count": 0, "kingdom_flag": 1, "badge_url": "/static/kingdom/badge_1.png", "updated_at": 1796567345.6384947, "king_power": 101317336, "king_avatar_url": "https://phs-image.globallap.com/V1_ASTC6_100000000001_1796554291615.jpg", "union_power": 7477438671, "union_badge_url": "/static/alliance/badge_102.png", "busy": false }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/servers/catalog/{sid}/growth": {
+      "get": {
+        "operationId": "getSiteServerGrowth",
+        "tags": ["Website"],
+        "summary": "A server's growth today, over a week and over a month",
+        "description": "Power gained, active players and level-ups of a server for the last day, 7 days and 30 days.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/Sid" }],
+        "responses": {
+          "200": {
+            "description": "The growth.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServerGrowth" },
+                "example": { "sid": 127, "day": { "might_gain": 2668442020, "active": 738, "level_ups": 11 }, "week": { "might_gain": 17794323389, "active": 943, "level_ups": 123 }, "month": { "might_gain": 60405181996, "active": 1146, "level_ups": 566 } }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/servers/catalog/{sid}/ranks": {
+      "get": {
+        "operationId": "getSiteServerRanks",
+        "tags": ["Website"],
+        "summary": "A server's top 100 players and top alliances",
+        "description": "The server's leaderboards as the game shows them: `power`, `kills`, `heroes` (the heroes' total power) and `castle` (the base level) of the top 100 players, and `alliance_power` and `alliance_kills` of its alliances (as many as there are, 40 seen). About 110 KB. `pulled_at` is when the tracker read each board; `cached: true` / `stale` say whether it is the stored copy.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/Sid" }],
+        "responses": {
+          "200": {
+            "description": "The boards.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ServerRanks" },
+                "example": {
+                  "sid": 127,
+                  "boards": [
+                    {
+                      "id": 1,
+                      "slug": "power",
+                      "label": "Power",
+                      "alliance": false,
+                      "pulled_at": 1796539395.979223,
+                      "rows": [{ "rank": 1, "id": 100000000002, "name": "AnotherPlayer", "score": "187301477", "abbr": "EXMP", "icon_id": -1, "badge_id": 102, "avatar_url": "https://phs-image.globallap.com/V1_ASTC6_100000000002_1796063252808.jpg", "badge_url": "/static/alliance/badge_102.png" }]
+                    },
+                    {
+                      "id": 8,
+                      "slug": "alliance_power",
+                      "label": "Alliance power",
+                      "alliance": true,
+                      "pulled_at": 1796539395.979223,
+                      "rows": [{ "rank": 1, "id": 20000001, "name": "Example Alliance", "score": "7477438671", "abbr": "EXMP", "icon_id": null, "badge_id": 102, "avatar_url": "", "badge_url": "/static/alliance/badge_102.png" }]
+                    }
+                  ],
+                  "cached": true,
+                  "stale": false
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/players/{uid}/refresh": {
+      "post": {
+        "operationId": "postSitePlayerRefresh",
+        "tags": ["Website"],
+        "summary": "Ask the tracker to refresh a player (NEVER CALLED)",
+        "description": "The player page's \"Refresh\" button: `POST /api/players/{uid}/refresh?force=0|1`. It starts work at the tracker (a queue and a 600 s cooldown, see `getSitePlayerRefreshStatus`). **Never called by our tools**: it is the website's own action and may be refused to others like the map update. The answer is not known.",
+        "x-undocumented": true,
+        "x-never-called": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/SiteUid" }, { "name": "force", "in": "query", "required": false, "schema": { "type": "integer", "enum": [0, 1] }, "description": "1 to force (the site's script sends 0 or 1)." }],
+        "responses": { "default": { "description": "Not called, so the answer is not known." } },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/alliances/{aid}/refresh": {
+      "post": {
+        "operationId": "postSiteAllianceRefresh",
+        "tags": ["Website"],
+        "summary": "Ask the tracker to refresh an alliance (NEVER CALLED)",
+        "description": "The alliance page's \"Refresh\" button, like `postSitePlayerRefresh` (see `getSiteAllianceRefreshStatus`). Never called by our tools; the answer is not known.",
+        "x-undocumented": true,
+        "x-never-called": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/SiteAid" }, { "name": "force", "in": "query", "required": false, "schema": { "type": "integer", "enum": [0, 1] }, "description": "1 to force." }],
+        "responses": { "default": { "description": "Not called, so the answer is not known." } },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/stats": {
+      "get": {
+        "operationId": "getSiteStats",
+        "tags": ["Website"],
+        "summary": "The tracker's totals",
+        "description": "How much the tracker knows: players, those with a position, the active ones (seen within `active_days`), servers and alliances. `last_updated` is the newest scan, in seconds.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "responses": {
+          "200": {
+            "description": "The totals.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SiteStats" },
+                "example": { "player_count": 8336648, "with_location": 5989271, "active_players": 988487, "active_days": 7, "kingdoms_seen": 458, "union_count": 27501, "last_updated": 1796580016.0835154 }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/leaderboard": {
+      "get": {
+        "operationId": "getSiteLeaderboard",
+        "tags": ["Website"],
+        "summary": "The strongest players and alliances overall",
+        "description": "The top `limit` (the site sends 100) players by power, across all servers, as profile rows (the `PlayerCore` fields), and the strongest alliances.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/Limit" }],
+        "responses": {
+          "200": {
+            "description": "The leaderboard.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Leaderboard" },
+                "example": {
+                  "players": [
+                    { "player_id": 100000000001, "nick": "ExamplePlayer", "power": 335125210, "level": 30, "sid": 247, "union_id": 20000003, "union_name": "Example Rising", "union_abbr": "EXRI", "x": 419, "y": 542, "kills": 43844308, "shielding": 1, "icon_id": -1, "skin_id": 1017, "map_updated_at": 1796537453.3224013, "first_seen_at": 1792294652.6596375, "last_seen_at": 1796551971.138903, "avatar_name": "V1_ASTC6_100000000001_1796533105431.jpg", "shield_type": 0, "frame_id": 5001, "home_sid": 247, "vip": 19, "uid": 100000000001, "nick_name": "ExamplePlayer", "kid": 247, "aid": 20000003, "alliance_name": "Example Rising", "alliance_abbr": "EXRI", "lv": 30, "skin_name": "Phantom", "hq_skin": "/static/hq/castle_7.png", "city_skin_icon": "/static/hq/castle_7.png", "avatar_url": "https://phs-image.globallap.com/V1_ASTC6_100000000001_1796533105431.jpg", "frame_url": "/static/frames/frame_5001.png" }
+                  ],
+                  "alliances": [{ "union_id": 20000004, "name": "Example Fire", "abbr": "EXFI", "sid": 54, "member_count": 100, "leader_name": "SomeLeader", "badge_id": 102, "power": 13922857042, "badge_url": "/static/alliance/badge_102.png" }]
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    },
+    "/api/leaderboard/faces": {
+      "get": {
+        "operationId": "getSiteLeaderboardFaces",
+        "tags": ["Website"],
+        "summary": "The leaderboard with a loading state",
+        "description": "The same `players` and `alliances` as `getSiteLeaderboard`, plus `more`, `busy` and `error` (the page's loading flags; all false when seen). The site uses it for the picture wall of the strongest players.",
+        "x-undocumented": true,
+        "servers": [{ "url": "https://lastasylumtracker.com" }],
+        "parameters": [{ "$ref": "#/components/parameters/Limit" }],
+        "responses": {
+          "200": {
+            "description": "The leaderboard.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LeaderboardFaces" },
+                "example": { "players": [], "alliances": [], "more": false, "busy": false, "error": false }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-cost": 0,
+        "x-used-by": []
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ApiKey": { "type": "apiKey", "in": "header", "name": "X-API-Key", "description": "The key of the tracker account (Patreon login on the website). 1000 requests a day free, 2000 for a patron; resets at 00:00 UTC." }
+    },
+    "headers": {
+      "RateLimitLimit": { "description": "The key's requests per day.", "schema": { "type": "integer" } },
+      "RateLimitRemaining": { "description": "Requests left today (the call just made is counted).", "schema": { "type": "integer" } },
+      "RateLimitReset": { "description": "When the count starts again, as text (`00:00 UTC`).", "schema": { "type": "string" } }
+    },
+    "parameters": {
+      "Uid": { "name": "uid", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The player's id (`uid`, the same as `player_id`).", "example": 100000000001 },
+      "Server": { "name": "server", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The server number (`sid` / `kid`).", "example": 127 },
+      "Name": { "name": "name", "in": "path", "required": true, "schema": { "type": "string" }, "description": "A player's name (`nick`) or an alliance's full name. URL-encode it." },
+      "Tag": { "name": "tag", "in": "path", "required": true, "schema": { "type": "string" }, "description": "The alliance's tag (`abbr`), case-sensitive.", "example": "EXMP" },
+      "Aid": { "name": "aid", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The alliance's id (`union_id`, `aid` on a player).", "example": 20000001 },
+      "Fresh": { "name": "fresh", "in": "query", "required": false, "schema": { "type": "boolean", "default": false }, "description": "Wait for a live game lookup instead of the cache (same cost, slower)." },
+      "Kid": { "name": "kid", "in": "query", "required": true, "schema": { "type": "integer" }, "description": "The server number.", "example": 127 },
+      "SiteUid": { "name": "uid", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The player's id.", "example": 100000000001 },
+      "SiteAid": { "name": "aid", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The alliance's id.", "example": 20000001 },
+      "Sid": { "name": "sid", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The server number.", "example": 127 },
+      "Limit": { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer" }, "description": "How many (the site's script sends 100). The maximum has not been checked.", "example": 100 }
+    },
+    "responses": {
+      "Unauthorized": { "description": "No key (`missing_api_key`) or a wrong one (`invalid_api_key`).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "detail": "missing_api_key" } } } },
+      "NotFound": { "description": "`player_not_found` or `alliance_not_found`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "detail": "alliance_not_found" } } } },
+      "ValidationError": { "description": "A path or query value of the wrong type (a FastAPI answer; `detail` is a list).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ValidationError" }, "example": { "detail": [{ "type": "int_parsing", "loc": ["path", "uid"], "msg": "Input should be a valid integer, unable to parse string as an integer", "input": "abc" }] } } } },
+      "BadGateway": { "description": "A uid the tracker doesn't know (`/v1/players/1` was tried) came back as a Cloudflare 502 with a `retry-after: 60` header, and it counted against the quota. The body is a Cloudflare error object, or plain text (`error code: 502`) from the proxy; callers must not assume JSON.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CloudflareError" }, "example": { "type": "https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/", "title": "Error 502: Bad gateway", "status": 502, "detail": "The origin web server returned an invalid or incomplete response." } } } },
+      "GameStatus": { "description": "The game status.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GameStatus" }, "example": { "state": "ok", "since": null, "recovered_at": 1796286080.8836737 } } } },
+      "Player": {
+        "description": "A player's profile with squads, history and alliance.",
+        "headers": {
+          "x-ratelimit-limit": { "$ref": "#/components/headers/RateLimitLimit" },
+          "x-ratelimit-remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+          "x-ratelimit-reset": { "$ref": "#/components/headers/RateLimitReset" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Player" },
+            "example": {
+              "player_id": 100000000001,
+              "nick": "ExamplePlayer",
+              "power": 101248101,
+              "level": 30,
+              "sid": 127,
+              "union_id": 20000001,
+              "union_name": "Example Alliance",
+              "union_abbr": "EXMP",
+              "x": 427,
+              "y": 527,
+              "kills": 1604236,
+              "shielding": 0,
+              "icon_id": -1,
+              "skin_id": 1020,
+              "map_updated_at": 1796580433.7789793,
+              "first_seen_at": 1792296174.8115165,
+              "last_seen_at": 1796580433.7789793,
+              "avatar_name": "V1_ASTC6_100000000001_1796554291615.jpg",
+              "shield_type": 0,
+              "frame_id": 5001,
+              "home_sid": 127,
+              "vip": 12,
+              "uid": 100000000001,
+              "nick_name": "ExamplePlayer",
+              "kid": 127,
+              "aid": 20000001,
+              "alliance_name": "Example Alliance",
+              "alliance_abbr": "EXMP",
+              "lv": 30,
+              "skin_name": "Lunar Palace",
+              "hq_skin": "/static/hq/castle_7.png",
+              "city_skin_icon": "/static/hq/castle_7.png",
+              "avatar_url": "https://phs-image.globallap.com/V1_ASTC6_100000000001_1796287003455.jpg",
+              "frame_url": "/static/frames/frame_5001.png",
+              "likes": 4335,
+              "online": true,
+              "language": "en",
+              "gender": "Female",
+              "power_breakdown": [],
+              "ranks": { "heroes": { "rank": 62, "score": "65902566" } },
+              "kingdom_flag": "1",
+              "history": [
+                { "id": 64987783, "player_id": 100000000001, "observed_at": 1796580433.7789793, "nick": "ExamplePlayer", "power": 101248101, "level": 30, "sid": 127, "union_id": 20000001, "union_abbr": "EXMP", "x": 427, "y": 527, "kills": 1604236, "change_flags": "might", "vip": null },
+                { "id": 62026269, "player_id": 100000000001, "observed_at": 1796480947.5669034, "nick": "ExamplePlayer", "power": 101922247, "level": 30, "sid": 127, "union_id": 20000001, "union_abbr": "EXMP", "x": null, "y": null, "kills": 1587526, "change_flags": "kills", "vip": 12 }
+              ],
+              "squads": [
+                {
+                  "squad": 1,
+                  "power": 26399485,
+                  "soldiers": 2270,
+                  "soldier_load": 2270,
+                  "heroes": [
+                    { "id": 10007, "lv": 150, "star": 50, "q": 5, "awaken": 0, "honor": 44, "ue": -1, "tier": 10, "name": "Arthur" },
+                    { "id": 50001, "lv": 150, "star": 50, "q": 5, "awaken": 0, "honor": 2, "ue": 30, "tier": 10, "name": "Daskal" }
+                  ],
+                  "troops": [{ "id": 1010, "tier": 10, "n": 2270 }],
+                  "sid": 127,
+                  "seen_at": 1796375034
+                }
+              ],
+              "alliance_badge_url": "/static/alliance/badge_102.png",
+              "alliance": { "union_id": 20000001, "sid": 127, "name": "Example Alliance", "abbr": "EXMP", "power": 7538022494, "member_count": 93, "capacity": 100, "language": "all", "leader_id": 100000000001, "leader_name": "ExamplePlayer", "bulletin": "Welcome!", "updated_at": 1796547622.9119875, "badge_id": 102 },
+              "alliance_members": [
+                { "uid": 100000000002, "player_id": 100000000002, "nick_name": "AnotherPlayer", "power": 194313830, "lv": 30, "level": 30, "kid": 127, "sid": 127, "x": 409, "y": 545, "kills": 22823048, "rank_code": 104, "rank_label": "R4", "online": false, "last_online_at": null, "joined_at": null, "active": 1570, "daily_honor": 220, "daily_tech": 3600, "avatar_url": "https://phs-image.globallap.com/V1_ASTC6_100000000002_1796063252808.jpg", "frame_url": "/static/frames/frame_5001.png", "aid": 20000001 }
+              ],
+              "alliance_member_count": 93,
+              "server_badge_url": "/static/kingdom/badge_1.png",
+              "cached": true,
+              "age_seconds": 34663,
+              "refreshing": true,
+              "cache_seconds": 3600,
+              "quota": { "limit": 2000, "used": 218, "remaining": 1782, "patron": true, "resets": "00:00 UTC" }
+            }
+          }
+        }
+      },
+      "Alliance": {
+        "description": "An alliance with its roster.",
+        "headers": {
+          "x-ratelimit-limit": { "$ref": "#/components/headers/RateLimitLimit" },
+          "x-ratelimit-remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+          "x-ratelimit-reset": { "$ref": "#/components/headers/RateLimitReset" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Alliance" },
+            "example": {
+              "union_id": 20000001,
+              "sid": 127,
+              "name": "Example Alliance",
+              "abbr": "EXMP",
+              "power": 7538022494,
+              "member_count": 94,
+              "capacity": 100,
+              "language": "all",
+              "leader_id": 100000000001,
+              "leader_name": "ExamplePlayer",
+              "bulletin": "Welcome!",
+              "updated_at": 1796547622.9119875,
+              "badge_id": 102,
+              "badge_url": "/static/alliance/badge_102.png",
+              "server_badge_url": "/static/kingdom/badge_1.png",
+              "members": [
+                { "uid": 100000000002, "player_id": 100000000002, "nick_name": "AnotherPlayer", "power": 194313830, "lv": 30, "level": 30, "kid": 127, "sid": 127, "x": 409, "y": 545, "kills": 22823048, "rank_code": 104, "rank_label": "R4", "online": false, "last_online_at": null, "joined_at": null, "active": 1570, "daily_honor": 220, "daily_tech": 3600, "avatar_url": "https://phs-image.globallap.com/V1_ASTC6_100000000002_1796063252808.jpg", "frame_url": "/static/frames/frame_5001.png", "aid": 20000001 },
+                { "uid": 100000000004, "player_id": 100000000004, "nick_name": "NewMember", "power": 116126586, "lv": 29, "level": 29, "kid": 127, "sid": 127, "x": 421, "y": 533, "kills": 3669536, "rank_code": null, "rank_label": "", "online": null, "last_online_at": null, "joined_at": null, "active": null, "daily_honor": null, "daily_tech": null, "avatar_url": "https://phs-image.globallap.com/V1_ASTC6_100000000004_1796551134374.jpg", "frame_url": "/static/frames/frame_5001.png", "aid": 20000001 }
+              ],
+              "live": true,
+              "join": { "auto": false, "power": 0, "castle_level": 24 },
+              "level": 10,
+              "gift_level": 28,
+              "rank": { "rank": 1, "score": "7538022494" },
+              "declaration": "Welcome!\n\nWe are friendly.",
+              "cached": true,
+              "age_seconds": 34676,
+              "refreshing": true,
+              "cache_seconds": 3600,
+              "quota": { "limit": 2000, "used": 218, "remaining": 1782, "patron": true, "resets": "00:00 UTC" }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "description": "An error of the key API (a FastAPI answer): `detail` is a code. Seen: `missing_api_key`, `invalid_api_key` (401), `player_not_found`, `alliance_not_found` (404).",
+        "required": ["detail"],
+        "properties": { "detail": { "type": "string" } }
+      },
+      "ValidationError": {
+        "type": "object",
+        "required": ["detail"],
+        "properties": {
+          "detail": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["type", "loc", "msg", "input"],
+              "properties": { "type": { "type": "string" }, "loc": { "type": "array", "items": { "type": ["string", "integer"] } }, "msg": { "type": "string" }, "input": { "type": ["string", "integer", "number", "boolean", "null"] } }
+            }
+          }
+        }
+      },
+      "CloudflareError": {
+        "type": "object",
+        "description": "The error object Cloudflare's proxy sends (RFC 9457 style).",
+        "required": ["type", "title", "status", "detail"],
+        "properties": { "type": { "type": "string" }, "title": { "type": "string" }, "status": { "type": "integer" }, "detail": { "type": "string" } }
+      },
+      "GameStatus": {
+        "type": "object",
+        "required": ["state", "since", "recovered_at"],
+        "properties": {
+          "state": { "type": "string", "x-seen-values": ["ok"], "description": "`ok` normally. Other values are not known." },
+          "since": { "type": ["number", "null"], "description": "When the current problem began (seconds); null while there is none." },
+          "recovered_at": { "type": ["number", "null"], "description": "When the last problem ended (seconds); null if none was seen." }
+        }
+      },
+      "CacheMeta": {
+        "type": "object",
+        "description": "How old a key-API answer is. Added to every `/v1` answer.",
+        "required": ["cached", "age_seconds", "refreshing", "cache_seconds", "quota"],
+        "properties": {
+          "cached": { "type": "boolean", "description": "False after `?fresh=1` (a live lookup), else true." },
+          "age_seconds": { "type": "integer", "description": "How old the cached answer is. 0 for a live one. Can be many hours: the tracker serves a stale answer while it refreshes." },
+          "refreshing": { "type": "boolean", "description": "True while the tracker is refreshing the answer in the background (with `x-cache: stale`)." },
+          "cache_seconds": { "type": "integer", "x-seen-values": [3600], "description": "How long an answer counts as current." },
+          "quota": { "$ref": "#/components/schemas/Quota" }
+        }
+      },
+      "Quota": {
+        "type": "object",
+        "description": "The key's daily limit, in every `/v1` answer.",
+        "required": ["limit", "used", "remaining", "patron", "resets"],
+        "properties": {
+          "limit": { "type": "integer", "x-seen-values": [1000, 2000], "description": "Requests per day: 1000 free, 2000 for a patron." },
+          "used": { "type": "integer", "description": "Requests made today, errors included." },
+          "remaining": { "type": "integer", "description": "`limit - used`." },
+          "patron": { "type": "boolean", "description": "Whether the key's account is a Patreon supporter." },
+          "resets": { "type": "string", "x-seen-values": ["00:00 UTC"], "description": "When the count starts again." }
+        }
+      },
+      "QuotaAnswer": {
+        "allOf": [
+          { "$ref": "#/components/schemas/CacheMeta" },
+          { "type": "object", "required": ["ok"], "properties": { "ok": { "type": "boolean" } } }
+        ]
+      },
+      "PlayerCore": {
+        "type": "object",
+        "description": "The profile fields every player row has: the profile itself, a search hit and a leaderboard row. Several fields are the same value under two names (`uid` = `player_id`, `nick` = `nick_name`, `level` = `lv`, `sid` = `kid` = `home_sid` on the home server, `union_*` = `alliance_*`, `aid` = `union_id`) because the tracker merges two sources; use either.",
+        "required": ["player_id", "nick", "power", "level", "sid", "union_id", "union_name", "union_abbr", "x", "y", "kills", "shielding", "icon_id", "skin_id", "map_updated_at", "first_seen_at", "last_seen_at", "avatar_name", "shield_type", "frame_id", "home_sid", "vip", "uid", "nick_name", "kid", "aid", "alliance_name", "alliance_abbr", "lv", "skin_name", "hq_skin", "city_skin_icon", "avatar_url", "frame_url"],
+        "properties": {
+          "player_id": { "type": "integer", "description": "The player's id. Same as `uid`." },
+          "nick": { "type": "string", "description": "The player's current name. Same as `nick_name`. The tag is not part of it (`union_abbr` is separate)." },
+          "power": { "type": "integer", "description": "Total power (\"might\") as of the tracker's last map scan (`map_updated_at`)." },
+          "level": { "type": "integer", "x-seen-values": ["30 on every player seen"], "description": "The player's level; 30 for everyone seen (the cap). Not the Sanctuary level, which is the map's `cities[3]`." },
+          "sid": { "type": "integer", "description": "The server the player is on now (where the map position is)." },
+          "union_id": { "type": "integer", "description": "The alliance's id; `aid` is the same. What a player without an alliance shows has not been checked (every player seen was in one)." },
+          "union_name": { "type": "string", "description": "The alliance's full name; `alliance_name` is the same." },
+          "union_abbr": { "type": "string", "description": "The alliance's tag; `alliance_abbr` is the same." },
+          "x": { "type": "integer", "description": "The base's X on the map (1 to 999). As old as `map_updated_at`: a player who moved since is found at the old place." },
+          "y": { "type": "integer", "description": "The base's Y on the map (1 to 999, up is higher)." },
+          "kills": { "type": "integer", "description": "Total kills." },
+          "shielding": { "type": "integer", "x-undocumented": true, "x-meaning": "inferred", "x-seen-values": [0, 1], "description": "1 while the base has a shield, else 0. Found by probing (the alliance roster has none; the key API's profile and the map do). Only as current as `map_updated_at`." },
+          "icon_id": { "type": "integer", "x-undocumented": true, "x-meaning": "inferred", "x-seen-values": [-1], "description": "The tracker's default head picture, used when there is no avatar link; -1 on every player seen (they had an avatar)." },
+          "skin_id": { "type": ["integer", "null"], "x-undocumented": true, "description": "The id of the base's (castle) skin, null for none. `skin_name` is its name, `hq_skin` / `city_skin_icon` its picture (`/static/hq/skin_<id>.png`, `castle_7.png` for the default)." },
+          "map_updated_at": { "type": "number", "x-undocumented": true, "description": "Seconds since the epoch of the tracker's own scan of the game map that last saw this player: position, shield and power are as old as this. Often hours old." },
+          "first_seen_at": { "type": "number", "x-undocumented": true, "description": "When the tracker first saw the player (seconds). The tracker's history starts around 2026-10." },
+          "last_seen_at": { "type": "number", "x-undocumented": true, "description": "When the tracker last updated its record of the player (seconds); newer than `map_updated_at` after a profile refresh." },
+          "avatar_name": { "type": "string", "x-undocumented": true, "description": "The avatar's file name on the game's picture server, `V1_ASTC6_<uid>_<ms>.jpg`; the digits at the end are a time in ms. `avatar_url` is the full link." },
+          "shield_type": { "type": "integer", "x-undocumented": true, "x-meaning": "inferred", "x-seen-values": [0], "description": "1 for a permanent shield (the map script says `shield type 1: a permanent one`), else 0. Only 0 seen on profiles; the map's rows carry it for visitors." },
+          "frame_id": { "type": "integer", "x-undocumented": true, "x-seen-values": [5001, 5010, 5026], "description": "The avatar frame's id; `frame_url` is its picture (`/static/frames/frame_<id>.png`)." },
+          "home_sid": { "type": "integer", "x-undocumented": true, "description": "The player's home server. Differs from `sid` for a visitor who migrated or travelled; equal to `sid` for everyone seen at home." },
+          "vip": { "type": ["integer", "null"], "description": "VIP level (a number up to 19 seen), null where the tracker hasn't read it yet." },
+          "uid": { "type": "integer", "description": "The player's id. Same as `player_id`." },
+          "nick_name": { "type": "string", "description": "The player's name. Same as `nick`." },
+          "kid": { "type": "integer", "description": "The server (kingdom) number. Same as `sid`." },
+          "aid": { "type": "integer", "description": "The alliance's id. Same as `union_id`." },
+          "alliance_name": { "type": "string", "description": "The alliance's name. Same as `union_name`." },
+          "alliance_abbr": { "type": "string", "description": "The alliance's tag. Same as `union_abbr`." },
+          "lv": { "type": "integer", "description": "The level. Same as `level`." },
+          "skin_name": { "type": "string", "x-undocumented": true, "description": "The base skin's name, e.g. `Lunar Palace`." },
+          "hq_skin": { "type": "string", "x-undocumented": true, "description": "The base skin's picture, a path on the website (`/static/hq/castle_7.png`: the plain castle)." },
+          "city_skin_icon": { "type": "string", "x-undocumented": true, "description": "The same picture again." },
+          "avatar_url": { "type": "string", "description": "The avatar on the game's picture server (`https://phs-image.globallap.com/...`)." },
+          "frame_url": { "type": "string", "x-undocumented": true, "description": "The avatar frame's picture, a path on the website (`/static/frames/frame_5001.png`)." }
+        }
+      },
+      "PlayerDetail": {
+        "type": "object",
+        "description": "What only the full profile adds to `PlayerCore`.",
+        "required": ["likes", "online", "language", "gender", "power_breakdown", "ranks", "kingdom_flag", "history", "squads", "alliance_badge_url", "alliance", "alliance_members", "alliance_member_count", "server_badge_url"],
+        "properties": {
+          "likes": { "type": "integer", "x-undocumented": true, "description": "The likes the player got." },
+          "online": { "type": "boolean", "x-undocumented": true, "description": "Whether the player was online at the last read." },
+          "language": { "type": "string", "x-undocumented": true, "x-seen-values": ["en"], "description": "The language code the player has set." },
+          "gender": { "type": "string", "x-undocumented": true, "x-seen-values": ["Female", "Male"], "description": "The avatar's gender, as text." },
+          "power_breakdown": { "type": "array", "items": {}, "x-undocumented": true, "x-always-empty": true, "description": "Always empty so far: the power split by category isn't filled." },
+          "ranks": { "$ref": "#/components/schemas/PlayerRanks" },
+          "kingdom_flag": { "type": "string", "x-undocumented": true, "x-meaning": "inferred", "x-seen-values": ["1"], "description": "A number as text; the number of the server's badge (`server_badge_url` is `/static/kingdom/badge_<n>.png`)." },
+          "history": { "type": "array", "items": { "$ref": "#/components/schemas/PlayerHistoryEntry" }, "description": "The last 40 observations, newest first. Only a change is recorded (see `change_flags`), so this is not a regular series." },
+          "squads": { "type": "array", "items": { "$ref": "#/components/schemas/Squad" }, "x-undocumented": true, "description": "The player's squads, up to 4 (slot 1 to 4). A slot the tracker has never seen is missing (3 of 4 is common). Each squad is as old as its own `seen_at`: the tracker learns it from the game map, so one seen nine days ago still shows its might of then. `?fresh=1` doesn't make them newer. The same list is `getPlayerSquads`." },
+          "alliance_badge_url": { "type": "string", "description": "The alliance's badge, a path on the website (`/static/alliance/badge_<badge_id>.png`)." },
+          "alliance": { "$ref": "#/components/schemas/AllianceBrief" },
+          "alliance_members": { "type": "array", "items": { "$ref": "#/components/schemas/AllianceMember" }, "description": "The alliance's whole roster, the same list as `members` of the alliance routes (and as stale as the cached answer)." },
+          "alliance_member_count": { "type": "integer", "description": "How many members `alliance_members` has." },
+          "server_badge_url": { "type": "string", "description": "The server's badge, a path on the website." }
+        }
+      },
+      "Player": {
+        "description": "A player's profile of the key API: `PlayerCore` + `PlayerDetail` + the cache fields.",
+        "allOf": [{ "$ref": "#/components/schemas/PlayerCore" }, { "$ref": "#/components/schemas/PlayerDetail" }, { "$ref": "#/components/schemas/CacheMeta" }]
+      },
+      "SitePlayer": {
+        "description": "A player's profile of the website: `PlayerCore` + `PlayerDetail` (without hero names in the squads) + the refresh cooldown.",
+        "allOf": [
+          { "$ref": "#/components/schemas/PlayerCore" },
+          { "$ref": "#/components/schemas/PlayerDetail" },
+          { "type": "object", "required": ["cooldown_remaining_sec", "cooldown_total_sec"], "properties": { "cooldown_remaining_sec": { "type": "number", "description": "Seconds until the player's \"Refresh\" button on the site works again." }, "cooldown_total_sec": { "type": "integer", "x-seen-values": [600], "description": "The cooldown: 10 minutes." } } }
+        ]
+      },
+      "PlayerRanks": {
+        "type": "object",
+        "x-undocumented": true,
+        "description": "The player's place on the tracker's global lists. Each list is present only where the player is on it (`heroes` alone, or `power`, `kills` and `heroes`).",
+        "properties": {
+          "power": { "$ref": "#/components/schemas/RankScore" },
+          "kills": { "$ref": "#/components/schemas/RankScore" },
+          "heroes": { "$ref": "#/components/schemas/RankScore" }
+        }
+      },
+      "RankScore": {
+        "type": "object",
+        "required": ["rank", "score"],
+        "properties": {
+          "rank": { "type": "integer", "description": "The place on the list, 1 is the best." },
+          "score": { "type": "string", "description": "The value ranked, as a text (a number too big or too exact for a JSON number's habits): power, kills or the heroes' total power." }
+        }
+      },
+      "PlayerHistoryEntry": {
+        "type": "object",
+        "x-undocumented": true,
+        "description": "One observation of a player: the tracker writes one when something it watches changed.",
+        "required": ["id", "player_id", "observed_at", "nick", "power", "level", "sid", "union_id", "union_abbr", "x", "y", "kills", "change_flags", "vip"],
+        "properties": {
+          "id": { "type": "integer", "description": "The observation's id (grows with time)." },
+          "player_id": { "type": "integer" },
+          "observed_at": { "type": "number", "description": "When it was seen (seconds)." },
+          "nick": { "type": "string", "description": "The name then." },
+          "power": { "type": "integer" },
+          "level": { "type": "integer" },
+          "sid": { "type": "integer" },
+          "union_id": { "type": "integer" },
+          "union_abbr": { "type": "string" },
+          "x": { "type": ["integer", "null"], "description": "Null for an observation that didn't come from the map (a profile refresh)." },
+          "y": { "type": ["integer", "null"], "description": "As `x`." },
+          "kills": { "type": "integer" },
+          "change_flags": { "type": "string", "x-meaning": "inferred", "x-seen-values": ["might", "kills", "might,kills", "vip"], "description": "What changed since the observation before, as a comma-separated list: `might`, `kills`, `vip`. Other flags (name, alliance, move) are likely but not seen." },
+          "vip": { "type": ["integer", "null"], "description": "VIP then, null where not read." }
+        }
+      },
+      "Squad": {
+        "type": "object",
+        "x-undocumented": true,
+        "description": "One squad of a player: five heroes and the soldiers they lead.",
+        "required": ["squad", "power", "soldiers", "soldier_load", "heroes", "troops", "sid", "seen_at"],
+        "properties": {
+          "squad": { "type": "integer", "x-seen-values": [1, 2, 3, 4], "description": "The squad's slot, 1 to 4." },
+          "power": { "type": "integer", "description": "The squad's might as the tracker last saw it. Soldiers lost in a fight lower it (`soldiers` below `soldier_load`); gear moves between squads, so it can go down too. A reading is only as new as `seen_at`." },
+          "soldiers": { "type": "integer", "description": "The soldiers in the squad now." },
+          "soldier_load": { "type": "integer", "description": "The most soldiers the squad can carry (its capacity). The squad ranking keeps this and not `soldiers`." },
+          "heroes": { "type": "array", "items": { "$ref": "#/components/schemas/SquadHero" }, "description": "Five heroes (the lineup of the slot; two slots can hold the same lineup, that is the tracker's data)." },
+          "troops": { "type": "array", "items": { "$ref": "#/components/schemas/Troop" }, "description": "The soldiers by tier, mixed tiers possible (`[{1010, 10, 1431}, {1009, 9, 262}, ...]`)." },
+          "sid": { "type": "integer", "description": "The server." },
+          "seen_at": { "type": "integer", "description": "Seconds since the epoch of the tracker's last sighting of this squad. Not refreshed by `?fresh=1`; squads of one player can differ by days." }
+        }
+      },
+      "SquadHero": {
+        "type": "object",
+        "description": "A hero in a squad.",
+        "required": ["id", "lv", "star", "q", "awaken", "honor", "ue", "tier"],
+        "properties": {
+          "id": { "type": "integer", "description": "The hero's id (`10007` Arthur, `50001` Daskal; the tens digit of the ten-thousands is the faction group). The game's own hero table has the names (`squad_ranking/viewer/heroes.json`)." },
+          "lv": { "type": "integer", "x-seen-values": [150], "description": "The hero's level." },
+          "star": { "type": "integer", "x-seen-values": ["0 to 50"], "description": "Stars in fifths: 50 is 10 stars, 5 per displayed star (the squad ranking shows `star / 5`)." },
+          "q": { "type": "integer", "x-meaning": "inferred", "x-seen-values": [4, 5], "description": "The hero's quality tier (4 and 5 seen; 5 the top). The page colours the card frame by it." },
+          "awaken": { "type": "integer", "x-meaning": "inferred", "x-seen-values": ["0 to 40"], "description": "The awakening level (0: none), the game's frame levels 1, 10, 20, 30, 40 show on the portrait." },
+          "honor": { "type": "integer", "x-undocumented": true, "x-meaning": "unknown", "x-seen-values": ["0 to 67"], "description": "A number that is 0 on most heroes and up to the 60s on a few. Not understood; it may be the hero's honor (a mastery) level." },
+          "ue": { "type": "integer", "x-undocumented": true, "x-meaning": "inferred", "x-seen-values": ["-1", "22 to 32"], "description": "-1 on nearly every hero, a number (22 to 32) on a few: most likely the hero's exclusive weapon (\"unique equipment\") level, -1 for none." },
+          "tier": { "type": "integer", "x-undocumented": true, "x-meaning": "unknown", "x-seen-values": [0, 10], "description": "0 or 10 seen. Not understood; not the soldier tier of the squad (that is `troops[].tier`)." },
+          "name": { "type": "string", "description": "The hero's name in English. Present on the key API's squads, missing on the website's." }
+        }
+      },
+      "Troop": {
+        "type": "object",
+        "x-undocumented": true,
+        "description": "Soldiers of one tier in a squad.",
+        "required": ["id", "tier", "n"],
+        "properties": {
+          "id": { "type": "integer", "x-meaning": "inferred", "description": "The soldier type: `1000 + tier` (1010 is tier 10, 1009 tier 9, 1008 tier 8)." },
+          "tier": { "type": "integer", "x-seen-values": ["8 to 10"], "description": "The soldier tier (the game's T-level)." },
+          "n": { "type": "integer", "description": "How many soldiers of this tier." }
+        }
+      },
+      "PlayerSquads": {
+        "description": "The answer of `getPlayerSquads`: the squads without the rest of the profile.",
+        "allOf": [
+          { "$ref": "#/components/schemas/CacheMeta" },
+          {
+            "type": "object",
+            "required": ["ok", "uid", "nick", "server", "squads"],
+            "properties": {
+              "ok": { "type": "boolean" },
+              "uid": { "type": "integer" },
+              "nick": { "type": "string" },
+              "server": { "type": "integer", "description": "The player's server (`sid`)." },
+              "squads": { "type": "array", "items": { "$ref": "#/components/schemas/Squad" } }
+            }
+          }
+        ]
+      },
+      "AllianceBrief": {
+        "type": "object",
+        "description": "An alliance's core fields (the whole of it inside a profile).",
+        "required": ["union_id", "sid", "name", "abbr", "power", "member_count", "capacity", "language", "leader_id", "leader_name", "bulletin", "updated_at", "badge_id"],
+        "properties": {
+          "union_id": { "type": "integer", "description": "The alliance's id (`aid` on a player)." },
+          "sid": { "type": "integer", "description": "The alliance's server." },
+          "name": { "type": "string", "description": "The full name." },
+          "abbr": { "type": "string", "description": "The tag, case-sensitive." },
+          "power": { "type": "integer", "description": "The alliance's total power." },
+          "member_count": { "type": "integer", "description": "How many members it has." },
+          "capacity": { "type": "integer", "x-seen-values": [100], "description": "The most members it can have." },
+          "language": { "type": "string", "x-seen-values": ["all"], "description": "The language the alliance set (`all` for any)." },
+          "leader_id": { "type": "integer", "description": "The leader's uid (R5)." },
+          "leader_name": { "type": "string", "description": "The leader's name." },
+          "bulletin": { "type": "string", "description": "The alliance's bulletin text (can be long, with line breaks and emoji)." },
+          "updated_at": { "type": "number", "description": "When the tracker read the alliance (seconds)." },
+          "badge_id": { "type": "integer", "description": "The badge's number; the picture is `/static/alliance/badge_<id>.png`." }
+        }
+      },
+      "AllianceMember": {
+        "type": "object",
+        "description": "A roster entry. Has no shield state and no squads (read the profile for those). A member the tracker has only a stub of (just joined) has null `rank_code`, `online`, `active`, `daily_honor` and `daily_tech`, and `rank_label` \"\". The entry has two shapes: the profile's `alliance_members` (and an older cached roster) carry 22 fields, the `members` of a live alliance answer 19, without `player_id`, `level` and `sid` (the duplicates of `uid`, `lv` and `kid`). Read `uid`, `lv` and `kid`, which are always there.",
+        "required": ["uid", "nick_name", "power", "lv", "kid", "x", "y", "kills", "rank_code", "rank_label", "online", "last_online_at", "joined_at", "active", "daily_honor", "daily_tech", "avatar_url", "frame_url", "aid"],
+        "properties": {
+          "uid": { "type": "integer" },
+          "player_id": { "type": "integer", "description": "Same as `uid`. Not in every answer (see above)." },
+          "nick_name": { "type": "string" },
+          "power": { "type": "integer" },
+          "lv": { "type": "integer" },
+          "level": { "type": "integer", "description": "Same as `lv`. Not in every answer." },
+          "kid": { "type": "integer", "description": "The server." },
+          "sid": { "type": "integer", "description": "Same as `kid`. Not in every answer." },
+          "x": { "type": "integer", "description": "Map position, as old as the tracker's scan." },
+          "y": { "type": "integer" },
+          "kills": { "type": "integer" },
+          "rank_code": { "type": ["integer", "null"], "x-seen-values": [101, 102, 103, 104, 105], "description": "The alliance rank as a number: 101 = R1 ... 105 = R5 (leader). Null for a stub." },
+          "rank_label": { "type": "string", "x-undocumented": true, "x-seen-values": ["R1", "R2", "R3", "R4", "R5", "R4 · Militarist", "R4 · Recruiter", "R4 · Diplomat", "R4 · Overseer", ""], "description": "The rank as text; \"\" for a stub. An R4 can carry a title of the alliance's duty after ` · ` (Militarist, Recruiter, Diplomat, Overseer seen), so compare `rank_code` or the part before the dot, not the whole text." },
+          "online": { "type": ["boolean", "null"], "x-always-empty": true, "description": "False for everybody seen and not kept current: the roster doesn't know who is online." },
+          "last_online_at": { "type": "null", "x-always-empty": true, "description": "Always null." },
+          "joined_at": { "type": "null", "x-always-empty": true, "description": "Always null; the join time is on `getSiteAllianceEvents`." },
+          "active": { "type": ["integer", "null"], "x-undocumented": true, "x-meaning": "inferred", "description": "The member's activity points (the alliance screen's \"Active\" column), e.g. 1570. Null for a stub." },
+          "daily_honor": { "type": ["integer", "null"], "x-undocumented": true, "x-meaning": "inferred", "description": "Honor the member earned today (alliance contribution list), 0 to 1000 seen. Null for a stub." },
+          "daily_tech": { "type": ["integer", "null"], "x-undocumented": true, "x-meaning": "inferred", "description": "Alliance technology donations of today, up to a few thousand; null for a member who gave none (or a stub)." },
+          "avatar_url": { "type": "string" },
+          "frame_url": { "type": "string" },
+          "aid": { "type": "integer", "description": "The alliance's id." }
+        }
+      },
+      "Alliance": {
+        "description": "An alliance of the key API: the brief + badge, roster, join rules and the cache fields.",
+        "allOf": [
+          { "$ref": "#/components/schemas/AllianceBrief" },
+          { "$ref": "#/components/schemas/AllianceExtra" },
+          { "$ref": "#/components/schemas/CacheMeta" }
+        ]
+      },
+      "SiteAlliance": {
+        "description": "An alliance of the website: the brief + badge, roster and join rules, plus the refresh cooldown.",
+        "allOf": [
+          { "$ref": "#/components/schemas/AllianceBrief" },
+          { "$ref": "#/components/schemas/AllianceExtra" },
+          { "type": "object", "required": ["cooldown_remaining_sec", "cooldown_total_sec"], "properties": { "cooldown_remaining_sec": { "type": "number", "description": "Seconds until the alliance's \"Refresh\" button works again." }, "cooldown_total_sec": { "type": "integer", "x-seen-values": [600] } } }
+        ]
+      },
+      "AllianceExtra": {
+        "type": "object",
+        "description": "What the alliance routes add to `AllianceBrief`.",
+        "required": ["badge_url", "server_badge_url", "members", "live", "join", "level", "gift_level", "rank", "declaration"],
+        "properties": {
+          "badge_url": { "type": "string" },
+          "server_badge_url": { "type": "string" },
+          "members": { "type": "array", "items": { "$ref": "#/components/schemas/AllianceMember" }, "description": "The roster (`member_count` entries). A leaver can stay in a stale answer." },
+          "live": { "type": "boolean", "x-undocumented": true, "x-meaning": "inferred", "description": "True when the roster is read from the game (not from an older record)." },
+          "join": { "type": "object", "x-undocumented": true, "description": "The rules for joining.", "required": ["auto", "power", "castle_level"], "properties": { "auto": { "type": "boolean", "description": "Whether players join without approval." }, "power": { "type": "integer", "description": "The power needed to join." }, "castle_level": { "type": "integer", "description": "The castle level needed to join." } } },
+          "level": { "type": "integer", "x-undocumented": true, "description": "The alliance's level." },
+          "exp": { "type": ["integer", "null"], "x-undocumented": true, "x-meaning": "unknown", "description": "The alliance's experience, presumably. `null` on every key API answer since it appeared (an earlier answer had no `exp`); not on the website's." },
+          "gift_level": { "type": "integer", "x-undocumented": true, "description": "The alliance gift level." },
+          "rank": { "$ref": "#/components/schemas/RankScore" },
+          "declaration": { "type": "string", "x-undocumented": true, "description": "The alliance's public declaration text (the recruiting text; can be long, with emoji)." }
+        }
+      },
+      "MapResponse": {
+        "type": "object",
+        "x-undocumented": true,
+        "description": "A server's map. Rows are arrays; see the row schemas for what each position is.",
+        "required": ["kid", "sid", "pack", "bounds", "temple", "cities", "alliances", "skins", "resources", "thieves", "mechs", "escorts", "server_ms", "objects", "stats", "layers", "world"],
+        "properties": {
+          "kid": { "type": "integer", "description": "The server asked for." },
+          "sid": { "type": "integer", "description": "The same." },
+          "pack": { "type": "integer", "x-seen-values": [1], "description": "1: `cities` are packed rows (arrays) with the alliance as an id into `alliances`. Without it the site's script expects objects." },
+          "bounds": { "type": "object", "required": ["min", "max"], "properties": { "min": { "type": "integer", "x-seen-values": [1] }, "max": { "type": "integer", "x-seen-values": [1000] } }, "description": "The map's edges. The playable squares are `min` to `max - 1` (1 to 999) per axis; `max` and 0 are the border line." },
+          "temple": { "type": "array", "items": { "type": "integer" }, "x-meaning": "inferred", "description": "`[x, y]` of the temple: 500, 500, the middle of the map." },
+          "cities": { "type": "array", "items": { "$ref": "#/components/schemas/MapCityRow" }, "description": "Every player the tracker knows on the server (14'681 seen), as rows." },
+          "alliances": { "type": "array", "items": { "$ref": "#/components/schemas/MapAlliance" }, "description": "The alliances of the players in `cities` (the lookup for a row's alliance id)." },
+          "skins": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Base skin id (as a key) to its picture path; the lookup for a row's skin id." },
+          "resources": { "type": "array", "items": { "$ref": "#/components/schemas/MapResourceRow" }, "description": "The resource nodes (8'008 seen). A node with an owner is being gathered." },
+          "thieves": { "type": "array", "items": { "$ref": "#/components/schemas/MapThiefRow" }, "x-meaning": "inferred", "description": "Thief camps (the site draws them; the lookup is `/static/thief_leaders.json`). Empty when seen, so the row layout is only the site script's." },
+          "mechs": { "type": "array", "items": { "$ref": "#/components/schemas/MapMechRow" }, "description": "The Mecha Cities (86 seen): their state, defence and who holds them. Look like Mecha City war records; not caravans." },
+          "escorts": { "type": "array", "items": { "$ref": "#/components/schemas/MapEscortRow" }, "description": "The caravans (and trains) on their way. A caravan counts as on the way while it arrives after `server_ms`." },
+          "server_ms": { "type": "integer", "description": "The tracker's clock when it built the answer, in ms. Use it, not yours, to decide what has arrived." },
+          "objects": { "type": "array", "items": {}, "x-always-empty": true, "description": "Always empty so far." },
+          "stats": {
+            "type": "object",
+            "required": ["sid", "cities", "last_updated_at"],
+            "properties": { "sid": { "type": "integer" }, "cities": { "type": "integer", "description": "The number of rows in `cities`." }, "last_updated_at": { "type": "number", "description": "The tracker's last scan of this map, seconds. How old everything in here can be." } }
+          },
+          "layers": { "type": "array", "items": { "type": "string" }, "x-seen-values": [["cities"]], "description": "The layers sent: `cities`." },
+          "world": { "type": "array", "items": { "type": "integer" }, "description": "`[min, max]` of the world's coordinates: 1, 1000." }
+        }
+      },
+      "MapCityRow": {
+        "type": "array",
+        "description": "One player on the map (read like the site's `unpackCities`).",
+        "prefixItems": [
+          { "type": "integer", "description": "[0] player id (`uid`)." },
+          { "type": "string", "description": "[1] name." },
+          { "type": "integer", "description": "[2] power." },
+          { "type": "integer", "x-meaning": "inferred", "description": "[3] the Sanctuary level (6 to 15 seen; the foreigners reading calls it that). Not the profile's `level` (30 for everybody)." },
+          { "type": "integer", "description": "[4] alliance id, 0 for none; look it up in `alliances`." },
+          { "type": "integer", "description": "[5] x." },
+          { "type": "integer", "description": "[6] y." },
+          { "type": "integer", "description": "[7] base skin id, 0 for none; look it up in `skins` (`1001` most common)." },
+          { "type": "integer", "x-seen-values": [0, 1], "description": "[8] shielding: truthy while the player has a shield." },
+          { "type": "integer", "x-seen-values": [0], "description": "[9] shield type: 1 for a permanent shield, else 0 (0 on every row seen)." },
+          { "type": ["integer", "null"], "description": "[10] kills; null where not read." },
+          { "type": "integer", "description": "[11] home server; 0 would be unknown. A value other than the map's `kid` is a \"visitor\"." }
+        ]
+      },
+      "MapAlliance": {
+        "type": "object",
+        "required": ["aid", "abbr", "name", "n"],
+        "properties": {
+          "aid": { "type": "integer" },
+          "abbr": { "type": "string", "description": "The tag." },
+          "name": { "type": "string" },
+          "n": { "type": "integer", "description": "How many of its players are on this map." }
+        }
+      },
+      "MapResourceRow": {
+        "type": "array",
+        "description": "A resource node (read like the site's `state.resources`).",
+        "prefixItems": [
+          { "type": "integer", "description": "[0] x." },
+          { "type": "integer", "description": "[1] y." },
+          { "type": "integer", "description": "[2] node type id (101 to 105, 201 to 205, 301 to 307, ...); `/static/resource_nodes.json` maps it to `[resource, level, total]`: resource 1 Food, 2 Wood, 3 Iron." },
+          { "type": "integer", "description": "[3] the amount in the node (e.g. 270000)." },
+          { "type": "integer", "description": "[4] the gatherer's uid, 0 for a free node." },
+          { "type": "string", "description": "[5] the gatherer's name, \"\" for none." },
+          { "type": "integer", "description": "[6] the gathering speed per hour (0 when not gathered); the amount left is `amount - speed * hours since [7]`." },
+          { "type": "integer", "description": "[7] when gathering began, in ms (0 for none)." }
+        ]
+      },
+      "MapThiefRow": {
+        "type": "array",
+        "description": "A thief camp. Layout from the site's script; the list was empty when probed.",
+        "prefixItems": [
+          { "type": "integer", "description": "[0] x." },
+          { "type": "integer", "description": "[1] y." },
+          { "type": "integer", "description": "[2] camp type id (`/static/thief_leaders.json`: level, power, rewards)." },
+          { "type": "integer", "description": "[3] when it is gone (the site hides a camp after it)." },
+          { "type": "integer", "description": "[4] protection (the site's name, meaning unknown)." },
+          { "type": "string", "description": "[5] the owner's name." },
+          { "type": "string", "description": "[6] the owner's alliance tag." },
+          { "type": "integer", "description": "[7] ability (the site's name, meaning unknown)." }
+        ]
+      },
+      "MapMechRow": {
+        "type": "array",
+        "description": "A Mecha City (the site's `state.mechs`; names, level and place are in `/static/mech_cities.json`, keyed by the id).",
+        "prefixItems": [
+          { "type": "integer", "description": "[0] the Mecha City's id (1001, 1002, ...; 2001 ... in the lookup)." },
+          { "type": "integer", "x-seen-values": [2, 5], "x-meaning": "unknown", "description": "[1] state (the site's name; 5 on 80 of 86 rows, 2 on 6)." },
+          { "type": "integer", "x-seen-values": [50000, 60000, 80000, 110000, 150000, 200000], "description": "[2] hp: the city's defence points by level." },
+          { "type": "integer", "x-seen-values": [20, 30, 40, 60, 80, 100], "description": "[3] npc: the NPC defenders (the site's name)." },
+          { "type": "integer", "description": "[4] the holding alliance's id, 0 for none (the site's script doesn't read this position)." },
+          { "type": "string", "description": "[5] the holder's alliance tag." },
+          { "type": "string", "description": "[6] the holder's alliance name." },
+          { "type": "integer", "description": "[7] shield: when the shield began or ends, in ms (the site's name; exact meaning not checked)." },
+          { "type": "integer", "description": "[8] fight: the time of the last fight, in ms (the site's name; exact meaning not checked)." },
+          { "type": "string", "description": "[9] the first capturer's name, as `[TAG]Alliance`." }
+        ]
+      },
+      "MapEscortRow": {
+        "type": "array",
+        "description": "A caravan or train on its way (the site's `state.caravans`). Note: the id and the owner are strings here, unlike the players.",
+        "prefixItems": [
+          { "type": "string", "description": "[0] the caravan's id (an 18-digit number as text; too big for a JSON number)." },
+          { "type": "integer", "x-seen-values": [1], "description": "[1] kind: 2 is a train (the site tests `row[1] === 2`; no train seen yet, only 1), 1 a caravan." },
+          { "type": "integer", "x-meaning": "inferred", "x-seen-values": [1, 2, 3, 4, 5, 6], "description": "[2] quality, 1 to 6; 6 is the rarest tier (27 of 367 caravans on one look), taken as \"UR+\"." },
+          { "type": "integer", "x-meaning": "inferred", "x-seen-values": [0, 1, 2], "description": "[3] plundered: how often it was robbed (the site calls it `robbed`); the game's \"plundered 1/2\" is 1, never more than 2." },
+          { "type": "string", "description": "[4] the owner's uid, as text." },
+          { "type": "string", "description": "[5] the owner's name." },
+          { "type": "string", "description": "[6] the owner's alliance tag." },
+          { "type": "integer", "description": "[7] start x." },
+          { "type": "integer", "description": "[8] start y." },
+          { "type": "integer", "description": "[9] destination x." },
+          { "type": "integer", "description": "[10] destination y." },
+          { "type": "integer", "description": "[11] left at, in ms." },
+          { "type": "integer", "description": "[12] arrives at, in ms; compare with `server_ms`." },
+          { "type": "integer", "description": "[13] when the tracker last saw it, in ms." }
+        ]
+      },
+      "MapUpdateStatus": {
+        "type": "object",
+        "x-undocumented": true,
+        "description": "The state of the site's \"Update Map\" for one server (read like the site's own page does).",
+        "required": ["sid", "kid", "updates_paused", "game_outage", "crawl_running", "update_available", "cooldown_remaining_sec", "cooldown_total_sec", "ip_cooldown_remaining_sec", "ip_cooldown_total_sec", "job", "queue_position", "queue_length", "request_token", "ok"],
+        "properties": {
+          "sid": { "type": "integer" },
+          "kid": { "type": "integer" },
+          "updates_paused": { "type": "boolean", "description": "True while the tracker has paused map updates." },
+          "game_outage": { "type": "boolean", "description": "True while the game is down for the tracker (see `getGameStatus`)." },
+          "crawl_running": { "type": "boolean", "x-meaning": "inferred", "description": "True while a scan of the server's map is running." },
+          "update_available": { "type": "boolean", "x-meaning": "inferred", "description": "True when an update could be started now (cooldown over, nothing paused)." },
+          "cooldown_remaining_sec": { "type": "number", "description": "Seconds until the server's map can be updated again; 0 now." },
+          "cooldown_total_sec": { "type": "integer", "x-seen-values": [1800], "description": "The cooldown: 30 minutes (5 for a Pro member, per the site)." },
+          "ip_cooldown_remaining_sec": { "type": "number", "description": "The same for the caller's address." },
+          "ip_cooldown_total_sec": { "type": "integer", "x-seen-values": [1800] },
+          "job": {
+            "type": ["object", "null"],
+            "description": "The update job running or queued, null if none.",
+            "required": ["status", "progress_pct", "job_id"],
+            "properties": { "status": { "type": "string", "x-seen-values": ["queued", "running"] }, "progress_pct": { "type": "number" }, "job_id": { "type": ["string", "integer"] } }
+          },
+          "queue_position": { "type": ["integer", "null"], "description": "Place in the queue, null if not queued." },
+          "queue_length": { "type": "integer", "description": "How many updates are queued." },
+          "request_token": { "type": "string", "description": "The `token` sent, echoed." },
+          "ok": { "type": "boolean" }
+        }
+      },
+      "PlayerTrend": {
+        "type": "object",
+        "x-undocumented": true,
+        "required": ["days", "points", "gain", "kills_gain", "levels"],
+        "properties": {
+          "days": { "type": "integer", "x-seen-values": [7], "description": "The window." },
+          "points": { "type": "array", "items": { "type": "object", "required": ["t", "might", "level", "kills"], "properties": { "t": { "type": "number", "description": "Seconds." }, "might": { "type": "integer", "description": "Power then." }, "level": { "type": "integer" }, "kills": { "type": "integer" } } } },
+          "gain": { "type": "integer", "description": "Power gained over the window." },
+          "kills_gain": { "type": "integer", "description": "Kills gained over the window." },
+          "levels": { "type": "array", "items": {}, "x-always-empty": true, "description": "Always empty so far." }
+        }
+      },
+      "AllianceTrend": {
+        "type": "object",
+        "x-undocumented": true,
+        "required": ["days", "points", "gain", "levels", "tracked_since"],
+        "properties": {
+          "days": { "type": "integer", "x-seen-values": [7] },
+          "points": { "type": "array", "items": { "type": "object", "required": ["t", "might", "level"], "properties": { "t": { "type": "number" }, "might": { "type": "integer", "description": "The alliance's power then." }, "level": { "type": "integer", "x-meaning": "unknown", "description": "91 on a point where the alliance's `level` is 10: probably the member count, not a level." } } } },
+          "gain": { "type": "integer" },
+          "levels": { "type": "array", "items": {}, "x-always-empty": true },
+          "tracked_since": { "type": "number", "description": "When the tracker began to follow the alliance (seconds)." }
+        }
+      },
+      "AllianceHistory": {
+        "type": "object",
+        "x-undocumented": true,
+        "required": ["days", "renames", "tracked_since"],
+        "properties": {
+          "days": { "type": "array", "description": "Newest day first. A day the tracker has no snapshot of has `might` and `members` null (and the joins and leaves still counted).", "items": { "type": "object", "required": ["day", "might", "members", "joined", "left"], "properties": { "day": { "type": "integer", "description": "Midnight UTC of the day, seconds." }, "might": { "type": ["integer", "null"] }, "members": { "type": ["integer", "null"] }, "joined": { "type": "integer" }, "left": { "type": "integer" }, "might_delta": { "type": "integer", "description": "Power change against the day before. Missing on a day without a day before it, or without a snapshot." }, "members_delta": { "type": "integer", "description": "Member change against the day before. Missing like `might_delta`." } } } },
+          "renames": { "type": "array", "items": {}, "x-always-empty": true, "description": "Earlier names of the alliance; empty so far, so the entry layout is unknown." },
+          "tracked_since": { "type": "number" }
+        }
+      },
+      "AllianceEvents": {
+        "type": "object",
+        "x-undocumented": true,
+        "required": ["events", "more", "summary", "first_at"],
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["t", "kind", "uid", "nick_name", "nick_then", "power", "lv", "kid", "other_aid", "other_abbr", "now_aid", "now_abbr", "avatar_url", "frame_url"],
+              "properties": {
+                "t": { "type": "number", "description": "When it was noticed (seconds)." },
+                "kind": { "type": "string", "x-seen-values": ["join", "leave"] },
+                "uid": { "type": "integer" },
+                "nick_name": { "type": "string", "description": "The player's name now." },
+                "nick_then": { "type": "string", "description": "The name at the time." },
+                "power": { "type": "integer" },
+                "lv": { "type": "integer" },
+                "kid": { "type": "integer" },
+                "other_aid": { "type": ["integer", "null"], "description": "The alliance the player came from (join) or went to (leave), null if not known." },
+                "other_abbr": { "type": "string", "description": "Its tag (\"\" if not known)." },
+                "now_aid": { "type": "integer", "description": "The alliance the player is in today (0 for none)." },
+                "now_abbr": { "type": "string" },
+                "avatar_url": { "type": "string" },
+                "frame_url": { "type": "string" }
+              }
+            }
+          },
+          "more": { "type": "boolean", "description": "Whether older events exist beyond `limit`." },
+          "summary": {
+            "type": "object",
+            "required": ["week", "month"],
+            "properties": { "week": { "$ref": "#/components/schemas/JoinLeaveCount" }, "month": { "$ref": "#/components/schemas/JoinLeaveCount" } }
+          },
+          "first_at": { "type": "number", "description": "When the tracker recorded its first event of the alliance (seconds)." }
+        }
+      },
+      "JoinLeaveCount": {
+        "type": "object",
+        "required": ["joined", "left"],
+        "properties": { "joined": { "type": "integer" }, "left": { "type": "integer" } }
+      },
+      "RefreshStatus": {
+        "type": "object",
+        "description": "The refresh queue and cooldown the site's \"Refresh\" button shows.",
+        "required": ["ok", "cooldown_remaining_sec", "cooldown_total_sec", "queued", "started", "position", "ahead", "wait_sec", "eta_sec"],
+        "properties": {
+          "ok": { "type": "boolean" },
+          "cooldown_remaining_sec": { "type": "number", "description": "Until a refresh can be asked again." },
+          "cooldown_total_sec": { "type": "integer", "x-seen-values": [600] },
+          "queued": { "type": "boolean", "description": "Whether a refresh is queued." },
+          "started": { "type": "boolean", "description": "Whether it has begun." },
+          "position": { "type": "integer", "description": "Place in the queue." },
+          "ahead": { "type": "integer", "description": "How many are ahead." },
+          "wait_sec": { "type": "number", "description": "The expected wait." },
+          "eta_sec": { "type": ["number", "null"], "description": "When it is expected to finish, null if not queued." }
+        }
+      },
+      "PlayerRefreshStatus": {
+        "x-undocumented": true,
+        "allOf": [{ "$ref": "#/components/schemas/RefreshStatus" }, { "type": "object", "required": ["uid"], "properties": { "uid": { "type": "integer" } } }]
+      },
+      "AllianceRefreshStatus": {
+        "x-undocumented": true,
+        "allOf": [{ "$ref": "#/components/schemas/RefreshStatus" }, { "type": "object", "required": ["aid"], "properties": { "aid": { "type": "integer" } } }]
+      },
+      "PlayerArena": {
+        "type": "object",
+        "x-undocumented": true,
+        "required": ["ok", "status", "fetched_at", "arena", "names"],
+        "properties": {
+          "ok": { "type": "boolean" },
+          "status": { "type": "string", "x-seen-values": ["ok"] },
+          "fetched_at": { "type": "number", "description": "When the tracker read the arena data (seconds); 45 hours old when seen." },
+          "arena": {
+            "type": "object",
+            "required": ["arena_id", "player_id", "teams", "power", "raven", "multi"],
+            "properties": {
+              "arena_id": { "type": "integer", "x-seen-values": [4001], "description": "The arena kind; its name is in `names` (`arena4001`: Triangular Arena)." },
+              "player_id": { "type": "integer" },
+              "teams": { "type": "array", "items": { "$ref": "#/components/schemas/ArenaTeam" }, "description": "The three teams of the Triangular Arena." },
+              "power": { "type": "integer", "description": "The arena power of all teams together." },
+              "raven": { "$ref": "#/components/schemas/ArenaRaven" },
+              "multi": { "type": "boolean", "x-meaning": "inferred", "description": "True for a multi-team arena (Triangular)." }
+            }
+          },
+          "names": { "type": "object", "additionalProperties": { "type": "string" }, "description": "The game's English texts for what the page shows: `arena<id>`, `gear<n>` and `set<n>` (the Raven's pieces), `skill`, `skill_des` (with `{pct}`), `star1` to `star5`." },
+          "stale": { "type": "boolean", "description": "True when a refresh is overdue. Only there while the data is old: a later answer had neither `stale` nor `state`." },
+          "state": { "type": "string", "x-seen-values": ["refreshing"], "description": "`refreshing` while the tracker is reading it again. Only there while stale." }
+        }
+      },
+      "ArenaTeam": {
+        "type": "object",
+        "required": ["power", "hero_power", "troops", "heroes"],
+        "properties": {
+          "power": { "type": "integer", "description": "The team's power; the same as the matching squad's `power` (26431165 against 26399485: a different time of reading)." },
+          "hero_power": { "type": "integer", "description": "The heroes' share of it." },
+          "troops": { "type": "integer", "description": "The soldiers." },
+          "heroes": { "type": "array", "items": { "$ref": "#/components/schemas/ArenaHero" } }
+        }
+      },
+      "ArenaHero": {
+        "type": "object",
+        "required": ["seat", "id", "lv", "star", "q", "awaken", "power", "cap", "skills", "gear"],
+        "properties": {
+          "seat": { "type": "integer", "description": "Place in the team, 1 to 5." },
+          "id": { "type": "integer", "description": "The hero's id, as in `squads`." },
+          "lv": { "type": "integer" },
+          "star": { "type": "integer", "description": "As in the squads: 50 is 10 stars." },
+          "q": { "type": "integer" },
+          "awaken": { "type": "integer" },
+          "power": { "type": "integer", "description": "The hero's own power." },
+          "cap": { "type": "integer", "x-meaning": "unknown", "x-seen-values": [454], "description": "454 on every hero seen: likely the hero's level cap or a stat cap." },
+          "skills": { "type": "array", "items": { "type": "array", "items": { "type": "integer" }, "description": "`[slot, level]`" }, "description": "The five skills as `[slot, level]` pairs (slot 5 is the hero's own skill at level 1)." },
+          "gear": { "type": "array", "items": { "type": "array", "items": { "type": "integer" }, "description": "`[gear id, level]`" }, "description": "The four gear pieces as `[item id, level]`: 1005xx is the hero's gear set." }
+        }
+      },
+      "ArenaRaven": {
+        "type": "object",
+        "required": ["level_id", "lv", "stars", "power", "skill_power", "skill_pct", "skin", "skin_url", "skill_icon", "gear", "sets"],
+        "properties": {
+          "level_id": { "type": "integer", "description": "The Raven's level id (239)." },
+          "lv": { "type": "integer", "description": "The Raven's level (135)." },
+          "stars": { "type": "integer" },
+          "power": { "type": "integer" },
+          "skill_power": { "type": "integer" },
+          "skill_pct": { "type": "number", "description": "The skill's damage in percent (`{pct}` of `names.skill_des`)." },
+          "skin": { "type": "integer" },
+          "skin_url": { "type": "string" },
+          "skill_icon": { "type": "string" },
+          "gear": { "type": "array", "items": { "$ref": "#/components/schemas/RavenGear" }, "description": "The six pieces (`names.gear0` to `gear5`)." },
+          "sets": { "type": "array", "items": { "$ref": "#/components/schemas/RavenSet" }, "description": "The two set bonuses (`names.set0`, `set1`)." }
+        }
+      },
+      "RavenGear": {
+        "type": "object",
+        "required": ["slot", "lv", "q", "exp_pct", "icon", "frame"],
+        "properties": { "slot": { "type": "integer" }, "lv": { "type": "integer" }, "q": { "type": "integer" }, "exp_pct": { "type": "integer", "description": "Progress to the next level, percent." }, "icon": { "type": "string" }, "frame": { "type": "string" } }
+      },
+      "RavenSet": {
+        "type": "object",
+        "required": ["slot", "lv", "q", "icon", "frame"],
+        "properties": { "slot": { "type": "integer" }, "lv": { "type": "integer" }, "q": { "type": "integer" }, "icon": { "type": "string" }, "frame": { "type": "string" } }
+      },
+      "SearchResult": {
+        "type": "object",
+        "x-undocumented": true,
+        "required": ["query", "kind", "deep", "results", "unions"],
+        "properties": {
+          "query": { "type": "string", "description": "The `q` sent." },
+          "kind": { "type": "string", "x-seen-values": ["player"], "description": "What was searched; `player` for a name search." },
+          "deep": { "type": "integer", "x-seen-values": [0], "x-meaning": "unknown" },
+          "results": { "type": "array", "items": { "$ref": "#/components/schemas/PlayerCore" }, "description": "Up to 40 hits." },
+          "unions": { "type": "array", "items": {}, "x-meaning": "unknown", "description": "Empty for a player search; alliance hits probably." }
+        }
+      },
+      "ServerList": {
+        "type": "object",
+        "x-undocumented": true,
+        "required": ["world", "servers", "default_sid"],
+        "properties": {
+          "world": { "type": "array", "items": { "type": "integer" }, "description": "`[min, max]` of the coordinates." },
+          "servers": { "type": "array", "items": { "type": "object", "required": ["sid", "n", "minx", "maxx", "miny", "maxy"], "properties": { "sid": { "type": "integer" }, "n": { "type": "integer", "description": "Players known on it." }, "minx": { "type": "integer" }, "maxx": { "type": "integer" }, "miny": { "type": "integer" }, "maxy": { "type": "integer" } } } },
+          "default_sid": { "type": "integer" }
+        }
+      },
+      "ServerEntry": {
+        "type": "object",
+        "x-undocumented": true,
+        "description": "A server of the directory.",
+        "required": ["sid", "name", "open_time_ms", "age_days", "king_uid", "king_name", "union_id", "union_name", "union_abbr", "union_sid", "migration_open", "players", "power", "alliances", "event_count", "kingdom_flag", "badge_url", "updated_at"],
+        "properties": {
+          "sid": { "type": "integer", "description": "The server number." },
+          "name": { "type": "string", "x-seen-values": [""], "description": "The server's own name; \"\" for every server seen (the site then shows `Server <sid>`)." },
+          "open_time_ms": { "type": "integer", "description": "When the server opened, in ms (0 or missing: \"Age not published\")." },
+          "age_days": { "type": "integer", "description": "Days since it opened." },
+          "king_uid": { "type": "integer", "description": "The king's uid: the leader of the throne alliance." },
+          "king_name": { "type": "string" },
+          "union_id": { "type": "integer", "description": "The throne alliance (the strongest one)." },
+          "union_name": { "type": "string" },
+          "union_abbr": { "type": "string" },
+          "union_sid": { "type": "integer" },
+          "migration_open": { "type": "boolean", "x-meaning": "inferred", "description": "Whether players can migrate to the server now." },
+          "players": { "type": "integer", "description": "Players on the server's map." },
+          "power": { "type": "integer", "description": "Their total power." },
+          "alliances": { "type": "integer" },
+          "event_count": { "type": "integer", "x-meaning": "unknown", "x-seen-values": [0] },
+          "kingdom_flag": { "type": "integer", "description": "The server badge's number (`/static/kingdom/badge_<n>.png`)." },
+          "badge_url": { "type": "string" },
+          "updated_at": { "type": "number", "description": "When the tracker built the directory entry (seconds)." }
+        }
+      },
+      "ServerCatalog": {
+        "type": "object",
+        "x-undocumented": true,
+        "required": ["total", "servers", "directory_at", "directory_count", "busy"],
+        "properties": {
+          "total": { "type": "integer", "description": "Servers matching the filter." },
+          "servers": { "type": "array", "items": { "$ref": "#/components/schemas/ServerEntry" } },
+          "directory_at": { "type": "number", "description": "When the directory was built (seconds)." },
+          "directory_count": { "type": "integer", "description": "Servers in the whole directory." },
+          "busy": { "type": "boolean", "description": "True while the directory is being rebuilt." }
+        }
+      },
+      "ServerDetail": {
+        "x-undocumented": true,
+        "allOf": [
+          { "$ref": "#/components/schemas/ServerEntry" },
+          {
+            "type": "object",
+            "required": ["king_power", "king_avatar_url", "union_power", "union_badge_url", "busy"],
+            "properties": { "king_power": { "type": "integer" }, "king_avatar_url": { "type": "string" }, "union_power": { "type": "integer", "description": "The throne alliance's power." }, "union_badge_url": { "type": "string" }, "busy": { "type": "boolean" } }
+          }
+        ]
+      },
+      "GrowthWindow": {
+        "type": "object",
+        "required": ["might_gain", "active", "level_ups"],
+        "properties": { "might_gain": { "type": "integer", "description": "Power the server's players gained in the window." }, "active": { "type": "integer", "description": "Players who were active (their power changed)." }, "level_ups": { "type": "integer", "x-meaning": "inferred", "description": "How many Sanctuary level-ups happened." } }
+      },
+      "ServerGrowth": {
+        "type": "object",
+        "x-undocumented": true,
+        "required": ["sid", "day", "week", "month"],
+        "properties": { "sid": { "type": "integer" }, "day": { "$ref": "#/components/schemas/GrowthWindow" }, "week": { "$ref": "#/components/schemas/GrowthWindow" }, "month": { "$ref": "#/components/schemas/GrowthWindow" } }
+      },
+      "ServerRanks": {
+        "type": "object",
+        "x-undocumented": true,
+        "required": ["sid", "boards", "cached", "stale"],
+        "properties": {
+          "sid": { "type": "integer" },
+          "boards": { "type": "array", "items": { "$ref": "#/components/schemas/RankBoard" }, "description": "Six boards in this order: power (id 1), kills (2), heroes (17), castle (3), alliance_power (8), alliance_kills (9)." },
+          "cached": { "type": "boolean" },
+          "stale": { "type": "boolean" }
+        }
+      },
+      "RankBoard": {
+        "type": "object",
+        "required": ["id", "slug", "label", "alliance", "pulled_at", "rows"],
+        "properties": {
+          "id": { "type": "integer", "description": "The game's board id." },
+          "slug": { "type": "string", "x-seen-values": ["power", "kills", "heroes", "castle", "alliance_power", "alliance_kills"] },
+          "label": { "type": "string", "description": "The board's name (`Hero power`, `Castle level`, ...)." },
+          "alliance": { "type": "boolean", "description": "True for an alliance board (rows are alliances)." },
+          "pulled_at": { "type": "number", "description": "When the tracker read the board (seconds); the game's boards are only updated now and then." },
+          "rows": { "type": "array", "items": { "$ref": "#/components/schemas/RankRow" }, "description": "100 players or all of the server's alliances (40 seen)." }
+        }
+      },
+      "RankRow": {
+        "type": "object",
+        "required": ["rank", "id", "name", "score", "abbr", "icon_id", "badge_id", "avatar_url", "badge_url"],
+        "properties": {
+          "rank": { "type": "integer" },
+          "id": { "type": "integer", "description": "The player's uid, or the alliance's id on an alliance board." },
+          "name": { "type": "string" },
+          "score": { "type": "string", "description": "The ranked value as text (power, kills, hero power, castle level)." },
+          "abbr": { "type": "string", "description": "The alliance's tag (\"\" for a player without one)." },
+          "icon_id": { "type": ["integer", "null"], "description": "As on a profile; null on an alliance board." },
+          "badge_id": { "type": "integer", "description": "The alliance's badge number (0 for none)." },
+          "avatar_url": { "type": "string", "description": "\"\" on an alliance board." },
+          "badge_url": { "type": "string", "description": "\"\" for none." }
+        }
+      },
+      "SiteStats": {
+        "type": "object",
+        "x-undocumented": true,
+        "required": ["player_count", "with_location", "active_players", "active_days", "kingdoms_seen", "union_count", "last_updated"],
+        "properties": {
+          "player_count": { "type": "integer", "description": "Players the tracker knows." },
+          "with_location": { "type": "integer", "description": "Of them, with a map position." },
+          "active_players": { "type": "integer", "description": "Seen within `active_days`." },
+          "active_days": { "type": "integer", "x-seen-values": [7] },
+          "kingdoms_seen": { "type": "integer" },
+          "union_count": { "type": "integer", "description": "Alliances known." },
+          "last_updated": { "type": "number", "description": "The newest scan (seconds)." }
+        }
+      },
+      "LeaderboardAlliance": {
+        "type": "object",
+        "required": ["union_id", "name", "abbr", "sid", "member_count", "leader_name", "badge_id", "power", "badge_url"],
+        "properties": {
+          "union_id": { "type": "integer" },
+          "name": { "type": "string" },
+          "abbr": { "type": "string" },
+          "sid": { "type": "integer" },
+          "member_count": { "type": "integer" },
+          "leader_name": { "type": "string" },
+          "badge_id": { "type": "integer" },
+          "power": { "type": "integer" },
+          "badge_url": { "type": "string" }
+        }
+      },
+      "Leaderboard": {
+        "type": "object",
+        "x-undocumented": true,
+        "required": ["players", "alliances"],
+        "properties": {
+          "players": { "type": "array", "items": { "$ref": "#/components/schemas/PlayerCore" }, "description": "The strongest players, strongest first." },
+          "alliances": { "type": "array", "items": { "$ref": "#/components/schemas/LeaderboardAlliance" }, "description": "The strongest alliances, strongest first (3 seen with `limit=3`)." }
+        }
+      },
+      "LeaderboardFaces": {
+        "x-undocumented": true,
+        "allOf": [
+          { "$ref": "#/components/schemas/Leaderboard" },
+          { "type": "object", "required": ["more", "busy", "error"], "properties": { "more": { "type": "boolean" }, "busy": { "type": "boolean", "description": "True while the tracker is still building the list." }, "error": { "type": "boolean" } } }
+        ]
+      }
+    }
+  }
+}
