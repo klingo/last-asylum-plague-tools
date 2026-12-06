@@ -391,11 +391,23 @@ function daysTable(player) {
   return h('details', { className: 'days' }, h('summary', {}, t('detail.days')), h('table', {}, h('thead', {}, head), h('tbody', {}, ...rows)));
 }
 
+const TRACKER_PLAYER_URL = 'https://lastasylumtracker.com/player/'; // + the player's id: their page on the tracker
+
 const DEFAULT_CASTLE = 'skins/castle_7'; // the sanctuary's icon for a player whose castle skin isn't known (yet)
+
+/** The chip that opens the player's page on the tracker in a new tab (no referrer: the tracker needn't know where it came from). */
+function trackerChip(uid) {
+  return h(
+    'a',
+    { className: 'chip link', href: `${TRACKER_PLAYER_URL}${uid}`, target: '_blank', rel: 'noopener noreferrer', title: t('detail.profile_title') },
+    iconOf('tracker'),
+    t('detail.profile'),
+  );
+}
 
 /**
  * The head of a player's details: the avatar large, the name, a row of chips (the alliance rank, VIP, the sanctuary level
- * and the highest troop tier, each left out where it isn't known yet), and when they are in the data and under what names.
+ * and the highest troop tier, each left out where it isn't known yet, then the link to the player's tracker page), and when they are in the data and under what names.
  */
 function profileHeader(player) {
   const chip = (text, title, icon) => h('span', { className: 'chip', title: title || undefined }, icon ? iconOf(icon) : null, text);
@@ -404,6 +416,7 @@ function profileHeader(player) {
     player.vip != null ? chip(t('detail.vip', { n: player.vip }), undefined, 'vip') : null,
     player.level != null ? chip(t('detail.sanctuary', { n: player.level }), undefined, player.skinId != null ? `skins/skin_${player.skinId}` : DEFAULT_CASTLE) : null,
     player.troopTier != null ? chip(t('detail.troops', { n: player.troopTier }), t('detail.troops_title'), `soldiers/t${player.troopTier}`) : null,
+    Number.isInteger(player.uid) ? trackerChip(player.uid) : null,
   ].filter(Boolean);
   return h(
     'div',

@@ -53,7 +53,7 @@ current; it doesn't make the squads newer.
   (lazily, about 40 KB each, with no referrer). Without an avatar, with a link that isn't `https` or one that doesn't load,
   an empty circle stands in. The avatar links are published with the page, like the names. The details show it large (see below).
 - **Open a row** for the details, top to bottom: the head of the player (the avatar large, the name, and chips: the alliance rank, **VIP**,
-  **Sanctuary Lv.**, and the highest soldier tier as **Soldier T10**, each left out where it isn't known yet; below them the first
+  **Sanctuary Lv.**, and the highest soldier tier as **Soldier T10**, each left out where it isn't known yet, then **Profile**, a link to the player's page on the tracker (`tracker.png` icon, opens in a new tab); below them the first
   day in the data and earlier names); the player's squads as cards,
   the way the tracker's own page shows them (Squad 1 to 4 in that order, whatever their might): the squad number, its might,
   a **Top 3** pill where it counts in the sum (the others are dimmed), its five heroes (picture, level, stars, the awakening
@@ -150,6 +150,7 @@ Small icons go in front of a text, in **`viewer/assets/icons/`** (committed; the
 | --- | --- |
 | `vip.png` | the VIP chip in the head of a player's details |
 | `skins/skin_<skin id>.png` (for example `skins/skin_1014.png`) | the Sanctuary Lv. chip: the picture of the player's current castle skin, the latest `skin_id` we saw (the tracker serves the same picture as its `hq_skin`). A player without a skin recorded yet (`skin_id` is null) gets `skins/castle_7.png`; a skin without its file shows no icon |
+| `tracker.png` | the Profile chip in the head of a player's details, which opens the player's page on the Last Asylum Tracker (`lastasylumtracker.com/player/<uid>`) in a new tab |
 | `soldiers/t<tier>.png`, tier 1 to 10 (`soldiers/t1.png` ... `soldiers/t10.png`) | the soldiers' icon depends on their tier: on the soldier tier chip (Soldier T10) the player's highest tier, on a squad card the tier of that squad's own troops (the player's highest where an older squad has none recorded) |
 
 Square PNG with a transparent background, shown at 16 px, so 32 x 32 or 64 x 64 is sharp on any screen. A missing file is not

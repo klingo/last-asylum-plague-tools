@@ -66,6 +66,8 @@
     "sanctuary": "Zuflucht Lv.{n}",
     "troops": "Soldaten T{n}",
     "troops_title": "Die höchste Soldatenstufe in den Truppen des Spielers",
+    "profile": "Profil",
+    "profile_title": "Diesen Spieler im Last Asylum Tracker öffnen",
     "since": "In den Daten seit {date}",
     "left": "Nicht mehr in der Allianz, zuletzt dort am {date}",
     "chart_total": "Summe der drei stärksten Truppen",

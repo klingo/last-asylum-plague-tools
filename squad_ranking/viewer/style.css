@@ -79,6 +79,8 @@ tr.detail > td { padding: 0; background: var(--surface-3); white-space: normal; 
 /* a small icon in front of a text (VIP, sanctuary, soldiers): viewer/assets/icons/<name>.png */
 .icon { width: 16px; height: 16px; margin-right: 5px; object-fit: contain; vertical-align: -3px; }
 .chip { display: inline-flex; align-items: center; padding: 3px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); font-size: 14px; line-height: 1.4; }
+a.chip { color: inherit; text-decoration: none; }
+a.chip:hover { border-color: var(--text-2); }
 .chip .icon { width: 22px; height: 22px; margin: 0 7px 0 -5px; vertical-align: baseline; } /* larger than the icon in a text line: the chip is the icon's own pill */
 .meta { margin: 0; color: var(--text-2); display: flex; flex-wrap: wrap; gap: 4px 18px; }
 /* the charts one under the other, each as wide as the details: the days line up from one chart to the next */
