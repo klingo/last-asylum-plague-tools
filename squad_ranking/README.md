@@ -43,7 +43,7 @@ current; it doesn't make the squads newer.
 - **The header (title, language) always stays at the top, and the table's head stays in view below it** while you scroll (both rows: the group label and the column heads) on screens 720 px
   wide and up. On a phone the table is wider than the screen and scrolls sideways (the player's name stays in view); its
   head scrolls away like the rest of the page, because a head can't stick below a sideways-scrolling wrapper and a scroll
-  box of its own would be a scroll inside a scroll. Below the table: the date of the data, the date it is compared with,
+  box of its own would be a scroll inside a scroll. Below the table: the time the data was fetched (in your local time; the date alone for data without one), the date it is compared with,
   the number of members and the rule of the ranking.
 - **The player's avatar** is shown left of their name, as a small round picture loaded straight from the game's picture server
   (lazily, about 40 KB each, with no referrer). Without an avatar, with a link that isn't `https` or one that doesn't load,

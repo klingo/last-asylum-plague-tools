@@ -45,3 +45,8 @@ export function referenceSeconds(table) {
     const time = Date.parse(table.fetchedAt ?? `${table.date}T23:59:59Z`);
     return time / 1000;
 }
+
+/** A moment (ISO time) as date and time in the viewer's local time zone and the page's language: 4 Dec 2026, 21:21. */
+export function fmtMoment(iso, lang) {
+    return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+}

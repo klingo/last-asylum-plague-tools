@@ -1,7 +1,7 @@
 // The ranking page: loads api/ranking.json, draws the table, and opens a player's details (api/players/<uid>.json) in
 // the row below. Every text comes from i18n/<language>.json; the player names are put in as text, never as markup.
 import { chartModel, chartSvg, nearestIndex } from './chart.js';
-import { ageDays, ageHours, fmt, fmtChange, fmtPower, isHttpsUrl, referenceSeconds } from './format.js';
+import { ageDays, ageHours, fmt, fmtChange, fmtMoment, fmtPower, isHttpsUrl, referenceSeconds } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
 import { openPlayer, withOpenPlayer } from './url.js';
 
@@ -507,7 +507,7 @@ function render() {
   el('ranking').replaceChildren();
   if (empty) return;
 
-  const parts = [t('info.data', { date: ranking.date })];
+  const parts = [t('info.data', { date: ranking.fetchedAt ? fmtMoment(ranking.fetchedAt, state.lang) : ranking.date })];
   if (ranking.compareDate) parts.push(t('info.compared', { date: ranking.compareDate }));
   parts.push(t('info.members', { n: ranking.members.length }));
   el('info').replaceChildren(parts.join(' · '), h('span', { className: 'rule' }, t('info.rule')));

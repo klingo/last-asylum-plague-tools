@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chartModel, chartSvg, nearestIndex } from '../viewer/chart.js';
-import { ageDays, ageHours, fmt, fmtChange, fmtPower, isHttpsUrl, referenceSeconds } from '../viewer/format.js';
+import { ageDays, ageHours, fmt, fmtChange, fmtMoment, fmtPower, isHttpsUrl, referenceSeconds } from '../viewer/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../viewer/i18n.js';
 import { openPlayer, withOpenPlayer } from '../viewer/url.js';
 
@@ -228,4 +228,11 @@ test('an inverted chart (a place) has the best place on top', () => {
     const [best, worst] = model.series[0].points;
     assert.ok(best.y < worst.y);
     assert.deepEqual(model.ticks.map((tick) => tick.text), ['1', '5', '9']);
+});
+
+test('a moment is written as local date and time in the language', () => {
+    const text = fmtMoment('2026-12-04T21:21:38Z', 'en');
+    assert.match(text, /2026/);
+    assert.match(text, /\d{1,2}:\d{2}/);
+    assert.notEqual(fmtMoment('2026-12-04T21:21:38Z', 'de'), text);
 });
