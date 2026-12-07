@@ -19,7 +19,8 @@
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
 header { position: sticky; top: 0; z-index: 3; background: var(--surface-2); padding: 14px 18px; display: flex; gap: 22px; align-items: center; border-bottom: 1px solid #000; }
 header h1 { font-size: 22px; margin: 0; }
-header .home { margin-left: auto; }
+header .home { margin-left: auto; color: var(--link); text-decoration: none; }
+header .home:hover, header .home:focus-visible { text-decoration: underline; outline: none; }
 select, input[type='text'], input[type='password'], input[type='number'] { background: var(--surface-3); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 7px 10px; font: inherit; }
 button { background: var(--surface-2); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 7px 14px; font: inherit; cursor: pointer; }
 button:hover:not(:disabled), button:focus-visible { border-color: var(--link); outline: none; }
