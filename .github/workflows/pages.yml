@@ -1,7 +1,7 @@
 name: Publish the rankings
 
 # Every push to main publishes one site to GitHub Pages: a neutral landing page (landing/) at the root with a card to each
-# of the two pages below it, which don't link to each other (nor does either link to the landing page): the Alliance Duel
+# of the two pages below it, which do not link to each other (each links back to the landing page, `../`): the Alliance Duel
 # rankings at `/duel/` (game_ad_ranking_capture/data: the viewer's page and one table per week, built by `export.py`, which
 # needs nothing installed beyond Python itself) and the squad ranking at `/squads/` (built by `build.js`, Node without
 # dependencies, from the data on the branch `squad-data`, checked out into squad_ranking/data). `squads.yml` calls this

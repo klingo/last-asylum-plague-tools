@@ -2,7 +2,8 @@
   "header": {
     "title": "Pumpkin Caravan Finder",
     "visitors_title": "#{server} Visitor Finder",
-    "language": "Language"
+    "language": "Language",
+    "home": "All tools"
   },
   "nav": {
     "label": "Pages",

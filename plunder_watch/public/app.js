@@ -245,6 +245,7 @@ function renderToolbar() {
 function render() {
   document.title = t('header.title');
   el('title').textContent = t('header.title');
+  el('home').textContent = t('header.home');
   el('lang').title = t('header.language');
   el('login-label').textContent = t('login.label');
   el('login-submit').textContent = t('login.submit');

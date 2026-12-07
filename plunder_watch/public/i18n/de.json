@@ -1,7 +1,8 @@
 {
   "header": {
     "title": "Plünder-Wache",
-    "language": "Sprache"
+    "language": "Sprache",
+    "home": "Alle Tools"
   },
   "login": {
     "label": "Zugangs-Token",

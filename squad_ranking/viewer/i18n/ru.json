@@ -2,7 +2,8 @@
   "header": {
     "title": "{alliance} - Рейтинг отрядов",
     "title_plain": "Рейтинг отрядов",
-    "language": "Язык"
+    "language": "Язык",
+    "home": "Все инструменты"
   },
   "info": {
     "data": "Данные от {date}",

@@ -2,7 +2,8 @@
   "header": {
     "title": "Поиск тыквенных караванов",
     "visitors_title": "#{server} Поиск гостей",
-    "language": "Язык"
+    "language": "Язык",
+    "home": "Все инструменты"
   },
   "nav": {
     "label": "Страницы",

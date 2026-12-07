@@ -2,7 +2,8 @@
   "header": {
     "title": "{alliance} - Truppen-Rangliste",
     "title_plain": "Truppen-Rangliste",
-    "language": "Sprache"
+    "language": "Sprache",
+    "home": "Alle Tools"
   },
   "info": {
     "data": "Daten vom {date}",

@@ -1,7 +1,8 @@
 {
   "header": {
     "title": "Plunder Watch",
-    "language": "Language"
+    "language": "Language",
+    "home": "All tools"
   },
   "login": {
     "label": "Access token",

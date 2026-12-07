@@ -12,7 +12,8 @@
   a.card { display: block; padding: 16px 18px; background: #23262d; border: 1px solid #2c2f37; border-radius: 6px; color: inherit; text-decoration: none; }
   a.card:hover, a.card:focus-visible { border-color: #6aa0d8; outline: none; }
   a.card strong { display: block; font-size: 18px; color: #6aa0d8; margin-bottom: 2px; }
-  a.card span { color: #9c9c9c; }
+  a.card > span { color: #9c9c9c; }
+  a.card .lock { margin-left: 8px; font-size: 14px; }
 </style></head>
 <body>
 <main>
@@ -20,9 +21,9 @@
   <div class="cards">
     <a class="card" href="duel/"><strong data-i18n="duel.name"></strong><span data-i18n="duel.text"></span></a>
     <a class="card" href="squads/"><strong data-i18n="squads.name"></strong><span data-i18n="squads.text"></span></a>
-    <a class="card" id="plunder" href="#" hidden><strong data-i18n="plunder.name"></strong><span data-i18n="plunder.text"></span></a>
+    <a class="card" id="plunder" href="#" hidden><strong><span data-i18n="plunder.name"></span><span class="lock" role="img" data-i18n-label="lock">&#x1F512;</span></strong><span data-i18n="plunder.text"></span></a>
     <a class="card" id="caravans" href="#" hidden><strong data-i18n="caravans.name"></strong><span data-i18n="caravans.text"></span></a>
-    <a class="card" id="arena" href="#" hidden><strong data-i18n="arena.name"></strong><span data-i18n="arena.text"></span></a>
+    <a class="card" id="arena" href="#" hidden><strong><span data-i18n="arena.name"></span><span class="lock" role="img" data-i18n-label="lock">&#x1F512;</span></strong><span data-i18n="arena.text"></span></a>
   </div>
 </main>
 <script type="module" src="landing.js"></script>

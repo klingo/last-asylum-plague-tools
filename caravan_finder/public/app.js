@@ -310,6 +310,7 @@ function render() {
     const title = VISITORS ? t('header.visitors_title', { server: state.home ?? '?' }) : t('header.title');
     document.title = title;
     el('title').textContent = title;
+    el('home').textContent = t('header.home');
     el('lang').title = t('header.language');
     el('nav').setAttribute('aria-label', t('nav.label'));
     el('nav-caravans').textContent = t('nav.caravans');

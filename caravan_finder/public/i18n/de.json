@@ -2,7 +2,8 @@
   "header": {
     "title": "Kürbis-Karawanen-Finder",
     "visitors_title": "#{server} Besucher-Finder",
-    "language": "Sprache"
+    "language": "Sprache",
+    "home": "Alle Tools"
   },
   "nav": {
     "label": "Seiten",

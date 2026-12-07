@@ -32,7 +32,8 @@
     "week": "Week",
     "mine": "My alliance",
     "mine_named": "My alliance ({name})",
-    "language": "Language"
+    "language": "Language",
+    "home": "All tools"
   },
   "col": {
     "player": "Player",

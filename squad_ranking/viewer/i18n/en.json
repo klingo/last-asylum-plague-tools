@@ -2,7 +2,8 @@
   "header": {
     "title": "{alliance} - Squad ranking",
     "title_plain": "Squad ranking",
-    "language": "Language"
+    "language": "Language",
+    "home": "All tools"
   },
   "info": {
     "data": "Data of {date}",
