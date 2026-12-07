@@ -63,7 +63,7 @@
         "team": "Team {n}",
         "missing": "{name} hat diesen Helden nicht",
         "none": "Noch niemand zum Vergleichen: Füge Spieler hinzu und drücke „Jetzt aktualisieren“.",
-        "hint": "Links die des anderen, rechts meine Skill-, Erweckungs-, Sterne- und Ausrüstungsstufen; die Zahl in der Mitte ist mein Unterschied (meiner minus seiner), grün wo ich vorn liege, rot wo ich zurückliege. Die Ausrüstung zeigt ihre Seltenheit als Bild; bei unterschiedlicher Seltenheit ist der Unterschied der Seltenheitsschritt."
+        "hint": "Ein Balken pro Zeile: der graue Teil ist, was wir beide haben, grün wie weit ich vorn liege, rot wie weit ich zurückliege. Links die des anderen, rechts meine Skill-, Erweckungs-, Sterne- und Ausrüstungsstufen, dann mein Unterschied (meiner minus seiner). Die Ausrüstung zeigt ihre Seltenheit als Bild; bei unterschiedlicher Seltenheit ist der Unterschied der Seltenheitsschritt."
     },
     "field": {
         "star": "Sterne",

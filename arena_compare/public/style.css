@@ -13,8 +13,7 @@
   --warn: #c9a227;
   --danger: #e5484d;
   --good: #58b04a;
-  --mixed: #8a8f98;
-  --cmp-columns: 8.5em 5.6em 1fr 4em 1fr 5.6em; /* the columns of a card's rows: label, their value, their bar, my difference, my bar, my value */
+  --cmp-columns: 8.5em 5.6em 1fr 5.6em 4em; /* the columns of a card's rows: label, their value, the bar, my value, my difference */
   --q3: #4a90d9;
   --q4: #a06be0;
   --q5: #e2b83c;
@@ -99,7 +98,7 @@ a.name-link:hover, a.name-link:focus-visible { color: var(--link); text-decorati
 .detail-head .spacer { flex: 1; }
 button.remove { padding: 2px 10px; font-size: 12px; }
 button.remove:hover:not(:disabled), button.remove.sure { border-color: var(--danger); color: var(--danger); }
-/* the hero cards: their levels as bars growing from the middle to the left, mine to the right, my difference between */
+/* the hero cards: one bar per row, neutral up to what both have, green for what I am ahead by or red for what I am behind by; their value left of it, mine and my difference right */
 .picker { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
 .picker select { min-width: 12em; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 12px; margin-bottom: 8px; }
@@ -112,19 +111,18 @@ button.remove:hover:not(:disabled), button.remove.sure { border-color: var(--dan
 .cmp-row, .cmp-head { display: grid; grid-template-columns: var(--cmp-columns); align-items: center; gap: 6px; padding: 2px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
 .cmp-head { margin-bottom: 4px; font-size: 12px; color: var(--text-2); font-weight: 600; }
 .cmp-head .them { grid-column: 2 / 4; }
-.cmp-head .me { grid-column: 5 / 7; text-align: right; }
+.cmp-head .me { grid-column: 4 / 6; }
 .cmp-label { color: var(--text-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .skill-icon { width: 22px; height: 22px; border-radius: 4px; object-fit: cover; vertical-align: middle; margin-right: 5px; }
 .cmp-label .gear-icon { width: 16px; height: 16px; }
 .cmp-value { white-space: nowrap; }
 .cmp-value.them { text-align: right; }
-.cmp-track { height: 10px; background: var(--surface-3); border-radius: 3px; display: flex; }
-.cmp-track.them { justify-content: flex-end; }
-.cmp-bar { height: 100%; border-radius: 3px; background: #5b6b82; }
-.cmp-bar.me.ahead { background: var(--good); }
-.cmp-bar.me.behind { background: var(--danger); }
-.cmp-bar.me.level { background: var(--mixed); }
-.cmp-diff { text-align: center; font-weight: 600; font-size: 12px; line-height: 1.1; }
+.cmp-track { height: 10px; background: var(--surface-3); border-radius: 3px; display: flex; overflow: hidden; }
+.cmp-bar { height: 100%; background: #5b6b82; }
+.cmp-bar.ahead, .cmp-bar.behind { min-width: 3px; }   /* a gap of one level still shows */
+.cmp-bar.ahead { background: var(--good); }
+.cmp-bar.behind { background: var(--danger); }
+.cmp-diff { font-weight: 600; font-size: 12px; line-height: 1.1; }
 .cmp-diff.ahead { color: var(--good); }
 .cmp-diff.behind { color: var(--danger); }
 .cmp-group { margin: 8px 0 2px; color: var(--text-2); font-size: 12px; font-weight: 600; }

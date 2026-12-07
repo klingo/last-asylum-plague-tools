@@ -1,7 +1,7 @@
 // The Arena Compare page: asks for the token, loads the list from /api/list and draws two things from it: where I stand among
 // the players (the overview) and, for the player that is open, their teams and Raven against mine. The comparison maths is compare.js (the Worker uses it too); every text comes from i18n/<language>.json;
 // player names go in as text, never as markup. The Worker's routes are in src/index.js.
-import { METRICS, heroFields, heroPairs, metricsOf, standing } from './compare.js';
+import { METRICS, barSegments, heroFields, heroPairs, metricsOf, standing } from './compare.js';
 import { GEAR_PIECES, avatarSrc, decodeGear, fmt, fmtPower, gearPicture, gearSlotPicture, openPlayerFrom, playerUrl, rarityName, signed, stars } from './format.js';
 import { LANGUAGES, pickLanguage, translate } from './i18n.js';
 
@@ -288,16 +288,17 @@ function diffText(field, mine, theirs) {
 }
 
 /**
- * One row of a card: their value and bar on the left, my difference in the middle, my bar and value on the right. A side is
+ * One row of a card: their value on the left, one bar in the middle, my value and my difference on the right. A side is
  * `{ amount, nodes, title }`: the number its bar shows (against `scale`, a full bar), what its value cell holds and its hover text;
- * `theirs` is null where they have nothing (their side stays empty). `lead` is mine minus theirs on whatever the row compares (null: nothing
- * to compare), `diff` the text of that difference. My bar is green where I am ahead and red where I am behind.
+ * `theirs` is null where they have nothing (their value stays empty). `lead` is mine minus theirs on whatever the row compares (null: nothing
+ * to compare), `diff` the text of that difference. The bar is neutral up to what both have, then green for what I am ahead by or red
+ * for what I am behind by (`barSegments`).
  */
 function barRow(label, mine, theirs, scale, lead, diff) {
-  const verdict = lead === null ? '' : lead === 0 ? 'level' : lead > 0 ? 'ahead' : 'behind';
-  const bar = (side, amount) => {
-    const node = h('i', { className: `cmp-bar ${side}${side === 'me' && verdict ? ` ${verdict}` : ''}` });
-    node.style.width = `${Math.min(100, Math.round((amount / scale) * 100))}%`;
+  const { verdict, base, extra } = barSegments(mine.amount, theirs ? theirs.amount : 0, lead, scale);
+  const part = (className, percent) => {
+    const node = h('i', { className: `cmp-bar ${className}` });
+    node.style.width = `${percent}%`;
     return node;
   };
   const value = (side, v) => h('span', { className: `cmp-value ${side}`, title: v.title ?? '' }, ...v.nodes);
@@ -306,10 +307,9 @@ function barRow(label, mine, theirs, scale, lead, diff) {
     { className: 'cmp-row' },
     label,
     theirs ? value('them', theirs) : h('span', {}),
-    h('span', { className: 'cmp-track them' }, theirs ? bar('them', theirs.amount) : null),
-    h('span', { className: `cmp-diff ${verdict === 'level' ? '' : verdict}` }, verdict === '' || verdict === 'level' ? '' : diff),
-    h('span', { className: 'cmp-track' }, bar('me', mine.amount)),
+    h('span', { className: 'cmp-track' }, part('base', base), verdict === 'ahead' || verdict === 'behind' ? part(verdict, extra) : null),
     value('me', mine),
+    h('span', { className: `cmp-diff ${verdict}` }, verdict === 'ahead' || verdict === 'behind' ? diff : ''),
   );
 }
 
@@ -324,7 +324,7 @@ function compareRow(field, mine, theirs, hasTheirs, heroId) {
 /** The small line of a hero's own power above the bars. */
 const heroSummary = (hero) => fmtPower(hero.power);
 
-/** One of my heroes against the same hero of the other player (their side on the left, mine on the right; a dimmed card with only my side where they don't have it). */
+/** One of my heroes against the same hero of the other player (their value on the left, mine on the right of the one bar; a dimmed card with only my side where they don't have it). */
 function heroCard({ hero, theirs }, themName) {
   const mine = heroFields(hero);
   const other = theirs ? heroFields(theirs) : null;
@@ -382,7 +382,7 @@ function renderCards() {
 // ---- one player against me ---------------------------------------------------------------------------------------
 
 // A full bar of the Raven's level, stars and piece levels (the highest seen); its powers are drawn against the larger of the two numbers.
-const RAVEN_SCALES = { lv: 150, stars: 5, piece: 9 };
+const RAVEN_SCALES = { lv: 250, stars: 5, piece: 12 };
 
 /** A change of a number with its sign and a unit after it: +5★, −394%. */
 const signedUnit = (value, unit) => `${value > 0 ? '+' : '−'}${Math.abs(value)}${unit}`;
@@ -434,7 +434,7 @@ function ravenCard(me, them) {
     group(t('raven.sets')),
     ...Array.from({ length: 2 }, (_, i) => ravenPieceRow(names?.sets?.[i] ?? t('raven.set', { n: i + 1 }), a?.sets[i], b?.sets[i], false)),
   ];
-  // the names sit over the two sides, on the same six columns as the rows: theirs over the left, mine over the right
+  // the names sit over the two values, on the same five columns as the rows: theirs over their value and the bar, mine over mine
   const head = h('div', { className: 'cmp-head' }, h('span', { className: 'them' }, them.name ?? them.uid), h('span', { className: 'me' }, t('detail.mine')));
   return [h('h3', {}, t('detail.raven')), h('div', { className: 'cards' }, h('article', { className: 'hcard' }, head, ...rows))];
 }

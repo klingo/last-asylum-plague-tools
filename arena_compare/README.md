@@ -19,13 +19,13 @@ key**: it reads the website's own routes (documented in `../tracker_api/openapi.
 - **My heroes against one player**: below the table, my arena heroes (my teams in order) as cards against the player chosen in the
   table (click a row, or the "Compare with" list; by default the strongest other player; the choice is in the address as
   `?player=<uid>`, so a reload keeps it). A card pairs my hero with the same hero of theirs (by id, their strongest copy, from any of
-  their teams): their values as **bars growing from the middle to the left, mine to the right**,
-  the number between them is **my difference** (mine minus theirs, **green and positive where I am ahead, red and negative where I
-  am behind**; where a gear piece's rarity differs, the rarity step). Each card has a row for the **stars** (in whole stars), the
+  their teams): **one bar per row**, grey up to what both have, then **green for what I am ahead by or red for what I am behind by**;
+  their value is left of the bar, mine right of it, followed by **my difference** (mine minus theirs, positive where I am ahead,
+  negative where I am behind; where a gear piece's rarity differs, the rarity step). Each card has a row for the **stars** (in whole stars), the
   **awakening** level, the five skills (with the skill's picture and name where known, else its generic name: Auto Attack, Ultimate,
   Active, Passive, Tenacity) and the four gear pieces, and shows both heroes' power above them. A hero they don't have is
   dimmed with only my side. The awakening row is left out while it is 0 on both sides, and the fifth skill while it is level 1 on both.
-- **The Raven** of the chosen player below the cards, as one more card of the same rows (theirs left, mine right, my difference between,
+- **The Raven** of the chosen player below the cards, as one more card of the same rows (the same bar and values,
   the bars against the highest level seen, or against the larger of the two for the powers): level, stars, power, skill power and
   damage, the six pieces (level in a frame of the piece's quality, with the progress to the next level on the outer side; the bar is the level plus
   its progress, and on the same level the higher progress leads) and the two sets. The Raven's

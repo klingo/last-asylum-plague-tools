@@ -94,6 +94,20 @@ export function heroFields(hero) {
     return fields;
 }
 
+/**
+ * The one bar of a comparison row, in percent of a full bar (`scale`): a neutral part up to what both have (the smaller amount) and
+ * a coloured one for the difference, green where I am ahead, red where I am behind. `lead` is mine minus theirs on whatever the row
+ * compares (the sign decides the colour, it can differ from the amounts: a higher rarity at a lower level), null for nothing to
+ * compare, 0 for level: then the bar is neutral up to the larger amount. `verdict` is '', 'level', 'ahead' or 'behind'.
+ */
+export function barSegments(mine, theirs, lead, scale) {
+    const percent = (amount) => Math.min(100, Math.round((amount / scale) * 100));
+    const verdict = lead === null ? '' : lead === 0 ? 'level' : lead > 0 ? 'ahead' : 'behind';
+    if (verdict === '' || verdict === 'level') return { verdict, base: percent(Math.max(mine, theirs)), extra: 0 };
+    const [low, high] = mine < theirs ? [mine, theirs] : [theirs, mine];
+    return { verdict, base: percent(low), extra: percent(high) - percent(low) };
+}
+
 /** My heroes in my team order, each with the same hero of a player (by id, their strongest copy) or null: `[{ team, hero, theirs }]`. */
 export function heroPairs(mySnap, theirSnap) {
     const byId = new Map();

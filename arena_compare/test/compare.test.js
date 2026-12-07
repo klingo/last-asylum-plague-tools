@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { METRICS, changeOf, dayAtLeast, gearScore, heroFields, median, metricsOf, series, standing, heroPairs } from '../public/compare.js';
+import { METRICS, barSegments, changeOf, dayAtLeast, gearScore, heroFields, median, metricsOf, series, standing, heroPairs } from '../public/compare.js';
 import { snapshotFromArena } from '../src/snapshot.js';
 import { arenaAnswer, arenaHero } from './helpers.js';
 
@@ -89,4 +89,16 @@ test('hero pairs: my heroes in my team order, each with their strongest copy of 
     assert.equal(pairs[0].theirs.power, 50); // the strongest copy of hero 1, from their second team
     assert.deepEqual(heroPairs(mine, null).map((p) => p.theirs), [null, null, null]);
     assert.deepEqual(heroPairs(null, theirs), []);
+});
+
+test('barSegments: neutral up to what both have, then the difference in the colour of the verdict', () => {
+    assert.deepEqual(barSegments(30, 20, 10, 40), { verdict: 'ahead', base: 50, extra: 25 });
+    assert.deepEqual(barSegments(20, 30, -10, 40), { verdict: 'behind', base: 50, extra: 25 });
+    assert.deepEqual(barSegments(20, 20, 0, 40), { verdict: 'level', base: 50, extra: 0 });
+    // nothing to compare: neutral up to the larger amount (mine alone where they have nothing, theirs alone where I have nothing)
+    assert.deepEqual(barSegments(20, 0, null, 40), { verdict: '', base: 50, extra: 0 });
+    assert.deepEqual(barSegments(0, 30, null, 40), { verdict: '', base: 75, extra: 0 });
+    // beyond a full bar the bar stops; the verdict comes from the sign of the lead, not from the amounts (a rarity step at a lower level)
+    assert.deepEqual(barSegments(60, 20, 1, 40), { verdict: 'ahead', base: 50, extra: 50 });
+    assert.deepEqual(barSegments(10, 20, 1, 40), { verdict: 'ahead', base: 25, extra: 25 });
 });

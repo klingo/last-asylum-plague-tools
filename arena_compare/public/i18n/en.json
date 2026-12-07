@@ -63,7 +63,7 @@
         "team": "Team {n}",
         "missing": "{name} does not have this hero",
         "none": "Nobody to compare with yet: add players and press “Refresh now”.",
-        "hint": "Left theirs, right my skill, awakening, stars and gear levels; the number in the middle is my difference (mine minus theirs), green where I am ahead and red where I am behind. Gear shows its rarity as a picture; where the rarity differs, the difference is the rarity step."
+        "hint": "One bar per row: the grey part is what we both have, green is how far I am ahead and red how far I am behind. Left theirs, right my skill, awakening, stars and gear levels, then my difference (mine minus theirs). Gear shows its rarity as a picture; where the rarity differs, the difference is the rarity step."
     },
     "field": {
         "star": "Stars",
