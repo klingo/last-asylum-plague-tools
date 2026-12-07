@@ -1162,6 +1162,21 @@
  "pictures/Zombie_Escort_2/pic_rqq_feitingbg3": [
   "caravan"
  ],
+ "pictures/Zombie_ExchangeShop/pic_dh_n_z": [
+  "n"
+ ],
+ "pictures/Zombie_ExchangeShop/pic_dh_r_z": [
+  "r"
+ ],
+ "pictures/Zombie_ExchangeShop/pic_dh_sr_z": [
+  "sr"
+ ],
+ "pictures/Zombie_ExchangeShop/pic_dh_ssr_z": [
+  "ssr"
+ ],
+ "pictures/Zombie_ExchangeShop/pic_dh_ur_z": [
+  "ur"
+ ],
  "pictures/Zombie_Factory/pic_zzzx_icon1": [
   "gear",
   "sword"
