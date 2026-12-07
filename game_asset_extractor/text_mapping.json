@@ -2538,6 +2538,9 @@
  "pack_data:packages.raven_essence_pack.name": {
   "source": "tables/GiftBase:900901051.giftName"
  },
+ "pack_data:packages.raven_essence_pass.name": {
+  "source": "tables/ActivityDisplay:3004900.name"
+ },
  "pack_data:packages.raven_evolve_guide.name": {
   "source": "tables/GiftBase:900901081.giftName"
  },
