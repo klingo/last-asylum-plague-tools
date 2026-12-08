@@ -155,13 +155,14 @@ details.former > summary { cursor: pointer; font-size: 15px; font-weight: 600; p
   th, td { padding: 6px 8px; }
   .detail-box table { min-width: 0; }
   .detail-box th, .detail-box td { padding: 5px 6px; } /* the small tables fit the screen without sideways scrolling */
-  /* the row is as wide as the table, which scrolls sideways: the details stay as wide as the screen and in view */
+  /* the ranking has only a few columns here (app.js): tight rows, so more of it fits a screen, and a long name wraps */
+  .scroll > table > tbody > tr.row > td { padding: 3px 8px; }
+  .scroll > table > tbody > tr.row > td.name { white-space: normal; overflow-wrap: anywhere; }
+  td.place, td.change, td.rank, td.total { width: 1%; }
+  .scroll > table th.rank, .scroll > table > tbody > tr.row > td.rank { padding-right: 20px; } /* clear of the sum and its dot */
+  /* the details stay as wide as the screen */
   .avatar.big { width: 64px; height: 64px; }
   .profile { gap: 12px; }
   .profile-name { font-size: 18px; }
-  .detail-box { padding: 10px 8px 14px; position: sticky; left: 0; width: calc(100vw - 20px); box-sizing: border-box; overflow-x: auto; }
-  /* the player's name stays in view while the table scrolls sideways */
-  th.name, td.name { position: sticky; left: 0; background: var(--surface); z-index: 1; }
-  th.name { background: var(--surface-2); }
-  tr.row:hover td.name, tr.open td.name { background: #262a32; }
+  .detail-box { padding: 10px 8px 14px; width: calc(100vw - 20px); box-sizing: border-box; overflow-x: auto; }
 }

@@ -43,6 +43,15 @@ npm run dev                                      # build, migrate the local data
 For `dev`, put `VIEW_PASSWORD=...`, `ACTION_PASSWORD=...` and, to ask the key API, `LAT_API_KEYS=...` into `.dev.vars`
 (git-ignored). A job is fired by the time it runs at, here the Arena Compare's 02:40 UTC:
 `curl "http://localhost:8787/cdn-cgi/handler/scheduled?time=$(node -p 'new Date().setUTCHours(2,40,0,0)')"`.
+The local database starts empty. To work on the live site's data, copy it over (all tools; the local data is replaced;
+`.wrangler/` is git-ignored, and the file holds other players' names):
+
+```bash
+npx wrangler d1 export last-asylum --remote --table documents --no-schema --output .wrangler/live.sql
+npx wrangler d1 execute last-asylum --local --command "DELETE FROM documents"
+npx wrangler d1 execute last-asylum --local --file .wrangler/live.sql
+```
+
 `npm run heroes` and `npm run skills` regenerate the hero and skill names after a game update (see their headers).
 
 ## How it is put together

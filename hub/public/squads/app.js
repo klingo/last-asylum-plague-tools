@@ -1,6 +1,7 @@
 // The ranking page: loads the players' files from /api/squads/data, builds the ranking from them (ranking.js), draws the
 // table, and opens a player's details in the row below. Every text comes from i18n/<language>.json; the player names are put
-// in as text, never as markup. The language is the masthead's (shell/nav.js).
+// in as text, never as markup. The language is the masthead's (shell/nav.js). On a phone in portrait the tables have only
+// the columns marked `phone`, so that the ranking fits the screen (and a screenshot of it).
 import { chartModel, chartSvg, nearestIndex } from './chart.js';
 import { ageDays, ageHours, fmt, fmtChange, fmtMoment, fmtPower, isHttpsUrl, referenceSeconds } from './format.js';
 import { h } from '../shell/dom.js';
@@ -13,6 +14,9 @@ import { openPlayer, withOpenPlayer } from './url.js';
 const state = { lang: 'en', ranking: null, failed: false, players: new Map(), open: openPlayer(location.search), heroes: {} };
 
 const el = (id) => document.getElementById(id);
+
+/** A phone in portrait; style.css has its rules under the same width. */
+const PHONE = matchMedia('(max-width: 640px)');
 let t = (key) => key; // set in start(), once the texts are loaded
 
 const isStale = (seenAt) =>
@@ -48,6 +52,7 @@ function squadColumn(index) {
 const totalColumn = (sorted = false) => ({
   cls: 'total',
   group: true,
+  phone: true,
   sorted,
   head: t('col.total'),
   title: t('col.total_title'),
@@ -88,14 +93,15 @@ function playerCell(row) {
   return h('span', { className: 'player' }, avatarOf(row.avatar), h('span', {}, row.name));
 }
 
-const nameColumn = () => ({ cls: 'text name', head: t('col.player'), cell: playerCell });
-const rankColumn = () => ({ cls: 'rank', head: t('col.rank'), title: t('col.rank_title'), cell: (row) => row.rank ?? '' });
+const nameColumn = () => ({ cls: 'text name', phone: true, head: t('col.player'), cell: playerCell });
+// on a phone only the rank itself (R4), without the office an officer holds with it (R4 · Recruiter)
+const rankColumn = () => ({ cls: 'rank', phone: true, head: t('col.rank'), title: t('col.rank_title'), cell: (row) => (PHONE.matches ? row.rank?.split(' ')[0] : row.rank) ?? '' });
 
 function memberColumns() {
   const date = state.ranking.compareDate;
   return [
-    { cls: 'place', head: t('col.place'), cell: (row) => row.place ?? '—' },
-    { cls: 'change', head: t('col.change'), title: date ? t('col.change_title', { date }) : '', cell: changeCell },
+    { cls: 'place', phone: true, head: t('col.place'), cell: (row) => row.place ?? '—' },
+    { cls: 'change', phone: true, head: t('col.change'), title: date ? t('col.change_title', { date }) : '', cell: changeCell },
     nameColumn(),
     rankColumn(),
     squadColumn(0),
@@ -119,7 +125,7 @@ const formerColumns = () => [
   squadColumn(1),
   squadColumn(2),
   totalColumn(),
-  { cls: 'text', head: t('col.last'), cell: (row) => row.lastDate },
+  { cls: 'text', phone: true, head: t('col.last'), cell: (row) => row.lastDate },
 ];
 
 function openDetail(tr, span) {
@@ -171,8 +177,8 @@ function rowOf(columns, row) {
 /** The header row above the columns' heads: one cell spanning the columns of the group (the top 3 squads and their sum). */
 function groupRow(columns) {
   const first = columns.findIndex((column) => column.group);
-  if (first < 0) return null;
   const count = columns.filter((column) => column.group).length;
+  if (count < 2) return null;
   const after = columns.length - first - count;
   return h(
     'tr',
@@ -183,7 +189,8 @@ function groupRow(columns) {
   );
 }
 
-function tableOf(columns, rows) {
+function tableOf(all, rows) {
+  const columns = PHONE.matches ? all.filter((column) => column.phone) : all;
   const head = h(
     'tr',
     {},
@@ -538,6 +545,7 @@ async function start() {
     syncUrl();
   }
   render();
+  PHONE.addEventListener('change', render); // turned the phone: the other set of columns
   // Scrolled to the open player's row, and again once their details are in: until then the page is too short for the row
   // to reach the top, so the first scroll stops short of it.
   const row = document.querySelector('tr.row.open');
