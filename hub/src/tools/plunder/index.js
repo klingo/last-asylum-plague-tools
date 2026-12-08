@@ -8,12 +8,12 @@
  * resource data: the Grain / Herb / Timber share of a target is what the user typed in when adding it (only the share is
  * kept, read-only afterwards).
  *
- * Routes below `/api/plunder`: `GET /list` needs the view password, everything that changes the list or spends requests
- * the action password. A refresh costs targets + 1 requests of the key pool; a request that found no key left isn't sent.
+ * Every route below `/api/plunder` needs the action password, reading the list too (it is where the targets are, and what
+ * they hold). A refresh costs targets + 1 requests of the key pool; a request that found no key left isn't sent.
  * The profiles are fetched first and merged into the state as it is at the end, so a target added or removed meanwhile
  * isn't lost.
  */
-import { ACTION, VIEW } from '../../auth.js';
+import { ACTION } from '../../auth.js';
 import { getDoc, putDoc } from '../../db.js';
 import { fail, json } from '../../http.js';
 import { askApi } from '../../tracker/index.js';
@@ -151,8 +151,7 @@ async function refresh(env, now) {
     return json({ ...listOf(await loadState(env)), stopped: result.stopped });
 }
 
-/** The level a route needs. */
-export const levelFor = (method) => (method === 'GET' ? VIEW : ACTION);
+export const levelFor = () => ACTION;
 
 /** `/api/plunder/<path>`. */
 export async function handle(request, env, path, now = new Date()) {

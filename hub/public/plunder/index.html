@@ -7,21 +7,21 @@
 <link rel="stylesheet" href="/shell/map.css">
 <link rel="stylesheet" href="style.css">
 </head>
-<body data-requires="view">
+<body data-requires="action">
 <header>
   <h1 id="title"></h1>
 </header>
 <main>
   <div id="app">
     <div class="toolbar">
-      <button id="refresh" type="button" class="needs-action"></button>
+      <button id="refresh" type="button"></button>
       <span id="refreshed" class="muted"></span>
     </div>
     <section id="me" class="me"></section>
     <section id="map" class="map" hidden></section>
     <p id="message" class="notice" hidden></p>
     <div id="targets" class="targets"></div>
-    <form id="add" class="needs-action">
+    <form id="add">
       <input id="query" type="text" autocomplete="off" spellcheck="false">
       <div class="amounts">
         <label class="amount"><span id="icon-grain"></span><input id="amount-grain" type="number" min="0" step="any" inputmode="decimal"></label>

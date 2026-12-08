@@ -38,7 +38,7 @@ test("the Duel's tables need the view password, however the address is written",
 test('each tool asks for its level: view to read the private ones, action to change them, nothing for the public ones', async () => {
     const env = makeEnv();
     for (const [path, method, expected] of [
-        ['/api/plunder/list', 'GET', [401, 200, 200]],
+        ['/api/plunder/list', 'GET', [401, 403, 200]],
         ['/api/plunder/targets/5', 'DELETE', [401, 403, 404]],
         ['/api/arena/list', 'GET', [401, 200, 200]],
         ['/api/arena/players/5', 'DELETE', [401, 403, 404]],

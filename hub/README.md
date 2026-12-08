@@ -4,16 +4,16 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 
 | Page | Needs | What it is |
 | --- | --- | --- |
-| `/` | nothing | A card per tool. |
+| `/` | nothing | A card per tool; those that need the action password only show once it is entered. |
 | `/squads/` | nothing | The alliance's squad ranking, read twice a day. |
 | `/caravans/`, `/caravans/visitors` | nothing | Pumpkin Caravans nobody has plundered, and the players from other servers on our own. |
 | `/duel/` | view password | The Alliance Duel rankings the local capture (`../game_ad_ranking_capture`) commits. |
-| `/plunder/` | view password | Plunder targets, nearest first. Adding, removing, "Refresh now": action password. |
+| `/plunder/` | action password | Plunder targets, nearest first. |
 | `/arena/` | view password | My arena teams and Raven against others, read daily. Adding, removing: action password. |
 | `/admin/` | action password | When each scheduled job runs and how its last run went, and the API calls left today per key. |
 
-The **view password** opens the private pages. The **action password** opens them too, and may change the lists and ask the
-tracker on demand. Enter either with the lock button in the top bar; the browser keeps it in a cookie until "Lock again".
+The **view password** opens the Duel and the Arena Compare. The **action password** opens those too, plus the Plunder Watch
+and the admin page, and may change the lists and ask the tracker on demand. Enter either with the lock button in the top bar; the browser keeps it in a cookie until "Lock again".
 
 ## Set up (once)
 
@@ -78,7 +78,7 @@ For `dev`, put `VIEW_PASSWORD=...`, `ACTION_PASSWORD=...` and, to ask the key AP
    git -C ../squad_ranking/data pull
    ```
 3. Import: `node scripts/import.js`, then `npx wrangler d1 execute last-asylum --remote --file migrate/import.sql`.
-4. Compare: `node scripts/compare.js https://last-asylum.<you>.workers.dev`, with `VIEW_PASSWORD`, `OLD_PLUNDER_TOKEN` and
+4. Compare: `node scripts/compare.js https://last-asylum.<you>.workers.dev`, with `ACTION_PASSWORD`, `OLD_PLUNDER_TOKEN` and
    `OLD_ARENA_TOKEN` in the environment.
 
 `scripts/import.js`, `scripts/compare.js`, `test/migrate.test.js` and this section go once the old tools are gone.

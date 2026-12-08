@@ -2,7 +2,7 @@
  * Step 2 of the move to the hub (one-off, to be deleted after it): asks the old tools and the hub for the same things and
  * says where they differ. Reads only.
  *
- *   OLD_PLUNDER_TOKEN=... OLD_ARENA_TOKEN=... VIEW_PASSWORD=... node scripts/compare.js https://last-asylum.<you>.workers.dev
+ *   OLD_PLUNDER_TOKEN=... OLD_ARENA_TOKEN=... ACTION_PASSWORD=... node scripts/compare.js https://last-asylum.<you>.workers.dev
  *
  * A tool whose old token is not given is left out. The squad ranking needs none (the old page and its data are public).
  */
@@ -51,7 +51,7 @@ async function get(url, password) {
 
 async function main() {
     const base = process.argv[2]?.replace(/\/$/, '');
-    const password = process.env.VIEW_PASSWORD;
+    const password = process.env.ACTION_PASSWORD;
     if (!base) {
         console.error('Give the address of the hub: node scripts/compare.js https://...');
         return 1;

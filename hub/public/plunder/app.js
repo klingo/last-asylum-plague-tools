@@ -1,7 +1,6 @@
 // The Plunder Watch page: loads the list from /api/plunder/list and draws the base and the targets (nearest first, the order
 // the Worker gives). Every text comes from i18n/<language>.json; the player names go in as text, never as markup. The
-// password and the language are the masthead's (shell/nav.js); what changes the list is only shown with the full-access
-// password. The routes are in src/tools/plunder/index.js.
+// password (the page needs the full-access one) and the language are the masthead's (shell/nav.js). The routes are in src/tools/plunder/index.js.
 import { ageParts, avatarSrc, durationParts, fmtDistance, isHttpsUrl, mapTargets, targetUrl, travelSeconds } from './format.js';
 import { api, h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
@@ -82,7 +81,7 @@ function ratioBox(ratio) {
 
 /** Remove: the first click asks again for a few seconds, the second one removes. */
 function removeButton(target) {
-  const button = h('button', { type: 'button', className: 'remove needs-action' }, t('card.remove'));
+  const button = h('button', { type: 'button', className: 'remove' }, t('card.remove'));
   let timer = null;
   button.addEventListener('click', async () => {
     if (!timer) {
