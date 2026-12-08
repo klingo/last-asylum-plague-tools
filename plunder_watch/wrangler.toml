@@ -25,4 +25,4 @@ id = "fe94a06cbc824a969b256868e0dffd02"
 
 # 02:30 UTC, 30 minutes after the game's daily reset: Sunday's run sees where everyone ended up after Saturday's fight.
 [triggers]
-crons = ["30 2 * * *"]
+crons = []

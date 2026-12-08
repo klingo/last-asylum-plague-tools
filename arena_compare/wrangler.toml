@@ -24,4 +24,4 @@ id = "f9791dc61ca54b3f84bfdf3252072129"
 
 # 02:30 UTC, 30 minutes after the game's daily reset.
 [triggers]
-crons = ["30 2 * * *"]
+crons = []

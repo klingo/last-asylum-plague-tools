@@ -25,4 +25,4 @@ REF = "main"
 
 # 09:00 and 21:00 UTC (10:00 and 22:00 in winter, 11:00 and 23:00 in summer; the game's reset is at 02:00 UTC).
 [triggers]
-crons = ["0 9,21 * * *"]
+crons = []
