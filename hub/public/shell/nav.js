@@ -100,7 +100,7 @@ const bar = h(
     { className: 'hub-bar', role: 'navigation' },
     h('a', { className: 'hub-brand', href: '/' }, t('brand')),
     h('div', { className: 'hub-links' }, ...NAV.map(entry)),
-    h('div', { className: 'hub-tools' }, language, lockButton),
+    h('div', { className: 'hub-tools' }, lockButton, language),
 );
 
 document.body.prepend(bar);
