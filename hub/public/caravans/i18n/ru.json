@@ -1,7 +1,7 @@
 {
   "header": {
     "title": "Поиск тыквенных караванов",
-    "visitors_title": "#{server} Поиск гостей"
+    "visitors_title": "#{server} Гости"
   },
   "find": {
     "label": "Сервер",

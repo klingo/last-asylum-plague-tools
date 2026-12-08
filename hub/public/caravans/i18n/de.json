@@ -1,7 +1,7 @@
 {
   "header": {
     "title": "Kürbis-Karawanen-Finder",
-    "visitors_title": "#{server} Besucher-Finder"
+    "visitors_title": "#{server} Besucher"
   },
   "find": {
     "label": "Server",

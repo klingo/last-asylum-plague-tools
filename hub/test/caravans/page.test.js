@@ -72,8 +72,13 @@ test('server 127 has a page of its own (visitors.html) instead of a bubble, and 
     assert.deepEqual(PAGES.filter((page) => page.href.startsWith('/caravans/')).map((page) => page.key), ['caravans', 'visitors']);
 });
 
-test('the visitors page is titled by its server in every language', () => {
-    for (const code of ['en', 'de', 'ru']) assert.ok(translate({ en: dictionary('en'), [code]: dictionary(code) }, code, 'header.visitors_title', { server: 127 }).startsWith('#127 '), code);
+test('the visitors page is titled by its server in every language, as the masthead names it', () => {
+    for (const code of ['en', 'de', 'ru']) {
+        const title = translate({ en: dictionary('en'), [code]: dictionary(code) }, code, 'header.visitors_title', { server: 127 });
+        const menu = JSON.parse(read(`../shell/i18n/${code}.json`)).pages.visitors.name;
+        assert.ok(title.startsWith('#127 '), code);
+        assert.equal(title, menu.replace('{server}', '127'), code);
+    }
 });
 
 test('the counts of the players from other servers read right in every language', () => {
