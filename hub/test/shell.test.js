@@ -103,7 +103,7 @@ test('every page of the masthead has a name and a text in every language, and ev
 
 test('the masthead uses only texts that exist', () => {
     const english = dictionary('shell', 'en');
-    for (const [, key] of read('shell/nav.js').matchAll(/'((?:lock|brand|language)[\w.]*)'/g)) {
+    for (const [, key] of read('shell/nav.js').matchAll(/'((?:lock|brand|language|menu)[\w.]*)'/g)) {
         assert.notEqual(lookup(english, key), undefined, key);
     }
     for (const level of ['view', 'action']) assert.equal(typeof lookup(english, `lock.level.${level}`), 'string');

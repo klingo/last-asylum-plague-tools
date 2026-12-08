@@ -1,6 +1,7 @@
 {
   "brand": "Last Asylum: Plague - Klingo's Tools",
   "language": "Language",
+  "menu": "Menu",
   "groups": {
     "alliance": "{alliance} Alliance",
     "map": "Map"

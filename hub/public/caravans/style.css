@@ -1,5 +1,6 @@
 /* The page: dark, like the tools' other pages. */
 :root {
+    --page-width: 1400px;
     color-scheme: dark;
     --surface: #1b1d22;
     --surface-2: #23262d;
@@ -15,13 +16,11 @@
     --hive: #f2c14e;
 }
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
-header { position: sticky; top: 0; z-index: 3; background: var(--surface-2); padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; border-bottom: 1px solid #000; }
-header h1 { font-size: 22px; margin: 0; }
 input[type='number'] { background: var(--surface-3); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 7px 10px; font: inherit; }
 button { background: var(--surface-2); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 7px 14px; font: inherit; cursor: pointer; }
 button:hover:not(:disabled), button:focus-visible { border-color: var(--link); outline: none; }
 button:disabled { opacity: 0.5; cursor: default; }
-main { max-width: 1400px; margin: 0 auto; padding: 14px; }
+main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 .muted { color: var(--text-2); }
 .small { font-size: 12px; }
 .notice { margin: 10px 0 0; color: var(--warn); }
@@ -97,6 +96,5 @@ tbody tr:hover, tbody tr.hot { background: var(--surface-3); }
 .number { color: var(--text-2); width: 1%; text-align: right; }
 
 @media (max-width: 640px) {
-    header { padding: 10px 12px; gap: 12px; }
     td, th { padding: 8px 8px; }
 }

@@ -1,5 +1,6 @@
 /* The page: dark, like the tools' other pages. */
 :root {
+    --page-width: 1100px;
     color-scheme: dark;
     --surface: #1b1d22;
     --surface-2: #23262d;
@@ -11,9 +12,7 @@
     --good: #58b04a;
 }
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
-header { position: sticky; top: 0; z-index: 3; background: var(--surface-2); padding: 14px 18px; border-bottom: 1px solid #000; }
-header h1 { font-size: 22px; margin: 0; }
-main { max-width: 1100px; margin: 0 auto; padding: 14px; }
+main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 section h2 { font-size: 17px; margin: 18px 0 8px; }
 .scroll { overflow-x: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }

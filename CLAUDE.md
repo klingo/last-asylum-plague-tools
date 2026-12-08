@@ -57,7 +57,8 @@ step by step in `DECOMMISSION.md`.
   job goes there, not into another trigger. Several rows are written in one `batch()`. The rules of each tool (limits, cooldowns, cache guards, what is read-only) are the ones of its
   section below and of its module headers. The Arena Compare has no manual refresh any more.
 - A page's texts are in its `i18n/{en,de,ru}.json`; the language and the top bar are `public/shell/`'s, as are the shared
-  helpers: don't copy them into a tool.
+  helpers: don't copy them into a tool. `shell.css` also styles each page's `header` (its title, no bar of its own): a page
+  sets `--page-width` and sticks its table heads at `var(--hub-top, 0px)`, below the bar.
 - `.github/workflows/deploy.yml` deploys on a push to `main`. The Worker's secrets and the one-time setup are the user's.
 
 ## Git Safety
