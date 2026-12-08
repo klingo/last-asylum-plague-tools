@@ -7,7 +7,8 @@
     "label": "Server",
     "shortcuts": "Häufige Server",
     "submit": "Suchen",
-    "loading": "Suche …"
+    "loading": "Suche …",
+    "placeholder": "Server-Nr."
   },
   "summary": {
     "count": {

@@ -7,7 +7,8 @@
     "label": "Сервер",
     "shortcuts": "Частые серверы",
     "submit": "Найти",
-    "loading": "Поиск …"
+    "loading": "Поиск …",
+    "placeholder": "Сервер №"
   },
   "summary": {
     "count": {

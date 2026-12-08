@@ -239,6 +239,7 @@ function render() {
     if (!VISITORS) {
         el('kid-label').textContent = t('find.label');
         el('find-submit').textContent = state.busy ? t('find.loading') : t('find.submit');
+        el('kid').placeholder = t('find.placeholder');
         el('servers').title = t('find.shortcuts');
         markServer();
     }

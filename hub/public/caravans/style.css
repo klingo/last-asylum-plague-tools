@@ -33,7 +33,7 @@ main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
    button keeps the width of its longest text ("Looking …"), so switching the server moves and resizes nothing */
 .server-pick { border-radius: 999px; padding: 5px 0; width: 3.8em; text-align: center; font-variant-numeric: tabular-nums; }
 .server-pick[aria-pressed='true'] { background: var(--pumpkin); border-color: var(--pumpkin); color: #1b1d22; }
-.pickers #kid { width: 5.2em; flex: none; }
+.pickers #kid { width: 7.5em; flex: none; }
 #find-submit { min-width: 7em; }
 .pickers #kid.selected { border-color: var(--pumpkin); }
 
