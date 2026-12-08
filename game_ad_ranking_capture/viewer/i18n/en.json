@@ -28,7 +28,8 @@
     "incomplete_title": "This week is over, but some of its days are missing or were not read after they ended, so the score and the points may be off"
   },
   "header": {
-    "title": "Alliance Duel",
+    "title": "{alliance} - Alliance Duel",
+    "title_plain": "Alliance Duel",
     "week": "Week",
     "mine": "My alliance",
     "mine_named": "My alliance ({name})",

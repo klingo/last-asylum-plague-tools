@@ -8,14 +8,21 @@
  */
 import { VIEW, handleAuth, refuse } from './auth.js';
 import { runCron } from './cron.js';
-import { fail } from './http.js';
+import { fail, json } from './http.js';
 import * as admin from './tools/admin/index.js';
 import * as arena from './tools/arena/index.js';
+import { parseKid } from './tools/caravans/caravans.js';
 import * as caravans from './tools/caravans/index.js';
 import * as plunder from './tools/plunder/index.js';
 import * as squads from './tools/squads/index.js';
 
 const TOOLS = { admin, arena, caravans, plunder, squads };
+
+/** `GET /api/config`: what the pages show of wrangler.toml: our own server and our alliance's tag. */
+function siteConfig(env) {
+    const homeServer = parseKid(env.SERVER);
+    return homeServer === null ? fail('not_configured', 500) : json({ homeServer, alliance: env.ALLIANCE });
+}
 
 /** The path as the asset server will read it: decoded, forward slashes only, none doubled, in lower case. */
 function plainPath(pathname) {
@@ -42,6 +49,7 @@ async function serve(request, env, now) {
     if (!plain.startsWith('/api/')) return env.ASSETS.fetch(request);
 
     if (pathname === '/api/auth') return handleAuth(request, env, now);
+    if (pathname === '/api/config' && request.method === 'GET') return siteConfig(env);
     const match = pathname.match(/^\/api\/([a-z]+)(\/.*)$/);
     const tool = match && Object.hasOwn(TOOLS, match[1]) ? TOOLS[match[1]] : null;
     if (!tool) return fail('not_found', 404);

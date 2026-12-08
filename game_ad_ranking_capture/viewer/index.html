@@ -12,7 +12,7 @@
 </style></head>
 <body>
 <header>
-  <h1 data-i18n="header.title"></h1>
+  <h1></h1>
   <nav><span class="current" data-i18n="nav.overview"></span> <a href="details.html" data-i18n="nav.details"></a> <a href="bottom.html" data-i18n="nav.bottom"></a></nav>
   <a class="home" href="../" data-i18n="header.home"></a>
   <select id="lang"></select>
@@ -39,6 +39,8 @@ function applyTexts() {
   document.documentElement.lang = state.lang;
   document.title = t("overview.title");
   document.querySelectorAll("[data-i18n]").forEach((node) => { node.textContent = t(node.dataset.i18n); });
+  const tag = state.weeks && state.weeks.length ? state.weeks[0].my_tag : "";
+  document.querySelector("header h1").textContent = tag ? t("header.title", { alliance: tag }) : t("header.title_plain");
   el("lang").title = t("header.language");
   el("lang").value = state.lang;
   el("message").textContent = t("msg.none");

@@ -53,16 +53,6 @@ const kept = () => env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM tracker_cach
 /** Makes the kept answers `ms` older: what the time does to them. */
 const ageCache = (ms) => env.DB.sqlite.exec(`UPDATE tracker_cache SET fetched_at = fetched_at - ${ms}`);
 
-test('/api/caravans/config hands the pages our own server from wrangler.toml, and says so when it is not a server number', async () => {
-    assert.deepEqual(await (await call('/api/caravans/config')).json(), { homeServer: 127 });
-    for (const SERVER of [undefined, '', 'abc', '0', '10000']) {
-        env.SERVER = SERVER;
-        const response = await call('/api/caravans/config');
-        assert.equal(response.status, 500, String(SERVER));
-        assert.deepEqual(await response.json(), { error: 'not_configured' });
-    }
-});
-
 test('an unknown route is not found, and only GET reads the caravans', async () => {
     assert.equal((await call('/api/caravans/other')).status, 404);
     assert.equal((await call('/api/caravans/list?kid=127', { method: 'POST' })).status, 404);

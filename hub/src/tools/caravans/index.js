@@ -1,8 +1,8 @@
 /**
- * Pumpkin Caravan Finder and Visitor Finder, shown by `public/caravans/`: for a server number, the Pumpkin Caravans (the
+ * Pumpkin Caravans and Visitors, shown by `public/caravans/`: for a server number, the Pumpkin Caravans (the
  * top tier) nobody has plundered yet and that are still on the way (`GET /api/caravans/list?kid=`), and the players on a
  * server's map who are from another server (`GET /api/caravans/foreigners?kid=`, the visitors page, about our own server:
- * `SERVER`, handed to the pages by `/config`). `GET /api/caravans/update?kid=` answers the status of the server's map
+ * `SERVER`, handed to the pages by `/api/config`). `GET /api/caravans/update?kid=` answers the status of the server's map
  * update, read from the tracker: the page shows it and links to the site's own "Update Map" button. This Worker never
  * starts an update (the tracker refuses that from anywhere but its own site).
  *
@@ -95,10 +95,6 @@ export const levelFor = () => PUBLIC;
 /** `/api/caravans/<path>`. */
 export async function handle(request, env, path, now = new Date()) {
     if (request.method !== 'GET') return fail('not_found', 404);
-    if (path === '/config') {
-        const homeServer = parseKid(env.SERVER);
-        return homeServer === null ? fail('not_configured', 500) : json({ homeServer });
-    }
     if (path === '/list') return handleView('list', request, env, now);
     if (path === '/foreigners') return handleView('foreigners', request, env, now);
     if (path === '/update') return handleUpdate(request, env, now);

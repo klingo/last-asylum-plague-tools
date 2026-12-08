@@ -5,7 +5,7 @@
 // A page that needs a password says so with `<body data-requires="view">` (or `"action"`): its content stays hidden until the browser has
 // that level. What only the action password may use carries the class `needs-action` and shows only with it
 // (`<html data-level>`), as do the entries of the pages that need it (`listClass`). The Worker checks every request itself; this is only what the page shows.
-import { h, api, homeServer } from './dom.js';
+import { h, api, siteConfig } from './dom.js';
 import { LANGUAGES, LANG_KEY, loadTexts } from './i18n.js';
 import { NAV, allows, currentPage, listClass } from './pages.js';
 
@@ -13,7 +13,7 @@ const { lang, t } = await loadTexts('/shell/');
 const here = currentPage(location.pathname);
 const required = document.body.dataset.requires;
 
-const [answer, server] = await Promise.all([api('GET', '/api/auth'), homeServer()]);
+const [answer, site] = await Promise.all([api('GET', '/api/auth'), siteConfig()]);
 const level = answer.body.level ?? 'public';
 document.documentElement.dataset.level = level;
 const tooMany = answer.status === 429;
@@ -23,7 +23,7 @@ function link(page) {
     return h(
         'a',
         { href: page.href, className: listClass(page), 'aria-current': page.key === here?.key ? 'page' : undefined, title: t(`pages.${page.key}.text`) },
-        t(`pages.${page.key}.name`, { server }),
+        t(`pages.${page.key}.name`, site),
         page.level ? h('span', { className: 'hub-lock', title: t('lock.needed'), 'aria-label': t('lock.needed') }, locked ? '🔒' : '🔓') : null,
     );
 }
@@ -34,7 +34,7 @@ function entry(item) {
     const menu = h(
         'details',
         { className: active ? 'hub-group active' : 'hub-group' },
-        h('summary', {}, t(`groups.${item.group}`)),
+        h('summary', {}, t(`groups.${item.group}`, site)),
         h('div', { className: 'hub-menu' }, ...item.pages.map(link)),
     );
     // one menu open at a time

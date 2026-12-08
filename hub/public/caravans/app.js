@@ -1,10 +1,10 @@
-// The Pumpkin Caravan Finder page: takes a server number (a bubble, the field, or `?server=` in the address), loads that server's caravans from
+// The Pumpkin Caravans and Visitors pages: takes a server number (a bubble, the field, or `?server=` in the address), loads that server's caravans from
 // /api/caravans/list and draws them (soonest to arrive first, the order the Worker gives). The countdowns are worked out from
 // the Worker's server clock and redrawn every few seconds without asking again. Next to them is the status of the
 // server's map update (/api/caravans/update, polled) with a link to the tracker's own "Update Map" button: this page never starts an
 // update, it notices when one has ended and loads the caravans again. Every text comes from i18n/<language>.json; names go
 // in as text, never as markup. The language is the masthead's (shell/nav.js). The routes are in src/tools/caravans/index.js.
-// Our own server (`SERVER` in wrangler.toml, read from /api/caravans/config: `state.home`) has a page of its own, visitors.html (the same script, `VISITORS`): no server to pick, and its map shows the
+// Our own server (`SERVER` in wrangler.toml, read from /api/config: `state.home`) has a page of its own, visitors.html (the same script, `VISITORS`): no server to pick, and its map shows the
 // players who are from another server (/api/caravans/foreigners) as dots (blue if shielded, red if not) and in the table, not the caravans, and on it the
 // alliance hives (a dashed box with the tag).
 import { api, h } from '../shell/dom.js';
@@ -43,7 +43,7 @@ const UPDATE_TEXT = {
 // not be read (undefined: not read yet, as after a switch to another server); sawJob: an update was running or waiting at
 // the last look; updateTimer: the next look at the status; linkClickedAt: when "Update on the site" was last clicked
 // (polls faster for a while after); server: the selected server (a number), also in the address as ?server=; home: our own server
-// (wrangler.toml's SERVER, null where /api/caravans/config could not be read)
+// (wrangler.toml's SERVER, null where /api/config could not be read)
 const state = { lang: 'en', home: null, data: null, loadedAt: 0, busy: false, error: null, hot: null, update: null, sawJob: false, updateTimer: 0, linkClickedAt: 0, server: null };
 
 const el = (id) => document.getElementById(id);
@@ -397,7 +397,7 @@ async function start() {
     state.lang = texts.lang;
     t = texts.t;
     document.documentElement.lang = state.lang;
-    const config = await api('GET', '/api/caravans/config'); // our own server, from wrangler.toml
+    const config = await api('GET', '/api/config'); // our own server, from wrangler.toml
     if (config.status === 200) state.home = config.body.homeServer;
     else state.error = config.body;
     if (!VISITORS) {

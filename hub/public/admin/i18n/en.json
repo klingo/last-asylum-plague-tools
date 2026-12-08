@@ -6,7 +6,7 @@
     "runs": "Runs daily at (your time)",
     "next": "Next run",
     "last": "Last run",
-    "note": "The squad snapshot takes about 20 minutes: it works through the alliance a part at a time. Not on a timer: the Alliance Duel updates when new weeks are pushed, the Caravan and Visitor Finder ask the tracker when someone opens them (no key), and the Plunder Watch also reads on “Refresh now” and when a target is added."
+    "note": "The squad snapshot takes about 20 minutes: it works through the alliance a part at a time. Not on a timer: the Alliance Duel updates when new weeks are pushed, the Pumpkin Caravans and Visitors pages ask the tracker when someone opens them (no key), and the Plunder Watch also reads on “Refresh now” and when a target is added."
   },
   "job": {
     "plunder": {

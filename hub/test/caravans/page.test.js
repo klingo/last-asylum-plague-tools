@@ -72,6 +72,10 @@ test('server 127 has a page of its own (visitors.html) instead of a bubble, and 
     assert.deepEqual(PAGES.filter((page) => page.href.startsWith('/caravans/')).map((page) => page.key), ['caravans', 'visitors']);
 });
 
+test('the caravans page is headed as the masthead names it', () => {
+    for (const code of ['en', 'de', 'ru']) assert.equal(dictionary(code).header.title, JSON.parse(read(`../shell/i18n/${code}.json`)).pages.caravans.name, code);
+});
+
 test('the visitors page is titled by its server in every language, as the masthead names it', () => {
     for (const code of ['en', 'de', 'ru']) {
         const title = translate({ en: dictionary('en'), [code]: dictionary(code) }, code, 'header.visitors_title', { server: 127 });

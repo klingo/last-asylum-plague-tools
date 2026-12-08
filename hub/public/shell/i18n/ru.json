@@ -2,7 +2,7 @@
   "brand": "Last Asylum: Plague - Klingo's Tools",
   "language": "Язык",
   "groups": {
-    "alliance": "Альянс",
+    "alliance": "Альянс {alliance}",
     "map": "Карта"
   },
   "pages": {

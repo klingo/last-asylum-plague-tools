@@ -1,4 +1,4 @@
-// What the Caravan Finder page writes in its own way (pure, no DOM); the rest is shell/format.js.
+// What the Pumpkin Caravans page writes in its own way (pure, no DOM); the rest is shell/format.js.
 import { TRACKER_SITE } from '../shell/format.js';
 
 export { TRACKER_SITE, ageParts, durationParts, fmtPower } from '../shell/format.js';

@@ -31,8 +31,8 @@ export async function api(method, path, body) {
 }
 
 let asked;
-/** Our own server's number (`SERVER` in wrangler.toml), asked for once per page; `?` where it can't be read. */
-export function homeServer() {
-    asked ??= api('GET', '/api/caravans/config').then(({ body }) => body.homeServer ?? '?');
+/** Our own server and alliance (`SERVER` and `ALLIANCE` in wrangler.toml), asked for once per page; `?` where they can't be read. */
+export function siteConfig() {
+    asked ??= api('GET', '/api/config').then(({ body }) => ({ server: body.homeServer ?? '?', alliance: body.alliance ?? '?' }));
     return asked;
 }

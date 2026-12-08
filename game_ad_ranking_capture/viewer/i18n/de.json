@@ -28,7 +28,8 @@
     "incomplete_title": "Diese Woche ist vorbei, aber einige Tage fehlen oder wurden nach ihrem Ende nicht mehr gelesen, Spielstand und Punkte können also abweichen"
   },
   "header": {
-    "title": "Allianz-Duell",
+    "title": "{alliance} - Allianz-Duell",
+    "title_plain": "Allianz-Duell",
     "week": "Woche",
     "mine": "Meine Allianz",
     "mine_named": "Meine Allianz ({name})",
