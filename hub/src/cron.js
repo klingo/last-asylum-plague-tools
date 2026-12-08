@@ -4,10 +4,11 @@
  * (`SCHEDULE`, which the admin page shows too):
  *
  *   02:30          the Plunder Watch's refresh
- *   02:40          the Arena Compare's refresh (a run of its own: each stays under 50 outgoing requests)
+ *   02:40          the Arena Compare's refresh (a run of its own: each stays under 50 outgoing requests), then the cache
+ *                  clean-up: tracker answers older than a day are dropped (tracker/cache.js)
  *   09:xx, 21:xx   the next part of the squad snapshot (tools/squads/job.js, which records its own state)
  *
- * The other firings of the 02:00 hour do nothing. What the two daily runs came to is kept ('runs' / name).
+ * The other firings of the 02:00 hour do nothing. What the daily runs came to is kept ('runs' / name).
  * (Not in index.js: the Worker's entry may only export its handlers.)
  */
 import { putDoc } from './db.js';
@@ -19,7 +20,7 @@ import { prune } from './tracker/cache.js';
 export const CRON = '*/2 2,9,21 * * *';
 
 /** When each job starts, UTC. A new job goes here and into `runCron`; its hour must be one of `CRON`'s. */
-export const SCHEDULE = { plunder: ['02:30'], arena: ['02:40'], squads: ['09:00', '21:00'] };
+export const SCHEDULE = { plunder: ['02:30'], arena: ['02:40'], cleanup: ['02:40'], squads: ['09:00', '21:00'] };
 
 /** Runs a daily job and keeps what came of it, a crash included. */
 async function recorded(env, name, now, run) {
@@ -34,12 +35,17 @@ async function recorded(env, name, now, run) {
     }
 }
 
+const cleanUp = async (env, now) => ({ ok: true, removed: await prune(env.DB, now) });
+
 export async function runCron(now, env) {
     const time = now.toISOString().slice(11, 16);
     // the squad snapshot takes the whole hour it starts in, a part per firing
     if (SCHEDULE.squads.some((start) => start.slice(0, 2) === time.slice(0, 2))) return squadsTick(env, now);
     if (SCHEDULE.plunder.includes(time)) return recorded(env, 'plunder', now, plunder.refreshAll);
     if (!SCHEDULE.arena.includes(time)) return undefined;
-    await recorded(env, 'arena', now, arena.refreshAll);
-    return prune(env.DB, now);
+    try {
+        return await recorded(env, 'arena', now, arena.refreshAll);
+    } finally {
+        await recorded(env, 'cleanup', now, cleanUp); // even when the arena's run crashed
+    }
 }

@@ -17,6 +17,10 @@
       "name": "Arena Compare",
       "text": "The arena teams and Raven of every listed player. No key calls."
     },
+    "cleanup": {
+      "name": "Cache clean-up",
+      "text": "Removes tracker answers older than a day from the shared cache. No key calls."
+    },
     "squads": {
       "name": "Squad snapshot",
       "text": "The squads of every alliance member. One key call each, and one for the member list."
@@ -39,6 +43,10 @@
     "failed_reads": {
       "one": "{n} read failed",
       "other": "{n} reads failed"
+    },
+    "removed": {
+      "one": "{n} old answer removed",
+      "other": "{n} old answers removed"
     }
   },
   "keys": {

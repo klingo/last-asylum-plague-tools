@@ -63,7 +63,7 @@ For `dev`, put `VIEW_PASSWORD=...`, `ACTION_PASSWORD=...` and, to ask the key AP
 | 50 outgoing requests per run | `MAX_TARGETS` (40), `MAX_PLAYERS` (20), the squad job's batch of 35 |
 | 50 database queries per run | several rows are written in one `batch()`, which counts as one |
 | 10 ms CPU per run | the squad job merges 20 players per run; the ranking table is built by the page; of a server's map only the filtered answer is kept |
-| 5 cron triggers per account (all Workers together, the Companion's sync server included) | the hub takes one, and the time of a firing picks the job (`src/cron.js`) |
+| 5 cron triggers per account (all its Workers together) | the hub takes one, and the time of a firing picks the job (`src/cron.js`) |
 
 ## Moving from the old tools (one-off)
 

@@ -17,6 +17,10 @@
       "name": "Arena-Vergleich",
       "text": "Die Arena-Teams und der Rabe jedes Spielers der Liste. Ohne Schlüssel-Aufrufe."
     },
+    "cleanup": {
+      "name": "Zwischenspeicher aufräumen",
+      "text": "Entfernt Tracker-Antworten, die älter als ein Tag sind, aus dem gemeinsamen Zwischenspeicher. Ohne Schlüssel-Aufrufe."
+    },
     "squads": {
       "name": "Truppen-Aufnahme",
       "text": "Die Truppen jedes Allianzmitglieds. Je ein Schlüssel-Aufruf, und einer für die Mitgliederliste."
@@ -39,6 +43,10 @@
     "failed_reads": {
       "one": "{n} Abfrage fehlgeschlagen",
       "other": "{n} Abfragen fehlgeschlagen"
+    },
+    "removed": {
+      "one": "{n} alte Antwort entfernt",
+      "other": "{n} alte Antworten entfernt"
     }
   },
   "keys": {

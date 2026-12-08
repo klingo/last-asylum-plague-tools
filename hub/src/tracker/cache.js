@@ -29,4 +29,8 @@ export async function writeCache(db, entries, now = new Date()) {
     await db.batch(entries.map(([key, body]) => put.bind(key, JSON.stringify(body), now.getTime())));
 }
 
-export const prune = (db, now = new Date()) => db.prepare('DELETE FROM tracker_cache WHERE fetched_at < ?1').bind(now.getTime() - KEEP_MS).run();
+/** Drops them; returns how many there were. */
+export async function prune(db, now = new Date()) {
+    const { meta } = await db.prepare('DELETE FROM tracker_cache WHERE fetched_at < ?1').bind(now.getTime() - KEEP_MS).run();
+    return meta.changes;
+}

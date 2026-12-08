@@ -27,7 +27,7 @@ export function fakeD1() {
         },
         async run() {
             db.queries++;
-            return this.execute();
+            return { success: true, meta: { changes: Number(this.execute().changes) } };
         },
     });
 

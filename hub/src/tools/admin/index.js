@@ -25,8 +25,8 @@ function squadRun(job, now) {
 /** A daily run as cron.js kept it. */
 function dailyRun(run) {
     if (!run) return null;
-    const { at, ok, read, failed, error, stopped } = run;
-    return { at, state: ok && !stopped ? 'ok' : 'failed', read, failed, error: error ?? (stopped ? `tracker_${stopped}` : undefined) };
+    const { at, ok, read, failed, removed, error, stopped } = run;
+    return { at, state: ok && !stopped ? 'ok' : 'failed', read, failed, removed, error: error ?? (stopped ? `tracker_${stopped}` : undefined) };
 }
 
 async function status(env, now) {
@@ -34,6 +34,7 @@ async function status(env, now) {
     const last = {
         plunder: dailyRun(docs.get('runs/plunder')),
         arena: dailyRun(docs.get('runs/arena')),
+        cleanup: dailyRun(docs.get('runs/cleanup')),
         squads: squadRun(docs.get('squads/job'), now),
     };
     return json({

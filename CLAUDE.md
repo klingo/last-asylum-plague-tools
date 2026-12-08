@@ -53,7 +53,7 @@ step by step in `DECOMMISSION.md`.
   second client or a raw `fetch` of the tracker in a tool; the one exception is the caravans' map and status, which keep
   only their filtered answer.
 - Free plan: 50 outgoing requests, 50 database queries and 10 ms CPU per run, and 5 cron triggers across all of the account's
-  Workers (the webapp's sync Worker has one), so the hub has one and `src/cron.js` picks the job by the time: a new scheduled
+  Workers (not all of them from this repository), so the hub has one and `src/cron.js` picks the job by the time: a new scheduled
   job goes there, not into another trigger. Several rows are written in one `batch()`. The rules of each tool (limits, cooldowns, cache guards, what is read-only) are the ones of its
   section below and of its module headers. The Arena Compare has no manual refresh any more.
 - A page's texts are in its `i18n/{en,de,ru}.json`; the language and the top bar are `public/shell/`'s, as are the shared

@@ -91,6 +91,22 @@ test('a daily run is kept with what came of it', async () => {
     assert.deepEqual([arena.last.state, arena.last.error], ['failed', 'no_players']); // the stub's search finds nobody
 });
 
+test('the cache clean-up runs after the arena, even a crashed one, and says how many old answers it removed', async () => {
+    const env = makeEnv();
+    tracker();
+    const night = new Date('2026-12-08T02:40:00Z');
+    await writeCache(env.DB, [['old', 1], ['older', 2]], new Date(night.getTime() - 2 * 86_400_000));
+    await writeCache(env.DB, [['fresh', 3]], night);
+    await runCron(night, env);
+    const cleanup = (await status(env, night)).jobs.find((job) => job.name === 'cleanup');
+    assert.deepEqual([cleanup.at, cleanup.last.state, cleanup.last.removed], [['02:40'], 'ok', 2]);
+    const broken = makeEnv();
+    await putDoc(broken.DB, 'arena', 'meta', '{broken');
+    await assert.rejects(runCron(night, broken));
+    assert.equal((await getDoc(broken.DB, 'runs', 'arena')).ok, false);
+    assert.equal((await getDoc(broken.DB, 'runs', 'cleanup')).ok, true);
+});
+
 test('a run stopped by the tracker, and one that crashed, count as failed', async () => {
     const env = makeEnv();
     tracker({ lap_test: 429 });
@@ -111,7 +127,7 @@ test('the squad job shows as running in its hour, unfinished after it, then done
     tracker();
     const squads = async (job, now = NOW) => {
         await putDoc(env.DB, 'squads', 'job', job);
-        return (await status(env, now)).jobs[2].last;
+        return (await status(env, now)).jobs.find((one) => one.name === 'squads').last;
     };
     const running = { slot: '2026-12-08T09', phase: 'fetch' };
     assert.deepEqual(await squads(running, new Date('2026-12-08T09:10:00Z')), { at: '2026-12-08T09:00:00.000Z', state: 'running' });

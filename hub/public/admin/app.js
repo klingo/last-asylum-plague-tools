@@ -25,6 +25,7 @@ function result(name, last) {
     const parts = [t(`result.${last.state}`)];
     if (last.read !== undefined) parts.push(t(name === 'plunder' ? 'result.targets' : 'result.players', { n: last.read }));
     if (last.failed) parts.push(t('result.failed_reads', { n: last.failed }));
+    if (last.removed !== undefined) parts.push(t('result.removed', { n: last.removed }));
     if (last.error) parts.push(last.error);
     return h('span', { className: last.state === 'ok' && !last.failed ? 'good' : last.state === 'running' ? '' : 'warn' }, parts.join(' · '));
 }
