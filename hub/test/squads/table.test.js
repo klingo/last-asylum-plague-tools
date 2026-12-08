@@ -1,0 +1,271 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { buildTable } from '../../public/squads/table.js';
+
+const squad = (slot, power, extra = {}) => ({ slot, power, soldier_load: 100, seen_at: 1000, heroes: [], ...extra });
+const member = (uid, name, squads, extra = {}) => ({ uid, name, rank: 'R1', power: 1, squads, ...extra });
+const day = (date, members) => ({ date, fetched_at: `${date}T03:30:00Z`, server: 127, alliance: 'SoIM', members, failed: [] });
+
+/** One member with squads of the given mights, slots 1... */
+const withMights = (uid, name, mights, extra) => member(uid, name, mights.map((power, index) => squad(index + 1, power)), extra);
+
+const rowOf = (table, uid) => table.members.find((row) => row.uid === uid);
+
+test('without a snapshot the table is empty', () => {
+    const table = buildTable([]);
+    assert.equal(table.date, null);
+    assert.deepEqual([table.members, table.former, table.players], [[], [], []]);
+});
+
+test('the three strongest of four squads count, strongest first (not the slot order), their sum is the total', () => {
+    const table = buildTable([day('2026-12-01', [member(1, 'Anna', [squad(1, 10), squad(2, 40), squad(3, 30), squad(4, 20)])])]);
+    const row = rowOf(table, 1);
+    assert.deepEqual(row.squads, [40, 30, 20]);
+    assert.deepEqual(row.squadNumbers, [2, 3, 4], 'which squad each of those mights is');
+    assert.equal(row.total, 90);
+    // the details list the actual squads in their own order (1 to 4), whatever their might, and say which count
+    assert.deepEqual(
+        table.players[0].slots.map(({ slot, power, counted }) => [slot, power, counted]),
+        [[1, 10, false], [2, 40, true], [3, 30, true], [4, 20, true]],
+    );
+});
+
+test('a player with fewer than three squads has gaps; one without any has no total or place and comes last', () => {
+    const table = buildTable([
+        day('2026-12-01', [
+            withMights(1, 'Anna', [50]),
+            withMights(2, 'Bob', [20, 20, 20]),
+            member(3, 'Cleo', []),
+        ]),
+    ]);
+    assert.deepEqual(table.members.map((row) => [row.uid, row.place, row.total]), [[2, 1, 60], [1, 2, 50], [3, null, null]]);
+    assert.deepEqual(rowOf(table, 1).squads, [50, null, null]);
+    assert.deepEqual(rowOf(table, 3).squads, [null, null, null]);
+});
+
+test('places go by total, then by name regardless of case, then by uid', () => {
+    const table = buildTable([
+        day('2026-12-01', [withMights(3, 'zed', [10]), withMights(2, 'Bob', [10]), withMights(1, 'bob', [10]), withMights(4, 'Top', [99])]),
+    ]);
+    assert.deepEqual(table.members.map((row) => row.uid), [4, 1, 2, 3]);
+    assert.deepEqual(table.members.map((row) => row.place), [1, 2, 3, 4]);
+});
+
+test('a squad counts with the latest might the tracker has for it, not the highest', () => {
+    const table = buildTable([
+        day('2026-12-01', [member(1, 'Anna', [squad(1, 30, { seen_at: 1 })])]),
+        day('2026-12-02', [member(1, 'Anna', [squad(1, 20, { seen_at: 2 })])]),
+    ]);
+    assert.equal(rowOf(table, 1).total, 20, 'the might went down, and the list says so at once');
+});
+
+test('gear moved from squad 1 to squad 2: once the tracker sees squad 1 again, its might goes down', () => {
+    // [slot, might, when the tracker saw it]
+    const total = (days) =>
+        rowOf(buildTable(days.map(([date, list]) => day(date, [member(1, 'Anna', list.map(([slot, power, seen_at]) => squad(slot, power, { seen_at })))]))), 1).total;
+    const first = ['2026-12-01', [[1, 40, 10], [2, 20, 10]]]; // squad 1 has all the gear
+    const second = ['2026-12-02', [[1, 40, 10], [2, 40, 20]]]; // the gear is moved to squad 2 and the tracker sees that one; squad 1 is still the old reading
+    const third = ['2026-12-03', [[1, 20, 30], [2, 40, 20]]]; // now the tracker sees squad 1 again, without the gear
+    assert.equal(total([first, second]), 80, 'until the tracker sees squad 1 again, its old reading is all there is');
+    assert.equal(total([first, second, third]), 60, 'the new reading replaces the old high one (a best-of window would still say 80)');
+});
+
+test('the latest reading is the one the tracker saw last, not the one of the newest snapshot; with the same sighting the newest snapshot wins', () => {
+    const total = (a, b) =>
+        rowOf(buildTable([day('2026-12-01', [member(1, 'Anna', [squad(1, a[0], { seen_at: a[1] })])]), day('2026-12-02', [member(1, 'Anna', [squad(1, b[0], { seen_at: b[1] })])])]), 1).total;
+    assert.equal(total([30, 10], [20, 5]), 30, 'an older reading that shows up later does not replace a newer one');
+    assert.equal(total([30, 7], [25, 7]), 25, 'the same sighting: the newest snapshot');
+});
+
+test('a squad missing from a later snapshot keeps its latest reading: a player never loses a squad slot, the tracker just has a gap', () => {
+    const table = buildTable([
+        day('2026-12-01', [withMights(1, 'Anna', [30, 20])]),
+        day('2026-12-02', [member(1, 'Anna', [squad(1, 31)])]),
+        day('2026-12-03', [member(1, 'Anna', [])]), // the tracker knows none: that says nothing either
+    ]);
+    assert.equal(rowOf(table, 1).total, 51);
+    assert.deepEqual(table.players[0].slots.map((slot) => [slot.slot, slot.power]), [[1, 31], [2, 20]]);
+});
+
+test('a failed profile (squads null) keeps the member in the list and adds nothing: their latest squads stay', () => {
+    const table = buildTable([
+        day('2026-12-01', [withMights(1, 'Anna', [30, 20, 10])]),
+        day('2026-12-02', [member(1, 'Anna', null)]),
+    ]);
+    assert.equal(table.former.length, 0);
+    assert.equal(rowOf(table, 1).total, 60);
+    assert.equal(table.players[0].days.at(-1).member, true);
+});
+
+test('the rank and might change compare with the newest snapshot at least 7 days older', () => {
+    const table = buildTable([
+        day('2026-11-30', [withMights(1, 'Anna', [1]), withMights(2, 'Bob', [2])]), // too old: a newer one is usable
+        day('2026-12-01', [
+            withMights(1, 'Anna', [50]),
+            withMights(2, 'Bob', [60]),
+            withMights(4, 'Dan', [10]),
+            withMights(5, 'Eve', [5]),
+        ]),
+        day('2026-12-05', [withMights(1, 'Anna', [50]), withMights(2, 'Bob', [60])]), // in between: not used
+        day('2026-12-08', [
+            withMights(1, 'Anna', [90]),
+            withMights(2, 'Bob', [60]),
+            withMights(3, 'Cleo', [70]),
+            withMights(4, 'Dan', [10]),
+        ]),
+    ]);
+    assert.equal(table.compareDate, '2026-12-01');
+    assert.deepEqual(
+        table.members.map((row) => [row.name, row.place, row.change, row.mightChange]),
+        [['Anna', 1, 1, 40], ['Cleo', 2, 'new', null], ['Bob', 3, -2, 0], ['Dan', 4, -1, 0]],
+    );
+    assert.deepEqual(table.former.map((row) => row.name), ['Eve']);
+});
+
+test('there is no change shown while the data is younger than 7 days', () => {
+    const table = buildTable([
+        day('2026-12-01', [withMights(1, 'Anna', [10])]),
+        day('2026-12-07', [withMights(1, 'Anna', [20])]),
+    ]);
+    assert.equal(table.compareDate, null);
+    assert.deepEqual([rowOf(table, 1).change, rowOf(table, 1).mightChange], [null, null]);
+});
+
+test('a leaver moves to the former members with their last values, their history stays', () => {
+    const table = buildTable([
+        day('2026-12-01', [withMights(1, 'Anna', [30, 20, 10]), withMights(2, 'Bob', [5])]),
+        day('2026-12-02', [withMights(2, 'Bob', [5])]),
+    ]);
+    assert.deepEqual(table.members.map((row) => row.uid), [2]);
+    assert.deepEqual(table.former, [{ uid: 1, name: 'Anna', rank: 'R1', avatar: null, lastDate: '2026-12-01', squads: [30, 20, 10], squadNumbers: [1, 2, 3], total: 60 }]);
+    const anna = table.players.find((player) => player.uid === 1);
+    assert.equal(anna.member, false);
+    assert.equal(anna.lastDate, '2026-12-01');
+    assert.deepEqual(anna.days.map((entry) => [entry.date, entry.place, entry.total]), [['2026-12-01', 1, 60]]);
+});
+
+test('a member who comes back continues their history, the days away are gaps, and they count as new', () => {
+    const table = buildTable([
+        day('2026-12-01', [withMights(1, 'Anna', [30]), withMights(2, 'Bob', [20])]),
+        day('2026-12-02', [withMights(2, 'Bob', [20])]),
+        day('2026-12-09', [withMights(1, 'Anna', [31]), withMights(2, 'Bob', [20])]),
+    ]);
+    const anna = table.players.find((player) => player.uid === 1);
+    assert.deepEqual(anna.days.map((entry) => [entry.date, entry.member, entry.total]), [
+        ['2026-12-01', true, 30],
+        ['2026-12-02', false, null],
+        ['2026-12-09', true, 31],
+    ]);
+    assert.equal(anna.member, true);
+    assert.equal(table.former.length, 0);
+    // compared with 12-02 (the newest at least 7 days back), where she was not a member
+    assert.equal(rowOf(table, 1).change, 'new');
+});
+
+test('a rename keeps the history: the newest name shows, the earlier ones are listed', () => {
+    const table = buildTable([
+        day('2026-12-01', [withMights(1, 'Old', [30])]),
+        day('2026-12-02', [withMights(1, 'Middle', [30])]),
+        day('2026-12-03', [withMights(1, 'New', [30])]),
+    ]);
+    assert.equal(table.members.length, 1);
+    assert.equal(table.players[0].name, 'New');
+    assert.deepEqual(table.players[0].names, ['Old', 'Middle']);
+    assert.equal(table.players[0].days.length, 3);
+});
+
+test('the day by day history has the places and the three squads, null where unknown', () => {
+    const table = buildTable([
+        day('2026-12-01', [withMights(1, 'Anna', [30]), withMights(2, 'Bob', [40])]),
+        day('2026-12-02', [withMights(1, 'Anna', [30, 25]), withMights(2, 'Bob', [40])]),
+    ]);
+    const anna = table.players.find((player) => player.uid === 1);
+    assert.deepEqual(anna.days, [
+        { date: '2026-12-01', member: true, place: 2, total: 30, squads: [30, null, null], mixed: false },
+        { date: '2026-12-02', member: true, place: 1, total: 55, squads: [30, 25, null], mixed: false },
+    ]);
+    assert.equal(table.fetchedAt, '2026-12-02T03:30:00Z');
+});
+
+test('a squad read more than 24 hours before the newest reading of the same player is marked as possibly outdated', () => {
+    const hour = 3600;
+    const table = buildTable([
+        day('2026-12-01', [
+            member(1, 'Anna', [
+                squad(1, 40, { seen_at: 100 * hour }), // her newest reading
+                squad(2, 30, { seen_at: 90 * hour }), // 10 hours older: fine
+                squad(3, 20, { seen_at: 76 * hour }), // exactly 24 hours older: not yet
+                squad(4, 10, { seen_at: 10 * hour }), // long before, but not one of the three that count
+            ]),
+            member(2, 'Bob', [squad(1, 5, { seen_at: 100 * hour }), squad(2, 4, { seen_at: 70 * hour })]), // 30 hours older and counted
+            member(3, 'Cleo', [squad(1, 3, { seen_at: null }), squad(2, 2, { seen_at: null })]), // no sighting times: nothing to compare
+        ]),
+    ]);
+    const slotFlags = (uid) => table.players.find((player) => player.uid === uid).slots.map((slot) => slot.outdated);
+    assert.deepEqual(slotFlags(1), [false, false, false, true]);
+    assert.deepEqual(slotFlags(2), [false, true]);
+    assert.deepEqual(slotFlags(3), [false, false]);
+    // the row says it only when a squad that counts in the sum is outdated
+    assert.deepEqual(table.members.map((row) => [row.name, row.outdated]), [['Anna', false], ['Bob', true], ['Cleo', false]]);
+});
+
+test('a day with a possibly outdated counted squad is mixed in the history, and the might change over it is uncertain', () => {
+    const hour = 3600;
+    const clean = (power) => [squad(1, power, { seen_at: 400 * hour }), squad(2, 20, { seen_at: 400 * hour })];
+    const table = buildTable([
+        day('2026-12-01', [member(1, 'Anna', clean(30)), member(2, 'Bob', clean(30))]),
+        day('2026-12-02', [
+            member(1, 'Anna', [squad(1, 30, { seen_at: 500 * hour }), squad(2, 20, { seen_at: 400 * hour })]), // squad 2: 100 hours older
+            member(2, 'Bob', [squad(1, 40, { seen_at: 500 * hour }), squad(2, 20, { seen_at: 500 * hour })]),
+        ]),
+        day('2026-12-09', [
+            member(1, 'Anna', [squad(1, 50, { seen_at: 900 * hour }), squad(2, 20, { seen_at: 900 * hour })]),
+            member(2, 'Bob', [squad(1, 50, { seen_at: 900 * hour }), squad(2, 20, { seen_at: 900 * hour })]),
+        ]),
+    ]);
+    const mixed = (uid) => table.players.find((player) => player.uid === uid).days.map((entry) => entry.mixed);
+    assert.deepEqual(mixed(1), [false, true, false]);
+    assert.deepEqual(mixed(2), [false, false, false]);
+    // compared with 2026-12-02 (7 days before): Anna's old side is mixed, Bob's isn't
+    assert.equal(table.compareDate, '2026-12-02');
+    assert.deepEqual(table.members.map((row) => [row.name, row.mightChange, row.mightUncertain]), [['Anna', 20, true], ['Bob', 10, false]]);
+});
+
+test('the details carry the troop tier of each squad (null where unknown)', () => {
+    const table = buildTable([day('2026-12-01', [member(1, 'Anna', [squad(1, 30, { troop_tier: 10 }), squad(2, 20)])])]);
+    assert.deepEqual(table.players[0].slots.map((slot) => slot.troopTier), [10, null]);
+});
+
+test('the details carry the heroes of each squad with the fields the cards show, and no more', () => {
+    const hero = { id: 50010, lv: 150, star: 50, q: 5, awaken: 40, honor: 68, ue: 32, tier: 10 };
+    const table = buildTable([day('2026-12-01', [member(1, 'Anna', [squad(1, 30, { heroes: [hero] }), squad(2, 20)])])]);
+    assert.deepEqual(table.players[0].slots.map((slot) => slot.heroes), [[{ id: 50010, lv: 150, star: 50, q: 5, awaken: 40 }], []]);
+});
+
+test('the details carry what the head shows: avatar, castle skin, VIP, sanctuary level and highest troop tier (null where unknown)', () => {
+    const table = buildTable([
+        day('2026-12-01', [
+            withMights(1, 'Anna', [30], { avatar_url: 'https://cdn/a.jpg', skin_id: 1014, vip: 14, level: 30, troop_tier: 10 }),
+            withMights(2, 'Bob', [20]),
+        ]),
+    ]);
+    const anna = table.players.find((player) => player.uid === 1);
+    const bob = table.players.find((player) => player.uid === 2);
+    assert.deepEqual([anna.avatar, anna.skinId, anna.vip, anna.level, anna.troopTier], ['https://cdn/a.jpg', 1014, 14, 30, 10]);
+    assert.deepEqual([bob.avatar, bob.skinId, bob.vip, bob.level, bob.troopTier], [null, null, null, null, null]);
+});
+
+test('the avatar of a player is on their row, null where they have none, for members and former members alike', () => {
+    const table = buildTable([
+        day('2026-12-01', [withMights(1, 'Anna', [30], { avatar_url: 'https://cdn/anna.jpg' }), withMights(2, 'Bob', [20], { avatar_url: 'https://cdn/bob.jpg' })]),
+        day('2026-12-02', [withMights(1, 'Anna', [30], { avatar_url: 'https://cdn/anna2.jpg' }), withMights(3, 'Cleo', [10])]),
+    ]);
+    assert.deepEqual(table.members.map((row) => [row.name, row.avatar]), [['Anna', 'https://cdn/anna2.jpg'], ['Cleo', null]]);
+    assert.deepEqual(table.former.map((row) => [row.name, row.avatar]), [['Bob', 'https://cdn/bob.jpg']]);
+});
+
+test('the snapshots may come in any order', () => {
+    const files = [day('2026-12-02', [withMights(1, 'Anna', [20])]), day('2026-12-01', [withMights(1, 'Anna', [30])])];
+    assert.equal(buildTable(files).date, '2026-12-02');
+    assert.equal(rowOf(buildTable(files), 1).total, 20, 'the newest snapshot counts, whichever came first');
+});

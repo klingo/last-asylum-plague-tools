@@ -13,6 +13,7 @@ of the webapp and never deployed with it.
 | `plunder_watch/`          | A Cloudflare Worker and page: a watchlist of plunder targets whose coordinates are refreshed daily, sorted by distance. |
 | `caravan_finder/`         | A Cloudflare Worker with two pages: the Pumpkin Caravans (top-tier caravans) nobody has plundered yet on a server (the tracker's map data), soonest first, and the "#127 Visitor Finder": the players from other servers on our own server's map, with alliance hives. |
 | `arena_compare/`          | A Cloudflare Worker and page: my arena teams (hero skill and gear levels) and Raven against chosen players, read daily from the tracker website, 30 days of history. |
+| `hub/`                    | One site for every web tool (Cloudflare Worker + D1): it takes over from the five below it and `landing/`. See its README. |
 | `tracker_api/`            | Our own OpenAPI reference of the Last Asylum Tracker (key API and website routes, every field explained) and a probe that finds drift. |
 | `landing/`                | The GitHub Pages site's neutral root page: a card to the Alliance Duel page (`/duel/`), one to the squad ranking (`/squads/`) and one to the Plunder Watch, one to the Pumpkin Caravan & Visitor Finder and one to the Arena Compare. |
 

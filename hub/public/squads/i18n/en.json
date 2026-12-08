@@ -1,0 +1,105 @@
+{
+  "header": {
+    "title": "{alliance} - Squad ranking",
+    "title_plain": "Squad ranking"
+  },
+  "info": {
+    "data": "Data of {date}",
+    "compared": "compared with {date}",
+    "members": {
+      "one": "{n} member",
+      "other": "{n} members"
+    },
+    "rule": "Each squad counts with the latest might the tracker has for it, which is not always the highest. The three strongest squads of a player are added up (Σ Top 3), and the list is sorted by that sum."
+  },
+  "msg": {
+    "none": "No data yet. The first snapshot is taken by the daily run.",
+    "load_failed": "The data could not be loaded."
+  },
+  "col": {
+    "place": "#",
+    "change": "Δ",
+    "change_title": "Places gained (▲) or lost (▼) since {date}",
+    "player": "Player",
+    "rank": "Rank",
+    "rank_title": "Alliance rank (R5 is the highest)",
+    "top3": "Top 3 squads, strongest first",
+    "nth": {
+      "first": "1st",
+      "second": "2nd",
+      "third": "3rd"
+    },
+    "squad_title": "Ranked by might, not by squad number: 1st is the player's strongest squad. Hover a value to see which squad it is.",
+    "squad_tip": "Squad {n}: {might}",
+    "total": "Σ Top 3",
+    "total_title": "Sum of the might of the three strongest squads; the list is sorted by it",
+    "outdated": "At least one of the counted squads is an older reading than the newest one of this player, so the sum may be out of date: gear moves between squads.",
+    "might_change": "Change",
+    "might_change_title": "Change of the total since {date}",
+    "might_uncertain": "Uncertain: a squad counted on one of the two days is an older reading than the newest one, e.g. gear moving between squads.",
+    "last": "Left after"
+  },
+  "change": {
+    "new": "new",
+    "new_title": "Not a member at the snapshot of {date}",
+    "up": {
+      "one": "{n} place up since {date}",
+      "other": "{n} places up since {date}"
+    },
+    "down": {
+      "one": "{n} place down since {date}",
+      "other": "{n} places down since {date}"
+    },
+    "same": "Same place as on {date}"
+  },
+  "former": {
+    "title": {
+      "one": "Former member ({n})",
+      "other": "Former members ({n})"
+    },
+    "hint": "Players who are no longer in the alliance, with their history, until {days} days after their last day."
+  },
+  "detail": {
+    "names": "Earlier names: {names}",
+    "vip": "VIP {n}",
+    "sanctuary": "Sanctuary Lv.{n}",
+    "troops": "Soldier T{n}",
+    "troops_title": "The highest soldier tier among the player's squads",
+    "profile": "Profile",
+    "profile_title": "Open this player on the Last Asylum Tracker",
+    "since": "In the data since {date}",
+    "left": "Not in the alliance any more, last there on {date}",
+    "chart_total": "Sum of the three strongest squads",
+    "chart_squads": "The three strongest squads",
+    "strongest": {
+      "first": "1st strongest",
+      "second": "2nd strongest",
+      "third": "3rd strongest"
+    },
+    "chart_place": "Place",
+    "squad": "Squad {n}",
+    "hero": "Hero {id}",
+    "hero_tip": "{name} · level {lv} · {stars}★",
+    "hero_tip_awakened": "{name} · level {lv} · {stars}★ · awakening {awaken}",
+    "might": "Might",
+    "soldiers": "Soldiers",
+    "soldiers_title": "The most soldiers the squad can lead",
+    "seen": "Last seen",
+    "seen_title": "When the tracker last saw this squad on the map; its might is only as new as that",
+    "outdated": "The tracker saw this squad long before it saw this player's newest squad. Gear moves between squads, so its might may be out of date.",
+    "top3": "Top 3",
+    "top3_title": "Whether this is one of the player's three strongest squads, which count in Σ Top 3",
+    "under_hour": "less than 1 hr. ago",
+    "hours_ago": "{n} hr. ago",
+    "ago": {
+      "one": "{n} day ago",
+      "other": "{n} days ago"
+    },
+    "no_slots": "No squads known yet.",
+    "days": "Day by day",
+    "away": "not a member",
+    "mixed_hint": "Hollow points and dashed lines: that day counted a squad read more than 24 hours before the player's newest one, so gear moving between squads may be counted twice or missing.",
+    "mixed_tip": "possibly out of date: gear in transit",
+    "load_failed": "The details could not be loaded."
+  }
+}

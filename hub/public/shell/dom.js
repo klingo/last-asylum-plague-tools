@@ -1,0 +1,31 @@
+// Building the pages' markup and asking the Worker.
+
+/** An element with properties (`aria-*` as attributes) and children (text or nodes; nothing for null / false). */
+export function h(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+        if (value === undefined || value === null || value === false) continue;
+        if (key.includes('-')) node.setAttribute(key, value);
+        else node[key] = value;
+    }
+    node.append(...children.filter((child) => child !== null && child !== undefined && child !== false));
+    return node;
+}
+
+/**
+ * One call of the Worker: `{ status, body }`; no answer is `status: 0`. The password travels as a cookie (nav.js); where
+ * it is missing, the masthead's gate says so and the page has nothing to do.
+ */
+export async function api(method, path, body) {
+    let response;
+    try {
+        response = await fetch(path, {
+            method,
+            headers: body ? { 'Content-Type': 'application/json' } : {},
+            body: body ? JSON.stringify(body) : undefined,
+        });
+    } catch {
+        return { status: 0, body: { error: 'network' } };
+    }
+    return { status: response.status, body: await response.json().catch(() => ({})) };
+}

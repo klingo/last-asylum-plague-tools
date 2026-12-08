@@ -1,0 +1,12 @@
+/* The ground of a map (map.js); what a page draws on it is styled by the page. */
+.map h2 { font-size: 16px; margin: 0 0 8px; }
+/* the border line around the world (X and Y 0 and the top, where nothing can stand), with the playable ground inside it */
+.map .frame { fill: #14201a; stroke: #2c4535; stroke-width: 2; }
+.map .ground { fill: #1f3a28; }
+.map .center { fill: #4a3424; }
+.map .center-core { fill: #2b1c11; }
+/* the two dark layers over the ground, on 200 to 800 and on 400 to 600: the same translucent black, so the inner square (where
+   they overlap) is darker (the brown square is drawn over them) */
+.map .zone-wide, .map .zone-inner { fill: rgba(0, 0, 0, 0.14); }
+.map .grid { stroke: rgba(255, 255, 255, 0.1); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.map .axis { fill: var(--text-2); font-size: 22px; font-variant-numeric: tabular-nums; }

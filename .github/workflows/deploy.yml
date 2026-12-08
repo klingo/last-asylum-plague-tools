@@ -1,0 +1,59 @@
+name: Deploy the hub
+
+# Publishes the hub (hub/: the one site with every web tool) to Cloudflare on every push to `main` that touches it or the
+# Alliance Duel (its viewer and the weeks the local capture commits are part of the site), and by hand ("Run workflow").
+# The build runs game_ad_ranking_capture/export.py, so nothing needs installing beyond Python and Node.
+# One-time setup in the repository: the secrets CLOUDFLARE_API_TOKEN (Workers Scripts: Edit and D1: Edit) and
+# CLOUDFLARE_ACCOUNT_ID. Without them the run only tests and says so. The Worker's own secrets are set once with
+# `wrangler secret put` (hub/README.md), not here.
+on:
+    push:
+        branches: [main]
+        paths:
+            - 'hub/**'
+            - 'game_ad_ranking_capture/**'
+            - '.github/workflows/deploy.yml'
+    workflow_dispatch: {}
+
+permissions:
+    contents: read
+
+# One deployment at a time; a running one is not cut off (it may be migrating the database).
+concurrency:
+    group: hub
+    cancel-in-progress: false
+
+jobs:
+    deploy:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: hub
+        env:
+            CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+            CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+            npm_config_yes: 'true' # npx may fetch wrangler without asking
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+
+            - name: Setup Python
+              uses: actions/setup-python@v7
+              with:
+                  python-version: '3.12'
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+
+            - name: Test
+              run: npm test
+
+            - name: Deploy
+              run: |
+                  if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+                      echo '::notice::The Cloudflare secrets are not set yet: nothing was deployed.'
+                      exit 0
+                  fi
+                  npm run deploy

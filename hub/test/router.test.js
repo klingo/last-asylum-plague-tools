@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import * as entry from '../src/index.js';
+import { CRON, SCHEDULE, runCron } from '../src/cron.js';
+import { getDoc } from '../src/db.js';
+import { ACTION, VIEW, call, isolate, makeEnv } from './helpers.js';
+
+isolate();
+
+const worker = entry.default;
+
+test("the Worker's entry exports its handlers and nothing else (Cloudflare refuses to start it otherwise)", () => {
+    assert.deepEqual(Object.keys(entry), ['default']);
+});
+
+test('the pages and their files are public assets', async () => {
+    const env = makeEnv();
+    for (const path of ['/', '/plunder/', '/duel/', '/duel/i18n/en.json', '/shell/nav.js']) {
+        assert.equal((await call(env, path, { password: null })).body, 'asset', path);
+    }
+});
+
+test("the Duel's tables need the view password, however the address is written", async () => {
+    const env = makeEnv();
+    for (const path of ['/duel/api/weeks.json', '/duel/api/week/2026-W49.json', '/duel/%61pi/weeks.json', '/duel//api/weeks.json', '/DUEL/API/weeks.json', '/duel%2Fapi%2Fweeks.json']) {
+        const answer = await call(env, path, { password: null });
+        assert.deepEqual([answer.status, answer.body.error], [401, 'unauthorized'], path);
+    }
+    for (const password of [VIEW, ACTION]) {
+        const answer = await call(env, '/duel/api/weeks.json', { password });
+        assert.deepEqual([answer.status, answer.body], [200, 'asset']);
+        assert.equal(answer.headers.get('Cache-Control'), 'private, no-store');
+    }
+    assert.equal((await call(env, '/duel/%E0%A4%A', { password: null })).status, 404);
+});
+
+test('each tool asks for its level: view to read the private ones, action to change them, nothing for the public ones', async () => {
+    const env = makeEnv();
+    for (const [path, method, expected] of [
+        ['/api/plunder/list', 'GET', [401, 200, 200]],
+        ['/api/plunder/targets/5', 'DELETE', [401, 403, 404]],
+        ['/api/arena/list', 'GET', [401, 200, 200]],
+        ['/api/arena/players/5', 'DELETE', [401, 403, 404]],
+        ['/api/squads/data', 'GET', [200, 200, 200]],
+        ['/api/caravans/config', 'GET', [200, 200, 200]],
+        ['/api/admin/status', 'GET', [401, 403, 200]],
+    ]) {
+        const statuses = [];
+        for (const password of [null, VIEW, ACTION]) statuses.push((await call(env, path, { method, password })).status);
+        assert.deepEqual(statuses, expected, `${method} ${path}`);
+    }
+});
+
+test('an unknown tool or route is a 404', async () => {
+    const env = makeEnv();
+    for (const path of ['/api/', '/api/nothing/list', '/api/plunder', '/api/constructor/x', '/api/plunder/nothing']) {
+        assert.equal((await call(env, path)).status, 404, path);
+    }
+});
+
+test('wrangler.toml has the one cron, and it fires at every time a job needs', () => {
+    const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+    assert.ok(config.includes(`crons = ["${CRON}"]`));
+    assert.ok(config.includes('run_worker_first = true'), 'or the Duel tables would be public');
+    const [minutes, hours] = CRON.split(' ');
+    assert.equal(minutes, '*/2');
+    for (const time of Object.values(SCHEDULE).flat()) {
+        const [hour, minute] = time.split(':').map(Number);
+        assert.ok(hours.split(',').map(Number).includes(hour) && minute % 2 === 0, `the cron never fires at ${time}`);
+    }
+});
+
+test('the time of a firing picks the job: Plunder at 02:30, Arena at 02:40, squads at 09 and 21; nothing otherwise', async () => {
+    const env = makeEnv();
+    const asked = [];
+    globalThis.fetch = async (url) => {
+        asked.push(new URL(url).pathname);
+        return new Response(JSON.stringify({ results: [], members: [] }), { status: 200 });
+    };
+    const at = async (time) => {
+        asked.length = 0;
+        await runCron(new Date(`2026-12-08T${time}:00Z`), env);
+        return [...asked];
+    };
+    assert.deepEqual(await at('02:30'), ['/v1/players/127/Me']);
+    assert.deepEqual(await at('02:40'), ['/api/search']);
+    env.DB.queries = 0;
+    for (const time of ['02:00', '02:28', '02:32', '02:42', '02:58']) assert.deepEqual(await at(time), [], time);
+    assert.equal(env.DB.queries, 0);
+    assert.deepEqual(await at('09:00'), ['/v1/alliances/127/SoIM']);
+    assert.equal((await getDoc(env.DB, 'squads', 'job')).phase, 'failed'); // an empty roster saves nothing
+    assert.deepEqual(await at('21:00'), ['/v1/alliances/127/SoIM']);
+});
+
+test('the scheduled handler runs the job of its firing time', async () => {
+    const env = makeEnv();
+    globalThis.fetch = async () => new Response(JSON.stringify({ members: [] }), { status: 200 });
+    const pending = [];
+    const event = { cron: CRON, scheduledTime: Date.parse('2026-12-08T09:02:00Z') };
+    await worker.scheduled(event, env, { waitUntil: (promise) => pending.push(promise) });
+    await Promise.all(pending);
+    assert.equal((await getDoc(env.DB, 'squads', 'job')).slot, '2026-12-08T09');
+});

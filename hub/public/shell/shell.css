@@ -1,0 +1,40 @@
+/* The masthead and the gate (nav.js). Every selector is the shell's own, so a page's styles for header, nav, button or
+   select don't reach in; the bar scrolls away with the page, so a page's own sticky header keeps working. */
+.hub-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 8px 18px; background: #14161a; border-bottom: 1px solid #000; font: 14px/1.4 system-ui, sans-serif; color: #e6e6e6; position: relative; z-index: 10; }
+.hub-bar a { color: #e6e6e6; text-decoration: none; }
+.hub-bar .hub-brand { font-weight: 700; margin-right: 6px; }
+.hub-bar .hub-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.hub-bar .hub-links > a, .hub-bar summary { display: block; padding: 5px 12px; border-radius: 4px; cursor: pointer; user-select: none; }
+.hub-bar summary { list-style: none; }
+.hub-bar summary::-webkit-details-marker { display: none; }
+.hub-bar summary::after { content: ' ▾'; color: #9c9c9c; }
+.hub-bar a:hover, .hub-bar a:focus-visible, .hub-bar summary:hover, .hub-bar summary:focus-visible { background: #2c3039; outline: none; }
+.hub-bar a[aria-current='page'], .hub-bar .hub-group.active > summary { background: #23262d; font-weight: 600; }
+.hub-bar .hub-group { position: relative; }
+.hub-bar .hub-menu { position: absolute; top: 100%; left: 0; min-width: 100%; margin-top: 4px; padding: 4px; background: #23262d; border: 1px solid #444; border-radius: 6px; white-space: nowrap; }
+.hub-bar .hub-menu a { display: block; padding: 7px 12px; border-radius: 4px; }
+.hub-bar .hub-lock { margin-left: 6px; font-size: 11px; }
+.hub-bar .hub-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.hub-bar .hub-language, .hub-bar .hub-lock-button { font: 13px system-ui, sans-serif; background: #1b1d22; color: #e6e6e6; border: 1px solid #444; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+
+/* a page that needs a password shows only the bar and the gate until the browser has it */
+body[data-requires]:not(.hub-open) > :not(.hub-bar, .hub-gate, .hub-dialog, script) { display: none !important; }
+.hub-gate { max-width: 420px; margin: 0 auto; padding: 48px 14px; text-align: center; font: 14px/1.4 system-ui, sans-serif; }
+html:not([data-level='action']) .needs-action { display: none !important; }
+
+.hub-gate button, .hub-dialog button { font: 14px system-ui, sans-serif; background: #23262d; color: #e6e6e6; border: 1px solid #444; border-radius: 4px; padding: 7px 14px; cursor: pointer; }
+.hub-dialog { background: #1b1d22; color: #e6e6e6; border: 1px solid #444; border-radius: 8px; padding: 18px; width: min(360px, 90vw); font: 14px/1.4 system-ui, sans-serif; }
+.hub-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.hub-dialog form { margin: 0; }
+.hub-dialog label { display: block; color: #9c9c9c; }
+.hub-dialog input { display: block; box-sizing: border-box; width: 100%; margin-top: 6px; font: inherit; background: #14161a; color: #e6e6e6; border: 1px solid #444; border-radius: 4px; padding: 7px 10px; }
+.hub-dialog .hub-message { color: #c9a227; margin: 10px 0 0; }
+.hub-dialog .hub-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+@media (max-width: 640px) {
+    .hub-bar { padding: 8px 10px; gap: 6px 10px; }
+    .hub-bar .hub-brand { width: 100%; }
+}
+
+/* the Duel viewer also runs on its own (viewer_server.py), with a language choice and a home link of its own */
+.hub-bar ~ header #lang, .hub-bar ~ header .home { display: none; }

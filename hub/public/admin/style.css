@@ -1,0 +1,28 @@
+/* The page: dark, like the tools' other pages. */
+:root {
+    color-scheme: dark;
+    --surface: #1b1d22;
+    --surface-2: #23262d;
+    --surface-3: #14161a;
+    --line: #2c2f37;
+    --text: #e6e6e6;
+    --text-2: #9c9c9c;
+    --warn: #c9a227;
+    --good: #58b04a;
+}
+body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
+header { position: sticky; top: 0; z-index: 3; background: var(--surface-2); padding: 14px 18px; border-bottom: 1px solid #000; }
+header h1 { font-size: 22px; margin: 0; }
+main { max-width: 1100px; margin: 0 auto; padding: 14px; }
+section h2 { font-size: 17px; margin: 18px 0 8px; }
+.scroll { overflow-x: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 12px; color: var(--text-2); font-weight: 600; background: var(--surface-3); }
+tr:last-child td { border-bottom: 0; }
+td.what { white-space: normal; min-width: 13em; }
+td.number { text-align: right; }
+th:not(:first-child) { white-space: normal; }
+.muted { color: var(--text-2); }
+.warn, .notice { color: var(--warn); }
+.good { color: var(--good); }

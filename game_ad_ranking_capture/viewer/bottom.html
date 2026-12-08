@@ -158,9 +158,9 @@ async function start() {
   state.dicts.en = await (await fetch("i18n/en.json")).json();   // English first: the others fall back to it
   const lang = el("lang");
   for (const [code, name] of LANGUAGES) lang.add(new Option(name, code));
-  lang.onchange = () => { localStorage.setItem("adr_lang", lang.value); setLanguage(lang.value); };
+  lang.onchange = () => { localStorage.setItem("lat_lang", lang.value); setLanguage(lang.value); };
   state.data = await (await fetch("api/bottom.json")).json();   // relative: also works under /<repo>/ on GitHub Pages
-  await setLanguage(pickLanguage(localStorage.getItem("adr_lang"), navigator.languages || [navigator.language]));
+  await setLanguage(pickLanguage(localStorage.getItem("lat_lang"), navigator.languages || [navigator.language]));
 }
 
 start();

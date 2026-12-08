@@ -1,0 +1,170 @@
+/* The page: dark, like the tool's other viewer. Chart colors are the data-viz skill's dark palette (slots 1-3, validated
+   as a set on this surface), the up / down inks its status steps; every color is a role here, used by name below. */
+:root {
+  color-scheme: dark;
+  --surface: #1b1d22;
+  --surface-2: #23262d;
+  --surface-3: #14161a;
+  --line: #2c2f37;
+  --text: #e6e6e6;
+  --text-2: #9c9c9c;
+  --link: #6aa0d8;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --up: #53c556;
+  --down: #dc3c3d;
+}
+body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
+header { position: sticky; top: 0; z-index: 3; background: var(--surface-2); padding: 14px 18px; display: flex; gap: 22px; align-items: center; border-bottom: 1px solid #000; }
+header h1 { font-size: 22px; margin: 0; }
+main { max-width: 1100px; margin: 0 auto; padding: 14px; }
+.info { color: var(--text-2); margin: 12px 0 0; }
+.info .rule { display: block; margin-top: 4px; font-size: 12px; }
+#message { padding: 24px 0; color: #c9a227; }
+
+/* the tables: numbers right-aligned, in tabular figures */
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: right; }
+th { background: var(--surface-2); color: var(--text-2); font-weight: 600; }
+th.text, td.text { text-align: left; }
+td.place, td.rank { color: var(--text-2); }
+/* the header row over the top 3 squads and their sum: one label, underlined across the group */
+tr.grouprow th { padding-bottom: 2px; }
+th.group { text-align: center; font-weight: normal; border-bottom: 2px solid #3a3f4a; }
+th.groupgap { background: var(--surface); }
+/* A table wider than the screen scrolls sideways in its wrapper. */
+.scroll { overflow-x: auto; }
+/* From 720 px the table fits and needs no wrapper, and its two head rows (the group label, the column heads) stay in view
+   while the page scrolls; their heights are fixed so that the second row can stick right below the first, and both below the sticky header. Only these
+   tables: the small ones in a player's details must not stick. Not on phones: a head can't stick to the page below a
+   horizontally scrolling wrapper, and a box of its own would be a scroll inside a scroll. */
+:root { --group-height: 28px; --heads-height: 32px; --header-height: 56px; } /* --header-height: the sticky header's real height, set by app.js */
+@media (min-width: 720px) {
+  .scroll { overflow: visible; }
+  .scroll > table > thead th { position: sticky; z-index: 2; }
+  .scroll > table > thead tr.grouprow th { top: var(--header-height); height: var(--group-height); box-sizing: border-box; }
+  .scroll > table > thead tr:not(.grouprow) th { top: calc(var(--header-height) + var(--group-height)); height: var(--heads-height); box-sizing: border-box; }
+  /* a row scrolled to (from the address) lands right below the sticky heads: their two fixed heights */
+  .scroll > table > tbody > tr.row { scroll-margin-top: calc(var(--header-height) + var(--group-height) + var(--heads-height)); }
+}
+th.sorted::after { content: " \25BC"; font-size: 10px; }
+.player { display: inline-flex; align-items: center; gap: 8px; }
+.avatar { width: 24px; height: 24px; flex: none; border-radius: 50%; object-fit: cover; background: var(--surface-3); }
+td.total { font-weight: 600; }
+td.none { color: #555; }
+td.delta { color: var(--text-2); }
+td.delta .uncertain { opacity: 0.6; }
+th.change, td.change { text-align: left; }
+.up { color: var(--up); }
+.down { color: var(--down); }
+.new { color: var(--text-2); font-style: italic; }
+tr.row { cursor: pointer; scroll-margin-top: calc(var(--header-height) + 8px); }
+tr.row:hover td, tr.row:focus-visible td { background: #262a32; }
+tr.row:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+tr.row.stale td { color: #777; }
+tr.open td { background: #262a32; }
+
+/* the details of a player */
+tr.detail > td { padding: 0; background: var(--surface-3); white-space: normal; text-align: left; }
+.detail-box { padding: 12px 16px 16px; }
+/* the head of a player's details: avatar, name, chips, when they are in the data */
+.profile { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.avatar.big { width: 96px; height: 96px; border-radius: 0; } /* the large one is a square (a frame will go around it); the small ones in the table are round */
+.profile-text { min-width: 0; }
+.profile-name { margin: 0; font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; }
+/* a small icon in front of a text (VIP, sanctuary, soldiers): /assets/icons/<name>.png */
+.icon { width: 16px; height: 16px; margin-right: 5px; object-fit: contain; vertical-align: -3px; }
+.chip { display: inline-flex; align-items: center; padding: 3px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); font-size: 14px; line-height: 1.4; }
+a.chip { color: inherit; text-decoration: none; }
+a.chip:hover { border-color: var(--text-2); }
+.chip .icon { width: 22px; height: 22px; margin: 0 7px 0 -5px; vertical-align: baseline; } /* larger than the icon in a text line: the chip is the icon's own pill */
+.meta { margin: 0; color: var(--text-2); display: flex; flex-wrap: wrap; gap: 4px 18px; }
+/* the charts one under the other, each as wide as the details: the days line up from one chart to the next */
+.charts { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 14px; }
+.chartbox { position: relative; min-width: 0; }
+.chartbox h3 { font-size: 13px; margin: 0 0 4px; color: var(--text); }
+.legend { display: flex; gap: 14px; color: var(--text-2); font-size: 12px; margin-bottom: 2px; }
+.legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+.plot { position: relative; }
+svg.chart { width: 100%; height: auto; display: block; }
+svg .grid { stroke: #303030; stroke-width: 1; }
+svg .axis, svg .end { fill: var(--text-2); font-size: 11px; }
+svg .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+svg .dot { stroke: var(--surface-3); stroke-width: 2; }
+svg .cursor { stroke: #474747; stroke-width: 1; }
+svg .s1.line, svg .s1.dot { stroke: var(--series-1); }
+svg .s2.line, svg .s2.dot { stroke: var(--series-2); }
+svg .s3.line, svg .s3.dot { stroke: var(--series-3); }
+svg .dot.s1 { fill: var(--series-1); }
+svg .dot.s2 { fill: var(--series-2); }
+svg .dot.s3 { fill: var(--series-3); }
+svg .line.mixed { stroke-dasharray: 4 4; }
+svg .dot.hollow { fill: var(--surface-3); }
+svg text.end.s1 { fill: var(--series-1); }
+svg text.end.s2 { fill: var(--series-2); }
+svg text.end.s3 { fill: var(--series-3); }
+.tooltip { position: absolute; top: 0; z-index: 2; pointer-events: none; background: var(--surface-2); border: 1px solid #474747; border-radius: 4px; padding: 6px 9px; font-size: 12px; white-space: nowrap; }
+.tooltip b { display: block; margin-bottom: 2px; }
+.tooltip div { display: flex; gap: 12px; justify-content: space-between; }
+.tooltip .mixed-note { color: #f2a600; }
+.swatch-1 { background: var(--series-1); }
+.swatch-2 { background: var(--series-2); }
+.swatch-3 { background: var(--series-3); }
+h3.table-title { font-size: 13px; margin: 14px 0 4px; }
+.detail-box table { width: auto; min-width: 420px; }
+/* a player's squads as cards, the way the tracker shows them: number, might, five heroes, soldiers, last sighting. auto-fill, not
+   auto-fit: a player with one squad gets one card of the width a card has in a full row, not the whole row */
+.squads { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.squad-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.squad-card.out { opacity: 0.6; } /* not one of the Top 3: it doesn't count in the sum */
+.squad-head { display: flex; align-items: center; gap: 8px; }
+.squad-no { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; background: var(--series-1); color: #fff; font-size: 12px; font-weight: 600; }
+.pill { font-size: 11px; line-height: 1.5; padding: 0 8px; border-radius: 999px; border: 1px solid var(--series-1); color: var(--series-1); }
+.squad-might { margin-left: auto; text-align: right; font-size: 17px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.squad-might small { display: block; font-size: 9px; font-weight: normal; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.heroes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0 8px; }
+.hero { min-width: 0; text-align: center; --frame: #555; }
+.hero.q5 { --frame: #e0a030; } /* the frame's colour is the hero's quality */
+.hero.q4 { --frame: #9a6ae0; }
+.hero.q3 { --frame: #4a90e0; }
+.hero.q2 { --frame: #4caf6a; }
+.hero .frame { position: relative; }
+.portrait { display: block; width: 100%; height: auto; aspect-ratio: 1; box-sizing: border-box; border: 2px solid var(--frame); border-radius: 6px; object-fit: cover; background: var(--surface-3); }
+.portrait.blank { display: flex; align-items: center; justify-content: center; padding: 0 2px; font-size: 9px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; color: var(--text-2); overflow: hidden; } /* no picture for this hero: its name */
+.hero .lv { position: absolute; left: 2px; right: 2px; bottom: 2px; font-size: 10px; line-height: 14px; background: rgba(0, 0, 0, 0.6); border-radius: 0 0 4px 4px; color: #fff; }
+.hero .awaken { position: absolute; top: -4px; right: -3px; min-width: 16px; padding: 0 3px; box-sizing: border-box; font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; border-radius: 8px; background: #f2a600; color: #1b1d22; }
+.hero .stars { display: block; margin-top: 2px; font-size: 10px; color: #f2a600; }
+.squad-foot { display: flex; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 12px; color: var(--text-2); }
+.squad-foot b { color: var(--text); font-weight: 600; }
+.squad-foot .faint { color: #777; }
+/* a reading that is much older than the player's newest one, so that its might may be out of date: an amber dot, amber text */
+.outdated-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #f2a600; vertical-align: middle; }
+.squad-foot .outdated { color: #f2a600; }
+.squad-foot .outdated-dot, td.total .outdated-dot { margin: 0 6px 0 0; } /* in front of the text: the dot never moves the numbers */
+.detail-box td.faint { color: #777; }
+details.days { margin-top: 12px; }
+details.days summary { cursor: pointer; color: var(--text-2); }
+details.former { margin-top: 22px; }
+details.former > summary { cursor: pointer; font-size: 15px; font-weight: 600; padding: 6px 0; }
+.hint { color: var(--text-2); font-size: 12px; margin: 0 0 8px; }
+
+@media (max-width: 640px) {
+  body { font-size: 13px; }
+  header { padding: 10px 12px; }
+  header h1 { font-size: 17px; }
+  main { padding: 10px; }
+  th, td { padding: 6px 8px; }
+  .detail-box table { min-width: 0; }
+  .detail-box th, .detail-box td { padding: 5px 6px; } /* the small tables fit the screen without sideways scrolling */
+  /* the row is as wide as the table, which scrolls sideways: the details stay as wide as the screen and in view */
+  .avatar.big { width: 64px; height: 64px; }
+  .profile { gap: 12px; }
+  .profile-name { font-size: 18px; }
+  .detail-box { padding: 10px 8px 14px; position: sticky; left: 0; width: calc(100vw - 20px); box-sizing: border-box; overflow-x: auto; }
+  /* the player's name stays in view while the table scrolls sideways */
+  th.name, td.name { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+  th.name { background: var(--surface-2); }
+  tr.row:hover td.name, tr.open td.name { background: #262a32; }
+}

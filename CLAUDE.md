@@ -36,6 +36,29 @@ Python tools run on Windows with BlueStacks (Android emulator) through ADB.
 - `landing/` is the Pages site's neutral root page (static, no tool): a card to `duel/` and one to `squads/`, and one to the
   Plunder Watch once `PLUNDER_URL` in `landing.js` is set, one to the Caravan Finder once `CARAVAN_URL` is set, and one to the Arena Compare once `ARENA_URL` is set. The Plunder Watch and Arena Compare cards carry a 🔒 (they ask for an access token; its tooltip text is `lock` in `landing.js`).
 
+## Hub (the move is under way)
+
+`hub/` is the one site that takes over every web tool: `unshield_watch/` is dropped, and `plunder_watch/`,
+`caravan_finder/`, `arena_compare/`, `squad_ranking/` and `landing/` are replaced by it. Until they are decommissioned
+they still run and keep their sections below, but **change a web tool in `hub/`, not in its old folder**. `hub/README.md`
+has the pages, the setup, the layout and the one-off move.
+
+- Tests: `npm test` in `hub/` (`node:test`; D1 is `test/d1.js` on `node:sqlite`). `npm run dev` runs it locally. The Worker's
+  entry (`src/index.js`) may only export its handlers, or Cloudflare doesn't start it.
+- Three levels (`src/auth.js`): public, `VIEW_PASSWORD`, `ACTION_PASSWORD`. A tool's `levelFor(method)` says what a request
+  needs; a page says it with `<body data-requires="view">` and marks what only the action password may use with
+  `needs-action`. The Duel's tables are static files that the Worker gates (`run_worker_first = true`: keep it).
+- Every tracker call goes through `src/tracker/` (one client, one key pool, one cache with a `maxAge` per caller). Never a
+  second client or a raw `fetch` of the tracker in a tool; the one exception is the caravans' map and status, which keep
+  only their filtered answer.
+- Free plan: 50 outgoing requests, 50 database queries and 10 ms CPU per run, and 5 cron triggers across all of the account's
+  Workers (the webapp's sync Worker has one), so the hub has one and `src/cron.js` picks the job by the time: a new scheduled
+  job goes there, not into another trigger. Several rows are written in one `batch()`. The rules of each tool (limits, cooldowns, cache guards, what is read-only) are the ones of its
+  section below and of its module headers. The Arena Compare has no manual refresh any more.
+- A page's texts are in its `i18n/{en,de,ru}.json`; the language and the top bar are `public/shell/`'s, as are the shared
+  helpers: don't copy them into a tool.
+- `.github/workflows/deploy.yml` deploys on a push to `main`. The Worker's secrets and the one-time setup are the user's.
+
 ## Git Safety
 
 - NEVER commit, create branches, push to remote, or open PRs unless explicitly asked. Leave changes in the working tree.

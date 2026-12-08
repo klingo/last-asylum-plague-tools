@@ -1,0 +1,54 @@
+{
+  "brand": "Last Asylum: Plague",
+  "language": "Language",
+  "groups": {
+    "alliance": "Alliance",
+    "map": "Map"
+  },
+  "pages": {
+    "duel": {
+      "name": "Alliance Duel",
+      "text": "The daily rankings of the Alliance Duel, week by week."
+    },
+    "squads": {
+      "name": "Squad ranking",
+      "text": "The alliance's strongest squads, with their history."
+    },
+    "caravans": {
+      "name": "Pumpkin Caravans",
+      "text": "Pumpkin Caravans nobody has plundered yet, soonest first."
+    },
+    "visitors": {
+      "name": "Visitors",
+      "text": "The players from other servers on our own server."
+    },
+    "plunder": {
+      "name": "Plunder Watch",
+      "text": "Plunder targets and where they are now, nearest first."
+    },
+    "arena": {
+      "name": "Arena Compare",
+      "text": "My arena teams and Raven against other players: skills, gear and Raven."
+    },
+    "admin": {
+      "name": "Admin",
+      "text": "The scheduled jobs and the API calls left today."
+    }
+  },
+  "lock": {
+    "needed": "Password required",
+    "label": "Password",
+    "unlock": "Unlock",
+    "cancel": "Cancel",
+    "forget": "Lock again",
+    "level": {
+      "view": "View",
+      "action": "Full access"
+    },
+    "private": "This page is private.",
+    "private_action": "This page needs the full-access password.",
+    "wrong": "That password was not accepted.",
+    "too_many": "Too many wrong passwords. Try again in a few minutes.",
+    "offline": "The server could not be reached."
+  }
+}

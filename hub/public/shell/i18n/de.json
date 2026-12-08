@@ -1,0 +1,54 @@
+{
+  "brand": "Last Asylum: Plague",
+  "language": "Sprache",
+  "groups": {
+    "alliance": "Allianz",
+    "map": "Karte"
+  },
+  "pages": {
+    "duel": {
+      "name": "Allianz-Duell",
+      "text": "Die täglichen Ranglisten des Allianz-Duells, Woche für Woche."
+    },
+    "squads": {
+      "name": "Truppen-Rangliste",
+      "text": "Die stärksten Truppen der Allianz, mit ihrem Verlauf."
+    },
+    "caravans": {
+      "name": "Kürbis-Karawanen",
+      "text": "Ungeplünderte Kürbis-Karawanen, die nächsten zuerst."
+    },
+    "visitors": {
+      "name": "Besucher",
+      "text": "Die Spieler von anderen Servern auf unserem eigenen Server."
+    },
+    "plunder": {
+      "name": "Plünder-Wache",
+      "text": "Plünderziele und wo sie jetzt sind, die nächsten zuerst."
+    },
+    "arena": {
+      "name": "Arena-Vergleich",
+      "text": "Meine Arena-Teams und mein Rabe im Vergleich mit anderen Spielern: Skills, Ausrüstung und Rabe."
+    },
+    "admin": {
+      "name": "Admin",
+      "text": "Die geplanten Aufgaben und die heute noch verfügbaren API-Aufrufe."
+    }
+  },
+  "lock": {
+    "needed": "Passwort erforderlich",
+    "label": "Passwort",
+    "unlock": "Entsperren",
+    "cancel": "Abbrechen",
+    "forget": "Wieder sperren",
+    "level": {
+      "view": "Ansicht",
+      "action": "Voller Zugriff"
+    },
+    "private": "Diese Seite ist privat.",
+    "private_action": "Diese Seite braucht das Passwort für vollen Zugriff.",
+    "wrong": "Das Passwort wurde nicht akzeptiert.",
+    "too_many": "Zu viele falsche Passwörter. Versuche es in ein paar Minuten noch einmal.",
+    "offline": "Der Server ist nicht erreichbar."
+  }
+}

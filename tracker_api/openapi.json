@@ -191,6 +191,7 @@
         "tags": ["Service"],
         "summary": "The key's daily limit and what is left",
         "description": "Also counts as a request (the `used` it reports includes it). The same `x-ratelimit-*` headers come with every `/v1` answer, which is how the tools cap their batches without asking.",
+        "x-used-by": ["hub/src/tracker/index.js#keyStatus"],
         "responses": {
           "200": {
             "description": "The quota.",

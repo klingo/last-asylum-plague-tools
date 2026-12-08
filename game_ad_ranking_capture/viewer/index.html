@@ -63,10 +63,10 @@ async function start() {
   state.dicts.en = await (await fetch("i18n/en.json")).json();   // English first: the others fall back to it
   const lang = el("lang");
   for (const [code, name] of LANGUAGES) lang.add(new Option(name, code));
-  lang.onchange = () => { localStorage.setItem("adr_lang", lang.value); setLanguage(lang.value); };   // the details page's choice
+  lang.onchange = () => { localStorage.setItem("lat_lang", lang.value); setLanguage(lang.value); };   // the details page's choice
   const names = await (await fetch("api/weeks.json")).json();
   state.weeks = await Promise.all(names.map(async (week) => (await fetch("api/week/" + week + ".json")).json()));
-  await setLanguage(pickLanguage(localStorage.getItem("adr_lang"), navigator.languages || [navigator.language]));
+  await setLanguage(pickLanguage(localStorage.getItem("lat_lang"), navigator.languages || [navigator.language]));
 }
 
 start();

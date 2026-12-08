@@ -175,6 +175,9 @@ reaches. The Total is not coloured: it is not a day's points. If the game change
 needs nothing but Python (no OpenCV, no OCR). The page is the same as the local one: it fetches those files with relative
 URLs, which are also the routes of the local server, so it works below `/<repository>/` too.
 
+The hub (`../hub`, the one site of all web tools) publishes it too, at `/duel/` behind its view password: its build runs
+`export.py --hub`, which adds the site's top bar to the pages.
+
 `.github/workflows/pages.yml` (repository root) builds and deploys it on **every push to `main`** (and by hand, "Run
 workflow"), so the site always shows what was pushed last. One-time setup: *Settings > Pages > Build and deployment >
 Source: GitHub Actions*. The rankings are at `https://<owner>.github.io/<repository>/duel/`; the site's root is a neutral

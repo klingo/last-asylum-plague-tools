@@ -1,0 +1,95 @@
+// The admin page: the scheduled jobs (when they run, in the viewer's own time and in UTC, and what the last run came to)
+// and what is left of every API key today, from /api/admin/status. It needs the full-access password (shell/nav.js).
+// The Worker's side is src/tools/admin/index.js.
+import { api, h } from '../shell/dom.js';
+import { fmt } from '../shell/format.js';
+import { loadTexts } from '../shell/i18n.js';
+import { nextRun } from './schedule.js';
+
+let t = (key) => key; // set in start(), once the texts are loaded
+let lang = 'en';
+const el = (id) => document.getElementById(id);
+
+const moment = (date) => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
+const localTime = (date) => new Intl.DateTimeFormat(lang, { timeStyle: 'short' }).format(date);
+
+/** A table in a box that scrolls sideways on a narrow screen. */
+function table(columns, rows) {
+    const head = h('tr', {}, ...columns.map((key) => h('th', {}, t(key))));
+    return h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, head), h('tbody', {}, ...rows.map((cells) => h('tr', {}, ...cells)))));
+}
+
+/** What a job's last run came to, in words. */
+function result(name, last) {
+    if (!last) return h('span', { className: 'muted' }, t('result.never'));
+    const parts = [t(`result.${last.state}`)];
+    if (last.read !== undefined) parts.push(t(name === 'plunder' ? 'result.targets' : 'result.players', { n: last.read }));
+    if (last.failed) parts.push(t('result.failed_reads', { n: last.failed }));
+    if (last.error) parts.push(last.error);
+    return h('span', { className: last.state === 'ok' && !last.failed ? 'good' : last.state === 'running' ? '' : 'warn' }, parts.join(' · '));
+}
+
+function jobRow({ name, at, last }, now) {
+    const moments = at.map((time) => nextRun([time], now));
+    return [
+        h('td', { className: 'what' }, h('strong', {}, t(`job.${name}.name`)), h('div', { className: 'muted' }, t(`job.${name}.text`))),
+        h('td', {}, moments.map(localTime).join(', '), h('div', { className: 'muted' }, `${at.join(', ')} UTC`)),
+        h('td', {}, moment(nextRun(at, now))),
+        h('td', { className: 'what' }, last ? h('div', {}, moment(last.at)) : null, result(name, last)),
+    ];
+}
+
+function keyRow(key, index) {
+    const { quota } = key;
+    const number = (value) => h('td', { className: 'number' }, value === null ? '—' : fmt(value));
+    return [
+        h(
+            'td',
+            { className: 'what' },
+            h('strong', {}, t('keys.name', { n: index + 1 })),
+            quota?.patron ? h('span', { className: 'muted' }, ` · ${t('keys.patron')}`) : null,
+            key.error ? h('div', { className: 'warn' }, t(`keys.error.${key.error}`)) : null,
+            key.askedAt ? h('div', { className: 'muted' }, t('keys.as_of', { time: localTime(new Date(key.askedAt)) })) : null,
+        ),
+        number(quota?.remaining ?? null),
+        number(quota?.used ?? null),
+        number(quota?.limit ?? null),
+        number(key.used),
+        number(key.left),
+    ];
+}
+
+function render({ jobs, keys }) {
+    const now = new Date();
+    el('jobs').replaceChildren(
+        h('h2', {}, t('jobs.title')),
+        table(['jobs.job', 'jobs.runs', 'jobs.next', 'jobs.last'], jobs.map((job) => jobRow(job, now))),
+        h('p', { className: 'muted' }, t('jobs.note')),
+    );
+    const reset = localTime(nextRun(['00:00'], now));
+    el('keys').replaceChildren(
+        h('h2', {}, t('keys.title')),
+        keys.length
+            ? table(['keys.key', 'keys.remaining', 'keys.used', 'keys.limit', 'keys.hub_used', 'keys.hub_left'], keys.map(keyRow))
+            : h('p', { className: 'warn' }, t('keys.none')),
+        h('p', { className: 'muted' }, t('keys.note', { time: reset })),
+    );
+}
+
+async function start() {
+    const texts = await loadTexts();
+    lang = texts.lang;
+    t = texts.t;
+    document.documentElement.lang = lang;
+    document.title = t('title');
+    el('title').textContent = t('title');
+    const { status, body } = await api('GET', '/api/admin/status');
+    if (status === 200) return render(body);
+    // 401 / 403: the masthead's gate says it
+    if (status !== 401 && status !== 403) {
+        el('message').textContent = t('error', { status });
+        el('message').hidden = false;
+    }
+}
+
+start();

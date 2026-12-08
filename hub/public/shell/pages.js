@@ -1,0 +1,36 @@
+// The site's pages as the masthead and the home page list them (pure, no DOM). `level`: the password a page needs
+// (`view` or `action`), absent for a public one. A page not yet in a group is a plain link of its own. `key`: its texts in
+// shell/i18n (`pages.<key>.name` / `.text`).
+export const NAV = [
+    {
+        group: 'alliance',
+        pages: [
+            { key: 'duel', href: '/duel/', level: 'view' },
+            { key: 'squads', href: '/squads/' },
+        ],
+    },
+    {
+        group: 'map',
+        pages: [
+            { key: 'caravans', href: '/caravans/' },
+            { key: 'visitors', href: '/caravans/visitors' },
+            { key: 'plunder', href: '/plunder/', level: 'view' },
+        ],
+    },
+    { key: 'arena', href: '/arena/', level: 'view' },
+    { key: 'admin', href: '/admin/', level: 'action' },
+];
+
+export const PAGES = NAV.flatMap((entry) => entry.pages ?? [entry]);
+
+export const LEVELS = ['public', 'view', 'action'];
+
+/** Whether the level a browser has is enough for what a page needs. */
+export const allows = (level, needed = 'public') => LEVELS.indexOf(level) >= LEVELS.indexOf(needed);
+
+/** The page an address is on (`/caravans/visitors.html` is the visitors page), or null (the home page). */
+export function currentPage(pathname) {
+    const path = pathname.replace(/\.html$/, '').replace(/\/index$/, '/');
+    const matches = PAGES.filter((page) => path === page.href || (page.href.endsWith('/') && path.startsWith(page.href)));
+    return matches.sort((a, b) => b.href.length - a.href.length)[0] ?? null;
+}

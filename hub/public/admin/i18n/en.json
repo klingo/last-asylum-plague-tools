@@ -1,0 +1,64 @@
+{
+  "title": "Admin",
+  "jobs": {
+    "title": "Scheduled jobs",
+    "job": "Job",
+    "runs": "Runs daily at (your time)",
+    "next": "Next run",
+    "last": "Last run",
+    "note": "The squad snapshot takes about 20 minutes: it works through the alliance a part at a time. Not on a timer: the Alliance Duel updates when new weeks are pushed, the Caravan and Visitor Finder ask the tracker when someone opens them (no key), and the Plunder Watch also reads on “Refresh now” and when a target is added."
+  },
+  "job": {
+    "plunder": {
+      "name": "Plunder Watch",
+      "text": "Where the targets and my base are now. One key call each."
+    },
+    "arena": {
+      "name": "Arena Compare",
+      "text": "The arena teams and Raven of every listed player. No key calls."
+    },
+    "squads": {
+      "name": "Squad snapshot",
+      "text": "The squads of every alliance member. One key call each, and one for the member list."
+    }
+  },
+  "result": {
+    "never": "No run yet",
+    "ok": "Done",
+    "failed": "Failed",
+    "running": "Running now",
+    "unfinished": "Did not finish",
+    "targets": {
+      "one": "{n} target read",
+      "other": "{n} targets read"
+    },
+    "players": {
+      "one": "{n} player read",
+      "other": "{n} players read"
+    },
+    "failed_reads": {
+      "one": "{n} read failed",
+      "other": "{n} reads failed"
+    }
+  },
+  "keys": {
+    "title": "API calls left today",
+    "key": "Key",
+    "name": "Key {n}",
+    "patron": "Patreon",
+    "as_of": "as of {time}",
+    "remaining": "Left today",
+    "used": "Used today",
+    "limit": "Daily limit",
+    "hub_used": "Used by this site",
+    "hub_left": "This site may still use",
+    "none": "No API key is set (LAT_API_KEYS).",
+    "note": "“Left”, “used” and “limit” are the tracker’s own numbers and count every use of the key. Asking costs one call per key, at most once every 10 minutes. The counts start again at {time} (00:00 UTC).",
+    "error": {
+      "rejected": "The tracker rejects this key.",
+      "used_up": "Used up for today.",
+      "unreachable": "The tracker could not be asked."
+    }
+  },
+  "error": "The status could not be loaded ({status})."
+}

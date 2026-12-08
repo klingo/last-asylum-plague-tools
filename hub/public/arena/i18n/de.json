@@ -1,0 +1,115 @@
+{
+    "header": {
+        "title": "Arena-Vergleich"
+    },
+    "toolbar": {
+        "refreshed": "Gelesen {time}",
+        "never": "Noch nicht gelesen"
+    },
+    "add": {
+        "placeholder": "Spielername (auf deinem Server) oder Spieler-ID",
+        "submit": "Hinzufügen",
+        "hint": "Bis zu {n} Spieler neben dir. Jeder Spieler wird einmal täglich gelesen, kurz nach dem Reset."
+    },
+    "empty": "Noch nichts gelesen. Der tägliche Lauf liest alle Spieler kurz nach dem Reset.",
+    "overview": {
+        "title": "Wo stehe ich",
+        "player": "Spieler",
+        "me": "Du",
+        "rank": "Mein Rang",
+        "rank_value": "{rank} von {of}",
+        "best": "Bester",
+        "median": "Median",
+        "no_teams": "Kein Arena-Team gesetzt",
+        "no_data": "Noch nicht gelesen",
+        "failed": "Das letzte Lesen ist fehlgeschlagen, die Zahlen sind von einem früheren Tag",
+        "day": "Gelesen für {day}",
+        "hint": "Klicke einen Spieler für den genauen Vergleich. Die kleine Zahl ist die Änderung der letzten 7 Tage.",
+        "since_day": "Seit dem Vortag: {n}",
+        "since_week": "Seit einer Woche: {n}"
+    },
+    "col": {
+        "power": "Arena-Macht",
+        "skillSum": "Skills Σ",
+        "gearSum": "Ausrüstung Σ",
+        "heroes": "Helden",
+        "ravenLv": "Rabe Lv.",
+        "ravenPower": "Raben-Macht",
+        "ravenGearSum": "Raben-Ausrüstung Σ",
+        "trend": "Arena-Macht, 30 Tage"
+    },
+    "tip": {
+        "power": "Gesamtmacht der Helden in den Arena-Teams",
+        "skillSum": "Alle Skill-Stufen der Helden in den Arena-Teams (je fünf Skill-Plätze)",
+        "gearSum": "Alle Ausrüstungsstufen der Helden in den Arena-Teams",
+        "heroes": "Helden in den Arena-Teams",
+        "ravenLv": "Die Stufe des Raben",
+        "ravenPower": "Die Macht des Raben",
+        "ravenGearSum": "Alle Stufen der sechs Ausrüstungsteile des Raben"
+    },
+    "cards": {
+        "title": "Meine Helden gegen einen Spieler",
+        "pick": "Vergleichen mit",
+        "team": "Team {n}",
+        "missing": "{name} hat diesen Helden nicht",
+        "none": "Noch niemand zum Vergleichen: füge Spieler hinzu.",
+        "hint": "Ein Balken pro Zeile: der graue Teil ist, was wir beide haben, grün wie weit ich vorn liege, rot wie weit ich zurückliege. Links die des anderen, rechts meine Skill-, Erweckungs-, Sterne- und Ausrüstungsstufen, dann mein Unterschied (meiner minus seiner). Die Ausrüstung zeigt ihre Seltenheit als Bild; bei unterschiedlicher Seltenheit ist der Unterschied der Seltenheitsschritt."
+    },
+    "field": {
+        "star": "Sterne",
+        "awaken": "Erweckung"
+    },
+    "skill": {
+        "auto": "Auto-Angriff",
+        "ultimate": "Ultimative Fähigkeit",
+        "active": "Aktive Fähigkeit",
+        "passive": "Passive Fähigkeit",
+        "tenacity": "Hartnäckigkeit"
+    },
+    "gear": {
+        "sword": "Schwert",
+        "armor": "Rüstung",
+        "gauntlets": "Handschuhe",
+        "boots": "Stiefel",
+        "label": "{rarity} {piece}, Lv. {lv}"
+    },
+    "hero": {
+        "unknown": "Held {id}"
+    },
+    "detail": {
+        "title": "{name} im Vergleich zu mir",
+        "remove": "Entfernen",
+        "remove_confirm": "Wirklich entfernen?",
+        "raven": "Rabe",
+        "mine": "Ich",
+        "no_raven": "Keine Raben-Daten.",
+        "rarity": "Seltenheit"
+    },
+    "raven": {
+        "level": "Stufe",
+        "stars": "Sterne",
+        "power": "Macht",
+        "skill_power": "Skill-Macht",
+        "skill_pct": "Skill-Schaden",
+        "gear": "Ausrüstung",
+        "sets": "Sets",
+        "piece": "Teil {n}",
+        "set": "Set {n}",
+        "progress": "{n}% bis zur nächsten Stufe"
+    },
+    "error": {
+        "generic": "Etwas ist schiefgelaufen ({error}).",
+        "network": "Der Server ist nicht erreichbar.",
+        "bad_query": "Das ist kein Spielername und keine ID.",
+        "full": "Die Liste ist voll.",
+        "exists": "Dieser Spieler ist schon in der Liste.",
+        "not_found": "Kein Spieler gefunden. Ein Name muss genau stimmen und auf deinem Server sein; für andere Server die ID verwenden.",
+        "lookup_failed": "Der Tracker hat nicht geantwortet. Versuche es später noch einmal.",
+        "no_players": "Noch niemand zum Lesen.",
+        "cannot_remove_me": "Du kannst dich nicht selbst entfernen.",
+        "unknown_player": "Dieser Spieler ist nicht in der Liste.",
+        "unauthorized": "Dafür braucht es das Passwort erneut: Seite entsperren.",
+        "forbidden": "Dafür braucht es das Passwort für vollen Zugriff.",
+        "too_many": "Zu viele falsche Passwörter. Versuche es in ein paar Minuten noch einmal."
+    }
+}

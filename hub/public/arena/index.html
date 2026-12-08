@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title></title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/shell/shell.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-requires="view">
+<header>
+  <h1 id="title"></h1>
+</header>
+<main>
+  <div id="app">
+    <div class="toolbar">
+      <span id="refreshed" class="muted"></span>
+    </div>
+    <p id="message" class="notice" hidden></p>
+    <p id="empty" class="empty" hidden></p>
+    <section id="overview" class="block"></section>
+    <section id="cards" class="block"></section>
+    <section id="detail" class="block"></section>
+    <form id="add" class="needs-action">
+      <input id="query" type="text" autocomplete="off" spellcheck="false">
+      <button id="add-submit" type="submit"></button>
+      <p id="add-hint" class="muted hint"></p>
+      <p id="add-message" class="notice" hidden></p>
+    </form>
+  </div>
+</main>
+<script type="module" src="/shell/nav.js"></script>
+<script type="module" src="app.js"></script>
+</body></html>

@@ -1,0 +1,45 @@
+/**
+ * The hub's one cron and what each firing does. A free account has 5 cron triggers for all its Workers, so the hub takes
+ * one: every 2 minutes during the 02:00, 09:00 and 21:00 UTC hours, and the time of the firing picks the job
+ * (`SCHEDULE`, which the admin page shows too):
+ *
+ *   02:30          the Plunder Watch's refresh
+ *   02:40          the Arena Compare's refresh (a run of its own: each stays under 50 outgoing requests)
+ *   09:xx, 21:xx   the next part of the squad snapshot (tools/squads/job.js, which records its own state)
+ *
+ * The other firings of the 02:00 hour do nothing. What the two daily runs came to is kept ('runs' / name).
+ * (Not in index.js: the Worker's entry may only export its handlers.)
+ */
+import { putDoc } from './db.js';
+import * as arena from './tools/arena/index.js';
+import * as plunder from './tools/plunder/index.js';
+import { tick as squadsTick } from './tools/squads/job.js';
+import { prune } from './tracker/cache.js';
+
+export const CRON = '*/2 2,9,21 * * *';
+
+/** When each job starts, UTC. A new job goes here and into `runCron`; its hour must be one of `CRON`'s. */
+export const SCHEDULE = { plunder: ['02:30'], arena: ['02:40'], squads: ['09:00', '21:00'] };
+
+/** Runs a daily job and keeps what came of it, a crash included. */
+async function recorded(env, name, now, run) {
+    const keep = (result) => putDoc(env.DB, 'runs', name, { at: now.toISOString(), ...result });
+    try {
+        const result = await run(env, now);
+        await keep(result);
+        return result;
+    } catch (error) {
+        await keep({ ok: false, error: String(error?.message ?? error) });
+        throw error;
+    }
+}
+
+export async function runCron(now, env) {
+    const time = now.toISOString().slice(11, 16);
+    // the squad snapshot takes the whole hour it starts in, a part per firing
+    if (SCHEDULE.squads.some((start) => start.slice(0, 2) === time.slice(0, 2))) return squadsTick(env, now);
+    if (SCHEDULE.plunder.includes(time)) return recorded(env, 'plunder', now, plunder.refreshAll);
+    if (!SCHEDULE.arena.includes(time)) return undefined;
+    await recorded(env, 'arena', now, arena.refreshAll);
+    return prune(env.DB, now);
+}

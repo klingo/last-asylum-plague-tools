@@ -1,0 +1,95 @@
+{
+  "header": {
+    "title": "Plünder-Wache"
+  },
+  "toolbar": {
+    "refresh": "Jetzt aktualisieren",
+    "refreshing": "Aktualisiere …",
+    "refresh_wait": "Es wurde gerade aktualisiert. Die nächste Aktualisierung ist ab {time} möglich.",
+    "refreshed": "Zuletzt aktualisiert {time}",
+    "never": "Noch nicht aktualisiert"
+  },
+  "me": {
+    "title": "Meine Basis",
+    "unknown": "Position noch nicht gelesen: „Jetzt aktualisieren“ drücken."
+  },
+  "map": {
+    "title": "Karte",
+    "label": "Karte meiner Basis und der Ziele",
+    "me": "Meine Basis",
+    "hint": "Punktfarbe: die Ressource mit dem größten Anteil. Roter Ring: einer Allianz beigetreten, nicht plündern. Klicke einen Punkt, um zu seiner Karte zu springen.",
+    "no_share": "Kein Anteil bekannt",
+    "mixed": "Kein Anteil oder Gleichstand",
+    "joined": "Einer Allianz beigetreten: nicht plündern",
+    "others": "{n} Ziele in anderen Königreichen sind nicht auf dieser Karte."
+  },
+  "add": {
+    "placeholder": "Spielername oder Spieler-ID",
+    "amounts_hint": "Optional und nur jetzt: wie viel von jeder Ressource der Spieler hat. Gespeichert wird nur der Anteil in Prozent, er lässt sich danach nicht mehr ändern.",
+    "submit": "Zur Liste hinzufügen"
+  },
+  "empty": "Noch keine Ziele. Füge oben einen Spieler hinzu.",
+  "card": {
+    "kingdom": "K{kid}",
+    "other_kingdom": "Anderes Königreich: keine Entfernung",
+    "distance": "Entfernung {n}",
+    "travel": "≈ {time}",
+    "travel_title": "Geschätzte Reisezeit, hochgerechnet aus gemessenen 2 Min. 50 Sek. für eine Entfernung von 131.7.",
+    "no_position": "Position unbekannt",
+    "power": "Stärke {n}",
+    "vip": "VIP {n}",
+    "level": "Lv. {n}",
+    "shielded": "🛡️ Mit Schild",
+    "scan": "Scan vor {age}",
+    "scan_title": "Wie alt der letzte Scan der Karte durch den Tracker ist: die Position ist nur so aktuell.",
+    "scan_unknown": "Scan-Zeit unbekannt",
+    "moved": "Umgezogen am {date}, war X {x} : Y {y}",
+    "failed": "Die letzte Aktualisierung ist fehlgeschlagen: ältere Daten werden gezeigt",
+    "joined": "Jetzt in einer Allianz ({tag}), gesehen am {date}: nicht plündern.",
+    "remove": "Entfernen",
+    "remove_confirm": "Wirklich entfernen?"
+  },
+  "duration": {
+    "h": "{n} Std.",
+    "min": "{n} Min.",
+    "s": "{n} Sek."
+  },
+  "age": {
+    "min": {
+      "one": "{n} Min.",
+      "other": "{n} Min."
+    },
+    "hour": {
+      "one": "{n} Std.",
+      "other": "{n} Std."
+    },
+    "day": {
+      "one": "{n} Tag",
+      "other": "{n} Tagen"
+    }
+  },
+  "ratio": {
+    "title": "Ressourcen des Spielers beim Hinzufügen (einmal eingegeben)",
+    "grain": "Getreide",
+    "herb": "Kräuter",
+    "timber": "Holz"
+  },
+  "error": {
+    "network": "Der Server ist nicht erreichbar.",
+    "bad_query": "Gib einen Spielernamen oder eine ID ein.",
+    "not_found": "Der Tracker kennt diesen Spieler nicht.",
+    "exists": "Dieser Spieler steht schon auf der Liste.",
+    "full": "Die Liste ist voll.",
+    "bad_amounts": "Gib die Mengen als Zahlen ab 0 ein, mindestens eine über 0.",
+    "no_key": "Der Worker hat keinen Tracker-API-Schlüssel (LAT_API_KEYS).",
+    "tracker_rejected": "Der Tracker hat den API-Schlüssel abgelehnt.",
+    "tracker_limit": "Das Tageslimit des Trackers ist aufgebraucht.",
+    "lookup_failed": "Der Tracker konnte nicht gefragt werden. Versuche es später erneut.",
+    "unknown_target": "Dieser Spieler steht nicht mehr auf der Liste.",
+    "stopped": "Der Tracker hat die Aktualisierung gestoppt (Status {status}): einige Spieler wurden nicht gelesen.",
+    "generic": "Etwas ist schiefgelaufen ({error}).",
+    "unauthorized": "Dafür braucht es das Passwort erneut: Seite entsperren.",
+    "forbidden": "Dafür braucht es das Passwort für vollen Zugriff.",
+    "too_many": "Zu viele falsche Passwörter. Versuche es in ein paar Minuten noch einmal."
+  }
+}

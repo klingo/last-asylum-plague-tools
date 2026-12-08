@@ -118,3 +118,15 @@ def test_the_export_runs_without_the_image_and_ocr_packages(tmp_path):
     done = subprocess.run([sys.executable, "-I", "-c", blocker], capture_output=True, text=True, cwd=HERE)
     assert done.returncode == 0, done.stderr
     assert (tmp_path / "site" / "index.html").exists() and "week(s) written" in done.stdout
+
+
+def test_the_hub_export_adds_the_masthead_and_asks_for_the_password(tmp_path):
+    two_weeks(tmp_path / "data")
+    export.export_site(tmp_path / "site", tmp_path / "data", hub=True)
+    for name in ("index.html", "details.html", "bottom.html"):
+        page = (tmp_path / "site" / name).read_text(encoding="utf-8")
+        assert '<script type="module" src="/shell/nav.js"></script>\n</head>' in page
+        assert '<body data-requires="view">' in page
+    # the plain export (the local viewer's files) is untouched
+    export.export_site(tmp_path / "plain", tmp_path / "data")
+    assert "/shell/" not in (tmp_path / "plain" / "index.html").read_text(encoding="utf-8")

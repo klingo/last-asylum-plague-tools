@@ -1019,6 +1019,9 @@
  "lord_specialty:lords.handyman.talents[combat_exp].name": {
   "source": "tables/LordJobSkill:1011.name"
  },
+ "lord_specialty:lords.handyman.talents[efficient_gathering].description": {
+  "source": "tables/LordJobSkill:1025.desc"
+ },
  "lord_specialty:lords.handyman.talents[efficient_gathering].name": {
   "source": "tables/LordJobSkill:1025.name"
  },

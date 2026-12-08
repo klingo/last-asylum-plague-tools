@@ -1,0 +1,64 @@
+{
+  "title": "Admin",
+  "jobs": {
+    "title": "Geplante Aufgaben",
+    "job": "Aufgabe",
+    "runs": "Läuft täglich um (deine Zeit)",
+    "next": "Nächster Lauf",
+    "last": "Letzter Lauf",
+    "note": "Die Truppen-Aufnahme dauert etwa 20 Minuten: sie arbeitet die Allianz in Teilen ab. Ohne Zeitplan: Das Allianz-Duell aktualisiert sich, wenn neue Wochen gepusht werden, der Karawanen- und Besucher-Finder fragt den Tracker, wenn jemand ihn öffnet (ohne Schlüssel), und die Plünder-Wache liest auch bei „Jetzt aktualisieren“ und beim Hinzufügen eines Ziels."
+  },
+  "job": {
+    "plunder": {
+      "name": "Plünder-Wache",
+      "text": "Wo die Ziele und meine Basis jetzt sind. Je ein Schlüssel-Aufruf."
+    },
+    "arena": {
+      "name": "Arena-Vergleich",
+      "text": "Die Arena-Teams und der Rabe jedes Spielers der Liste. Ohne Schlüssel-Aufrufe."
+    },
+    "squads": {
+      "name": "Truppen-Aufnahme",
+      "text": "Die Truppen jedes Allianzmitglieds. Je ein Schlüssel-Aufruf, und einer für die Mitgliederliste."
+    }
+  },
+  "result": {
+    "never": "Noch kein Lauf",
+    "ok": "Erledigt",
+    "failed": "Fehlgeschlagen",
+    "running": "Läuft gerade",
+    "unfinished": "Nicht fertig geworden",
+    "targets": {
+      "one": "{n} Ziel gelesen",
+      "other": "{n} Ziele gelesen"
+    },
+    "players": {
+      "one": "{n} Spieler gelesen",
+      "other": "{n} Spieler gelesen"
+    },
+    "failed_reads": {
+      "one": "{n} Abfrage fehlgeschlagen",
+      "other": "{n} Abfragen fehlgeschlagen"
+    }
+  },
+  "keys": {
+    "title": "Heute noch verfügbare API-Aufrufe",
+    "key": "Schlüssel",
+    "name": "Schlüssel {n}",
+    "patron": "Patreon",
+    "as_of": "Stand {time}",
+    "remaining": "Heute übrig",
+    "used": "Heute verbraucht",
+    "limit": "Tageslimit",
+    "hub_used": "Von dieser Seite verbraucht",
+    "hub_left": "Diese Seite darf noch",
+    "none": "Kein API-Schlüssel gesetzt (LAT_API_KEYS).",
+    "note": "„Übrig“, „verbraucht“ und „Limit“ sind die Zahlen des Trackers und zählen jede Nutzung des Schlüssels. Das Nachfragen kostet einen Aufruf pro Schlüssel, höchstens alle 10 Minuten. Die Zählung beginnt um {time} neu (00:00 UTC).",
+    "error": {
+      "rejected": "Der Tracker lehnt diesen Schlüssel ab.",
+      "used_up": "Für heute aufgebraucht.",
+      "unreachable": "Der Tracker konnte nicht gefragt werden."
+    }
+  },
+  "error": "Der Status konnte nicht geladen werden ({status})."
+}

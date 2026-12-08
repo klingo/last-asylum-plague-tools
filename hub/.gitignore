@@ -1,0 +1,4 @@
+dist/
+migrate/
+.dev.vars
+.wrangler/

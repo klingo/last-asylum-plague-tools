@@ -1,0 +1,18 @@
+{
+    "name": "last-asylum-hub",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "description": "One site for the web tools of Last Asylum: Plague: a Cloudflare Worker with static pages and a D1 database.",
+    "engines": {
+        "node": ">=22"
+    },
+    "scripts": {
+        "test": "node --test",
+        "build": "node build.js",
+        "dev": "node build.js && npx wrangler d1 migrations apply last-asylum --local && npx wrangler dev --test-scheduled",
+        "deploy": "node build.js && npx wrangler d1 migrations apply last-asylum --remote && npx wrangler deploy",
+        "heroes": "node scripts/heroes.js",
+        "skills": "node scripts/skills.js"
+    }
+}

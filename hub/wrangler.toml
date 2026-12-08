@@ -1,0 +1,49 @@
+# The hub (src/index.js, the pages in public/): every web tool of this repository on one site. Setup, once, from this folder
+# (needs a free Cloudflare account; see the README):
+#   npx wrangler login
+#   npx wrangler d1 create last-asylum                 # then put the printed id below (database_id)
+#   npx wrangler d1 migrations apply last-asylum --remote
+#   npx wrangler secret put LAT_API_KEYS               # the Last Asylum Tracker API key(s) (lap_...), several: lap_a,lap_b
+#   npx wrangler secret put VIEW_PASSWORD              # opens the private pages
+#   npx wrangler secret put ACTION_PASSWORD            # opens them too, and may add, remove and refresh
+#   npm run deploy                                     # prints the site's address, https://last-asylum.<you>.workers.dev
+name = "last-asylum"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+# The site's address is the workers.dev one; no extra preview address per upload.
+workers_dev = true
+preview_urls = false
+
+[vars]
+# Our own server: the Visitor Finder's, the squad ranking's, and where names are looked up.
+SERVER = "127"
+# The alliance whose squads are ranked. The tag is SoIM: a capital i, not an l.
+ALLIANCE = "SoIM"
+# The player the Plunder Watch measures distances from and the Arena Compare compares with (by name once, then by id).
+ME = "Klingo"
+# Requests per UTC day the hub may use of each API key's limit (2000 with a paid Patreon membership, 1000 free; the rest
+# stays for manual calls). One number per key, in the order of LAT_API_KEYS, or one number for every key.
+DAILY_BUDGETS = [1900]
+
+# The site. `run_worker_first = true`: every request passes the Worker, which is what keeps the Duel's tables (static files
+# under /duel/api/) behind the password.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "last-asylum"
+database_id = "6d2bffa0-724d-4bb9-80af-2d48877b5965"
+migrations_dir = "migrations"
+
+# UTC (the game's daily reset is 02:00). One trigger for everything: a free account has only 5 across all its Workers.
+# Which job a firing runs goes by its time (src/cron.js): 02:30 Plunder Watch, 02:40 Arena Compare, the 09:00 and 21:00
+# hours the squad snapshot.
+[triggers]
+crons = ["*/2 2,9,21 * * *"]
+
+[observability.logs]
+enabled = true
+invocation_logs = true
