@@ -29,3 +29,10 @@ export async function api(method, path, body) {
     }
     return { status: response.status, body: await response.json().catch(() => ({})) };
 }
+
+let asked;
+/** Our own server's number (`SERVER` in wrangler.toml), asked for once per page; `?` where it can't be read. */
+export function homeServer() {
+    asked ??= api('GET', '/api/caravans/config').then(({ body }) => body.homeServer ?? '?');
+    return asked;
+}

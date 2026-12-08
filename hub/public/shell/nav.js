@@ -5,7 +5,7 @@
 // A page that needs a password says so with `<body data-requires="view">` (or `"action"`): its content stays hidden until the browser has
 // that level. What only the action password may use carries the class `needs-action` and shows only with it
 // (`<html data-level>`). The Worker checks every request itself; this is only what the page shows.
-import { h, api } from './dom.js';
+import { h, api, homeServer } from './dom.js';
 import { LANGUAGES, LANG_KEY, loadTexts } from './i18n.js';
 import { NAV, allows, currentPage } from './pages.js';
 
@@ -13,7 +13,7 @@ const { lang, t } = await loadTexts('/shell/');
 const here = currentPage(location.pathname);
 const required = document.body.dataset.requires;
 
-const answer = await api('GET', '/api/auth');
+const [answer, server] = await Promise.all([api('GET', '/api/auth'), homeServer()]);
 const level = answer.body.level ?? 'public';
 document.documentElement.dataset.level = level;
 const tooMany = answer.status === 429;
@@ -23,7 +23,7 @@ function link(page) {
     return h(
         'a',
         { href: page.href, 'aria-current': page.key === here?.key ? 'page' : undefined, title: t(`pages.${page.key}.text`) },
-        t(`pages.${page.key}.name`),
+        t(`pages.${page.key}.name`, { server }),
         page.level ? h('span', { className: 'hub-lock', title: t('lock.needed'), 'aria-label': t('lock.needed') }, locked ? '🔒' : '🔓') : null,
     );
 }

@@ -41,7 +41,8 @@ Python tools run on Windows with BlueStacks (Android emulator) through ADB.
 `hub/` is the one site that takes over every web tool: `unshield_watch/` is dropped, and `plunder_watch/`,
 `caravan_finder/`, `arena_compare/`, `squad_ranking/` and `landing/` are replaced by it. Until they are decommissioned
 they still run and keep their sections below, but **change a web tool in `hub/`, not in its old folder**. `hub/README.md`
-has the pages, the setup, the layout and the one-off move.
+has the pages, the setup, the layout and the one-off move. What is left of the move (decommissioning and cleanup) is listed
+step by step in `DECOMMISSION.md`.
 
 - Tests: `npm test` in `hub/` (`node:test`; D1 is `test/d1.js` on `node:sqlite`). `npm run dev` runs it locally. The Worker's
   entry (`src/index.js`) may only export its handlers, or Cloudflare doesn't start it.

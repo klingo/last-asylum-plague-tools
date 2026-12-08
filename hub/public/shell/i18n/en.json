@@ -19,7 +19,7 @@
       "text": "Pumpkin Caravans nobody has plundered yet, soonest first."
     },
     "visitors": {
-      "name": "Visitors",
+      "name": "#{server} Visitors",
       "text": "The players from other servers on our own server."
     },
     "plunder": {

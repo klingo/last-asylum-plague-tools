@@ -19,7 +19,7 @@
       "text": "Ungeplünderte Kürbis-Karawanen, die nächsten zuerst."
     },
     "visitors": {
-      "name": "Besucher",
+      "name": "#{server} Besucher",
       "text": "Die Spieler von anderen Servern auf unserem eigenen Server."
     },
     "plunder": {
