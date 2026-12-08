@@ -5,18 +5,23 @@
   "nav": {
     "overview": "Übersicht",
     "details": "Details",
-    "bottom": "Letzte 10"
+    "bottom": "Letzte 10",
+    "bottom_p7": "Unter P7",
+    "bottom_p9": "Unter P9"
   },
   "overview": {
     "title": "Allianz-Duell: Übersicht"
   },
   "bottom": {
     "title": "Allianz-Duell: Letzte 10",
+    "title_p7": "Allianz-Duell: Unter P7",
+    "title_p9": "Allianz-Duell: Unter P9",
     "window": {
       "one": "Wochen {first} bis {last}: {n} beendeter Tag",
       "other": "Wochen {first} bis {last}: {n} beendete Tage"
     },
     "rule": "Minimum: Phase {minimum}, Ziel: Phase {target}. Wer jeden Tag Phase {target} erreicht, steht nie auf der Liste.",
+    "count_under": "Tagesdurchschnitt in jeder Woche unter Phase {phase}: {n} von {total} Mitgliedern",
     "early": "Gezählte Samstage: {n}. Das Spiel zeigt nach dem Reset am Samstag keine Rangliste mehr, sie stammen daher vom letzten Scan davor und können die letzten Minuten an Punkten verpassen.",
     "on_leave": "R2: als im Urlaub markiert. Wird wie alle anderen eingestuft, beurteile selbst."
   },
@@ -93,6 +98,7 @@
   "msg": {
     "none": "Noch keine Ranglisten: Starte zuerst einen Scan im Fenster.",
     "nobody": "Keine Spieler vorhanden.",
-    "bottom_nobody": "Niemand auf der Liste: Alle Mitglieder haben jeden Tag Phase {target} erreicht."
+    "bottom_nobody": "Niemand auf der Liste: Alle Mitglieder haben jeden Tag Phase {target} erreicht.",
+    "under_nobody": "Niemand auf der Liste: Alle Mitglieder lagen in mindestens einer Woche im Durchschnitt auf Phase {phase} oder höher."
   }
 }

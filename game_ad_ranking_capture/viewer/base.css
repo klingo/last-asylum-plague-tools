@@ -1,4 +1,4 @@
-/* What both pages share: the page, its header (the title, the links to the two pages, the language), the toolbars below it. */
+/* What both pages share: the page, its header (the title, the links to the pages, the language), the toolbars below it. */
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: #1b1d22; color: #e6e6e6; }
 header { position: sticky; top: 0; z-index: 2; background: #23262d; padding: 14px 18px; display: flex; gap: 22px; align-items: center; border-bottom: 1px solid #000; }
 header h1 { font-size: 22px; margin: 0; }
@@ -18,7 +18,8 @@ a:hover { text-decoration: underline; }
   body { font-size: 13px; }
   header { position: static; padding: 10px 12px; gap: 8px 14px; flex-wrap: wrap; }
   header h1 { font-size: 17px; }
-  header nav a, header .current { font-size: 14px; padding: 6px 8px; }
+  header nav { flex-wrap: wrap; }
+  header nav a, header .current { font-size: 14px; padding: 6px 8px; white-space: nowrap; }
   header select { font-size: 12px; padding: 4px 6px; }
   .toolbar { padding: 8px 10px; }
   .toolbar .info { flex-basis: 100%; margin-left: 0; font-size: 12px; }

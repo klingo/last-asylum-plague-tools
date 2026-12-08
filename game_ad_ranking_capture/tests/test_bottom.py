@@ -135,6 +135,27 @@ def test_a_final_saturday_is_not_counted_as_early(tmp_path):
     assert (result["days"], result["early"]) == (1, 0)
 
 
+def test_the_p7_list_is_everyone_averaging_below_the_minimum_every_week_lowest_average_first(tmp_path):
+    low = [(f"P{n:02d}", 1000 * n) for n in range(12)]
+    # Spike has a day at phase 7 but averages below it in both weeks; Once averages phase 7 in week 46
+    write_week(tmp_path, 46, {"mon": [*low, ("Spike", PHASE_7), ("Once", PHASE_7)], "tue": [("Spike", 0)]})
+    write_week(tmp_path, 47, {"mon": [*low, ("Spike", 0), ("Once", 0), ("New", 0)]})
+    result = table(tmp_path)
+    # not cut at ten; New has no week 46 and is judged on week 47 alone
+    assert [p["name"] for p in result["under_minimum"]] == ["New", *(name for name, _ in low), "Spike"]
+    assert result["members"] == 15 and len(result["players"]) == C.BOTTOM_SIZE
+
+
+def test_the_p9_list_is_the_same_against_the_target_phase(tmp_path):
+    write_week(tmp_path, 46, {"mon": [("Ann", PHASE_7), ("Bob", PHASE_9), ("Cid", PHASE_9)], "tue": [("Ann", PHASE_9), ("Bob", PHASE_9)]})
+    write_week(tmp_path, 47, {"mon": [("Ann", PHASE_7), ("Bob", 0), ("Cid", 0)]})
+    result = table(tmp_path)
+    # Ann has a day at phase 9 but averages below it in both weeks; Bob and Cid average it in week 46
+    assert [p["name"] for p in result["under_target"]] == ["Ann"]
+    assert result["under_minimum"] == []  # Ann's weeks average phase 7 or more
+
+
 def test_no_data_gives_an_empty_table(tmp_path):
     result = table(tmp_path / "nothing")
     assert result["weeks"] == [] and result["players"] == [] and result["days"] == 0
+    assert result["under_minimum"] == [] and result["under_target"] == [] and result["members"] == 0

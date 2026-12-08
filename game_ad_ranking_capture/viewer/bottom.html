@@ -32,7 +32,7 @@ tr:hover td { background: #262a32; }
 <body>
 <header>
   <h1></h1>
-  <nav><a href="index.html" data-i18n="nav.overview"></a> <a href="details.html" data-i18n="nav.details"></a> <span class="current" data-i18n="nav.bottom"></span></nav>
+  <nav><a href="index.html" data-i18n="nav.overview"></a> <a href="details.html" data-i18n="nav.details"></a> <a href="bottom.html" data-i18n="nav.bottom"></a> <a href="bottom.html?list=p7" data-i18n="nav.bottom_p7"></a> <a href="bottom.html?list=p9" data-i18n="nav.bottom_p9"></a></nav>
   <a class="home" href="../" data-i18n="header.home"></a>
   <select id="lang"></select>
 </header>
@@ -41,7 +41,15 @@ tr:hover td { background: #262a32; }
 <div id="tablebox"><table id="table" hidden><thead></thead><tbody></tbody></table></div>
 <script src="i18n.js"></script>
 <script>
+// One page for all Bottom lists: the Bottom 10, and with ?list=p7 / ?list=p9 everyone whose daily average was below the
+// minimum / target phase in every week.
 // dicts: the loaded language files by code; data: the API's bottom table (api/bottom.json)
+const LISTS = {   // the weekly average lists: the names their phase, players and days below have in the API's table
+  p7: { phase: "minimum", players: "under_minimum", below: "below_minimum" },
+  p9: { phase: "target", players: "under_target", below: "below_target" },
+};
+const list = new URLSearchParams(location.search).get("list");
+const under = Object.hasOwn(LISTS, list) ? LISTS[list] : null;   // null: the Bottom 10
 const state = { data: null, lang: "en", dicts: {} };
 
 const el = (id) => document.getElementById(id);
@@ -89,20 +97,22 @@ function render() {
   if (!data) return;
   const weeks = data.weeks.slice().reverse();   // the API lists them oldest first; the columns run newest to oldest, the oldest on the right
   const tr = document.createElement("tr");
-  tr.append(head("#"), head(t("col.player"), "text"), head(t("col.rank"), "text"), head(t("col.days")),
-    head(t("col.below", { phase: data.minimum })), head(t("col.below", { phase: data.target })), head(t("col.average")));
+  tr.append(head("#"), head(t("col.player"), "text"), head(t("col.rank"), "text"), head(t("col.days")));
+  for (const phase of under ? [data[under.phase]] : [data.minimum, data.target]) tr.append(head(t("col.below", { phase })));
+  tr.append(head(t("col.average")));
   for (const week of weeks) tr.append(head(t("duel.week", { n: weekNumber(week) }), "", "details.html?week=" + encodeURIComponent(week)));   // relative: also works under /<repo>/
   document.querySelector("#table thead").replaceChildren(tr);
   const tbody = document.querySelector("#table tbody");
   tbody.replaceChildren();
-  data.players.forEach((player, index) => {
+  const players = under ? data[under.players] : data.players;
+  players.forEach((player, index) => {
     const row = document.createElement("tr");
     cell(row, index + 1, "rank");
     cell(row, player.name, "text name");
     const rank = cell(row, player.alliance_rank, "arank" + (player.on_leave ? " leave" : ""));
     if (player.on_leave) rank.title = t("bottom.on_leave");
     cell(row, player.days, "num");
-    for (const below of [player.below_minimum, player.below_target]) {   // "60% (3/5)": the share of the member's days first
+    for (const below of under ? [player[under.below]] : [player.below_minimum, player.below_target]) {   // "60% (3/5)": the share of the member's days first
       cell(row, Math.round((100 * below) / player.days) + "% (" + below + "/" + player.days + ")", "num" + (below ? " miss" : ""));
     }
     cell(row, fmt(player.average), "num", player.heat, player.phase);
@@ -115,17 +125,19 @@ function render() {
   const info = [];
   if (weeks.length) {
     info.push(t("bottom.window", { first: weekNumber(weeks[weeks.length - 1]), last: weekNumber(weeks[0]), n: data.days }));
-    info.push(t("bottom.rule", { minimum: data.minimum, target: data.target }));
+    info.push(under ? t("bottom.count_under", { phase: data[under.phase], n: players.length, total: data.members })
+      : t("bottom.rule", { minimum: data.minimum, target: data.target }));
     if (data.early) info.push(t("bottom.early", { n: data.early }));
   }
   el("info").textContent = info.join(" | ");
-  showMessage(!weeks.length ? t("msg.none") : data.players.length ? "" : t("msg.bottom_nobody", { target: data.target }));
+  const nobody = under ? t("msg.under_nobody", { phase: data[under.phase] }) : t("msg.bottom_nobody", { target: data.target });
+  showMessage(!weeks.length ? t("msg.none") : players.length ? "" : nobody);
 }
 
 // the texts that render() does not rebuild: the labels of the page, its title, the language selector
 function applyTexts() {
   document.documentElement.lang = state.lang;
-  document.title = t("bottom.title");
+  document.title = list === "p7" ? t("bottom.title_p7") : list === "p9" ? t("bottom.title_p9") : t("bottom.title");
   document.querySelectorAll("[data-i18n]").forEach((node) => { node.textContent = t(node.dataset.i18n); });
   const tag = state.data ? state.data.my_tag : "";
   document.querySelector("header h1").textContent = tag ? t("header.title", { alliance: tag }) : t("header.title_plain");
@@ -155,7 +167,17 @@ function trackHeaderHeight() {
   set();
 }
 
+// The link of the list on screen becomes the header's current entry.
+function markCurrentList() {
+  const link = document.querySelector('nav a[href="' + (under ? "bottom.html?list=" + list : "bottom.html") + '"]');
+  const current = document.createElement("span");
+  current.className = "current";
+  current.dataset.i18n = link.dataset.i18n;
+  link.replaceWith(current);
+}
+
 async function start() {
+  markCurrentList();
   trackHeaderHeight();
   state.dicts.en = await (await fetch("i18n/en.json")).json();   // English first: the others fall back to it
   const lang = el("lang");

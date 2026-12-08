@@ -1,7 +1,7 @@
 """The local server behind the viewer: its pages (`viewer/*.html`) plus two JSON routes, on this computer only (127.0.0.1).
 
 `/api/weeks.json` lists the weeks that have a file (newest first), `/api/week/<year>-W<week>.json` is that week's table
-(`aggregate.week_table`), `/api/bottom.json` the Bottom 10 over the newest weeks (`bottom.bottom_table`). The pages
+(`aggregate.week_table`), `/api/bottom.json` the Bottom lists over the newest weeks (`bottom.bottom_table`). The pages
 themselves only filter and sort. The routes are the files `export.py` writes for the
 static site, so the same page works here and on GitHub Pages. Shared by `main.py view` and the window's button.
 """

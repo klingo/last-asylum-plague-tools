@@ -30,9 +30,9 @@ MAX_ROWS = 200  # the game's own maximum of the list
 PHASES = (38_000, 145_000, 550_000, 650_000, 1_020_000, 2_280_000, 2_630_000, 3_620_000, 7_190_000)
 # the viewer's colour scale: red around phase 5, amber around phase 7, green from phase 9 on, blended in between
 COLOR_SCALE = (("red", 5), ("amber", 7), ("green", 9))
-# the Bottom 10 page: what is expected of a member each day, which weeks it looks at and how many it lists
-MINIMUM_PHASE = 7  # the bare minimum: a day below this phase is a miss
-TARGET_PHASE = 9  # the goal: a member who reaches it every day is never listed
+# the Bottom lists: what is expected of a member each day, which weeks they look at and how many the Bottom 10 lists
+MINIMUM_PHASE = 7  # the bare minimum: a day below this phase is a miss (the "Bottom P7" texts in viewer/i18n name it)
+TARGET_PHASE = 9  # the goal: a member who reaches it every day is not in the Bottom 10 (the "Bottom P9" texts name it)
 BOTTOM_WEEKS = 4  # the newest week files it looks at
 BOTTOM_SIZE = 10
 

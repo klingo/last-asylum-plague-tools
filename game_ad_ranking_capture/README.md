@@ -130,7 +130,15 @@ ten. The order is: most misses, then most days below phase 9, then the lowest av
 shown with a highlighted rank and a tooltip but ranked like everyone else; R1 is treated normally. Each week's average is
 shown too, its heading links to that week's details. The week columns run from the newest on the left to the oldest on the right.
 
-Every page has the same header (`viewer/base.css`): the title, the links to the overview, the details and the bottom 10, and the language
+The **Bottom P7** and **Bottom P9** lists (the same page with `?list=p7` / `?list=p9`, `under_minimum` / `under_target` in
+the same table) are for kick candidates: **every** member whose daily average was below phase 7 (9) in **each** week of the
+same window, however many there are, the lowest average of the window first. The line above the table says how many of the
+members that is. Single days at that phase or higher do not matter, but one week averaging it takes a member off the list;
+a week without counted days (not a member yet) is skipped. The newest week counts with the days it has, so early in a week
+one day decides its average. Check the days column (a new member may have only a few) and the R2 flag. Each list has the
+"below phase" column of its own phase only.
+
+Every page has the same header (`viewer/base.css`): the title, the links to the overview, the details and the three bottom lists, and the language
 selector. On the details page a bar below it has the week selector and the info line (preliminary days, last scan), and a bar
 above the table the "My alliance" filter and the colour legend.
 
