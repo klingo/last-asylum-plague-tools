@@ -14,7 +14,6 @@
   --warn: #c9a227;
   --danger: #e5484d;
   --good: #58b04a;
-  --cmp-columns: 8.5em 5.6em 1fr 5.6em 4em; /* the columns of a card's rows: label, their value, the bar, my value, my difference */
   --q3: #4a90d9;
   --q4: #a06be0;
   --q5: #e2b83c;
@@ -48,11 +47,17 @@ th { font-size: 12px; color: var(--text-2); font-weight: 600; background: var(--
 th.sortable { cursor: pointer; user-select: none; }
 th.sortable:hover, th.sorted { color: var(--text); }
 tr:last-child td { border-bottom: 0; }
+/* a row's background is `--row`, so the player column that stays in view on a phone has it too: my row has a light edge, the
+   player I compare with a blue fill and edge */
+td { background: var(--row, var(--surface-2)); }
 tr.player { cursor: pointer; }
-tr.player:hover td { background: #272b33; }
-tr.me td { background: #1f2a36; }
-tr.open td { box-shadow: inset 0 -2px 0 var(--link); }
-tr.foot td { background: var(--surface-3); color: var(--text-2); font-size: 13px; }
+tr.player:hover { --row: #2c313a; }
+tr.me { --row: #31363f; }
+tr.open, tr.open:hover { --row: #27486c; }
+tr.me td:first-child { box-shadow: inset 3px 0 0 var(--text); }
+tr.open td:first-child { box-shadow: inset 3px 0 0 var(--link); }
+tr.foot { --row: var(--surface-3); }
+tr.foot td { color: var(--text-2); font-size: 13px; }
 tr.foot td.mine-rank { color: var(--text); font-weight: 600; }
 td small, .delta { font-size: 11px; color: var(--text-2); display: block; line-height: 1.1; }
 .delta.up { color: var(--good); }
@@ -94,17 +99,21 @@ button.remove:hover:not(:disabled), button.remove.sure { border-color: var(--dan
 /* the hero cards: one bar per row, neutral up to what both have, green for what I am ahead by or red for what I am behind by; their value left of it, mine and my difference right */
 .picker { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
 .picker select { min-width: 12em; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(520px, 100%), 1fr)); gap: 12px; margin-bottom: 8px; }
 .hcard { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
 .hcard.missing { opacity: 0.55; }
 .hcard-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-bottom: 8px; }
 .hcard-head .side { font-size: 12px; color: var(--text-2); }
 .hcard-head .side.left { text-align: right; }
 .hcard-head .note { grid-column: 1 / -1; font-size: 12px; color: var(--text-2); margin-top: -4px; }
-.cmp-row, .cmp-head { display: grid; grid-template-columns: var(--cmp-columns); align-items: center; gap: 6px; padding: 2px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+/* a card's rows share its columns (subgrid), so each is only as wide as its longest entry: the label, their value, the bar,
+   my value and my difference */
+.hcard { display: grid; grid-template-columns: fit-content(10em) max-content minmax(40px, 1fr) max-content max-content; column-gap: 6px; align-content: start; }
+.hcard > * { grid-column: 1 / -1; }
+.cmp-row, .cmp-head { display: grid; grid-template-columns: subgrid; align-items: center; padding: 2px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
 .cmp-head { margin-bottom: 4px; font-size: 12px; color: var(--text-2); font-weight: 600; }
 .cmp-head .them { grid-column: 2 / 4; }
-.cmp-head .me { grid-column: 4 / 6; }
+.cmp-head .me { grid-column: 4 / 6; padding-left: 10px; }
 .cmp-label { color: var(--text-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .skill-icon { width: 22px; height: 22px; border-radius: 4px; object-fit: cover; vertical-align: middle; margin-right: 5px; }
 .cmp-label .gear-icon { width: 16px; height: 16px; }
@@ -123,4 +132,21 @@ button.remove:hover:not(:disabled), button.remove.sure { border-color: var(--dan
 @media (max-width: 640px) {
   main { padding: 10px; }
   th, td { padding: 5px 7px; }
+
+  /* the overview scrolls sideways: the player stays in view, the name on one line (the tag is left out) */
+  #overview th:first-child, #overview td:first-child { position: sticky; left: 0; z-index: 1; }
+  #overview .who { gap: 7px; font-size: 12.5px; }
+  #overview .who > :last-child { max-width: 11.5em; overflow: hidden; }
+  #overview .who > :last-child > :not(.name) { white-space: normal; }
+  #overview .name { overflow: hidden; text-overflow: ellipsis; }
+  #overview .avatar { width: 24px; height: 24px; }
+  #overview .tag { display: none; }
+
+  /* the comparison stays on one line: less room for the label, smaller letters */
+  .hcard { grid-template-columns: fit-content(7.2em) max-content minmax(36px, 1fr) max-content max-content; column-gap: 5px; padding: 8px; }
+  .cmp-row { font-size: 12px; }
+  .cmp-label { font-size: 11px; }
+  .cmp-label .skill-icon { width: 18px; height: 18px; margin-right: 4px; }
+  .cmp-value .gear-icon { width: 18px; height: 18px; margin-right: 1px; }
+  .q-note { min-width: 2.6em; font-size: 10px; }
 }

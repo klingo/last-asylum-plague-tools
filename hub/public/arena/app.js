@@ -112,10 +112,10 @@ const hasTeams = (snap) => Boolean(snap && snap.teams.some((team) => team.heroes
 // ---- the overview ------------------------------------------------------------------------------------------------
 
 /** The others' rows in the chosen order: a missing value last, ties by name. */
-function sortedOthers(rows) {
+/** The rows in the chosen order, mine among the others. */
+function sortedRows(rows) {
   const { key, dir } = state.sort;
-  return rows
-    .filter((row) => !row.player.isMe)
+  return [...rows]
     .sort((a, b) => {
       const [x, y] = [a.m[key], b.m[key]];
       if (x === null && y === null) return String(a.player.name).localeCompare(String(b.player.name));
@@ -183,7 +183,7 @@ function playerRow(row) {
 function renderOverview() {
   const rows = state.data.players.map((player) => ({ player, m: metricsOf(playerSnap(player)) }));
   const me = rows.find((row) => row.player.isMe);
-  const others = sortedOthers(rows);
+  const others = rows.filter((row) => !row.player.isMe); // what my rank, the best and the median are taken against
   const head = h(
     'tr',
     {},
@@ -193,7 +193,7 @@ function renderOverview() {
     ),
     h('th', {}, t('col.trend')),
   );
-  const body = [...(me ? [playerRow(me)] : []), ...others.map(playerRow)];
+  const body = sortedRows(rows).map(playerRow);
   const foot = [];
   if (me) {
     const place = standing(me.m, others.map((row) => row.m));
