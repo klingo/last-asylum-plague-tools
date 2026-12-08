@@ -235,7 +235,7 @@ function addHover(plot, model, format, group) {
       ...model.series.map((line) =>
         h('div', {}, h('span', {}, line.label), h('span', {}, line.values[index] === null ? '—' : format(line.values[index]))),
       ),
-      model.mixed[index] ? h('div', { className: 'mixed-note' }, t('detail.mixed_tip')) : null,
+      ...(model.mixed[index] ? [h('div', { className: 'mixed-note' }, t('detail.mixed_tip'))] : []),
     );
     const percent = (x / model.width) * 100;
     tooltip.style.left = percent > 60 ? 'auto' : `${percent + 2}%`;
