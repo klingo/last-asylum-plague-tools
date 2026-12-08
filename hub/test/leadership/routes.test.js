@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { addList, SEATS, POSITIONS, LETTERS, seat } from '../../public/leadership/plan.js';
+import { addList, SEATS, POSITIONS, PARTS, seat } from '../../public/leadership/plan.js';
 import { lookup } from '../../public/shell/i18n.js';
 import { putDoc } from '../../src/db.js';
 import { ACTION, EXCLUSIVE, call, isolate, makeEnv } from '../helpers.js';
@@ -102,7 +102,7 @@ test('adding by id says what went wrong', async () => {
     assert.equal((await api(await env({ DAILY_BUDGETS: 0 }), 'POST', '/player', { uid: '999999999' })).body.error, 'tracker_limit');
 });
 
-test('the page has a text for every error and for what it makes of a seat, a letter and a warning; its pictures exist', () => {
+test('the page has a text for every error and for what it makes of a seat, a part and a warning; its pictures exist', () => {
     const read = (file) => readFileSync(new URL(`../../public/leadership/${file}`, import.meta.url), 'utf8');
     const english = JSON.parse(read('i18n/en.json'));
     const source = readFileSync(new URL('../../src/tools/leadership/index.js', import.meta.url), 'utf8');
@@ -110,7 +110,8 @@ test('the page has a text for every error and for what it makes of a seat, a let
     for (const [, name] of source.matchAll(/fail\('(\w+)'/g)) if (name !== 'not_found') used.add(`error.${name}`);
     for (const name of ['not_found', 'network', 'unauthorized', 'forbidden', 'too_many', 'generic']) used.add(`error.${name}`);
     for (const seatId of ['r5', 'r4', ...POSITIONS]) used.add(`seat.${seatId}`);
-    for (const letter of [...LETTERS, 'none']) used.add(`letter.${letter}`);
+    for (const part of [...PARTS, 'none']) used.add(`part.${part}`);
+    for (const key of ['hint', 'tap_hint']) used.add(`task.${key}`);
     for (const code of ['no_lead', 'empty_seat', 'unseated']) used.add(`warning.${code}`);
     for (const key of ['same', 'changed', 'never', 'previewing']) used.add(`toolbar.${key}`);
     for (const key of used) assert.notEqual(lookup(english, key), undefined, key);

@@ -15,7 +15,7 @@
     --gold: #ffd54a;
 }
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
-main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
+main { max-width: var(--page-width); margin: 0 auto; padding: 14px 14px 56px; }
 h2 { font-size: 17px; margin: 24px 0 10px; }
 .muted { color: var(--text-2); }
 .notice { color: var(--warn); margin: 8px 0; }
@@ -63,16 +63,13 @@ button.seat:hover, button.seat.over { border-color: var(--link); background: var
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { display: flex; align-items: center; gap: 7px; border-radius: 999px; padding: 3px 12px 3px 4px; }
+.chip.plain { padding-left: 12px; }
 .small { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: var(--surface-3); display: inline-block; flex: none; }
 
 /* ---- the responsibilities -------------------------------------------------------------------------------------- */
-.letter { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex: none; border-radius: 5px; font-weight: 700; font-size: 12px; color: #fff; }
-.letter.A { background: #2f6fd0; }
-.letter.R { background: #2f8f46; }
-.letter.C { background: #9a7a12; }
-.letter.I { background: #5b6270; }
-.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.legend > span:not(.letter) { margin-right: 12px; }
+.mark { font-weight: 700; }
+.mark.lead { color: var(--gold); font-size: 17px; }
+.mark.team { color: var(--good); font-size: 15px; }
 .flag { margin-left: 6px; padding: 0 6px; border: 1px solid #555; border-radius: 999px; font-size: 11px; color: var(--text-2); white-space: nowrap; }
 .flag.position { border-color: var(--gold); color: var(--gold); }
 .flag.warning { border-color: var(--warn); color: var(--warn); }
@@ -83,32 +80,43 @@ button.seat:hover, button.seat.over { border-color: var(--link); background: var
 .matrix th, .matrix td { border-bottom: 1px solid var(--line); padding: 6px; }
 .matrix th { background: var(--surface-3); font-weight: 600; vertical-align: bottom; font-size: 12px; width: 8%; min-width: 74px; }
 .matrix th span { display: block; margin: 0 auto; max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.matrix th .small { display: block; margin-bottom: 4px; }
+.matrix th .small { display: block; margin: 0 auto 4px; }
 .column-name { color: var(--text-2); font-weight: 400; }
 .matrix th.task { text-align: left; width: auto; }
 .matrix .task { position: sticky; left: 0; z-index: 1; background: var(--surface-2); min-width: 220px; }
 .matrix th.task { background: var(--surface-3); }
 .matrix tr.group td { background: var(--surface-3); font-weight: 700; }
+.matrix tr.group:not(:first-child) td { border-top: 22px solid var(--surface); }
 .matrix td.cell { text-align: center; padding: 3px; }
-.cell-button { width: 100%; min-height: 30px; padding: 2px; background: none; border-color: transparent; }
+.matrix .mark { display: block; font-size: 26px; line-height: 1; }
+.cell-button { width: 100%; height: 34px; padding: 2px; background: none; border-color: transparent; }
 .cell-button .add { color: #555; }
 .cell-button:hover .add { color: var(--link); }
-.task-cards { display: none; }
+.task-cards h3 { font-size: 15px; margin: 18px 0 8px; }
+.task-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; align-items: start; }
+.task-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.task-card .task-name { font-weight: 600; }
+.task-card .chips { gap: 6px; margin-top: 8px; }
+.task-card .chip { background: var(--surface-3); border: 1px solid var(--line); }
+.task-card .chip.lead { border-color: var(--gold); font-weight: 600; }
+.task-card .nobody { margin: 6px 0 0; }
+.task-cards.for-phone { display: none; }
+@media (min-width: 761px) {
+    .task-cards h3 { margin: 38px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 16px; }
+    .task-cards h3:first-child { margin-top: 18px; }
+}
 /* where the masthead stays on top, the table's head sticks below it */
 @media (min-width: 1141px) {
     .matrix { overflow: visible; }
     .matrix thead th { position: sticky; top: var(--hub-top, 0px); z-index: 2; }
+    .matrix thead th.task { z-index: 3; } /* above the task names scrolling past */
 }
 
-/* a phone: a card per task instead of the table */
+/* a phone: the admin gets the cards instead of the table */
 @media (max-width: 760px) {
-    main { padding: 10px; }
+    main { padding: 10px 10px 48px; }
     .matrix { display: none; }
-    .task-cards { display: block; }
-    .task-cards h3 { font-size: 15px; margin: 18px 0 8px; }
-    .task-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
-    .task-card .task-name { font-weight: 600; }
-    .task-card p { display: flex; align-items: center; gap: 8px; margin: 5px 0 0; }
+    .task-cards.for-phone { display: block; }
     .chart-row { gap: 4px; margin-bottom: 12px; }
     .chart-row.top { grid-template-columns: minmax(0, 170px); }
     .seat-title { font-size: 12px; margin-top: -6px; }
@@ -119,7 +127,7 @@ button.seat:hover, button.seat.over { border-color: var(--link); background: var
 }
 
 /* ---- the dialog ------------------------------------------------------------------------------------------------ */
-#dialog { width: min(440px, 94vw); max-height: 88vh; background: var(--surface); color: var(--text); border: 1px solid #444; border-radius: 10px; padding: 16px; }
+#dialog { width: min(440px, 94vw); max-height: 88vh; overflow-y: auto; background: var(--surface); color: var(--text); border: 1px solid #444; border-radius: 10px; padding: 16px; }
 #dialog::backdrop { background: rgba(0, 0, 0, 0.65); }
 #dialog .close { float: right; padding: 2px 9px; }
 #dialog h3 { margin: 0 0 10px; font-size: 17px; }
@@ -135,7 +143,4 @@ button.seat:hover, button.seat.over { border-color: var(--link); background: var
 .people { display: flex; flex-direction: column; gap: 4px; max-height: 45vh; overflow-y: auto; }
 .person { display: flex; align-items: center; gap: 10px; text-align: left; padding: 4px 8px; }
 .person .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.letters { display: flex; flex-direction: column; gap: 6px; }
-.letters button { text-align: left; }
-.letters button.chosen { border-color: var(--link); background: #27486c; }
 .assign { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; }

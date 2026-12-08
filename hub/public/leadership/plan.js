@@ -2,19 +2,52 @@
 //
 // A plan is `{ version, seats, groups, outsiders }`:
 //   seats      { <seat>: uid | null }: one R5, the four named R4 positions and four further R4s; a person sits once.
-//   groups     [{ id, name, tasks: [{ id, name, lead, position, people }] }]: the responsibilities, RACI per task.
-//              `lead`: the task must have an accountable person. `position`: a seat the task is tied to: whoever holds it
-//              is accountable, and it stays with the seat when people move. `people` { uid: letter }: every other part,
-//              which belongs to the person and moves with them. At most one A per task.
+//   groups     [{ id, name, names?, tasks: [{ id, name, names?, lead, position, people }] }]: the responsibilities. A task
+//              has one lead, the person to ask, and a team that helps. `name` is as typed, `names` { en?, de?, ru? } the
+//              translations given for it (`nameIn`). `lead`: the task must have a lead. `position`: a seat the task is tied
+//              to: whoever holds it is the lead, and that stays with the seat when people move. `people` { uid: 'lead' |
+//              'team' }: every other part, which belongs to the person and moves with them.
 //   outsiders  { uid: { name, avatar } }: people seated who aren't in the alliance's member list (added by id).
 //   version    counts the saves of a draft, so that a stale one can't overwrite a newer one.
 // Every change returns a new plan; the one given isn't touched.
 
+import { LANGUAGES } from '../shell/i18n.js';
+
 export const POSITIONS = ['diplomat', 'goddess', 'recruiter', 'god_of_war']; // as the chart shows them, left to right
 export const FURTHER = ['r4_1', 'r4_2', 'r4_3', 'r4_4'];
 export const SEATS = ['r5', ...POSITIONS, ...FURTHER];
-export const LETTERS = ['A', 'R', 'C', 'I'];
+export const PARTS = ['lead', 'team'];
 export const LIMITS = { groups: 20, tasks: 200, name: 80 };
+
+const LANGS = LANGUAGES.map(([code]) => code);
+
+/**
+ * Ready-made tasks (the alliance's affairs and events) by the game's own names: what is called like one, in any language,
+ * reads in the reader's.
+ */
+export const PRESETS = [
+    { en: 'Applications', de: 'Bewerbungen', ru: 'Заявки' },
+    { en: 'Alliance Research', de: 'Allianz-Forschung', ru: 'Исследование альянса' },
+    { en: 'Alliance Caravan', de: 'Allianz-Karawane', ru: 'Караван альянса' },
+    { en: 'Cheese Trap', de: 'Käsefalle', ru: 'Сырная ловушка' },
+    { en: 'Elixir Scramble - Team A', de: 'Elixir-Gerangel - Team A', ru: 'Гонка за эликсиром - Команда А' },
+    { en: 'Elixir Scramble - Team B', de: 'Elixir-Gerangel - Team B', ru: 'Гонка за эликсиром - Команда Б' },
+    { en: 'Canyon Conquest', de: 'Schluchteroberung', ru: 'Завоевание каньона' },
+    { en: 'Undead Siege', de: 'Untoten-Belagerung', ru: 'Осада нежити' },
+    { en: 'Alliance Duel', de: 'Allianz-Duell', ru: 'Дуэль альянсов' },
+    { en: 'Kingdom War', de: 'Königreichskrieg', ru: 'Война королевств' },
+];
+
+/** A name as it is compared: capitals, spaces, dashes and the "Team" of a final "Team A" don't tell names apart. */
+const plain = (name) => String(name).toLowerCase().replace(/(team|команда)\s+(?=[abаб]$)/, '').replace(/[\s\-–—]+/g, '');
+
+export const presetOf = (name) => PRESETS.find((preset) => LANGS.some((lang) => plain(preset[lang]) === plain(name))) ?? null;
+
+/** What a task or group is called in `lang`: the translation given, else the game's for a preset, else as typed. */
+export const nameIn = (entry, lang) => entry.names?.[lang] || presetOf(entry.name)?.[lang] || entry.name;
+
+/** Whether an entry goes by `name` in some language. */
+const calls = (entry, name) => [entry.name, ...LANGS.map((lang) => nameIn(entry, lang))].some((one) => plain(one) === plain(name));
 
 const ID = /^[a-z0-9]{1,16}$/;
 const UID = /^\d{1,20}$/;
@@ -22,6 +55,12 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 const cleanName = (value) => (typeof value === 'string' ? value.trim().slice(0, LIMITS.name) : '');
 
 export const newId = () => Math.random().toString(36).slice(2, 10);
+
+/** `{ names }` with the translations an entry has, or nothing where it has none. */
+function translations(entry) {
+    const names = Object.fromEntries(LANGS.map((lang) => [lang, cleanName(entry.names?.[lang])]).filter(([, name]) => name));
+    return Object.keys(names).length ? { names } : {};
+}
 
 const noSeats = () => Object.fromEntries(SEATS.map((seat) => [seat, null]));
 
@@ -53,15 +92,14 @@ export function validPlan(plan) {
             if (position !== null && !SEATS.includes(position)) return null;
             if (!isObject(task.people ?? {})) return null;
             const people = {};
-            for (const [uid, letter] of Object.entries(task.people ?? {})) {
-                if (!UID.test(uid) || !LETTERS.includes(letter)) return null;
-                people[uid] = letter;
+            for (const [uid, part] of Object.entries(task.people ?? {})) {
+                if (!UID.test(uid) || !PARTS.includes(part)) return null;
+                people[uid] = part;
             }
-            const accountable = Object.values(people).filter((letter) => letter === 'A').length;
-            if (accountable > (position ? 0 : 1)) return null;
-            tasks.push({ id: task.id, name: cleanName(task.name), lead: Boolean(task.lead), position, people });
+            if (Object.values(people).filter((part) => part === 'lead').length > (position ? 0 : 1)) return null;
+            tasks.push({ id: task.id, name: cleanName(task.name), ...translations(task), lead: Boolean(task.lead), position, people });
         }
-        groups.push({ id: group.id, name: cleanName(group.name), tasks });
+        groups.push({ id: group.id, name: cleanName(group.name), ...translations(group), tasks });
     }
     const outsiders = {};
     for (const [uid, person] of Object.entries(isObject(plan.outsiders) ? plan.outsiders : {})) {
@@ -106,37 +144,31 @@ export function seat(plan, seatId, uid, person = null) {
 
 // ---- who does what ----------------------------------------------------------------------------------------------
 
-/** The letter of a seat on a task: A where the task is tied to it, else that of whoever holds the seat. */
-export function letterOf(plan, task, seatId) {
-    if (task.position === seatId) return 'A';
+/** The part of a seat on a task: the lead where the task is tied to it, else that of whoever holds the seat. */
+export function partOf(plan, task, seatId) {
+    if (task.position === seatId) return 'lead';
     const uid = plan.seats[seatId];
     return uid ? (task.people[uid] ?? null) : null;
 }
 
-/** The accountable person's uid, or null. */
-export function accountable(plan, task) {
-    const seatId = SEATS.find((id) => letterOf(plan, task, id) === 'A');
-    return seatId ? plan.seats[seatId] : null;
-}
-
-/** The seats that have a part in a task, by letter: `{ A: [seat], R: [...], C: [...], I: [...] }`, in the seats' order. */
+/** Who takes part in a task: `{ lead: [seat], team: [seat] }`, the seats someone holds, in the seats' order. */
 export function partsOf(plan, task) {
-    const parts = Object.fromEntries(LETTERS.map((letter) => [letter, []]));
+    const parts = Object.fromEntries(PARTS.map((part) => [part, []]));
     for (const seatId of SEATS) {
-        const letter = letterOf(plan, task, seatId);
-        if (letter && plan.seats[seatId]) parts[letter].push(seatId);
+        const part = partOf(plan, task, seatId);
+        if (part && plan.seats[seatId]) parts[part].push(seatId);
     }
     return parts;
 }
 
 /**
- * What is wrong with a task: `no_lead` (it needs an accountable person and has none), `empty_seat` (the position it is
- * tied to is empty), `unseated` (someone with a part in it holds no seat any more).
+ * What is wrong with a task: `no_lead` (it needs a lead and has none), `empty_seat` (the position it is tied to is
+ * empty), `unseated` (someone with a part in it holds no seat any more).
  */
 export function warnings(plan, task) {
     const found = [];
     if (task.position && !plan.seats[task.position]) found.push('empty_seat');
-    if (task.lead && !accountable(plan, task)) found.push('no_lead');
+    if (task.lead && !partsOf(plan, task).lead.length) found.push('no_lead');
     if (Object.keys(task.people).some((uid) => !seatOf(plan, uid))) found.push('unseated');
     return found;
 }
@@ -148,20 +180,34 @@ const mapTask = (plan, taskId, change) => ({
     groups: plan.groups.map((group) => ({ ...group, tasks: group.tasks.map((task) => (task.id === taskId ? change(task) : task)) })),
 });
 
-const withoutA = (people) => Object.fromEntries(Object.entries(people).filter(([, letter]) => letter !== 'A'));
+/** The people of a task with its lead moved into the team. */
+const noLead = (people) => Object.fromEntries(Object.keys(people).map((uid) => [uid, 'team']));
 
 /**
- * The plan with `letter` (null: none) for whoever holds `seatId` on a task. A new A takes the task's only A. The A of a
- * task tied to a position belongs to that position: it can't be changed here, nor given to anyone else.
+ * The plan with `part` (null: none) for whoever holds `seatId` on a task. A new lead moves the old one into the team.
+ * The lead of a task tied to a position is that position: it can't be changed here, nor given to anyone else.
  */
-export function setLetter(plan, taskId, seatId, letter) {
+export function setPart(plan, taskId, seatId, part) {
     const uid = plan.seats[seatId];
     const task = taskOf(plan, taskId);
-    if (!uid || !task || task.position === seatId || (task.position && letter === 'A')) return plan;
-    const people = letter === 'A' ? withoutA(task.people) : { ...task.people };
-    if (letter) people[uid] = letter;
+    if (!uid || !task || task.position === seatId || (task.position && part === 'lead')) return plan;
+    const people = part === 'lead' ? noLead(task.people) : { ...task.people };
+    if (part) people[uid] = part;
     else delete people[uid];
     return mapTask(plan, taskId, () => ({ ...task, people }));
+}
+
+/**
+ * A tap on a seat of a task: someone without a part becomes the lead, or joins the team where the task has one; a member
+ * of the team becomes the lead; the lead is taken off. A task tied to a position has its lead, so a tap adds or removes.
+ */
+export function tapPart(plan, taskId, seatId) {
+    const task = taskOf(plan, taskId);
+    if (!task) return plan;
+    const part = partOf(plan, task, seatId);
+    const led = task.position || Object.values(task.people).includes('lead');
+    const next = part === null ? (led ? 'team' : 'lead') : part === 'team' && !task.position ? 'lead' : null;
+    return setPart(plan, taskId, seatId, next);
 }
 
 // ---- the responsibilities ---------------------------------------------------------------------------------------
@@ -181,7 +227,7 @@ export const addTask = (plan, groupId, name, id = newId()) =>
 
 export const deleteTask = (plan, taskId) => ({ ...plan, groups: plan.groups.map((g) => ({ ...g, tasks: g.tasks.filter((k) => k.id !== taskId) })) });
 
-/** Changes a task's `name`, `lead` or `position`. Tying it to a position gives the A to that position alone. */
+/** Changes a task's `name`, `lead` or `position`. Tied to a position, that leads: a lead so far joins the team. */
 export function updateTask(plan, taskId, { name, lead, position }) {
     return mapTask(plan, taskId, (task) => {
         const next = { ...task };
@@ -189,10 +235,20 @@ export function updateTask(plan, taskId, { name, lead, position }) {
         if (lead !== undefined) next.lead = Boolean(lead);
         if (position !== undefined) {
             next.position = position || null;
-            if (next.position) next.people = withoutA(next.people);
+            if (next.position) next.people = noLead(next.people);
         }
         return next;
     });
+}
+
+/** The plan with the translation of a group's or task's name in `lang`; an empty text removes it. */
+export function setTranslation(plan, id, lang, text) {
+    const set = (entry) => {
+        if (entry.id !== id) return entry;
+        const { names, ...rest } = entry;
+        return { ...rest, ...translations({ names: { ...names, [lang]: text } }) };
+    };
+    return { ...plan, groups: plan.groups.map((group) => ({ ...set(group), tasks: group.tasks.map(set) })) };
 }
 
 /** Moves a task to another group (at its end). */
@@ -220,7 +276,7 @@ export const moveTask = (plan, taskId, step) => ({ ...plan, groups: plan.groups.
 
 /**
  * Adds what a pasted list names: blocks separated by a blank line, the first line of a block the group, the rest its
- * tasks; `(Lead)` after a task means it needs an accountable person. A group that exists already gets the new tasks, a
+ * tasks; `(Lead)` after a task means it needs a lead. A group that exists already gets the new tasks, a
  * task already in it is left as it is.
  */
 export function addList(plan, text, makeId = newId) {
@@ -230,13 +286,13 @@ export function addList(plan, text, makeId = newId) {
         .map((block) => block.split('\n').map((line) => line.trim()).filter(Boolean))
         .filter((lines) => lines.length);
     for (const [title, ...lines] of blocks) {
-        const find = () => next.groups.find((g) => g.name.toLowerCase() === cleanName(title).toLowerCase());
+        const find = () => next.groups.find((g) => calls(g, cleanName(title)));
         if (!find()) next = addGroup(next, title, makeId());
         for (const line of lines) {
             const lead = /\(\s*lead\s*\)$/i.test(line);
             const name = cleanName(line.replace(/\s*\(\s*lead\s*\)$/i, ''));
             const group = find();
-            if (!group || !name || group.tasks.some((k) => k.name.toLowerCase() === name.toLowerCase())) continue;
+            if (!group || !name || group.tasks.some((k) => calls(k, name))) continue;
             const id = makeId();
             next = updateTask(addTask(next, group.id, name, id), id, { lead });
         }

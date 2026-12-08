@@ -15,27 +15,27 @@
   "bench": {
     "title": "Aktueller R5 und R4, noch nicht eingeteilt"
   },
-  "letter": {
-    "A": "Verantwortlich",
-    "R": "Führt aus",
-    "C": "Wird befragt",
-    "I": "Wird informiert",
+  "part": {
+    "lead": "Leitung",
+    "team": "Team",
     "none": "Nicht beteiligt"
   },
   "task": {
     "heading": "Aufgabenverteilung",
     "title": "Aufgabe",
     "none": "Noch keine Aufgaben.",
-    "lead": "Lead",
     "add": "+ Aufgabe",
     "edit": "Aufgabe",
     "name": "Name der Aufgabe",
     "group": "Gruppe",
-    "needs_lead": "Braucht eine verantwortliche Person",
-    "position": "An eine Position gebunden (wer sie hat, ist verantwortlich)",
+    "needs_lead": "Braucht eine Leitung",
+    "position": "An eine Position gebunden (wer sie hat, leitet)",
     "no_position": "Nein: Personen zugeteilt",
-    "who": "Wer hat welchen Teil",
-    "tied_note": "Diese Aufgabe ist an {seat} gebunden: diese Position ist verantwortlich."
+    "who": "Wer macht mit",
+    "presets": "Oder eine fertige",
+    "hint": "★ ist die Leitung: dort zuerst fragen.",
+    "tap_hint": "Auf ein Feld tippen: Die erste Person übernimmt die Leitung (★), die nächsten kommen ins Team (✓). Ein ✓ antippen macht daraus die Leitung, ein ★ antippen entfernt es.",
+    "nobody": "Noch niemand"
   },
   "warning": {
     "no_lead": "Braucht einen Lead",
@@ -53,7 +53,7 @@
   },
   "list": {
     "add": "Aus Liste hinzufügen",
-    "hint": "Der Name einer Gruppe, dann eine Aufgabe pro Zeile. Eine Leerzeile beginnt die nächste Gruppe. „(Lead)“ nach einer Aufgabe heisst, dass sie eine verantwortliche Person braucht.",
+    "hint": "Der Name einer Gruppe, dann eine Aufgabe pro Zeile. Eine Leerzeile beginnt die nächste Gruppe. „(Lead)“ nach einer Aufgabe heisst, dass sie eine Leitung braucht.",
     "example": "Events\nRaid organisieren (Lead)\nAlle erinnern"
   },
   "toolbar": {
@@ -93,5 +93,9 @@
     "unauthorized": "Dafür braucht es das Passwort erneut: Seite entsperren.",
     "forbidden": "Dafür braucht es das Passwort für vollen Zugriff.",
     "too_many": "Zu viele falsche Passwörter. Versuche es in ein paar Minuten noch einmal."
+  },
+  "names": {
+    "title": "Übersetzungen (optional)",
+    "hint": "Ist ein Feld leer, wird der graue Text angezeigt."
   }
 }

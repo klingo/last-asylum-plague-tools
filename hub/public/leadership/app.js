@@ -1,14 +1,16 @@
 // The "SoIM 2.0" page: the leadership chart (one R5, the four named R4s, four further R4s) and who takes which
-// responsibility, as a RACI table (cards on a phone). With the exclusive password it shows the published plan; with the
-// action password it edits the draft (a tap on a seat, a cell or a task; seats can also be dragged), which "Publish" makes
-// the published one. The rules are plan.js, the routes src/tools/leadership/index.js. Names go in as text, never as markup.
+// responsibility: a lead and a team per task. With the exclusive password it shows the published plan as a list of cards;
+// with the action password it edits the draft in a table (cards on a phone; a tap on a seat, a cell or a task; seats can
+// also be dragged), which "Publish" makes the published one. The rules are plan.js, the routes src/tools/leadership/index.js. Names go in as text, never as markup.
+// Tasks and groups read in the reader's language where they are named like a preset or the admin has given a translation.
 import { api, h, siteConfig } from '../shell/dom.js';
 import { avatarSrc } from '../shell/format.js';
-import { loadTexts } from '../shell/i18n.js';
+import { LANGUAGES, loadTexts } from '../shell/i18n.js';
 import {
     FURTHER,
-    LETTERS,
+    PARTS,
     POSITIONS,
+    PRESETS,
     SEATS,
     addGroup,
     addList,
@@ -16,16 +18,20 @@ import {
     deleteGroup,
     deleteTask,
     emptyPlan,
-    letterOf,
     moveGroup,
     moveTask,
     moveToGroup,
+    nameIn,
+    partOf,
     partsOf,
+    presetOf,
     renameGroup,
     samePlan,
     seat,
     seatOf,
-    setLetter,
+    setPart,
+    setTranslation,
+    tapPart,
     taskOf,
     updateTask,
     warnings,
@@ -35,6 +41,9 @@ import {
 // members: Map(uid > person) of the squad snapshot; dialog: what draws the open dialog again after a change
 const state = { admin: false, draft: null, published: null, preview: false, members: new Map(), dialog: null };
 let t = (key) => key; // set in start(), once the texts are loaded
+let lang = 'en';
+
+const called = (entry) => nameIn(entry, lang); // a task's or group's name here
 
 const el = (id) => document.getElementById(id);
 const editing = () => state.admin && !state.preview;
@@ -79,11 +88,11 @@ async function save() {
     if (status === 409) await load(); // changed on another device: show that one
 }
 
-/** Takes the draft's next state in, draws it and saves it. */
-function change(next) {
+/** Takes the draft's next state in, draws it and saves it. A text field keeps the open dialog as it is (`redraw` false). */
+function change(next, redraw = true) {
     if (next === state.draft) return;
     state.draft = next;
-    render();
+    render(redraw);
     queue = queue.then(save);
 }
 
@@ -161,7 +170,7 @@ const select = (options, value, onChange) => {
 };
 
 /** A dialog with one text field: Enter or the button hands its text to `done`. */
-function askText(title, value, done, { rows = 0, hint = '', placeholder = '' } = {}) {
+function askText(title, value, done, { rows = 0, hint = '', placeholder = '', extra = [] } = {}) {
     const field = rows ? h('textarea', { rows, placeholder }) : h('input', { type: 'text', maxLength: 80, placeholder });
     field.value = value;
     const form = h('form', {}, field, h('div', { className: 'actions' }, h('button', { type: 'submit' }, t('dialog.ok'))));
@@ -170,8 +179,39 @@ function askText(title, value, done, { rows = 0, hint = '', placeholder = '' } =
         closeDialog();
         done(field.value);
     });
-    openDialog(() => [h('h3', {}, title), hint ? h('p', { className: 'muted' }, hint) : null, form].filter(Boolean));
+    openDialog(() => [h('h3', {}, title), hint ? h('p', { className: 'muted' }, hint) : null, form, ...extra].filter(Boolean));
     field.focus();
+}
+
+/** A new task of a group: typed, or one of the presets not in it yet. */
+function askTask(group) {
+    const add = (name) => change(addTask(state.draft, group.id, name));
+    const taken = new Set(group.tasks.map((task) => presetOf(task.name)));
+    const presets = PRESETS.filter((preset) => !taken.has(preset)).map((preset) =>
+        button(preset[lang], () => {
+            closeDialog();
+            add(preset[lang]);
+        }, 'chip plain'),
+    );
+    askText(t('task.add'), '', add, { placeholder: t('task.name'), extra: presets.length ? [h('h4', {}, t('task.presets')), h('div', { className: 'chips' }, ...presets)] : [] });
+}
+
+/**
+ * The name of a group or task and, optionally, its translations. `rename(name)` gives the plan renamed. A field shows as
+ * its placeholder what is read in that language while it is empty.
+ */
+function nameFields(label, entry, rename) {
+    const name = h('input', { type: 'text', maxLength: 80, value: entry.name });
+    const fields = LANGUAGES.map(([code, language]) => {
+        const field = h('input', { type: 'text', maxLength: 80, value: entry.names?.[code] ?? '', lang: code });
+        field.addEventListener('change', () => change(setTranslation(state.draft, entry.id, code, field.value), false));
+        return { code, field, row: h('label', {}, language, field) };
+    });
+    const hints = () => fields.forEach(({ code, field }) => (field.placeholder = presetOf(name.value)?.[code] ?? name.value));
+    name.addEventListener('change', () => change(rename(name.value), false));
+    name.addEventListener('input', hints);
+    hints();
+    return [h('label', {}, label, name), h('h4', {}, t('names.title')), h('p', { className: 'muted' }, t('names.hint')), ...fields.map(({ row }) => row)];
 }
 
 /** Who sits in a seat: a member (the R4s first), someone added by id, or nobody. */
@@ -240,55 +280,23 @@ function pickSeat(uid) {
     ]);
 }
 
-const letterLabel = (letter) => (letter ? `${letter} · ${t(`letter.${letter}`)}` : t('letter.none'));
-
-/** The letter of one seat on one task. */
-function pickLetter(taskId, seatId) {
-    openDialog(() => {
-        const task = taskOf(state.draft, taskId);
-        if (!task) return null;
-        const current = letterOf(state.draft, task, seatId);
-        const choose = (letter) => {
-            closeDialog();
-            change(setLetter(state.draft, taskId, seatId, letter));
-        };
-        return [
-            h('h3', {}, task.name),
-            h('p', { className: 'muted' }, seatTitle(state.draft, seatId)),
-            h(
-                'div',
-                { className: 'letters' },
-                ...[...LETTERS, null].map((letter) => {
-                    const node = button(letterLabel(letter), () => choose(letter), letter === current ? 'chosen' : '');
-                    node.disabled = task.position === seatId || (letter === 'A' && Boolean(task.position));
-                    return node;
-                }),
-            ),
-            task.position ? h('p', { className: 'muted' }, t('task.tied_note', { seat: seatName(task.position) })) : null,
-        ].filter(Boolean);
-    });
-}
-
-
 /** A seat's columns and rows: the named positions and the R5 always, a further seat only while someone holds it. */
 const usedSeats = (plan) => SEATS.filter((seatId) => plan.seats[seatId] || seatId === 'r5' || POSITIONS.includes(seatId));
 
-/** A task's settings, and the letter of every seat (the way to set them on a phone). */
+/** A task's settings, and the part of every seat (the way to set them on a phone). */
 function editTask(taskId) {
     openDialog(() => {
         const plan = state.draft;
         const group = plan.groups.find((one) => one.tasks.some((task) => task.id === taskId));
         const task = taskOf(plan, taskId);
         if (!task) return null;
-        const name = h('input', { type: 'text', maxLength: 80, value: task.name });
-        name.addEventListener('change', () => change(updateTask(state.draft, taskId, { name: name.value })));
         const lead = h('input', { type: 'checkbox', checked: task.lead });
         lead.addEventListener('change', () => change(updateTask(state.draft, taskId, { lead: lead.checked })));
         const positions = [['', t('task.no_position')], ...SEATS.map((seatId, i) => [seatId, FURTHER.includes(seatId) ? `${seatName(seatId)} ${i - POSITIONS.length}` : seatName(seatId)])];
         return [
             h('h3', {}, t('task.edit')),
-            h('label', {}, t('task.name'), name),
-            h('label', {}, t('task.group'), select(plan.groups.map((one) => [one.id, one.name]), group.id, (id) => change(moveToGroup(state.draft, taskId, id)))),
+            ...nameFields(t('task.name'), task, (name) => updateTask(state.draft, taskId, { name })),
+            h('label', {}, t('task.group'), select(plan.groups.map((one) => [one.id, called(one)]), group.id, (id) => change(moveToGroup(state.draft, taskId, id)))),
             h('label', { className: 'check' }, lead, t('task.needs_lead')),
             h('label', {}, t('task.position'), select(positions, task.position ?? '', (seatId) => change(updateTask(state.draft, taskId, { position: seatId || null })))),
             h('h4', {}, t('task.who')),
@@ -298,8 +306,8 @@ function editTask(taskId) {
                 ...usedSeats(plan)
                     .filter((seatId) => plan.seats[seatId])
                     .flatMap((seatId) => {
-                        const options = [['', t('letter.none')], ...LETTERS.map((letter) => [letter, letterLabel(letter), letter === 'A' && task.position && task.position !== seatId])];
-                        const pick = select(options, letterOf(plan, task, seatId) ?? '', (letter) => change(setLetter(state.draft, taskId, seatId, letter || null)));
+                        const options = [['', t('part.none')], ...PARTS.map((part) => [part, t(`part.${part}`), part === 'lead' && task.position && task.position !== seatId])];
+                        const pick = select(options, partOf(plan, task, seatId) ?? '', (part) => change(setPart(state.draft, taskId, seatId, part || null)));
                         pick.disabled = task.position === seatId;
                         return [h('span', {}, seatTitle(plan, seatId)), pick];
                     }),
@@ -319,11 +327,9 @@ function editGroup(groupId) {
     openDialog(() => {
         const group = state.draft.groups.find((one) => one.id === groupId);
         if (!group) return null;
-        const name = h('input', { type: 'text', maxLength: 80, value: group.name });
-        name.addEventListener('change', () => change(renameGroup(state.draft, groupId, name.value)));
         return [
             h('h3', {}, t('group.edit')),
-            h('label', {}, t('group.name'), name),
+            ...nameFields(t('group.name'), group, (name) => renameGroup(state.draft, groupId, name)),
             h(
                 'div',
                 { className: 'actions' },
@@ -415,31 +421,32 @@ function renderBench(plan) {
 
 // ---- the responsibilities ---------------------------------------------------------------------------------------
 
-const chip = (letter) => h('span', { className: `letter ${letter}`, title: t(`letter.${letter}`) }, letter);
+const MARKS = { lead: '★', team: '✓' };
+const mark = (part) => h('span', { className: `mark ${part}`, title: t(`part.${part}`) }, MARKS[part]);
 
+/** The position a task is tied to, and for the admin what is wrong with it. */
 const flags = (plan, task) => [
-    task.lead ? h('span', { className: 'flag' }, t('task.lead')) : null,
     task.position ? h('span', { className: 'flag position' }, seatName(task.position)) : null,
-    ...warnings(plan, task).map((code) => h('span', { className: 'flag warning' }, t(`warning.${code}`))),
+    ...(editing() ? warnings(plan, task).map((code) => h('span', { className: 'flag warning' }, t(`warning.${code}`))) : []),
 ];
 
 /** The name of a task with its flags; the admin opens its settings with it. */
 function taskName(plan, task) {
-    const name = editing() ? button(task.name, () => editTask(task.id), 'link') : h('span', {}, task.name);
+    const name = editing() ? button(called(task), () => editTask(task.id), 'link') : h('span', {}, called(task));
     return h('div', { className: 'task-name' }, name, ...flags(plan, task));
 }
 
 function groupHead(group) {
-    if (!editing()) return h('span', {}, group.name);
+    if (!editing()) return h('span', {}, called(group));
     return h(
         'div',
         { className: 'group-head' },
-        button(group.name, () => editGroup(group.id), 'link'),
-        button(t('task.add'), () => askText(t('task.add'), '', (name) => change(addTask(state.draft, group.id, name)), { placeholder: t('task.name') }), 'small-button'),
+        button(called(group), () => editGroup(group.id), 'link'),
+        button(t('task.add'), () => askTask(group), 'small-button'),
     );
 }
 
-/** The RACI table of a wide screen: the tasks down the side, the seats across. */
+/** The table the admin edits on a wide screen: the tasks down the side, the seats across. */
 function matrix(plan) {
     const seats = usedSeats(plan);
     const head = h(
@@ -459,11 +466,12 @@ function matrix(plan) {
                 {},
                 h('td', { className: 'task' }, taskName(plan, task)),
                 ...seats.map((seatId) => {
-                    const letter = letterOf(plan, task, seatId);
-                    if (!editing() || !plan.seats[seatId]) return h('td', { className: 'cell' }, letter ? chip(letter) : null);
-                    const cell = button('', () => pickLetter(task.id, seatId), 'cell-button');
-                    cell.title = `${task.name} · ${seatTitle(plan, seatId)}`;
-                    cell.append(letter ? chip(letter) : h('span', { className: 'add' }, '+'));
+                    const part = partOf(plan, task, seatId);
+                    // nobody to tap, or the lead the task's position gives
+                    if (!plan.seats[seatId] || task.position === seatId) return h('td', { className: 'cell' }, part ? mark(part) : null);
+                    const cell = button('', () => change(tapPart(state.draft, task.id, seatId)), 'cell-button');
+                    cell.title = `${called(task)} · ${seatTitle(plan, seatId)}`;
+                    cell.append(part ? mark(part) : h('span', { className: 'add' }, '+'));
                     return h('td', { className: 'cell' }, cell);
                 }),
             ),
@@ -472,35 +480,39 @@ function matrix(plan) {
     return h('div', { className: 'matrix' }, h('table', {}, h('thead', {}, head), h('tbody', {}, ...rows)));
 }
 
-/** The same on a phone: a card per task with the names behind each letter. */
-function cards(plan) {
+/** Who to ask about a task, then who helps. */
+function team(plan, task) {
+    const parts = partsOf(plan, task);
+    const people = PARTS.flatMap((part) =>
+        parts[part].map((seatId) => {
+            const person = personOf(plan, plan.seats[seatId]);
+            return h('span', { className: `chip ${part}`, title: t(`part.${part}`) }, face(person, 'small'), part === 'lead' ? mark(part) : null, person.name);
+        }),
+    );
+    return people.length ? h('div', { className: 'chips' }, ...people) : h('p', { className: 'muted nobody' }, t('task.nobody'));
+}
+
+/** A card per task: what members see, and the admin on a phone. */
+function cards(plan, className) {
     return h(
         'div',
-        { className: 'task-cards' },
+        { className },
         ...plan.groups.flatMap((group) => [
             h('h3', {}, groupHead(group)),
-            ...group.tasks.map((task) => {
-                const parts = partsOf(plan, task);
-                return h(
-                    'article',
-                    { className: 'task-card' },
-                    taskName(plan, task),
-                    ...LETTERS.filter((letter) => parts[letter].length).map((letter) =>
-                        h('p', {}, chip(letter), h('span', {}, parts[letter].map((seatId) => nameOf(plan, plan.seats[seatId])).join(', '))),
-                    ),
-                );
-            }),
+            h('div', { className: 'task-grid' }, ...group.tasks.map((task) => h('article', { className: 'task-card' }, taskName(plan, task), team(plan, task)))),
         ]),
     );
 }
 
 function renderTasks(plan) {
-    const tasks = plan.groups.length > 0;
+    const hint = h('p', { className: 'muted' }, t(editing() ? 'task.tap_hint' : 'task.hint'));
     el('tasks').replaceChildren(
         h('h2', {}, t('task.heading')),
-        ...(tasks
-            ? [h('p', { className: 'legend muted' }, ...LETTERS.flatMap((letter) => [chip(letter), h('span', {}, t(`letter.${letter}`))])), matrix(plan), cards(plan)]
-            : [h('p', { className: 'muted' }, t('task.none'))]),
+        ...(!plan.groups.length
+            ? [h('p', { className: 'muted' }, t('task.none'))]
+            : editing()
+              ? [hint, matrix(plan), cards(plan, 'task-cards for-phone')]
+              : [hint, cards(plan, 'task-cards')]),
     );
 }
 
@@ -531,7 +543,7 @@ function renderToolbar() {
     );
 }
 
-function render() {
+function render(redraw = true) {
     renderToolbar();
     if (!state.admin && !state.published) {
         el('chart').replaceChildren(h('p', { className: 'muted' }, t('nothing')));
@@ -541,7 +553,7 @@ function render() {
     renderChart(plan);
     renderBench(plan);
     renderTasks(plan);
-    drawDialog();
+    if (redraw) drawDialog();
 }
 
 async function load() {
@@ -559,6 +571,7 @@ async function load() {
 async function start() {
     const [texts, site, auth] = await Promise.all([loadTexts(), siteConfig(), api('GET', '/api/auth')]);
     t = texts.t;
+    lang = texts.lang;
     document.documentElement.lang = texts.lang;
     document.title = t('title', site);
     el('title').textContent = t('title', site);

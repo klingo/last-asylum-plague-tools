@@ -59,7 +59,7 @@ step by step in `DECOMMISSION.md`.
 - SoIM 2.0 (`/leadership/`): the plan's rules are `public/leadership/plan.js`, used by Worker and page. Draft and published
   are two documents; only the action password writes. Its people come from the squad snapshot (no tracker call, except an
   added id that isn't in it). Task names are the user's data, typed into the site: don't put them into the repository (it
-  is public). Position names are the game's (`UnionRankJob.txt`), the badges the game's `pic_lmcy_*` pictures, trimmed.
+  is public). The ready-made task names (`PRESETS`) and the position names are the game's (`UnionRankJob.txt`), the badges the game's `pic_lmcy_*` pictures, trimmed.
 - A page's texts are in its `i18n/{en,de,ru}.json`; the language and the top bar are `public/shell/`'s, as are the shared
   helpers: don't copy them into a tool. `shell.css` also styles each page's `header` (its title, no bar of its own): a page
   sets `--page-width` and sticks its table heads at `var(--hub-top, 0px)`, below the bar.

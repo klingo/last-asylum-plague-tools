@@ -2,24 +2,28 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     LIMITS,
+    PRESETS,
     SEATS,
-    accountable,
     addGroup,
     addList,
     addTask,
     deleteGroup,
     deleteTask,
     emptyPlan,
-    letterOf,
     moveGroup,
     moveTask,
     moveToGroup,
+    nameIn,
+    partOf,
     partsOf,
+    presetOf,
     renameGroup,
     samePlan,
     seat,
     seatOf,
-    setLetter,
+    setPart,
+    setTranslation,
+    tapPart,
     updateTask,
     validPlan,
     warnings,
@@ -58,49 +62,66 @@ test('someone who is no member is kept by name while they sit', () => {
     assert.deepEqual(seat(added, 'r4_2', CARA).outsiders, added.outsiders);
 });
 
-test('a task has one accountable person: a new A takes the old one’s', () => {
-    let p = setLetter(plan(), 't', 'r5', 'A');
-    p = setLetter(p, 't', 'diplomat', 'A');
-    assert.deepEqual([letterOf(p, task(p), 'r5'), letterOf(p, task(p), 'diplomat'), accountable(p, task(p))], [null, 'A', BOB]);
-    p = setLetter(p, 't', 'r5', 'C');
-    p = setLetter(p, 't', 'diplomat', null);
-    assert.deepEqual(task(p).people, { [ANNA]: 'C' });
-    assert.equal(setLetter(p, 't', 'goddess', 'R'), p); // nobody sits there
+test('a task has one lead: a new one moves the old one into the team', () => {
+    let p = setPart(plan(), 't', 'r5', 'lead');
+    p = setPart(p, 't', 'diplomat', 'lead');
+    assert.deepEqual([partOf(p, task(p), 'r5'), partOf(p, task(p), 'diplomat')], ['team', 'lead']);
+    p = setPart(p, 't', 'diplomat', null);
+    assert.deepEqual(task(p).people, { [ANNA]: 'team' });
+    assert.equal(setPart(p, 't', 'goddess', 'team'), p); // nobody sits there
 });
 
-test('a person’s letters move with them', () => {
-    let p = setLetter(plan(), 't', 'r5', 'R');
+test('taps: the first becomes the lead, the next joins the team, a second tap promotes, a tap on the lead removes', () => {
+    const tap = (p, seatId) => tapPart(p, 't', seatId);
+    let p = tap(plan(), 'r5');
+    assert.deepEqual(task(p).people, { [ANNA]: 'lead' });
+    p = tap(p, 'diplomat');
+    assert.deepEqual(task(p).people, { [ANNA]: 'lead', [BOB]: 'team' });
+    p = tap(p, 'diplomat');
+    assert.deepEqual(task(p).people, { [ANNA]: 'team', [BOB]: 'lead' });
+    p = tap(p, 'diplomat');
+    assert.deepEqual(task(p).people, { [ANNA]: 'team' });
+    assert.equal(tapPart(p, 'gone', 'r5'), p);
+    // tied to a position: that leads, so a tap only adds to the team or removes
+    p = tap(updateTask(plan(), 't', { position: 'diplomat' }), 'r5');
+    assert.deepEqual(task(p).people, { [ANNA]: 'team' });
+    assert.deepEqual(task(tap(p, 'r5')).people, {});
+    assert.equal(tap(p, 'diplomat'), p);
+});
+
+test('a person’s parts move with them', () => {
+    let p = setPart(plan(), 't', 'r5', 'team');
     p = seat(p, 'goddess', ANNA);
-    assert.deepEqual([letterOf(p, task(p), 'goddess'), letterOf(p, task(p), 'r5')], ['R', null]);
+    assert.deepEqual([partOf(p, task(p), 'goddess'), partOf(p, task(p), 'r5')], ['team', null]);
 });
 
-test('a task tied to a position: whoever holds it is accountable, and the A stays with the seat', () => {
-    let p = setLetter(plan(), 't', 'r5', 'A');
+test('a task tied to a position: whoever holds it is the lead, and that stays with the seat', () => {
+    let p = setPart(plan(), 't', 'r5', 'lead');
     p = updateTask(p, 't', { position: 'diplomat' });
-    assert.deepEqual(task(p).people, {}); // the person's A gives way
-    assert.equal(accountable(p, task(p)), BOB);
-    assert.equal(setLetter(p, 't', 'r5', 'A'), p);
-    assert.deepEqual(setLetter(p, 't', 'diplomat', 'R').groups, p.groups);
+    assert.deepEqual(task(p).people, { [ANNA]: 'team' }); // the lead so far helps on
+    assert.deepEqual(partsOf(p, task(p)), { lead: ['diplomat'], team: ['r5'] });
+    assert.equal(setPart(p, 't', 'r5', 'lead'), p);
+    assert.equal(setPart(p, 't', 'diplomat', 'team'), p);
     p = seat(p, 'diplomat', CARA);
-    assert.equal(accountable(p, task(p)), CARA);
+    assert.equal(p.seats[partsOf(p, task(p)).lead[0]], CARA);
     assert.equal(updateTask(p, 't', { position: null }).groups[0].tasks[0].position, null);
 });
 
 test('warnings: a task that needs a lead has none, its position is empty, or someone without a seat has a part', () => {
     let p = updateTask(plan(), 't', { lead: true });
     assert.deepEqual(warnings(p, task(p)), ['no_lead']);
-    p = setLetter(p, 't', 'diplomat', 'A');
+    p = setPart(p, 't', 'diplomat', 'lead');
     assert.deepEqual(warnings(p, task(p)), []);
     p = seat(p, 'diplomat', null);
     assert.deepEqual(warnings(p, task(p)), ['no_lead', 'unseated']);
     p = updateTask(p, 't', { position: 'goddess' });
-    assert.deepEqual(warnings(p, task(p)), ['empty_seat', 'no_lead']);
+    assert.deepEqual(warnings(p, task(p)), ['empty_seat', 'no_lead', 'unseated']);
 });
 
-test('the parts of a task are listed by letter in the order of the seats', () => {
+test('who takes part in a task is listed in the order of the seats', () => {
     let p = seat(plan(), 'goddess', CARA);
-    p = setLetter(setLetter(setLetter(p, 't', 'diplomat', 'R'), 't', 'goddess', 'R'), 't', 'r5', 'A');
-    assert.deepEqual(partsOf(p, task(p)), { A: ['r5'], R: ['diplomat', 'goddess'], C: [], I: [] });
+    p = setPart(setPart(setPart(p, 't', 'goddess', 'team'), 't', 'diplomat', 'team'), 't', 'r5', 'lead');
+    assert.deepEqual(partsOf(p, task(p)), { lead: ['r5'], team: ['diplomat', 'goddess'] });
 });
 
 test('groups and tasks are added, renamed, moved and deleted; an empty name changes nothing', () => {
@@ -137,8 +158,8 @@ test('a pasted list adds its groups and tasks; “(Lead)” asks for a lead; wha
     assert.ok(validPlan(p));
 });
 
-test('only a well-formed plan is stored: known seats, each person once, one A, bounded sizes', () => {
-    const good = updateTask(setLetter(plan(), 't', 'r5', 'A'), 't', { lead: true });
+test('only a well-formed plan is stored: known seats, each person once, one lead, bounded sizes', () => {
+    const good = updateTask(setPart(plan(), 't', 'r5', 'lead'), 't', { lead: true });
     assert.deepEqual(validPlan(good), good);
     const broken = [
         null,
@@ -146,9 +167,9 @@ test('only a well-formed plan is stored: known seats, each person once, one A, b
         { ...good, seats: { king: ANNA } },
         { ...good, seats: { r5: ANNA, goddess: ANNA } },
         { ...good, seats: { r5: 'abc' } },
-        { ...good, groups: [{ id: 'g', name: 'G', tasks: [{ id: 't', name: 'x', people: { [ANNA]: 'A', [BOB]: 'A' } }] }] },
-        { ...good, groups: [{ id: 'g', name: 'G', tasks: [{ id: 't', name: 'x', people: { [ANNA]: 'Z' } }] }] },
-        { ...good, groups: [{ id: 'g', name: 'G', tasks: [{ id: 't', name: 'x', position: 'diplomat', people: { [ANNA]: 'A' } }] }] },
+        { ...good, groups: [{ id: 'g', name: 'G', tasks: [{ id: 't', name: 'x', people: { [ANNA]: 'lead', [BOB]: 'lead' } }] }] },
+        { ...good, groups: [{ id: 'g', name: 'G', tasks: [{ id: 't', name: 'x', people: { [ANNA]: 'A' } }] }] },
+        { ...good, groups: [{ id: 'g', name: 'G', tasks: [{ id: 't', name: 'x', position: 'diplomat', people: { [ANNA]: 'lead' } }] }] },
         { ...good, groups: [{ id: 'g', name: 'G', tasks: [{ id: 'g', name: 'same id' }] }] },
         { ...good, groups: [{ id: 'G!', name: 'G', tasks: [] }] },
         { ...good, groups: Array.from({ length: LIMITS.groups + 1 }, (_, i) => ({ id: `g${i}`, name: 'x', tasks: [] })) },
@@ -159,8 +180,41 @@ test('only a well-formed plan is stored: known seats, each person once, one A, b
 });
 
 test('two plans are the same whatever their version and the order of the people', () => {
-    const a = setLetter(setLetter(plan(), 't', 'r5', 'R'), 't', 'diplomat', 'C');
-    const b = setLetter(setLetter({ ...plan(), version: 7 }, 't', 'diplomat', 'C'), 't', 'r5', 'R');
+    const a = setPart(setPart(plan(), 't', 'r5', 'lead'), 't', 'diplomat', 'team');
+    const b = setPart(setPart({ ...plan(), version: 7 }, 't', 'diplomat', 'team'), 't', 'r5', 'lead');
     assert.ok(samePlan(a, b));
     assert.ok(!samePlan(a, plan()));
+});
+
+test('a preset reads in the reader\'s language, however it was typed; every preset has all three names', () => {
+    assert.equal(nameIn({ name: 'Käsefalle' }, 'en'), 'Cheese Trap');
+    assert.equal(nameIn({ name: 'Elixir Gerangel - A' }, 'ru'), 'Гонка за эликсиром - Команда А');
+    assert.equal(nameIn({ name: 'Elixir Gerangel - B' }, 'en'), 'Elixir Scramble - Team B');
+    assert.equal(nameIn({ name: 'Elixir Scramble - Team A' }, 'de'), 'Elixir-Gerangel - Team A');
+    assert.equal(presetOf('Gift run'), null);
+    assert.equal(nameIn({ name: 'Gift run' }, 'en'), 'Gift run');
+    assert.ok(PRESETS.every((preset) => preset.en && preset.de && preset.ru));
+    assert.equal(nameIn({ name: 'Kingdom War' }, 'de'), 'Königreichskrieg');
+});
+
+test('groups and tasks take translations, which come before the game\'s name; an empty one removes it', () => {
+    let p = setTranslation(setTranslation(plan(), 'g', 'de', 'Gruppe'), 't', 'de', ' Aufgabe ');
+    assert.equal(nameIn(p.groups[0], 'de'), 'Gruppe');
+    assert.equal(nameIn(task(p), 'de'), 'Aufgabe');
+    assert.equal(nameIn(task(p), 'ru'), 'Task');
+    assert.equal(nameIn({ name: 'Käsefalle', names: { en: 'Trap' } }, 'en'), 'Trap');
+    assert.deepEqual(validPlan(p).groups[0].tasks[0].names, { de: 'Aufgabe' });
+    assert.equal(samePlan(p, plan()), false);
+    p = setTranslation(setTranslation(p, 'g', 'de', ''), 't', 'de', '  ');
+    assert.equal('names' in task(p), false);
+    assert.equal(samePlan(p, plan()), true);
+    // what isn't a language, or isn't a text, is not kept
+    const odd = { ...plan(), groups: [{ ...plan().groups[0], names: { fr: 'x', en: 5 } }] };
+    assert.equal('names' in validPlan(odd).groups[0], false);
+});
+
+test('a pasted list does not add an event or a translated entry a second time', () => {
+    let p = addList(emptyPlan(), 'Events\nKäsefalle\nElixir Gerangel - A', () => Math.random().toString(36).slice(2, 10));
+    p = addList(p, 'events\nCheese Trap\nElixir-Gerangel - A\nElixir Gerangel - B');
+    assert.deepEqual(p.groups.map((g) => g.tasks.map((k) => k.name)), [['Käsefalle', 'Elixir Gerangel - A', 'Elixir Gerangel - B']]);
 });

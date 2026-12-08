@@ -7,7 +7,7 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | `/` | nothing | A card per tool; those that need the action password only show once it is entered. |
 | `/squads/` | nothing | The alliance's squad ranking, read twice a day. |
 | `/caravans/`, `/caravans/visitors` | nothing | Pumpkin Caravans nobody has plundered, and the players from other servers on our own. |
-| `/leadership/` ("SoIM 2.0") | exclusive password | The new leadership (one R5, up to eight R4s) and who takes which responsibility (RACI). The admin edits a draft and publishes it; this password sees what is published. |
+| `/leadership/` ("SoIM 2.0") | exclusive password | The new leadership (one R5, up to eight R4s) and who takes which responsibility (a lead and a team per task). The admin edits a draft and publishes it; this password sees what is published. Ready-made tasks (alliance events and affairs) are named in the reader's language; other tasks and groups take optional translations. |
 | `/duel/` | view password | The Alliance Duel rankings the local capture (`../game_ad_ranking_capture`) commits. |
 | `/plunder/` | action password | Plunder targets, nearest first. |
 | `/arena/` | action password | My arena teams and Raven against others, read daily. |

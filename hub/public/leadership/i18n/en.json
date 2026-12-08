@@ -15,27 +15,27 @@
   "bench": {
     "title": "Current R5 and R4s not placed yet"
   },
-  "letter": {
-    "A": "Accountable",
-    "R": "Does the work",
-    "C": "Consulted",
-    "I": "Informed",
+  "part": {
+    "lead": "Lead",
+    "team": "Team",
     "none": "No part"
   },
   "task": {
     "heading": "Responsibilities",
     "title": "Task",
     "none": "No responsibilities yet.",
-    "lead": "Lead",
     "add": "+ Task",
     "edit": "Task",
     "name": "Name of the task",
     "group": "Group",
-    "needs_lead": "Needs an accountable person",
-    "position": "Tied to a position (whoever holds it is accountable)",
+    "needs_lead": "Needs a lead",
+    "position": "Tied to a position (whoever holds it is the lead)",
     "no_position": "No: assigned to people",
-    "who": "Who has which part",
-    "tied_note": "This task is tied to {seat}: that seat is accountable."
+    "who": "Who takes part",
+    "presets": "Or a ready-made one",
+    "hint": "★ marks the lead: ask them first.",
+    "tap_hint": "Tap a cell: the first person becomes the lead (★), the next ones join the team (✓). Tap a ✓ to make them the lead, tap the ★ to remove it.",
+    "nobody": "Nobody yet"
   },
   "warning": {
     "no_lead": "Needs a lead",
@@ -53,7 +53,7 @@
   },
   "list": {
     "add": "Add from a list",
-    "hint": "The name of a group, then one task per line. A blank line starts the next group. “(Lead)” after a task means it needs an accountable person.",
+    "hint": "The name of a group, then one task per line. A blank line starts the next group. “(Lead)” after a task means it needs a lead.",
     "example": "Events\nOrganise the raid (Lead)\nRemind everyone"
   },
   "toolbar": {
@@ -93,5 +93,9 @@
     "unauthorized": "This needs the password again: unlock the page.",
     "forbidden": "This needs the full-access password.",
     "too_many": "Too many wrong passwords. Try again in a few minutes."
+  },
+  "names": {
+    "title": "Translations (optional)",
+    "hint": "Where a field is empty, the grey text is shown."
   }
 }
