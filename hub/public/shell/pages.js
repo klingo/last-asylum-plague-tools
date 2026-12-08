@@ -17,7 +17,7 @@ export const NAV = [
             { key: 'plunder', href: '/plunder/', level: 'action' },
         ],
     },
-    { key: 'arena', href: '/arena/', level: 'view' },
+    { key: 'arena', href: '/arena/', level: 'action' },
     { key: 'admin', href: '/admin/', level: 'action' },
 ];
 
@@ -27,6 +27,12 @@ export const LEVELS = ['public', 'view', 'action'];
 
 /** Whether the level a browser has is enough for what a page needs. */
 export const allows = (level, needed = 'public') => LEVELS.indexOf(level) >= LEVELS.indexOf(needed);
+
+/**
+ * The class of a page's entry in the masthead and on the home page: a page the view password can't open is only listed
+ * once the browser has the action password (`needs-action`, shell.css).
+ */
+export const listClass = (page) => (page.level === 'action' ? 'needs-action' : undefined);
 
 /** The page an address is on (`/caravans/visitors.html` is the visitors page), or null (the home page). */
 export function currentPage(pathname) {

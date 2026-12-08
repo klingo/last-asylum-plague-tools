@@ -4,7 +4,7 @@
 #   npx wrangler d1 create last-asylum                 # then put the printed id below (database_id)
 #   npx wrangler d1 migrations apply last-asylum --remote
 #   npx wrangler secret put LAT_API_KEYS               # the Last Asylum Tracker API key(s) (lap_...), several: lap_a,lap_b
-#   npx wrangler secret put VIEW_PASSWORD              # opens the Duel and the Arena Compare
+#   npx wrangler secret put VIEW_PASSWORD              # opens the Alliance Duel
 #   npx wrangler secret put ACTION_PASSWORD            # opens everything, and may add, remove and refresh
 #   npm run deploy                                     # prints the site's address, https://last-asylum.<you>.workers.dev
 name = "last-asylum"

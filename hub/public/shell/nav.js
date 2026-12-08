@@ -4,10 +4,10 @@
 //
 // A page that needs a password says so with `<body data-requires="view">` (or `"action"`): its content stays hidden until the browser has
 // that level. What only the action password may use carries the class `needs-action` and shows only with it
-// (`<html data-level>`). The Worker checks every request itself; this is only what the page shows.
+// (`<html data-level>`), as do the entries of the pages that need it (`listClass`). The Worker checks every request itself; this is only what the page shows.
 import { h, api, homeServer } from './dom.js';
 import { LANGUAGES, LANG_KEY, loadTexts } from './i18n.js';
-import { NAV, allows, currentPage } from './pages.js';
+import { NAV, allows, currentPage, listClass } from './pages.js';
 
 const { lang, t } = await loadTexts('/shell/');
 const here = currentPage(location.pathname);
@@ -22,7 +22,7 @@ function link(page) {
     const locked = page.level && !allows(level, page.level);
     return h(
         'a',
-        { href: page.href, 'aria-current': page.key === here?.key ? 'page' : undefined, title: t(`pages.${page.key}.text`) },
+        { href: page.href, className: listClass(page), 'aria-current': page.key === here?.key ? 'page' : undefined, title: t(`pages.${page.key}.text`) },
         t(`pages.${page.key}.name`, { server }),
         page.level ? h('span', { className: 'hub-lock', title: t('lock.needed'), 'aria-label': t('lock.needed') }, locked ? '🔒' : '🔓') : null,
     );

@@ -40,7 +40,7 @@ test('each tool asks for its level: view to read the private ones, action to cha
     for (const [path, method, expected] of [
         ['/api/plunder/list', 'GET', [401, 403, 200]],
         ['/api/plunder/targets/5', 'DELETE', [401, 403, 404]],
-        ['/api/arena/list', 'GET', [401, 200, 200]],
+        ['/api/arena/list', 'GET', [401, 403, 200]],
         ['/api/arena/players/5', 'DELETE', [401, 403, 404]],
         ['/api/squads/data', 'GET', [200, 200, 200]],
         ['/api/caravans/config', 'GET', [200, 200, 200]],

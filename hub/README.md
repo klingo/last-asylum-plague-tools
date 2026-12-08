@@ -9,11 +9,11 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | `/caravans/`, `/caravans/visitors` | nothing | Pumpkin Caravans nobody has plundered, and the players from other servers on our own. |
 | `/duel/` | view password | The Alliance Duel rankings the local capture (`../game_ad_ranking_capture`) commits. |
 | `/plunder/` | action password | Plunder targets, nearest first. |
-| `/arena/` | view password | My arena teams and Raven against others, read daily. Adding, removing: action password. |
+| `/arena/` | action password | My arena teams and Raven against others, read daily. |
 | `/admin/` | action password | When each scheduled job runs and how its last run went, and the API calls left today per key. |
 
-The **view password** opens the Duel and the Arena Compare. The **action password** opens those too, plus the Plunder Watch
-and the admin page, and may change the lists and ask the tracker on demand. Enter either with the lock button in the top bar; the browser keeps it in a cookie until "Lock again".
+The **view password** opens the Alliance Duel. The **action password** opens that too, plus the Plunder Watch, the Arena
+Compare and the admin page, and may change the lists and ask the tracker on demand. Enter either with the lock button in the top bar; the browser keeps it in a cookie until "Lock again".
 
 ## Set up (once)
 

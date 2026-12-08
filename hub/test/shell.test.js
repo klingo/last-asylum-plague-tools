@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_AVATAR, ageParts, avatarSrc, durationParts, fmt, fmtPower, isHttpsUrl } from '../public/shell/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../public/shell/i18n.js';
-import { NAV, PAGES, allows, currentPage } from '../public/shell/pages.js';
+import { NAV, PAGES, allows, currentPage, listClass } from '../public/shell/pages.js';
 import { textOutsideTags } from './helpers.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
@@ -115,6 +115,10 @@ test('the current page is found by its address', () => {
         ['/', '/duel/', '/duel/details.html', '/duel/bottom', '/squads/', '/caravans/', '/caravans/index.html', '/caravans/visitors', '/caravans/visitors.html', '/plunder/', '/arena/', '/admin/'].map(key),
         [null, 'duel', 'duel', 'duel', 'squads', 'caravans', 'caravans', 'visitors', 'visitors', 'plunder', 'arena', 'admin'],
     );
+});
+
+test('only the pages the view password cannot open are kept off the lists until the action password is there', () => {
+    assert.deepEqual(PAGES.filter((page) => listClass(page) === 'needs-action').map((page) => page.key), ['plunder', 'arena', 'admin']);
 });
 
 test('a level allows its own pages and those below', () => {

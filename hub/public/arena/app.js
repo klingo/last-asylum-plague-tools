@@ -1,7 +1,7 @@
 // The Arena Compare page: loads the list from /api/arena/list and draws two things from it: where I stand among the players
 // (the overview) and, for the player that is open, their teams and Raven against mine. The comparison maths is compare.js (the
 // Worker uses it too); every text comes from i18n/<language>.json; player names go in as text, never as markup. The password
-// and the language are the masthead's (shell/nav.js). The routes are in src/tools/arena/index.js.
+// (the page needs the full-access one) and the language are the masthead's (shell/nav.js). The routes are in src/tools/arena/index.js.
 import { METRICS, barSegments, heroFields, heroPairs, metricsOf, standing } from './compare.js';
 import { GEAR_PIECES, avatarSrc, decodeGear, fmt, fmtPower, gearPicture, gearSlotPicture, openPlayerFrom, playerUrl, rarityName, signed, stars } from './format.js';
 import { api, h } from '../shell/dom.js';
@@ -409,7 +409,7 @@ function ravenCard(me, them) {
 
 /** Remove: the first click asks again for a few seconds, the second one removes. */
 function removeButton(player) {
-  const button = h('button', { type: 'button', className: 'remove needs-action' }, t('detail.remove'));
+  const button = h('button', { type: 'button', className: 'remove' }, t('detail.remove'));
   let timer = null;
   button.addEventListener('click', async () => {
     if (!timer) {
