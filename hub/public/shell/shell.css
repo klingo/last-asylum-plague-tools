@@ -47,7 +47,7 @@
 .hub-bar .hub-lock-button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 37px; padding: 0 12px; }
 .hub-bar .hub-language { padding: 0 8px; }
 .hub-bar .hub-lock-button:hover, .hub-bar .hub-language:hover, .hub-bar .hub-toggle:hover { border-color: var(--hub-accent); color: var(--hub-text); }
-.hub-bar .hub-toggle { display: none; width: 37px; color: var(--hub-text); font-size: 1.1rem; }
+.hub-bar .hub-toggle { display: none; width: 37px; padding: 0; color: var(--hub-text); font-size: 1.1rem; line-height: 1; }
 
 /* wide screens (the bar fits on one row): it stays on top while scrolling */
 @media (min-width: 1141px) {
