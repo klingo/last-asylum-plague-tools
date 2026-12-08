@@ -46,8 +46,8 @@ step by step in `DECOMMISSION.md`.
 
 - Tests: `npm test` in `hub/` (`node:test`; D1 is `test/d1.js` on `node:sqlite`). `npm run dev` runs it locally. The Worker's
   entry (`src/index.js`) may only export its handlers, or Cloudflare doesn't start it.
-- Three levels (`src/auth.js`): public, `VIEW_PASSWORD`, `ACTION_PASSWORD`. A tool's `levelFor(method)` says what a request
-  needs; a page says it with `<body data-requires="view">` and marks what only the action password may use with
+- Four levels (`src/auth.js`), each opening those below: public, `VIEW_PASSWORD`, `EXCLUSIVE_PASSWORD`, `ACTION_PASSWORD`.
+  A tool's `levelFor(method, path)` says what a request needs; a page says it with `<body data-requires="view">` and marks what only the action password may use with
   `needs-action`. The Duel's tables are static files that the Worker gates (`run_worker_first = true`: keep it).
 - Every tracker call goes through `src/tracker/` (one client, one key pool, one cache with a `maxAge` per caller). Never a
   second client or a raw `fetch` of the tracker in a tool; the one exception is the caravans' map and status, which keep
@@ -56,6 +56,10 @@ step by step in `DECOMMISSION.md`.
   Workers (not all of them from this repository), so the hub has one and `src/cron.js` picks the job by the time: a new scheduled
   job goes there, not into another trigger. Several rows are written in one `batch()`. The rules of each tool (limits, cooldowns, cache guards, what is read-only) are the ones of its
   section below and of its module headers. The Arena Compare has no manual refresh any more.
+- SoIM 2.0 (`/leadership/`): the plan's rules are `public/leadership/plan.js`, used by Worker and page. Draft and published
+  are two documents; only the action password writes. Its people come from the squad snapshot (no tracker call, except an
+  added id that isn't in it). Task names are the user's data, typed into the site: don't put them into the repository (it
+  is public). Position names are the game's (`UnionRankJob.txt`), the badges the game's `pic_lmcy_*` pictures, trimmed.
 - A page's texts are in its `i18n/{en,de,ru}.json`; the language and the top bar are `public/shell/`'s, as are the shared
   helpers: don't copy them into a tool. `shell.css` also styles each page's `header` (its title, no bar of its own): a page
   sets `--page-width` and sticks its table heads at `var(--hub-top, 0px)`, below the bar.

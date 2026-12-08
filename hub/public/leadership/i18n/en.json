@@ -1,0 +1,97 @@
+{
+  "title": "{alliance} 2.0",
+  "nothing": "Nothing has been published yet.",
+  "seat": {
+    "r5": "Leader",
+    "god_of_war": "God of War",
+    "recruiter": "Recruiter",
+    "goddess": "Goddess",
+    "diplomat": "Diplomat",
+    "r4": "R4",
+    "empty": "Empty",
+    "left": "left the alliance",
+    "further": "R4s without a special role"
+  },
+  "bench": {
+    "title": "Current R5 and R4s not placed yet"
+  },
+  "letter": {
+    "A": "Accountable",
+    "R": "Does the work",
+    "C": "Consulted",
+    "I": "Informed",
+    "none": "No part"
+  },
+  "task": {
+    "heading": "Responsibilities",
+    "title": "Task",
+    "none": "No responsibilities yet.",
+    "lead": "Lead",
+    "add": "+ Task",
+    "edit": "Task",
+    "name": "Name of the task",
+    "group": "Group",
+    "needs_lead": "Needs an accountable person",
+    "position": "Tied to a position (whoever holds it is accountable)",
+    "no_position": "No: assigned to people",
+    "who": "Who has which part",
+    "tied_note": "This task is tied to {seat}: that seat is accountable."
+  },
+  "warning": {
+    "no_lead": "Needs a lead",
+    "empty_seat": "Position is empty",
+    "unseated": "Someone without a seat has a part"
+  },
+  "group": {
+    "add": "+ Group",
+    "edit": "Group",
+    "name": "Name of the group",
+    "delete_sure": {
+      "one": "Delete it and its {n} task?",
+      "other": "Delete it and its {n} tasks?"
+    }
+  },
+  "list": {
+    "add": "Add from a list",
+    "hint": "The name of a group, then one task per line. A blank line starts the next group. “(Lead)” after a task means it needs an accountable person.",
+    "example": "Events\nOrganise the raid (Lead)\nRemind everyone"
+  },
+  "toolbar": {
+    "same": "Published",
+    "changed": "Draft: not published yet",
+    "never": "Draft: nothing published yet",
+    "previewing": "This is what others see",
+    "publish": "Publish",
+    "discard": "Discard draft",
+    "discard_sure": "Really discard?",
+    "preview": "Show published",
+    "back": "Back to the draft"
+  },
+  "picker": {
+    "search": "Search by name",
+    "id": "Or a player ID",
+    "add_id": "Add",
+    "clear": "Remove {name} from this seat"
+  },
+  "dialog": {
+    "close": "Close",
+    "ok": "OK",
+    "up": "Move up",
+    "down": "Move down",
+    "delete": "Delete",
+    "delete_sure": "Really delete?"
+  },
+  "error": {
+    "generic": "Something went wrong.",
+    "network": "The server could not be reached.",
+    "stale": "The draft was changed on another device: it has been loaded again.",
+    "invalid": "This could not be saved.",
+    "bad_id": "A player ID is a number of 6 digits or more.",
+    "not_found": "The tracker does not know this player.",
+    "tracker_limit": "The tracker’s daily request limit is used up.",
+    "lookup_failed": "The tracker could not be asked. Try again later.",
+    "unauthorized": "This needs the password again: unlock the page.",
+    "forbidden": "This needs the full-access password.",
+    "too_many": "Too many wrong passwords. Try again in a few minutes."
+  }
+}

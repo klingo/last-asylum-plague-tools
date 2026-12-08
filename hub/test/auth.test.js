@@ -2,20 +2,21 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import worker from '../src/index.js';
 import { COOKIE, LOCK_MS, MAX_FAILURES, authorize } from '../src/auth.js';
-import { ACTION, VIEW, call, isolate, makeEnv } from './helpers.js';
+import { ACTION, EXCLUSIVE, VIEW, call, isolate, makeEnv } from './helpers.js';
 
 isolate();
 
 const request = (headers = {}, url = 'https://hub.test/api/auth') => new Request(url, { headers });
 
-test('the level: none, the view password, the action password; a secret that is not set opens nothing', async () => {
+test('the level: none, the view, exclusive or action password; a secret that is not set opens nothing', async () => {
     const env = makeEnv();
     const level = async (password, e = env) => (await call(e, '/api/auth', { password })).body.level;
     assert.equal(await level(null), 'public');
     assert.equal(await level(VIEW), 'view');
+    assert.equal(await level(EXCLUSIVE), 'exclusive');
     assert.equal(await level(ACTION), 'action');
     assert.equal(await level('nope'), 'public');
-    const unset = makeEnv({ VIEW_PASSWORD: undefined, ACTION_PASSWORD: undefined });
+    const unset = makeEnv({ VIEW_PASSWORD: undefined, EXCLUSIVE_PASSWORD: undefined, ACTION_PASSWORD: undefined });
     assert.equal(await level('undefined', unset), 'public');
 });
 
@@ -55,8 +56,8 @@ test('ten wrong passwords lock an address out for ten minutes, even for the righ
     const from = (ip, password) => request({ 'CF-Connecting-IP': ip, Authorization: `Bearer ${password}` });
     for (let i = 0; i < MAX_FAILURES; i++) await authorize(from('1.1.1.1', 'nope'), env, now);
     assert.deepEqual(await authorize(from('1.1.1.1', ACTION), env, now), { level: 0, blocked: true });
-    assert.deepEqual(await authorize(from('2.2.2.2', ACTION), env, now), { level: 2 });
-    assert.deepEqual(await authorize(from('1.1.1.1', ACTION), env, new Date(now.getTime() + LOCK_MS + 1)), { level: 2 });
+    assert.deepEqual(await authorize(from('2.2.2.2', ACTION), env, now), { level: 3 });
+    assert.deepEqual(await authorize(from('1.1.1.1', ACTION), env, new Date(now.getTime() + LOCK_MS + 1)), { level: 3 });
 });
 
 test('a locked out address gets 429 from the routes and from unlocking', async () => {

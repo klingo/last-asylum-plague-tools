@@ -15,6 +15,10 @@
       "name": "Squad ranking",
       "text": "The alliance's strongest squads, with their history."
     },
+    "leadership": {
+      "name": "{alliance} 2.0",
+      "text": "The new leadership of the alliance and who takes which responsibility."
+    },
     "caravans": {
       "name": "Pumpkin Caravans",
       "text": "Pumpkin Caravans nobody has plundered yet, soonest first."
@@ -44,9 +48,11 @@
     "forget": "Lock again",
     "level": {
       "view": "View",
+      "exclusive": "Exclusive",
       "action": "Full access"
     },
     "private": "This page is private.",
+    "private_exclusive": "This page needs the exclusive password.",
     "private_action": "This page needs the full-access password.",
     "wrong": "That password was not accepted.",
     "too_many": "Too many wrong passwords. Try again in a few minutes.",

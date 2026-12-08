@@ -7,13 +7,15 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | `/` | nothing | A card per tool; those that need the action password only show once it is entered. |
 | `/squads/` | nothing | The alliance's squad ranking, read twice a day. |
 | `/caravans/`, `/caravans/visitors` | nothing | Pumpkin Caravans nobody has plundered, and the players from other servers on our own. |
+| `/leadership/` ("SoIM 2.0") | exclusive password | The new leadership (one R5, up to eight R4s) and who takes which responsibility (RACI). The admin edits a draft and publishes it; this password sees what is published. |
 | `/duel/` | view password | The Alliance Duel rankings the local capture (`../game_ad_ranking_capture`) commits. |
 | `/plunder/` | action password | Plunder targets, nearest first. |
 | `/arena/` | action password | My arena teams and Raven against others, read daily. |
 | `/admin/` | action password | When each scheduled job runs and how its last run went, and the API calls left today per key. |
 
-The **view password** opens the Alliance Duel. The **action password** opens that too, plus the Plunder Watch, the Arena
-Compare and the admin page, and may change the lists and ask the tracker on demand. Enter either with the lock button in the top bar; the browser keeps it in a cookie until "Lock again".
+The **view password** opens the Alliance Duel. The **exclusive password** opens that too, plus the published SoIM 2.0
+page. The **action password** opens everything (the Plunder Watch, the Arena Compare and the admin page as well), and
+may change lists and plans and ask the tracker on demand. Enter either with the lock button in the top bar; the browser keeps it in a cookie until "Lock again".
 
 ## Set up (once)
 
@@ -25,6 +27,7 @@ npx wrangler d1 create last-asylum               # put the printed database_id i
 npx wrangler d1 migrations apply last-asylum --remote
 npx wrangler secret put LAT_API_KEYS             # the tracker API key(s), several separated by commas
 npx wrangler secret put VIEW_PASSWORD
+npx wrangler secret put EXCLUSIVE_PASSWORD
 npx wrangler secret put ACTION_PASSWORD
 npm run deploy
 ```
@@ -40,7 +43,7 @@ npm test                                         # node:test, no network and no 
 npm run dev                                      # build, migrate the local database, run on http://localhost:8787
 ```
 
-For `dev`, put `VIEW_PASSWORD=...`, `ACTION_PASSWORD=...` and, to ask the key API, `LAT_API_KEYS=...` into `.dev.vars`
+For `dev`, put `VIEW_PASSWORD=...`, `EXCLUSIVE_PASSWORD=...`, `ACTION_PASSWORD=...` and, to ask the key API, `LAT_API_KEYS=...` into `.dev.vars`
 (git-ignored). A job is fired by the time it runs at, here the Arena Compare's 02:40 UTC:
 `curl "http://localhost:8787/cdn-cgi/handler/scheduled?time=$(node -p 'new Date().setUTCHours(2,40,0,0)')"`.
 The local database starts empty. To work on the live site's data, copy it over (all tools; the local data is replaced;
@@ -56,7 +59,7 @@ npx wrangler d1 execute last-asylum --local --file .wrangler/live.sql
 
 ## How it is put together
 
-- `src/index.js` routes `/api/<tool>/…` to `src/tools/<tool>/`; `src/cron.js` runs the scheduled jobs; `src/auth.js` is the two
+- `src/index.js` routes `/api/<tool>/…` to `src/tools/<tool>/`; `src/cron.js` runs the scheduled jobs; `src/auth.js` is the three
   passwords; `src/tracker/` is the one client, key pool and cache every tool uses.
 - `public/` is the pages. `public/shell/` is what they share: the top bar and its password gate, the texts, the number
   formats, the map. A few pure modules live there because the Worker and a page both import them

@@ -4,11 +4,13 @@ import worker from '../src/index.js';
 import { fakeD1 } from './d1.js';
 
 export const VIEW = 'look';
+export const EXCLUSIVE = 'inner';
 export const ACTION = 'act';
 
 export const makeEnv = (extra = {}) => ({
     DB: fakeD1(),
     VIEW_PASSWORD: VIEW,
+    EXCLUSIVE_PASSWORD: EXCLUSIVE,
     ACTION_PASSWORD: ACTION,
     LAT_API_KEYS: 'lap_test',
     DAILY_BUDGETS: [900],

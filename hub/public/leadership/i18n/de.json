@@ -1,0 +1,97 @@
+{
+  "title": "{alliance} 2.0",
+  "nothing": "Noch nichts veröffentlicht.",
+  "seat": {
+    "r5": "Anführer",
+    "god_of_war": "Kriegsgott",
+    "recruiter": "Rekrutierer",
+    "goddess": "Göttin",
+    "diplomat": "Diplomat",
+    "r4": "R4",
+    "empty": "Leer",
+    "left": "hat die Allianz verlassen",
+    "further": "R4 ohne besondere Rolle"
+  },
+  "bench": {
+    "title": "Aktueller R5 und R4, noch nicht eingeteilt"
+  },
+  "letter": {
+    "A": "Verantwortlich",
+    "R": "Führt aus",
+    "C": "Wird befragt",
+    "I": "Wird informiert",
+    "none": "Nicht beteiligt"
+  },
+  "task": {
+    "heading": "Aufgabenverteilung",
+    "title": "Aufgabe",
+    "none": "Noch keine Aufgaben.",
+    "lead": "Lead",
+    "add": "+ Aufgabe",
+    "edit": "Aufgabe",
+    "name": "Name der Aufgabe",
+    "group": "Gruppe",
+    "needs_lead": "Braucht eine verantwortliche Person",
+    "position": "An eine Position gebunden (wer sie hat, ist verantwortlich)",
+    "no_position": "Nein: Personen zugeteilt",
+    "who": "Wer hat welchen Teil",
+    "tied_note": "Diese Aufgabe ist an {seat} gebunden: diese Position ist verantwortlich."
+  },
+  "warning": {
+    "no_lead": "Braucht einen Lead",
+    "empty_seat": "Position ist leer",
+    "unseated": "Jemand ohne Position ist beteiligt"
+  },
+  "group": {
+    "add": "+ Gruppe",
+    "edit": "Gruppe",
+    "name": "Name der Gruppe",
+    "delete_sure": {
+      "one": "Mit ihrer {n} Aufgabe löschen?",
+      "other": "Mit ihren {n} Aufgaben löschen?"
+    }
+  },
+  "list": {
+    "add": "Aus Liste hinzufügen",
+    "hint": "Der Name einer Gruppe, dann eine Aufgabe pro Zeile. Eine Leerzeile beginnt die nächste Gruppe. „(Lead)“ nach einer Aufgabe heisst, dass sie eine verantwortliche Person braucht.",
+    "example": "Events\nRaid organisieren (Lead)\nAlle erinnern"
+  },
+  "toolbar": {
+    "same": "Veröffentlicht",
+    "changed": "Entwurf: noch nicht veröffentlicht",
+    "never": "Entwurf: noch nichts veröffentlicht",
+    "previewing": "Das sehen die anderen",
+    "publish": "Veröffentlichen",
+    "discard": "Entwurf verwerfen",
+    "discard_sure": "Wirklich verwerfen?",
+    "preview": "Veröffentlichtes zeigen",
+    "back": "Zurück zum Entwurf"
+  },
+  "picker": {
+    "search": "Nach Name suchen",
+    "id": "Oder eine Spieler-ID",
+    "add_id": "Hinzufügen",
+    "clear": "{name} von dieser Position entfernen"
+  },
+  "dialog": {
+    "close": "Schliessen",
+    "ok": "OK",
+    "up": "Nach oben",
+    "down": "Nach unten",
+    "delete": "Löschen",
+    "delete_sure": "Wirklich löschen?"
+  },
+  "error": {
+    "generic": "Etwas ist schiefgelaufen.",
+    "network": "Der Server ist nicht erreichbar.",
+    "stale": "Der Entwurf wurde auf einem anderen Gerät geändert: er wurde neu geladen.",
+    "invalid": "Das konnte nicht gespeichert werden.",
+    "bad_id": "Eine Spieler-ID ist eine Zahl mit 6 oder mehr Ziffern.",
+    "not_found": "Der Tracker kennt diesen Spieler nicht.",
+    "tracker_limit": "Das Tageslimit des Trackers ist aufgebraucht.",
+    "lookup_failed": "Der Tracker konnte nicht gefragt werden. Versuche es später noch einmal.",
+    "unauthorized": "Dafür braucht es das Passwort erneut: Seite entsperren.",
+    "forbidden": "Dafür braucht es das Passwort für vollen Zugriff.",
+    "too_many": "Zu viele falsche Passwörter. Versuche es in ein paar Minuten noch einmal."
+  }
+}

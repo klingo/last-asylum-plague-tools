@@ -1,7 +1,7 @@
 /**
  * The hub: every web tool of this repository on one site. The Worker serves the pages (`dist/`, built from `public/` by
  * build.js) and each tool's routes below `/api/<tool>/` (src/tools/<tool>/index.js: `levelFor(method)` says which
- * password a request needs, `handle(request, env, path)` answers it), and runs the cron (cron.js).
+ * password a request needs, from its method and path, `handle(request, env, path)` answers it), and runs the cron (cron.js).
  *
  * Every request passes the Worker (`run_worker_first`), so that the Alliance Duel's tables, which are static files under
  * `/duel/api/`, are only handed out with the view password.
@@ -13,10 +13,11 @@ import * as admin from './tools/admin/index.js';
 import * as arena from './tools/arena/index.js';
 import { parseKid } from './tools/caravans/caravans.js';
 import * as caravans from './tools/caravans/index.js';
+import * as leadership from './tools/leadership/index.js';
 import * as plunder from './tools/plunder/index.js';
 import * as squads from './tools/squads/index.js';
 
-const TOOLS = { admin, arena, caravans, plunder, squads };
+const TOOLS = { admin, arena, caravans, leadership, plunder, squads };
 
 /** `GET /api/config`: what the pages show of wrangler.toml: our own server and our alliance's tag. */
 function siteConfig(env) {
@@ -53,7 +54,7 @@ async function serve(request, env, now) {
     const match = pathname.match(/^\/api\/([a-z]+)(\/.*)$/);
     const tool = match && Object.hasOwn(TOOLS, match[1]) ? TOOLS[match[1]] : null;
     if (!tool) return fail('not_found', 404);
-    const refused = await refuse(request, env, tool.levelFor(request.method), now);
+    const refused = await refuse(request, env, tool.levelFor(request.method, match[2]), now);
     return refused ?? tool.handle(request, env, match[2], now);
 }
 

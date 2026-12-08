@@ -83,6 +83,7 @@ body > header h1 { display: block; margin: 0; font-size: 20px; }
 body[data-requires]:not(.hub-open) > :not(.hub-bar, .hub-gate, .hub-dialog, script) { display: none !important; }
 .hub-gate { max-width: 420px; margin: 0 auto; padding: 48px 14px; text-align: center; font: 14px/1.4 system-ui, sans-serif; }
 html:not([data-level='action']) .needs-action { display: none !important; }
+html:not([data-level='exclusive'], [data-level='action']) .needs-exclusive { display: none !important; }
 
 .hub-gate button, .hub-dialog button { font: 14px system-ui, sans-serif; background: #23262d; color: #e6e6e6; border: 1px solid #444; border-radius: 4px; padding: 7px 14px; cursor: pointer; }
 .hub-dialog { background: #1b1d22; color: #e6e6e6; border: 1px solid #444; border-radius: 8px; padding: 18px; width: min(360px, 90vw); font: 14px/1.4 system-ui, sans-serif; }

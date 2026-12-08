@@ -2,3 +2,5 @@ dist/
 migrate/
 .dev.vars
 .wrangler/
+# a screenshot of the game used as a model: it shows other players
+/R5R4.png

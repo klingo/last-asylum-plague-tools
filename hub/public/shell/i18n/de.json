@@ -15,6 +15,10 @@
       "name": "Truppen-Rangliste",
       "text": "Die stärksten Truppen der Allianz, mit ihrem Verlauf."
     },
+    "leadership": {
+      "name": "{alliance} 2.0",
+      "text": "Die neue Führung der Allianz und wer welche Verantwortung übernimmt."
+    },
     "caravans": {
       "name": "Kürbis-Karawanen",
       "text": "Ungeplünderte Kürbis-Karawanen, die nächsten zuerst."
@@ -44,9 +48,11 @@
     "forget": "Wieder sperren",
     "level": {
       "view": "Ansicht",
+      "exclusive": "Exklusiv",
       "action": "Voller Zugriff"
     },
     "private": "Diese Seite ist privat.",
+    "private_exclusive": "Diese Seite braucht das Exklusiv-Passwort.",
     "private_action": "Diese Seite braucht das Passwort für vollen Zugriff.",
     "wrong": "Das Passwort wurde nicht akzeptiert.",
     "too_many": "Zu viele falsche Passwörter. Versuche es in ein paar Minuten noch einmal.",

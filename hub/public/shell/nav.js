@@ -4,7 +4,7 @@
 // for the whole site; changing it reloads the page). On narrow screens ☰ shows the pages stacked, every group open, with
 // the language below them.
 //
-// A page that needs a password says so with `<body data-requires="view">` (or `"action"`): its content stays hidden until
+// A page that needs a password says so with `<body data-requires="view">` (or `"exclusive"`, `"action"`): its content stays hidden until
 // the browser has that level. What only the action password may use carries the class `needs-action` and shows only with
 // it (`<html data-level>`), as do the entries of the pages that need it (`listClass`). The Worker checks every request
 // itself; this is only what the page shows.
@@ -147,7 +147,7 @@ fit();
 if (required && !allows(level, required)) {
     const unlock = h('button', { type: 'button' }, t('lock.unlock'));
     unlock.addEventListener('click', ask);
-    const why = tooMany ? 'lock.too_many' : required === 'action' ? 'lock.private_action' : 'lock.private';
+    const why = tooMany ? 'lock.too_many' : required === 'view' ? 'lock.private' : `lock.private_${required}`;
     bar.after(h('div', { className: 'hub-gate' }, h('p', {}, t(why)), unlock));
 } else {
     document.body.classList.add('hub-open');

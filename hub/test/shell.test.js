@@ -11,8 +11,8 @@ import { textOutsideTags } from './helpers.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
 const read = (file) => readFileSync(join(PUBLIC, file), 'utf8');
-const FOLDERS = ['shell', 'squads', 'caravans', 'plunder', 'arena', 'admin'];
-const HTML = ['index.html', 'squads/index.html', 'caravans/index.html', 'caravans/visitors.html', 'plunder/index.html', 'arena/index.html', 'admin/index.html'];
+const FOLDERS = ['shell', 'squads', 'caravans', 'plunder', 'arena', 'admin', 'leadership'];
+const HTML = ['index.html', 'squads/index.html', 'caravans/index.html', 'caravans/visitors.html', 'plunder/index.html', 'arena/index.html', 'admin/index.html', 'leadership/index.html'];
 const dictionary = (folder, code) => JSON.parse(read(`${folder}/i18n/${code}.json`));
 
 const PLURAL = new Set(['zero', 'one', 'two', 'few', 'many', 'other']);
@@ -106,24 +106,27 @@ test('the masthead uses only texts that exist', () => {
     for (const [, key] of read('shell/nav.js').matchAll(/'((?:lock|brand|language|menu)[\w.]*)'/g)) {
         assert.notEqual(lookup(english, key), undefined, key);
     }
-    for (const level of ['view', 'action']) assert.equal(typeof lookup(english, `lock.level.${level}`), 'string');
+    for (const level of ['view', 'exclusive', 'action']) assert.equal(typeof lookup(english, `lock.level.${level}`), 'string');
+    for (const level of ['exclusive', 'action']) assert.equal(typeof lookup(english, `lock.private_${level}`), 'string');
 });
 
 test('the current page is found by its address', () => {
     const key = (path) => currentPage(path)?.key ?? null;
     assert.deepEqual(
-        ['/', '/duel/', '/duel/details.html', '/duel/bottom', '/squads/', '/caravans/', '/caravans/index.html', '/caravans/visitors', '/caravans/visitors.html', '/plunder/', '/arena/', '/admin/'].map(key),
-        [null, 'duel', 'duel', 'duel', 'squads', 'caravans', 'caravans', 'visitors', 'visitors', 'plunder', 'arena', 'admin'],
+        ['/', '/duel/', '/duel/details.html', '/duel/bottom', '/squads/', '/caravans/', '/caravans/index.html', '/caravans/visitors', '/caravans/visitors.html', '/plunder/', '/arena/', '/admin/', '/leadership/'].map(key),
+        [null, 'duel', 'duel', 'duel', 'squads', 'caravans', 'caravans', 'visitors', 'visitors', 'plunder', 'arena', 'admin', 'leadership'],
     );
 });
 
 test('only the pages the view password cannot open are kept off the lists until the action password is there', () => {
-    assert.deepEqual(PAGES.filter((page) => listClass(page) === 'needs-action').map((page) => page.key), ['plunder', 'arena', 'admin']);
+    const kept = (name) => PAGES.filter((page) => listClass(page) === name).map((page) => page.key);
+    assert.deepEqual([kept('needs-exclusive'), kept('needs-action')], [['leadership'], ['plunder', 'arena', 'admin']]);
 });
 
 test('a level allows its own pages and those below', () => {
     assert.ok(allows('public') && allows('view', 'view') && allows('action', 'view') && allows('action', 'action'));
-    assert.ok(!allows('public', 'view') && !allows('view', 'action'));
+    assert.ok(allows('exclusive', 'view') && allows('exclusive', 'exclusive') && allows('action', 'exclusive'));
+    assert.ok(!allows('public', 'view') && !allows('view', 'exclusive') && !allows('exclusive', 'action'));
 });
 
 test('translate: the language, then English, then the key; plural forms; placeholders', () => {
@@ -167,7 +170,7 @@ test('a picture address is only ever an https link or the tracker’s own static
 });
 
 test('every CSS variable a page’s stylesheets use is defined by them (an undefined colour draws nothing)', () => {
-    for (const folder of ['squads', 'caravans', 'plunder', 'arena', 'admin']) {
+    for (const folder of ['squads', 'caravans', 'plunder', 'arena', 'admin', 'leadership']) {
         const css = read(`${folder}/style.css`) + read('shell/map.css');
         const used = new Set([...css.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]));
         const defined = new Set([...css.matchAll(/(?:^|[{;])\s*--([\w-]+):/gm)].map((m) => m[1]));
