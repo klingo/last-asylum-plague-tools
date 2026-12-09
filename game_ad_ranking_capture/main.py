@@ -53,7 +53,7 @@ def cmd_capture(args: argparse.Namespace) -> None:
         for line in result.review:
             print(f"    ? {line}")
     if any(result.review for result in results):
-        print(f"Rows marked ? to check by eye: {C.REVIEW_DIR}  (fix names in {C.CORRECTIONS.name})")
+        print(f"Rows marked ? to check by eye: {C.REVIEW_DIR}  (fix names in {C.CORRECTIONS.name}: a card key, a rename, or 'known' for a right name that is not in the roster)")
 
 
 def cmd_status(_: argparse.Namespace) -> None:

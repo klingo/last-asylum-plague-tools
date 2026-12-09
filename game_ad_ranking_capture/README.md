@@ -60,6 +60,8 @@ Command line (from this folder): `.venv/Scripts/python main.py check | capture [
   window's **Apply corrections**; it also runs at the end of every scan) rewrites the week files and member lists after you
   edited this file, also for days that are final and never scanned again. The viewer applies it as well when it builds
   its table, so an edit shows at once; it is only in the files after `apply`. The files should hold no misspelling.
+  - `"known"`: a list of names that are right although the tracker's roster does not have them (a player who left, a
+    name the tracker spells differently). Every other name that is not in its alliance's roster is flagged (see below).
   - `"corrections"`: `"misread": "right"` replaces that text wherever it is a name, alliance or tag (the game's font makes
     `I` and `l` look the same: `"SolM": "SoIM"`); `"<week>/<day>/<rank>": "name"` sets the name of one card, e.g.
     `"2026-W47/mon/18": "Name"` for a name the OCR could not read (stored as `?`).
@@ -116,11 +118,26 @@ The Last Asylum Tracker has the exact names, so the viewer **snaps** every name 
 1. the same text is right;
 2. the same *key* (case, spaces, decoration and invisible fillers, accents, Cyrillic look-alikes, `I l | 1`, `O 0` ignored)
    gives the roster's spelling (`Sauron` becomes `Sаurоn` with its Cyrillic letters, `Kittycats` becomes `꧁Kittycats꧂`);
-3. a name that is nearly the same (85 % alike, 5 letters at least) and clearly closer than any other gives it too.
+3. a name that is nearly the same (85 % alike, 5 letters at least) and clearly closer than any other gives it too;
+4. a name the OCR **cut short**: it reads Latin letters and digits well but loses others, so `Марри72` comes out as `72`.
+   A name that is a part of exactly one roster name that has such characters (non-ASCII), and that no other card of
+   the same day already has (a player is in a day's list once), is that player. This is decided per day, so two cards
+   that want the same player get neither. A Latin name that is only the start of another (`Anna` / `Annabelle`) is not completed.
+5. a name the OCR **scrambled** (`иффЛц` for `Лyффи`: the same letters in another order, one misread): at least 80 % of its
+   letters are one free roster name's (a name no card of the day has, with characters the OCR cannot read), and no other
+   such name comes within 0.2 of that;
+6. a name of **symbols only** (`-•-` for `-•Анна•-`): the symbols are, in order, in exactly one such name.
 
 A tie, a name the roster does not have (a leaver, a name too far off) and a `?` stay as read; `corrections.json` still comes
 first (a hand-set name is snapped too, to the roster's spelling of it). The review list at the end of a scan leaves out the cards
 the roster settles. The member list's names are snapped the same way.
+
+**A name that is not in the roster is flagged, never guessed.** What step 4 cannot settle (no or several players could be
+meant, a leaver, a scrambled name) stays as read. After every day the report lists each card whose name its alliance's roster does not have, with the
+roster names it may be (`? rank 113: "Noggi" (SoIM): not in the tracker's roster, maybe "Nogi99"`), and **Apply corrections**
+(and the end of every scan) lists them for all weeks. Fix each one in `corrections.json`: `"misread": "Right"` (every card of
+that text) or a card key, or put the name under `"known"` when it is right (a leaver). Names of an alliance without a roster
+are not checked, and a `?` is the OCR review's business.
 
 **The data files are written corrected.** A scan corrects each stored day with the rosters it has; when the run ends, after the
 tracker's rosters were read (the opponent's only exist after the first day), every week file and member list is corrected

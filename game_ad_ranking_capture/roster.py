@@ -131,8 +131,7 @@ def unlisted(
         return [], []
     known = {spelling_key(fixes.person(fixes.fix(m["name"]), mine[1])) for m in members if m["name"] != UNREADABLE}
     joined, left = [], []
-    for stored in rows:
-        row = fixes.row(stored, week, day)
+    for row in fixes.day(rows, week, day):
         if row["name"] == UNREADABLE:
             continue
         own = (row["alliance"], row["tag"]) == mine

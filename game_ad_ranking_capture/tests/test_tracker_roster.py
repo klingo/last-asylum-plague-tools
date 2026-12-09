@@ -217,7 +217,10 @@ def test_the_rosters_of_every_week_are_loaded_and_corrections_load_applies_them(
 def test_a_card_the_roster_settles_is_not_in_the_review():
     crop = np.zeros((4, 4, 3), np.uint8)
     review = [Review(5, "Sauron", "Mice", ["low confidence 0.71"], crop), Review(6, "Zed", "Mice", ["low confidence 0.7"], crop)]
-    rows = [{"rank": 5, "tag": "SoIM"}, {"rank": 6, "tag": "SoIM"}]
+    rows = [
+        {"rank": 5, "name": "Sauron", "alliance": "Mice", "tag": "SoIM", "points": 1},
+        {"rank": 6, "name": "Zed", "alliance": "Mice", "tag": "SoIM", "points": 1},
+    ]
     fixes = corrections.Corrections(names=NameBook({"SoIM": ["Sаurоn"]}))
     lines = capture.review_lines(review, "2026-W47", "mon", fixes, rows)
     assert len(lines) == 1 and lines[0].startswith('rank 6: "Zed"')
@@ -286,3 +289,79 @@ def test_a_capture_writes_the_corrected_names_into_the_week_file(tmp_path, monke
     written = store.load("2026-W47", tmp_path / "data")
     assert written["days"]["mon"]["rows"][0]["name"] == "Kl1ngо"  # the scanner read "Klingo"
     assert written["meta"]["my_name"] == "Kl1ngо"
+
+
+# -- a name the roster does not have is flagged
+def test_a_name_the_roster_lacks_is_flagged_with_what_it_may_be_unless_it_is_known():
+    book = NameBook({"3DD": ["Марри72", "Екатерина1976", "-•Анна•-", "Crazy∼Lady"]})
+    assert book.is_unknown("72", "3DD") and book.suggest("72", "3DD") == ["Марри72"]  # the OCR dropped the letters
+    assert book.suggest("1976", "3DD") == ["Екатерина1976"] and book.suggest("Zed", "3DD") == []
+    assert not book.is_unknown("Марри72", "3DD") and not book.is_unknown("?", "3DD")
+    assert not book.is_unknown("72", "KTA")  # an alliance without a roster is not checked
+    fixes = corrections.Corrections(names=book, known={store.spelling_key("Leaver")})
+    assert fixes.unlisted("72", "3DD") and not fixes.unlisted("leaver", "3DD") and not fixes.unlisted("Марри72", "3DD")
+    assert not fixes.names.snap("72", "3DD") == "Марри72"  # flagged, never guessed
+
+
+def test_the_report_names_every_flagged_card_and_the_known_list_comes_from_the_corrections_file(tmp_path):
+    own_roster(tmp_path / "tracker", "Bella1401")
+    week = stored_week(mon=[(1, "Bella1401", 900), (2, "72", 800), (3, "Leaver", 700)])
+    week["meta"]["my_tag"] = "SoIM"
+    path = tmp_path / "corrections.json"
+    path.write_text('{"known": ["Leaver"]}', encoding="utf-8")
+    fixes = corrections.load(path, tmp_path / "tracker")
+    lines = capture.roster_lines("2026-W47", "mon", week["days"]["mon"]["rows"], fixes)
+    assert list(lines) == [2] and 'rank 2: "72" (SoIM): not in the tracker\'s roster' in lines[2] and '2026-W47/mon/2' in lines[2]
+    store.save(week, tmp_path / "data")
+    assert capture.unlisted_report(tmp_path / "data", fixes) == ['SoIM "72": 1 cards (2026-W47 mon)']
+    assert corrections.unlisted_cards(week, corrections.Corrections()) == {}  # no roster, nothing flagged
+
+
+# -- a name the OCR cut short is completed from the roster
+def cards(*names, tag="3DD"):
+    return [{"rank": n, "name": name, "alliance": "Doctors", "tag": tag, "points": 10} for n, name in enumerate(names, 1)]
+
+
+def completed(book, *names, known=frozenset()):
+    return [row["name"] for row in book.complete(cards(*names), known)]
+
+
+def test_a_name_with_letters_the_ocr_cannot_read_is_completed_when_only_one_player_can_be_meant():
+    book = NameBook({"3DD": ["Марри72", "Екатерина1976", "Alen2016", "Annabelle", "Ann72Ж"]})
+    assert completed(book, "1976", "Alen2016") == ["Екатерина1976", "Alen2016"]
+    assert completed(book, "Anna") == ["Anna"]  # Latin letters are read well: a name that is only the start of one is not it
+    assert completed(book, "72") == ["72"]  # two roster names with letters the OCR cannot read have a 72: no guess
+    assert completed(book, "Zed", "-", "?") == ["Zed", "-", "?"]
+
+
+def test_a_player_is_only_in_a_days_list_once_so_a_completed_name_is_never_one_already_there():
+    book = NameBook({"3DD": ["Марри72"], "SoIM": ["Марри72"]})
+    assert completed(book, "Марри72", "72") == ["Марри72", "72"]  # she is already on the list: 72 is somebody else
+    assert completed(book, "72", "72") == ["72", "72"]  # two cards want her: neither gets her
+    assert completed(book, "72", known={store.spelling_key("72")}) == ["72"]  # accepted as it is
+    other = cards("72", tag="KTA")
+    assert [r["name"] for r in book.complete(other)] == ["72"]  # another alliance has no roster
+
+
+def test_the_table_the_files_and_the_flags_all_see_the_completed_name(tmp_path):
+    own_roster(tmp_path / "tracker", "Марри72", "Bella1401")
+    fixes = corrections.load(tmp_path / "none.json", tmp_path / "tracker")
+    week = stored_week(mon=[(1, "Bella1401", 900), (2, "72", 800)])
+    week["meta"]["my_tag"] = "SoIM"
+    assert [p["name"] for p in aggregate.week_table(week, fixes, R.Roster(), utc(2026, 11, 20))["players"]] == ["Bella1401", "Марри72"]
+    assert capture.roster_lines("2026-W47", "mon", week["days"]["mon"]["rows"], fixes) == {}  # nothing to flag
+    assert corrections.apply_week(week, fixes) == 1 and week["days"]["mon"]["rows"][1]["name"] == "Марри72"
+    assert corrections.apply_week(week, fixes) == 0
+
+
+def test_a_scrambled_name_and_a_name_of_symbols_are_completed_only_when_one_free_player_fits():
+    book = NameBook({"3DD": ["Лyффи", "-•Анна•-", "АлтайскийДоктор", "Tom"]})
+    # the OCR read the letters of Лyффи in another order and one of them wrong; the symbols of -•Анна•- are all it kept
+    assert completed(book, "иффЛц", "-•-") == ["Лyффи", "-•Анна•-"]
+    assert completed(book, "иффЛц", "Лyффи") == ["иффЛц", "Лyффи"]  # she is on the list already: this is somebody else
+    assert completed(book, "иффЛя") == ["Лyффи"] and completed(book, "иffЛц") == ["иffЛц"]  # too few letters in common
+    assert completed(book, "-•-", "Tom") == ["-•Анна•-", "Tom"] and completed(book, "-") == ["-"]  # one symbol says nothing
+    twins = NameBook({"3DD": ["Лyффи", "Лиффy"]})  # both have 4 of the 5 letters
+    assert completed(twins, "иффЛц") == ["иффЛц"]  # two players fit about as well: no guess
+    assert completed(NameBook({"3DD": ["Bob-•Анна•-", "-•Кира•-"]}), "-•-") == ["-•-"]  # several fit the symbols
+    assert completed(NameBook({"3DD": ["Annabelle"]}), "Anabele") == ["Anabele"]  # Latin names are the OCR's strength

@@ -85,8 +85,7 @@ def week_table(
     days = [day for day in C.DAYS if day in week["days"] and week["days"][day]["rows"]]
     players: dict[str, dict] = {}
     for day in days:
-        for stored in week["days"][day]["rows"]:
-            row = fixes.row(stored, week["week"], day)
+        for row in fixes.day(week["days"][day]["rows"], week["week"], day):
             # a name the OCR could not read says nothing about who it is: such a card is a player of its own that day
             key = f"?{day}{row['rank']}" if row["name"] == UNREADABLE else spelling_key(row["name"])
             player = players.setdefault(

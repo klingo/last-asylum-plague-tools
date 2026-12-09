@@ -13,7 +13,8 @@ are scanned, the two alliances' rosters are read from the tracker (`tracker_rost
 Names are corrected before they are written (`corrections.json`, renames, the OCR's names snapped to the rosters): a stored
 day is corrected with what is known, and when the run ends, with the rosters it has just read, every week file and member
 list is corrected again (`apply_files`, also `main.py apply`), so the data files hold no misspelling. A card whose name
-the roster settles is not in the review.
+the roster settles (also a name it completes) is not in the review; a name that is *not* in its alliance's roster is flagged in the report
+(`roster_lines`, and in the list `apply_files` prints), unless `corrections.json` lists it under `known`.
 """
 
 from __future__ import annotations
@@ -71,19 +72,52 @@ def write_review(week: str, day: str, review: list, unreadable: list, directory:
         cv2.imwrite(str(target / f"page-{number}.png"), frame)
 
 
+def quoted(names: list[str]) -> str:
+    return ", ".join(f'"{name}"' for name in names)
+
+
+def roster_lines(week: str, day: str, rows: list[dict], fixes: corrections.Corrections) -> dict[int, str]:
+    """rank -> a line for each stored card whose name is not in its alliance's roster: what the roster may mean, and the
+    card key that sets the name in `corrections.json` (or the name goes under `known` when it is right)."""
+    lines = {}
+    for row in fixes.day(rows, week, day):
+        if fixes.unlisted(row["name"], row["tag"]):
+            maybe = fixes.names.suggest(row["name"], row["tag"])
+            hint = f", maybe {quoted(maybe)}" if maybe else ""
+            lines[row["rank"]] = (
+                f'rank {row["rank"]}: "{row["name"]}" ({row["tag"]}): not in the tracker\'s roster{hint}'
+                f'   [card key "{week}/{day}/{row["rank"]}"]'
+            )
+    return lines
+
+
+def unlisted_report(directory: Path, fixes: corrections.Corrections) -> list[str]:
+    """One line per name of the week files that is not in its alliance's roster (see `corrections.unlisted_cards`)."""
+    found: dict[tuple[str, str], list[str]] = {}
+    for name in store.list_weeks(directory):
+        for (tag, text), cards in corrections.unlisted_cards(store.load(name, directory), fixes).items():
+            found.setdefault((tag, text), []).extend(f"{name} {day}" for day, _ in cards)
+    lines = []
+    for (tag, text), where in sorted(found.items()):
+        maybe = fixes.names.suggest(text, tag)
+        hint = f" -> maybe {quoted(maybe)}" if maybe else ""
+        lines.append(f'{tag} "{text}": {len(where)} cards ({where[0]}{", ..." if len(where) > 1 else ""}){hint}')
+    return lines
+
+
 def review_lines(review: list, week: str, day: str, fixes: corrections.Corrections, rows: list[dict] = ()) -> list[str]:
     """The suspect cards as text: the name as read, why it is suspect, and the key that sets that card's name in
     `corrections.json`. Cards the corrections already cover are left out: the card itself, that misread name, or a name
     the file already gives as the right one (read correctly, just not confidently); so are the cards of the day's
-    stored `rows` whose name the tracker's roster settles (the same name, or a close one with no rival)."""
+    stored `rows` whose name the tracker's roster settles (the same name, a close one with no rival, a completed one)."""
     known = {*fixes.fixes.values(), *fixes.aliases.values()}
-    tags = {row["rank"]: fixes.fix(row["tag"]) for row in rows}
+    settled = {row["rank"] for row in fixes.day(rows, week, day) if fixes.names.has(row["name"], row["tag"])}
     lines = []
     for item in review:
         key = f"{week}/{day}/{item.rank}"
         if key in fixes.fixes or item.name in fixes.fixes or item.name in known:
             continue
-        if fixes.names.find(item.name, tags.get(item.rank, "")):
+        if item.rank in settled:
             continue
         lines.append(
             f'rank {item.rank}: "{item.name or "?"}" ({item.alliance or "no alliance"}): {", ".join(item.flags)}'
@@ -209,6 +243,12 @@ def apply_files(
         changed += count
     if not changed:
         progress("Nothing to correct: the files are as the corrections want them.")
+    unknown = unlisted_report(directory, fixes)
+    if unknown:
+        progress(f"{len(unknown)} names are not in their alliance's roster (check each: a card key or a rename in")
+        progress('corrections.json, or "known" when the name is right, e.g. a player who left):')
+        for line in unknown:
+            progress(f"    ? {line}")
     return changed
 
 
@@ -240,8 +280,15 @@ def store_day(
     members = roster_file.load(roster_directory).members_on(weeks.day_date(monday, day))
     mine = (fixes.fix(week["meta"].get("my_alliance", "")), fixes.fix(week["meta"].get("my_tag", "")))
     hints = roster_file.hints(week["days"][day]["rows"], members, week_name, day, fixes, mine)
-    suspects = review_lines(scan.review, week_name, day, fixes, week["days"][day]["rows"])
-    return DayResult(day, "scanned", len(scan.rows), scan.complete, [*scan.warnings, *hints], suspects)
+    unknown = roster_lines(week_name, day, week["days"][day]["rows"], fixes)
+    suspects = [
+        line
+        for line in review_lines(scan.review, week_name, day, fixes, week["days"][day]["rows"])
+        if int(line.split(":", 1)[0].removeprefix("rank ")) not in unknown
+    ]
+    return DayResult(
+        day, "scanned", len(scan.rows), scan.complete, [*scan.warnings, *hints], [*unknown.values(), *suspects]
+    )
 
 
 def run_members(
