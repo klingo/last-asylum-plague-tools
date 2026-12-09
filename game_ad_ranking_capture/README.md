@@ -188,8 +188,7 @@ page is the same as the local one: it fetches those files with relative URLs, wh
 
 The site is published by the hub (`../hub`, the one site of all web tools), at `/duel/` behind its view password: its build runs
 `export.py --hub`, which adds the hub's top bar to the pages. `.github/workflows/deploy.yml` deploys the hub on every push to
-`main` that touches `hub/` or this folder, so a new week is online once its data is pushed. The old GitHub Pages addresses
-only forward to the hub (`.github/workflows/pages.yml`).
+`main` that touches `hub/` or this folder, so a new week is online once its data is pushed.
 
 **The tables hold the names of the players of both alliances**, so the hub asks for the view password before it hands out
 `/duel/api/`; the pages also carry `noindex`, which is a request to search engines and no protection.

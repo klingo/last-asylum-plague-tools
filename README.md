@@ -14,7 +14,6 @@ of the webapp and never deployed with it.
 Each Python tool has its own `requirements.txt` and `.venv`; see its README (or the top of `main.py`). `hub/` is JavaScript
 (Node 22+, deployed to Cloudflare by `.github/workflows/deploy.yml` on a push to `main`): see its README. `tracker_api/` is
 not a tool but the reference of the tracker's API (an OpenAPI file and a probe, Node 22+, no dependencies): see its README.
-GitHub Pages only forwards the old addresses to the hub (`.github/workflows/pages.yml`).
 
 ## Layout
 

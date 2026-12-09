@@ -53,8 +53,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   purpose, by the user's decision), and a test or example uses made-up names. Secrets live in Cloudflare and the git-ignored
   `hub/.dev.vars`, never in the repository.
 - `.github/workflows/deploy.yml` deploys on a push to `main` that touches `hub/` or the Duel. The Worker's secrets and the
-  one-time setup are the user's. `.github/workflows/pages.yml` publishes only redirects from the old GitHub Pages addresses
-  to the hub (`.github/redirect.html`, query string kept).
+  one-time setup are the user's.
 
 ### Squad ranking (`src/tools/squads/`, `public/squads/`)
 
