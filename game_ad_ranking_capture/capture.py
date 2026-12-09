@@ -8,7 +8,12 @@ A day becomes final when a complete scan of it *started* after its game day ende
 is not trusted). The file is written after every day, so a stopped or failed run keeps what it already read. Crops of
 the rows the OCR was unsure about go to `review/` and are listed in the report (name as read, reason, card key).
 The servers of the two alliances (`#127`) are read from the Duel's Details tab once per week and kept in the week's
-`meta`; that is best effort (a Sunday has no Duel, and a screen that cannot be read only costs a message).
+`meta`; that is best effort (a Sunday has no Duel, and a screen that cannot be read only costs a message). When the days
+are scanned, the two alliances' rosters are read from the tracker (`tracker_roster.py`) unless the week has them already.
+Names are corrected before they are written (`corrections.json`, renames, the OCR's names snapped to the rosters): a stored
+day is corrected with what is known, and when the run ends, with the rosters it has just read, every week file and member
+list is corrected again (`apply_files`, also `main.py apply`), so the data files hold no misspelling. A card whose name
+the roster settles is not in the review.
 """
 
 from __future__ import annotations
@@ -25,6 +30,7 @@ import config as C
 import corrections
 import roster as roster_file
 import store
+import tracker_roster
 import weeks
 from device import AdbDevice
 from ocr import Ocr
@@ -65,15 +71,19 @@ def write_review(week: str, day: str, review: list, unreadable: list, directory:
         cv2.imwrite(str(target / f"page-{number}.png"), frame)
 
 
-def review_lines(review: list, week: str, day: str, fixes: corrections.Corrections) -> list[str]:
+def review_lines(review: list, week: str, day: str, fixes: corrections.Corrections, rows: list[dict] = ()) -> list[str]:
     """The suspect cards as text: the name as read, why it is suspect, and the key that sets that card's name in
     `corrections.json`. Cards the corrections already cover are left out: the card itself, that misread name, or a name
-    the file already gives as the right one (read correctly, just not confidently)."""
+    the file already gives as the right one (read correctly, just not confidently); so are the cards of the day's
+    stored `rows` whose name the tracker's roster settles (the same name, or a close one with no rival)."""
     known = {*fixes.fixes.values(), *fixes.aliases.values()}
+    tags = {row["rank"]: fixes.fix(row["tag"]) for row in rows}
     lines = []
     for item in review:
         key = f"{week}/{day}/{item.rank}"
         if key in fixes.fixes or item.name in fixes.fixes or item.name in known:
+            continue
+        if fixes.names.find(item.name, tags.get(item.rank, "")):
             continue
         lines.append(
             f'rank {item.rank}: "{item.name or "?"}" ({item.alliance or "no alliance"}): {", ".join(item.flags)}'
@@ -169,7 +179,37 @@ def run_capture(
             )
         progress(results[-1].line())
     navigator.go_home()
+    if week["days"]:
+        tracker_roster.refresh(week_name, week, progress)  # what the week has already is left alone
+    apply_files(progress, directory, roster_directory)  # with the rosters just read
     return results
+
+
+def apply_files(
+    progress: Callable[[str], None] = print, directory: Path = C.DATA_DIR, roster_directory: Path | None = None
+) -> int:
+    """Writes the corrections (`corrections.json`, renames, the tracker's names) into every week file and member list;
+    returns how many texts changed. Safe to repeat: a corrected file stays as it is."""
+    fixes = corrections.load()
+    changed = 0
+    for name in store.list_weeks(directory):
+        week = store.load(name, directory)
+        count = corrections.apply_week(week, fixes)
+        if count:
+            store.save(week, directory)
+            progress(f"{name}: {count} names corrected.")
+            changed += count
+    weeks_left = store.list_weeks(directory)
+    tag = fixes.fix(store.load(weeks_left[-1], directory)["meta"].get("my_tag", "")) if weeks_left else ""
+    members = roster_file.load(roster_directory)
+    count = roster_file.apply(members, fixes, tag)
+    if count:
+        roster_file.save(members, roster_directory)
+        progress(f"Member lists: {count} names corrected.")
+        changed += count
+    if not changed:
+        progress("Nothing to correct: the files are as the corrections want them.")
+    return changed
 
 
 def store_day(
@@ -191,15 +231,16 @@ def store_day(
         return DayResult(day, "kept", warnings=["an incomplete scan did not replace a complete one", *scan.warnings])
     final = scan.complete and weeks.is_final(weeks.day_date(monday, day), started)
     store.put_day(week, day, monday, scan.rows, started, final, scan.complete)
+    fixes = corrections.load()
+    corrections.apply_week(week, fixes)  # what is written is corrected: no misspelling goes into the file
     if scan.me:  # the own row as it was stored (corrected, spelled like the rest of the alliance)
         stored = next((r for r in week["days"][day]["rows"] if r["rank"] == scan.me["rank"]), scan.me)
         week["meta"].update(my_name=stored["name"], my_alliance=stored["alliance"], my_tag=stored["tag"])  # keeps what was added by hand
     store.save(week, directory)
     members = roster_file.load(roster_directory).members_on(weeks.day_date(monday, day))
-    fixes = corrections.load()
     mine = (fixes.fix(week["meta"].get("my_alliance", "")), fixes.fix(week["meta"].get("my_tag", "")))
     hints = roster_file.hints(week["days"][day]["rows"], members, week_name, day, fixes, mine)
-    suspects = review_lines(scan.review, week_name, day, fixes)
+    suspects = review_lines(scan.review, week_name, day, fixes, week["days"][day]["rows"])
     return DayResult(day, "scanned", len(scan.rows), scan.complete, [*scan.warnings, *hints], suspects)
 
 
@@ -221,6 +262,11 @@ def run_members(
     navigator.open_members()
     scan = MemberScanner(device, primary, secondary, progress, should_stop).scan()
     navigator.go_home()
+    tracker_roster.refresh_now(progress, force=True)  # someone joined or left: the tracker's names are read again too
+    fixes = corrections.load()
+    weeks_stored = store.list_weeks()
+    tag = fixes.fix(store.load(weeks_stored[-1])["meta"].get("my_tag", "")) if weeks_stored else ""
+    scan.members = roster_file.corrected(scan.members, fixes, tag)  # stored corrected, and compared with the list before
     roster = roster_file.load(roster_directory)
     reliable = scan.complete and scan.total is not None and len(scan.members) == scan.total
     if reliable:
@@ -230,4 +276,5 @@ def run_members(
             scan.joined = scan.left = []  # the first list: nothing to compare with
         roster.add(valid_from, weeks.now_utc(), scan.members, scan.total)
         roster_file.save(roster, roster_directory)
+    apply_files(progress, roster_directory=roster_directory)  # the rosters just read may settle older names too
     return scan, reliable

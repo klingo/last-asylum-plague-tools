@@ -13,7 +13,8 @@ TEMPLATES_DIR = HERE / "templates"
 VIEWER_DIR = HERE / "viewer"
 VIEWER_FILES = ("index.html", "details.html", "bottom.html", "i18n.js", "compare.js", "week-panel.js", "week-panel.css", "base.css")  # the pages and scripts the viewer serves and the export copies
 ROSTER_DIR = DATA_DIR / "members"  # the alliance's member lists, one file per calendar week
-CORRECTIONS = HERE / "corrections.json"  # {"misread name": "right name"}, applied when a day is stored
+TRACKER_DIR = DATA_DIR / "tracker"  # the two alliances' rosters from the tracker, one file per calendar week
+CORRECTIONS = HERE / "corrections.json"  # {"misread name": "right name"}, applied before names are written into the data files
 
 PACKAGE = "com.phs.global"  # Last Asylum: Plague
 DEFAULT_SERIAL = "127.0.0.1:5555"  # BlueStacks' usual ADB address (Settings > Advanced > Android Debug Bridge)

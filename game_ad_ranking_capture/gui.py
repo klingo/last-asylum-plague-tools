@@ -86,12 +86,14 @@ class App:
         self.scan_button = ttk.Button(buttons, text="Scan", command=self.start_scan)
         self.stop_button = ttk.Button(buttons, text="Stop", command=self.stop_scan, state="disabled")
         self.members_button = ttk.Button(buttons, text="Scan alliance members", command=self.start_members)
+        self.apply_button = ttk.Button(buttons, text="Apply corrections", command=self.apply_corrections)
         self.browser_button = ttk.Button(buttons, text="Open rankings in browser", command=self.open_browser)
         self.folder_button = ttk.Button(buttons, text="Open data folder", command=self.open_folder)
         for button in (
             self.scan_button,
             self.stop_button,
             self.members_button,
+            self.apply_button,
             self.browser_button,
             self.folder_button,
         ):
@@ -131,6 +133,7 @@ class App:
         self.check_button.config(state="disabled" if busy else "normal")
         self.scan_button.config(state="disabled" if busy else "normal")
         self.members_button.config(state="disabled" if busy else "normal")
+        self.apply_button.config(state="disabled" if busy else "normal")
         self.stop_button.config(state="normal" if busy and scanning else "disabled")
 
     def log(self, text: str) -> None:
@@ -178,6 +181,10 @@ class App:
             return capture.run_members(AdbDevice(serial, adb), None, self.say, self.stop_flag.is_set)
 
         self.background(work, self.show_members, scanning=True)
+
+    def apply_corrections(self) -> None:
+        """Writes corrections.json and the tracker's names into the data files (no emulator needed)."""
+        self.background(lambda: capture.apply_files(self.say))
 
     def show_members(self, result) -> None:
         scan, stored = result

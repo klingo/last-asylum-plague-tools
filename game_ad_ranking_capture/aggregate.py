@@ -114,7 +114,7 @@ def week_table(
                 players[key]["points"][day] = 0
                 players[key]["filled"].append(day)
         for member in members:
-            name = fixes.rename(fixes.fix(member["name"]))
+            name = fixes.person(fixes.fix(member["name"]), mine[1])
             if name == UNREADABLE:
                 continue  # a member whose name could not be read cannot be matched with anyone
             player = players.setdefault(

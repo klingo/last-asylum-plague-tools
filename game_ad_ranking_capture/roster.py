@@ -98,6 +98,23 @@ def save(roster: Roster, directory: Path | None = None) -> list[Path]:
     return paths
 
 
+def corrected(members: list[dict], fixes: corrections.Corrections, tag: str) -> list[dict]:
+    """The members with the corrected names (as the ranking's names are), in the list's order."""
+    return sorted(
+        ({**m, "name": fixes.person(fixes.fix(m["name"]), tag)} for m in members),
+        key=lambda m: (-int(m["rank"][1:]), m["name"].lower()),
+    )
+
+
+def apply(roster: Roster, fixes: corrections.Corrections, tag: str) -> int:
+    """Writes the corrections into every stored list (in place); returns how many names changed."""
+    changed = 0
+    for snapshot in roster.snapshots:
+        changed += sum(fixes.person(fixes.fix(m["name"]), tag) != m["name"] for m in snapshot["members"])
+        snapshot["members"] = corrected(snapshot["members"], fixes, tag)
+    return changed
+
+
 def changes(before: list[dict], after: list[dict]) -> tuple[list[str], list[str]]:
     """(joined, left): the names in `after` that are not in `before`, and the other way round."""
     old = {spelling_key(m["name"]): m["name"] for m in before if m["name"] != UNREADABLE}
@@ -112,7 +129,7 @@ def unlisted(
     alliance who are not in the list probably joined; listed members who play for another alliance probably left."""
     if not members:
         return [], []
-    known = {spelling_key(fixes.rename(fixes.fix(m["name"]))) for m in members if m["name"] != UNREADABLE}
+    known = {spelling_key(fixes.person(fixes.fix(m["name"]), mine[1])) for m in members if m["name"] != UNREADABLE}
     joined, left = [], []
     for stored in rows:
         row = fixes.row(stored, week, day)

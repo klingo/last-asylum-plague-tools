@@ -14,7 +14,7 @@ tests and `.gitignore`; they share no code. The Python tools run on Windows with
   Its `README.md` explains the workflow; each module's header comment says what it does, read it before changing the module.
 - `mahjong_minigame_helper/` reads a tile-matching minigame's board (Phantom Treasure of the Halloween Ball) and advises
   the next tap. Advisory only by default, it taps only with `--auto-click`. Usage is in the header of `main.py`.
-- `game_ad_ranking_capture/` reads the Alliance Duel's daily ranking from the game (ADB screenshots + OCR) into one file per
+- `game_ad_ranking_capture/` reads the Alliance Duel's daily ranking from the game (ADB screenshots + OCR; the names are then snapped to the alliances' rosters from the tracker) into one file per
   calendar week and shows it in a local browser page. Usage is in the header of `main.py`, details in its `README.md`.
 - `hub/` is the one site of every web tool, a Cloudflare Worker with static pages and a D1 database: the squad ranking, the
   Pumpkin Caravans and the Visitor Finder, the Plunder Watch, the Arena Compare, SoIM 2.0 and the Alliance Duel rankings.
@@ -190,7 +190,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 `.venv/Scripts/python -m pip install -r requirements.txt`; use `python -m pip`, a moved venv's `pip.exe` points at the old path).
 
 ```bash
-.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, game_ad_ranking_capture: 138)
+.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, game_ad_ranking_capture: 164)
 .venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong: gui.py)
 ```
 
@@ -300,8 +300,12 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 - `data/<year>-W<week>.json` (committed, written by `store.py`, never by hand) holds one calendar week: a day is `final`
   once a complete scan of it started after its game day ended (02:00 UTC reset, 03:00 CET); until then it is preliminary and read again. A day tab the game does not switch to has no data yet. Saturday can never be read after its reset, so
   `aggregate.closed_days` takes it as final once its game day has ended (02:00 UTC), whatever its stored flag.
-  `corrections.json` (committed; sections `corrections` for OCR misreadings, `aliases` for players who renamed) is applied
-  when the table is built (`corrections.py`), never written into the week files: final days are not scanned again. The
+  `corrections.json` (committed; sections `corrections` for OCR misreadings, `aliases` for players who renamed) and the
+  tracker's rosters (`data/tracker/`, `namematch.py`) are applied *before* names go into the data files: a scan writes
+  corrected names, and `capture.apply_files` (`main.py apply`, the window's "Apply corrections", run at the end of a
+  scan and of a member scan) rewrites the week files and member lists after `corrections.json` or a roster changed, also
+  for final days that are never scanned again. The files must hold no misspelling the corrections know; the table applies
+  them once more (a no-op on a corrected file). The
   crops of rows to check are in the git-ignored `review/`. The files hold other players' names: don't paste
   them into places outside this repository.
 - Layout numbers (`config.py`) are fractions of the 1080 x 1920 portrait frame; the Duel icon template is

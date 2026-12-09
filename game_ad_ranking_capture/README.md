@@ -17,10 +17,11 @@ In the window:
    data. **Do not touch the emulator while it runs.** One day with 160 players takes about 3.5 minutes. **Stop** ends it
    after the current page; days already read stay.
 3. **Scan alliance members** reads the alliance's member list (Alliance > Alliance Members) for the zero-point days, see
-   below. Run it when someone joined or left, not every day.
+   below. Run it when someone joined or left, not every day. It also reads both alliances' rosters from the tracker again
+   (see **Names: the tracker's rosters**).
 4. **Open rankings in browser** shows the weekly files. **Open data folder** opens `data/`.
 
-Command line (from this folder): `.venv/Scripts/python main.py check | capture [--days mon,tue] [--force] | members [--since DATE] | status | view`.
+Command line (from this folder): `.venv/Scripts/python main.py check | capture [--days mon,tue] [--force] | members [--since DATE] | tracker [--opponent SERVER:TAG] | status | view`.
 
 ## How it works
 
@@ -55,8 +56,10 @@ Command line (from this folder): `.venv/Scripts/python main.py check | capture [
 - `data/<year>-W<week>.json`: one calendar week (ISO), committed. `{week, start, meta: {my_name, my_alliance, my_tag, my_server, opponent_server},
   days: {mon: {date, captured_at, final, complete, rows: [{rank, name, alliance, tag, points}]}}}`, one row per line so a
   diff shows what changed. `complete: false` means the list was not read to its end.
-- `corrections.json`: two sections, applied when the viewer builds its table. The weekly files keep the names as scanned,
-  so an edit takes effect on the next reload, also for days that are final and never scanned again.
+- `corrections.json`: two sections, written into the data files: a scan stores corrected names, and **`main.py apply`** (the
+  window's **Apply corrections**; it also runs at the end of every scan) rewrites the week files and member lists after you
+  edited this file, also for days that are final and never scanned again. The viewer applies it as well when it builds
+  its table, so an edit shows at once; it is only in the files after `apply`. The files should hold no misspelling.
   - `"corrections"`: `"misread": "right"` replaces that text wherever it is a name, alliance or tag (the game's font makes
     `I` and `l` look the same: `"SolM": "SoIM"`); `"<week>/<day>/<rank>": "name"` sets the name of one card, e.g.
     `"2026-W47/mon/18": "Name"` for a name the OCR could not read (stored as `?`).
@@ -64,6 +67,8 @@ Command line (from this folder): `.venv/Scripts/python main.py check | capture [
     NewName, so the days before and after the rename are one player in the table (total and average over all
     of them). Look-alike spellings of OldName match too, and renames can be chained (`"A": "B", "B": "C"`).
 - `members/<year>-W<week>.json`: the alliance's member lists, one file per calendar week (see **Members** below).
+- `tracker/<year>-W<week>.json`: the two alliances' rosters (exact in-game names) from the tracker, one file per calendar week,
+  committed (see **Names: the tracker's rosters** below).
 - `review/<week>/<day>/rank-<n>.png` (git-ignored): pictures of the cards the OCR was unsure about, to check by eye.
 
 ## Members: the zero-point days
@@ -101,6 +106,40 @@ alliances are not touched.
   official (and gives the rank).
 - Member names are matched like the ranking's names (look-alike characters, case, `corrections.json` and aliases), so a
   renamed member is one player. A member whose name could not be read (`?`) cannot be matched and is left out.
+
+## Names: the tracker's rosters
+
+The OCR misreads names (`I` and `l`, decoration, Cyrillic letters that look Latin), and the member list is read by OCR too.
+The Last Asylum Tracker has the exact names, so the viewer **snaps** every name to its alliance's roster
+(`namematch.py`, applied in `corrections.Corrections.row` before a name is written, and for older files by `main.py apply`):
+
+1. the same text is right;
+2. the same *key* (case, spaces, decoration and invisible fillers, accents, Cyrillic look-alikes, `I l | 1`, `O 0` ignored)
+   gives the roster's spelling (`Sauron` becomes `Sаurоn` with its Cyrillic letters, `Kittycats` becomes `꧁Kittycats꧂`);
+3. a name that is nearly the same (85 % alike, 5 letters at least) and clearly closer than any other gives it too.
+
+A tie, a name the roster does not have (a leaver, a name too far off) and a `?` stay as read; `corrections.json` still comes
+first (a hand-set name is snapped too, to the roster's spelling of it). The review list at the end of a scan leaves out the cards
+the roster settles. The member list's names are snapped the same way.
+
+**The data files are written corrected.** A scan corrects each stored day with the rosters it has; when the run ends, after the
+tracker's rosters were read (the opponent's only exist after the first day), every week file and member list is corrected
+again (`apply_files`), so a new week's files are clean as soon as the scan ends. After you edit `corrections.json` (a hand-set
+`?` name, a rename), run `main.py apply` or press **Apply corrections**. The raw OCR text is not kept: the review crops
+(`review/`) are the record of what the card looked like.
+
+- **Where the rosters come from**: `tracker_roster.py` reads the tracker's website routes, which need no key (`tracker_api/`):
+  the alliance's id from the server's alliance board by tag (one request, remembered in the file), then the roster (one
+  request): the own alliance (`my_tag`, `my_server` of the week file) and the opponent (the week's other tag, `opponent_server`).
+  Nothing is sent but those requests.
+- **When**: once per week and alliance. A capture that stored a day reads the rosters the week does not have yet (the opponent
+  is only known from the first day's rows); **Scan alliance members** and `main.py tracker` read them again (someone joined,
+  the opponent changed a name). A player who leaves during the week stays in that week's file, and the names of all weeks of an
+  alliance are used, so older cards still match.
+- **By hand**: `main.py tracker` needs no emulator. If the opponent is not found (the server's board does not list it, or the
+  game's server number was misread), give it: `main.py tracker --opponent 115:3DD` (server and tag), or the tracker's alliance
+  id (the number in the alliance page's address).
+- **Best effort**: no network or a changed answer costs a message, never a scan; without a roster nothing is snapped.
 
 ## Viewer
 

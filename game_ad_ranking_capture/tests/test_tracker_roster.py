@@ -1,0 +1,288 @@
+"""The tracker's rosters: matching an OCR name to the game's exact one, reading the rosters, using them in the table."""
+
+from datetime import date, datetime, timezone
+
+import numpy as np
+import pytest
+
+import aggregate
+import capture
+import config as C
+import corrections
+import namematch
+import roster as R
+import store
+import tracker_roster as T
+import weeks
+from namematch import Names, NameBook
+from scan import Review
+from test_screens_capture import FakeClockDevice, FakeNavigator, FakeScanner
+from test_weeks_store_aggregate import stored_week, utc
+
+GAME_NAMES = ["Sаurоn", "꧁Kittycats꧂", "JinxㅤPowder", "ÇİRKİNKRAL", "SwarmOfInfectedMice", "Bella1401", "Александр"]
+# (the game's names: Cyrillic а and о, decoration, a Hangul filler, a dotted İ)
+
+
+@pytest.mark.parametrize(
+    "scanned, game",
+    [
+        ("Sauron", "Sаurоn"),
+        ("Kittycats", "꧁Kittycats꧂"),
+        ("Jinx Powder", "JinxㅤPowder"),
+        ("ÇiRKiNKRAL", "ÇİRKİNKRAL"),
+        ("SwarmOflInfectedMice", "SwarmOfInfectedMice"),  # I read as l
+        ("Bel1a1401", "Bella1401"),  # a letter wrong, nothing else is near
+        ("bella1401", "Bella1401"),
+        ("Алекс", None),  # only the start of the Cyrillic name
+        ("Bob", None),
+        ("■□■", None),
+        ("?", None),
+    ],
+)
+def test_a_name_is_snapped_to_the_one_the_game_has_or_left_alone(scanned, game):
+    assert NameBook({"SoIM": GAME_NAMES}).find(scanned, "SoIM") == game
+    assert NameBook({"SoIM": GAME_NAMES}).snap(scanned, "SoIM") == (game or scanned)
+
+
+def test_two_possible_names_or_another_alliance_snap_nothing():
+    assert Names(["Anne"]).snap("Annl") is None  # a short key is never matched loosely
+    assert Names(["Marcello", "Marcelo"]).snap("Marcelxo") is None  # two names are as close: no guess
+    assert Names(["Mara-Lena", "Maralena"]).snap("mara lena") is None  # two names with the same key
+    book = NameBook({"SoIM": ["Sаurоn"]})
+    assert book.snap("Sauron", "3DD") == "Sauron"  # the other alliance has no roster
+    assert book.snap("Sauron", "SolM") == "Sаurоn"  # a look-alike spelling of the tag is the tag
+    assert book.snap("Sauron", "") == "Sauron"
+
+
+def test_fold_ignores_what_the_ocr_cannot_see():
+    assert namematch.fold("꧁Sаurоn꧂ ") == namematch.fold("sauron") == "sauron"
+    assert namematch.fold("■□■") == ""
+
+
+def server_board():
+    return {
+        "boards": [
+            {"alliance": False, "rows": [{"id": 5, "name": "Player", "abbr": "3DD"}]},
+            {"alliance": True, "rows": [{"id": 16801749, "name": "Dangerous Doctors", "abbr": "3DD"}]},
+            {"alliance": True, "rows": [{"id": 16801749, "name": "Dangerous Doctors", "abbr": "3DD"}]},
+        ]
+    }
+
+
+def alliance_answer(identifier, tag, name, server, *names):
+    return {
+        "union_id": identifier,
+        "abbr": tag,
+        "name": name,
+        "sid": server,
+        "members": [{"nick_name": n} for n in names],
+    }
+
+
+class FakeTracker:
+    """The tracker's two routes; `calls` is what was asked."""
+
+    def __init__(self):
+        self.calls = []
+        self.members = {
+            16805095: alliance_answer(16805095, "SoIM", "Mice", 127, "Sаurоn", "Bella1401"),
+            16801749: alliance_answer(16801749, "3DD", "Dangerous Doctors", 115, "Луффи", "Crazy~Lady"),
+        }
+
+    def __call__(self, url):
+        self.calls.append(url)
+        if url.endswith("/servers/catalog/115/ranks"):
+            return server_board()
+        if url.endswith("/servers/catalog/127/ranks"):
+            return {"boards": [{"alliance": True, "rows": [{"id": 16805095, "name": "Mice", "abbr": "SoIM"}]}]}
+        if "/alliances/" in url:
+            return self.members[int(url.rsplit("/", 1)[1])]
+        raise AssertionError(url)
+
+
+def week_with_opponent():
+    week = stored_week(mon=[(1, "Sauron", 900), (2, "Luffi", 800)])
+    week["meta"].update(my_tag="SolM", my_server=127, opponent_server=115)  # the OCR's spelling of the own tag
+    week["days"]["mon"]["rows"][1].update(alliance="Dangerous Doctors", tag="3DD")
+    return week
+
+
+def test_both_rosters_are_read_once_and_a_second_run_asks_nothing(tmp_path):
+    tracker, said = FakeTracker(), []
+    week = week_with_opponent()
+    assert T.refresh("2026-W47", week, said.append, directory=tmp_path, get=tracker) is True
+    data = T.load_week("2026-W47", tmp_path)
+    assert [(a["tag"], a["server"], a["id"], a["members"]) for a in data["alliances"]] == [
+        ("3DD", 115, 16801749, ["Crazy~Lady", "Луффи"]),
+        ("SoIM", 127, 16805095, ["Bella1401", "Sаurоn"]),
+    ]
+    asked = len(tracker.calls)
+    assert asked == 4  # a board and a roster for each
+    assert T.refresh("2026-W47", week, said.append, directory=tmp_path, get=tracker) is True
+    assert len(tracker.calls) == asked  # nothing asked: the week has both
+    assert T.refresh("2026-W47", week, said.append, force=True, directory=tmp_path, get=tracker) is True
+    assert len(tracker.calls) == asked + 2  # forced: the ids are known from the file, only the rosters again
+    assert any("Dangerous Doctors [3DD] #115, 2 names" in line for line in said)
+
+
+def test_a_player_who_left_during_the_week_stays_in_the_weeks_names(tmp_path):
+    tracker = FakeTracker()
+    week = week_with_opponent()
+    T.refresh("2026-W47", week, lambda _: None, directory=tmp_path, get=tracker)
+    tracker.members[16805095] = alliance_answer(16805095, "SoIM", "Mice", 127, "Bella1401", "Newbie")
+    T.refresh("2026-W47", week, lambda _: None, force=True, directory=tmp_path, get=tracker)
+    own = next(a for a in T.load_week("2026-W47", tmp_path)["alliances"] if a["tag"] == "SoIM")
+    assert own["members"] == ["Bella1401", "Newbie", "Sаurоn"]
+
+
+def test_the_opponent_can_be_given_by_hand_and_an_earlier_weeks_id_is_reused(tmp_path):
+    tracker, said = FakeTracker(), []
+    week = stored_week(mon=[(1, "Sauron", 900)])  # no opponent in the rows, no opponent server
+    week["meta"].update(my_tag="SoIM", my_server=127)
+    assert T.refresh("2026-W47", week, said.append, opponent="115:3DD", directory=tmp_path, get=tracker)
+    assert any("/alliances/16801749" in url for url in tracker.calls)
+    tracker.calls.clear()
+    assert T.refresh("2026-W48", week, said.append, opponent="115:3DD", directory=tmp_path, get=tracker)
+    assert not any("/ranks" in url for url in tracker.calls)  # both ids are known from the week before
+    assert T.refresh("2026-W49", week, said.append, opponent="16801749", directory=tmp_path, get=tracker)
+    assert [a["tag"] for a in T.load_week("2026-W49", tmp_path)["alliances"]] == ["3DD", "SoIM"]
+    with pytest.raises(ValueError, match="not SERVER:TAG"):
+        T.parse_opponent("3DD")
+
+
+def test_what_cannot_be_read_costs_a_message_and_keeps_the_scan_going(tmp_path):
+    said = []
+    week = week_with_opponent()
+
+    def offline(url):
+        raise OSError("no network")
+
+    assert T.refresh("2026-W47", week, said.append, directory=tmp_path, get=offline) is False
+    assert any("not read: no network" in line for line in said) and not (tmp_path / "2026-W47.json").exists()
+    unknown = FakeTracker()
+    week["meta"]["opponent_server"] = 127  # an alliance that is not on that server's board
+    said.clear()
+    assert T.refresh("2026-W47", week, said.append, directory=tmp_path, get=unknown) is False
+    assert any("3DD on #127 is not on the server's board" in line for line in said)
+    assert [a["tag"] for a in T.load_week("2026-W47", tmp_path)["alliances"]] == ["SoIM"]  # the own roster is kept
+    nothing = stored_week(mon=[(1, "Sauron", 900)])
+    said.clear()
+    assert T.refresh("2026-W47", nothing, said.append, directory=tmp_path / "x", get=unknown) is False
+    assert any("not known yet" in line for line in said)
+
+
+def test_the_members_scan_reads_this_weeks_rosters_and_a_new_week_only_the_own_alliance(tmp_path):
+    tracker, said = FakeTracker(), []
+    data = tmp_path / "data"
+    store.save(week_with_opponent(), data)
+    both = T.refresh_now(said.append, True, None, tmp_path / "t", data, tracker, utc(2026, 11, 18, 12))  # in W47
+    assert both and [a["tag"] for a in T.load_week("2026-W47", tmp_path / "t")["alliances"]] == ["3DD", "SoIM"]
+    mine = T.refresh_now(said.append, True, None, tmp_path / "t", data, tracker, utc(2026, 11, 24, 12))  # W48 has no file
+    assert mine and [a["tag"] for a in T.load_week("2026-W48", tmp_path / "t")["alliances"]] == ["SoIM"]
+    assert not T.refresh_now(said.append, True, None, tmp_path / "t", tmp_path / "empty", tracker)
+    assert any("no week file yet" in line for line in said)
+
+
+def test_the_table_shows_the_games_names_and_one_player_whose_spelling_changed_stays_one(tmp_path):
+    names = NameBook({"SoIM": ["Sаurоn", "Bella1401"]})
+    fixes = corrections.Corrections(names=names)
+    week = stored_week(mon=[(1, "Sauron", 900), (2, "Bel1a1401", 800)], tue=[(1, "Sаurоn", 700)])
+    week["meta"]["my_tag"] = "SoIM"
+    members = R.Roster()
+    members.add(date(2026, 11, 16), utc(2026, 11, 16, 12), [{"name": "Bella1401", "rank": "R4"}, {"name": "Sauron", "rank": "R3"}], 2)
+    table = aggregate.week_table(week, fixes, members, utc(2026, 11, 20))
+    by_name = {p["name"]: p for p in table["players"]}
+    assert sorted(by_name) == ["Bella1401", "Sаurоn"]
+    assert by_name["Sаurоn"]["points"] == {"mon": 900, "tue": 700} and by_name["Sаurоn"]["alliance_rank"] == "R3"
+    assert by_name["Bella1401"]["points"] == {"mon": 800, "tue": 0} and by_name["Bella1401"]["filled"] == ["tue"]
+
+
+def test_a_manual_correction_still_comes_first_and_the_tracker_has_the_last_word(tmp_path):
+    fixes = corrections.Corrections({"SolM": "Sauron"}, names=NameBook({"SoIM": ["Sаurоn"]}))
+    row = {"rank": 3, "name": "SolM", "alliance": "Mice", "tag": "SoIM", "points": 1}
+    assert fixes.row(row, "2026-W47", "mon")["name"] == "Sаurоn"
+    assert fixes.row({**row, "name": "?"}, "2026-W47", "mon")["name"] == "?"
+
+
+def test_the_rosters_of_every_week_are_loaded_and_corrections_load_applies_them(tmp_path):
+    T.save_week({"week": "2026-W47", "alliances": [{"tag": "SoIM", "name": "Mice", "server": 127, "id": 1, "fetched_at": "x", "members": ["Bella1401"]}]}, tmp_path)
+    T.save_week({"week": "2026-W48", "alliances": [{"tag": "SoIM", "name": "Mice", "server": 127, "id": 1, "fetched_at": "x", "members": ["Sаurоn"]}]}, tmp_path)
+    fixes = corrections.load(tmp_path / "none.json", tmp_path)
+    assert fixes.person("Bel1a1401", "SoIM") == "Bella1401" and fixes.person("Sauron", "SoIM") == "Sаurоn"
+    assert T.load_book(tmp_path / "missing").snap("Sauron", "SoIM") == "Sauron"
+    lines = (tmp_path / "2026-W47.json").read_text(encoding="utf-8").splitlines()
+    assert '        "Bella1401"' in lines  # a name per line
+
+
+def test_a_card_the_roster_settles_is_not_in_the_review():
+    crop = np.zeros((4, 4, 3), np.uint8)
+    review = [Review(5, "Sauron", "Mice", ["low confidence 0.71"], crop), Review(6, "Zed", "Mice", ["low confidence 0.7"], crop)]
+    rows = [{"rank": 5, "tag": "SoIM"}, {"rank": 6, "tag": "SoIM"}]
+    fixes = corrections.Corrections(names=NameBook({"SoIM": ["Sаurоn"]}))
+    lines = capture.review_lines(review, "2026-W47", "mon", fixes, rows)
+    assert len(lines) == 1 and lines[0].startswith('rank 6: "Zed"')
+    assert len(capture.review_lines(review, "2026-W47", "mon", corrections.Corrections(), rows)) == 2
+
+
+# -- the corrections are written into the data files, not only applied when the table is built
+def own_roster(directory, *names):
+    T.save_week(
+        {"week": "2026-W47", "alliances": [{"tag": "SoIM", "name": "Mice", "server": 127, "id": 1, "fetched_at": "x", "members": list(names)}]},
+        directory,
+    )
+
+
+def test_a_week_file_is_corrected_in_place_once_and_stays_as_it_is(tmp_path):
+    fixes = corrections.Corrections({"SolM": "SoIM", "2026-W47/mon/2": "Kitty"}, names=NameBook({"SoIM": ["Sаurоn", "Kitty"]}))
+    week = stored_week(mon=[(1, "Sauron", 900), (2, "?", 800)])
+    week["meta"].update(my_name="Sauron", my_alliance="Mice", my_tag="SolM")
+    changed = corrections.apply_week(week, fixes)
+    assert [r["name"] for r in week["days"]["mon"]["rows"]] == ["Sаurоn", "Kitty"]
+    assert week["meta"] == {"my_name": "Sаurоn", "my_alliance": "Mice", "my_tag": "SoIM"}
+    assert changed == 4 and corrections.apply_week(week, fixes) == 0  # two names, a tag and my_name; then nothing
+
+
+def test_the_member_list_is_corrected_and_ordered_like_a_scan():
+    fixes = corrections.Corrections(names=NameBook({"SoIM": ["Sаurоn", "Bella1401"]}))
+    members = [{"name": "Bel1a1401", "rank": "R4"}, {"name": "Sauron", "rank": "R4"}, {"name": "Zed", "rank": "R5"}]
+    assert R.corrected(members, fixes, "SoIM") == [
+        {"name": "Zed", "rank": "R5"},
+        {"name": "Bella1401", "rank": "R4"},
+        {"name": "Sаurоn", "rank": "R4"},
+    ]
+    roster = R.Roster()
+    roster.add(date(2026, 11, 16), utc(2026, 11, 16, 12), members, 3)
+    assert R.apply(roster, fixes, "SoIM") == 2 and R.apply(roster, fixes, "SoIM") == 0
+
+
+def test_apply_files_corrects_every_week_and_member_list_and_a_second_run_changes_nothing(tmp_path, monkeypatch):
+    own_roster(tmp_path / "tracker", "Sаurоn")
+    monkeypatch.setattr(C, "TRACKER_DIR", tmp_path / "tracker")
+    week = stored_week(mon=[(1, "Sauron", 900)])
+    week["meta"]["my_tag"] = "SoIM"
+    store.save(week, tmp_path / "data")
+    roster = R.Roster()
+    roster.add(date(2026, 11, 16), utc(2026, 11, 16, 12), [{"name": "Sauron", "rank": "R4"}], 1)
+    R.save(roster, tmp_path / "members")
+    said = []
+    assert capture.apply_files(said.append, tmp_path / "data", tmp_path / "members") == 2
+    assert store.load("2026-W47", tmp_path / "data")["days"]["mon"]["rows"][0]["name"] == "Sаurоn"
+    assert R.load(tmp_path / "members").snapshots[0]["members"] == [{"name": "Sаurоn", "rank": "R4"}]
+    assert capture.apply_files(said.append, tmp_path / "data", tmp_path / "members") == 0
+    assert said[-1].startswith("Nothing to correct")
+
+
+def test_a_capture_writes_the_corrected_names_into_the_week_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(capture, "Navigator", FakeNavigator)
+    monkeypatch.setattr(capture, "Scanner", FakeScanner)
+    FakeScanner.scans, FakeScanner.complete = [], True
+    own_roster(tmp_path / "tracker", "Kl1ngо")  # the game's name: a digit and a Cyrillic о
+    monkeypatch.setattr(C, "TRACKER_DIR", tmp_path / "tracker")
+    monkeypatch.setattr(weeks, "now_utc", lambda: datetime(2026, 11, 18, 5, tzinfo=timezone.utc))
+    capture.run_capture(
+        FakeClockDevice(), days=("mon",), progress=lambda t: None, directory=tmp_path / "data",
+        review_directory=tmp_path / "review", primary=object(), secondary=object(),
+    )
+    written = store.load("2026-W47", tmp_path / "data")
+    assert written["days"]["mon"]["rows"][0]["name"] == "Kl1ngо"  # the scanner read "Klingo"
+    assert written["meta"]["my_name"] == "Kl1ngо"

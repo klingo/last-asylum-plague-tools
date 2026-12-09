@@ -3,6 +3,8 @@
     python main.py check                           adb, device, game and the screen the game shows
     python main.py capture [--days mon,tue] [--force]   scan the days that have data (all Mon-Sat by default)
     python main.py members [--since DATE]          read the alliance's member list (for the zero-point days)
+    python main.py tracker [--opponent SERVER:TAG]  read both alliances' rosters from the tracker (no emulator needed)
+    python main.py apply                           write corrections.json and the rosters' names into the data files
     python main.py status                          what the week files and the member list hold
     python main.py view                            the rankings in the browser (stop with Ctrl+C)
 
@@ -24,6 +26,7 @@ import checks
 import config as C
 import roster
 import store
+import tracker_roster
 import viewer_server
 from device import AdbDevice
 
@@ -69,6 +72,9 @@ def cmd_status(_: argparse.Namespace) -> None:
         print(f"{name}: {', '.join(parts)}{extra}")
     if weeks:
         print("(* = preliminary: read before its game day ended, it is read again)")
+    for path in sorted(C.TRACKER_DIR.glob("*-W*.json")) if C.TRACKER_DIR.exists() else []:
+        rosters = tracker_roster.load_week(path.stem)["alliances"]
+        print(f"{path.stem} tracker rosters: {', '.join(f'{a['tag']} {len(a['members'])}' for a in rosters)}")
     snapshots = roster.load().snapshots
     for snapshot in snapshots:
         print(f"Members from {snapshot['since']}: {len(snapshot['members'])} (read {snapshot['scanned_at']})")
@@ -102,6 +108,19 @@ def cmd_members(args: argparse.Namespace) -> None:
         sys.exit(1)
 
 
+def cmd_tracker(args: argparse.Namespace) -> None:
+    try:
+        complete = tracker_roster.refresh_now(force=True, opponent=args.opponent)
+    except ValueError as error:
+        sys.exit(str(error))
+    if not complete:
+        sys.exit(1)
+
+
+def cmd_apply(_: argparse.Namespace) -> None:
+    capture.apply_files()
+
+
 def cmd_view(_: argparse.Namespace) -> None:
     server, url = viewer_server.start()
     print(f"Rankings at {url} (Ctrl+C stops the server).")
@@ -130,6 +149,9 @@ def main() -> None:
         if name == "capture":
             command.add_argument("--days", default=",".join(C.DAYS), help="days to read, e.g. mon,tue (default all)")
             command.add_argument("--force", action="store_true", help="also read days that are already final")
+    tracker = commands.add_parser("tracker", help="read both alliances' rosters from the tracker")
+    tracker.add_argument("--opponent", help="the opponent by hand: SERVER:TAG (e.g. 115:3DD) or the tracker's alliance id")
+    commands.add_parser("apply", help="write the corrections into the data files")
     commands.add_parser("status", help="what the week files hold")
     commands.add_parser("view", help="open the rankings in the browser")
     args = parser.parse_args()
@@ -137,6 +159,8 @@ def main() -> None:
         "check": cmd_check,
         "capture": cmd_capture,
         "members": cmd_members,
+        "tracker": cmd_tracker,
+        "apply": cmd_apply,
         "status": cmd_status,
         "view": cmd_view,
     }
