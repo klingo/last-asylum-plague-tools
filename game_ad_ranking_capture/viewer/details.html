@@ -50,7 +50,6 @@ tr.mine td.name { color: #6cc070; }
 <header>
   <h1></h1>
   <nav><a href="index.html" data-i18n="nav.overview"></a> <span class="current" data-i18n="nav.details"></span> <a href="bottom.html" data-i18n="nav.bottom"></a> <a href="bottom.html?list=p7" data-i18n="nav.bottom_p7"></a> <a href="bottom.html?list=p9" data-i18n="nav.bottom_p9"></a></nav>
-  <a class="home" href="../" data-i18n="header.home"></a>
   <select id="lang"></select>
 </header>
 <div class="toolbar">
@@ -124,7 +123,7 @@ function statusIcon(phase) {
   const color = phase >= scale[scale.length - 1].phase ? "green" : phase < scale[0].phase ? "red" : "amber";
   const img = document.createElement("img");
   img.className = "status";
-  img.src = "assets/" + color + ".png";   // relative: also works under /<repo>/ on GitHub Pages
+  img.src = "assets/" + color + ".png";   // relative: the site lives below /duel/ in the hub
   img.alt = "";
   return img;
 }
@@ -240,7 +239,7 @@ function render() {
 }
 
 async function load(week) {
-  const response = await fetch("api/week/" + week + ".json");   // relative: also works under /<repo>/ on GitHub Pages
+  const response = await fetch("api/week/" + week + ".json");   // relative: the site lives below /duel/ in the hub
   state.data = await response.json();
   applyTexts();
   render();

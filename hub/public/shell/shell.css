@@ -94,5 +94,5 @@ html:not([data-level='exclusive'], [data-level='action']) .needs-exclusive { dis
 .hub-dialog .hub-message { color: #c9a227; margin: 10px 0 0; }
 .hub-dialog .hub-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
-/* the Duel viewer also runs on its own (viewer_server.py), with a language choice and a home link of its own */
-.hub-bar ~ header #lang, .hub-bar ~ header .home { display: none; }
+/* the Duel viewer also runs on its own (viewer_server.py), with a language choice of its own */
+.hub-bar ~ header #lang { display: none; }

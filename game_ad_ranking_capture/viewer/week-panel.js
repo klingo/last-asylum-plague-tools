@@ -14,7 +14,7 @@ function add(parent, text, className, tag = "div") {
 
 function resultImage(name) {
   const img = document.createElement("img");
-  img.src = "assets/" + name + ".png";   // relative: also works under /<repo>/ on GitHub Pages
+  img.src = "assets/" + name + ".png";   // relative: the site lives below /duel/ in the hub
   img.alt = "";
   return img;
 }

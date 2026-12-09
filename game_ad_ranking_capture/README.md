@@ -179,25 +179,20 @@ bands: **red** at phase 5 (1'020'000) and below, **amber** at phase 7 (2'630'000
 above, blended in between (`COLOR_SCALE`; the legend in the header shows it). A cell's tooltip names the phase it
 reaches. The Total is not coloured: it is not a day's points. If the game changes a phase's points, change `PHASES`.
 
-## Publishing to GitHub Pages
+## Publishing
 
-`export.py` (`python export.py [--out DIR]`, default `site/`, git-ignored) writes the viewer as a static site: the pages (`index.html`, `details.html`) and their scripts,
-`api/weeks.json` and one `api/week/<week>.json` table per week, with the corrections, aliases and member lists applied. It
-needs nothing but Python (no OpenCV, no OCR). The page is the same as the local one: it fetches those files with relative
-URLs, which are also the routes of the local server, so it works below `/<repository>/` too.
+`export.py` (`python export.py [--out DIR] [--hub]`, default `site/`, git-ignored) writes the viewer as a static site: the pages
+(`index.html`, `details.html`, `bottom.html`) and their scripts, `api/weeks.json`, one `api/week/<week>.json` table per week and
+`api/bottom.json`, with the corrections, aliases and member lists applied. It needs nothing but Python (no OpenCV, no OCR). The
+page is the same as the local one: it fetches those files with relative URLs, which are also the routes of the local server.
 
-The hub (`../hub`, the one site of all web tools) publishes it too, at `/duel/` behind its view password: its build runs
-`export.py --hub`, which adds the site's top bar to the pages.
+The site is published by the hub (`../hub`, the one site of all web tools), at `/duel/` behind its view password: its build runs
+`export.py --hub`, which adds the hub's top bar to the pages. `.github/workflows/deploy.yml` deploys the hub on every push to
+`main` that touches `hub/` or this folder, so a new week is online once its data is pushed. The old GitHub Pages addresses
+only forward to the hub (`.github/workflows/pages.yml`).
 
-`.github/workflows/pages.yml` (repository root) builds and deploys it on **every push to `main`** (and by hand, "Run
-workflow"), so the site always shows what was pushed last. One-time setup: *Settings > Pages > Build and deployment >
-Source: GitHub Actions*. The rankings are at `https://<owner>.github.io/<repository>/duel/`; the site's root is a neutral
-landing page (`landing/` in the repository root) with a card to this page and one to the squad ranking (`squad_ranking/`).
-This page links to neither.
-
-**It is public**: the tables hold the names of the players of both alliances. The page carries `noindex` (a request to search
-engines, not a protection), and GitHub Pages of a private repository needs a plan that includes it and is still reachable by
-anyone with the link unless the plan restricts access.
+**The tables hold the names of the players of both alliances**, so the hub asks for the view password before it hands out
+`/duel/api/`; the pages also carry `noindex`, which is a request to search engines and no protection.
 
 ## Tests
 

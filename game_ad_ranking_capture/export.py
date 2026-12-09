@@ -4,11 +4,10 @@ with `--hub`) puts it at `/duel/` of the site, where the pages carry the hub's m
 Writes `index.html` (the overview), `details.html` and `bottom.html` (the viewer's pages), `i18n.js`, `compare.js`, `i18n/<language>.json` (its languages), `assets/*.png` (its icons), and the files the page
 fetches: `api/weeks.json` (newest first), `api/week/<year>-W<week>.json` (one table per week, from
 `aggregate.week_table`, with `corrections.json` and the member lists applied) and `api/bottom.json` (the Bottom lists, from
-`bottom.bottom_table`), plus `.nojekyll`. These are the same
-routes the local server answers, so the page is the same in both places, and it fetches them with relative URLs, so it
-also works below `/<repository>/`.
+`bottom.bottom_table`). These are the same routes the local server answers, so the page is the same in both places,
+and it fetches them with relative URLs, so it works below `/duel/` of the hub as it does at the root of the local server.
 
-Standard library and the table modules only (no OpenCV, no OCR): the publishing workflow runs it without installing
+Standard library and the table modules only (no OpenCV, no OCR): the hub's build runs it without installing
 anything. The tables hold the player names of both alliances; the page asks search engines not to index it, which is a
 request and no protection.
 """
@@ -45,12 +44,11 @@ def export_site(out: Path, data_dir: Path | None = None, viewer_dir: Path | None
     if out.exists():
         shutil.rmtree(out)
     (out / "i18n").mkdir(parents=True)
-    written = [out / name for name in C.VIEWER_FILES] + [out / ".nojekyll"]
+    written = [out / name for name in C.VIEWER_FILES]
     for name in C.VIEWER_FILES:
         shutil.copyfile(viewer_dir / name, out / name)
         if hub and name.endswith(".html"):
             (out / name).write_text(add_hub_shell((out / name).read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
-    (out / ".nojekyll").write_text("", encoding="utf-8")  # no Jekyll processing of the files
     for language in sorted((viewer_dir / "i18n").glob("*.json")):  # the languages of the page
         shutil.copyfile(language, out / "i18n" / language.name)
         written.append(out / "i18n" / language.name)

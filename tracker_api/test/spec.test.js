@@ -93,7 +93,7 @@ test('a route marked never-called is a POST (nothing we only read) and says so',
 
 test('the routes the tools use are all in the spec', () => {
     const used = new Set(operations.flatMap(({ operation }) => operation['x-used-by']));
-    for (const wanted of ['squad_ranking/src/api.js#getPlayer', 'unshield_watch/src/api.js#getAlliance', 'caravan_finder/src/api.js#getMap']) {
+    for (const wanted of ['hub/src/tools/squads/job.js#tick', 'hub/src/tools/plunder/index.js#refreshAll', 'hub/src/tools/arena/index.js#refreshAll', 'hub/src/tools/caravans/index.js#handle']) {
         assert.ok(used.has(wanted), wanted);
     }
 });

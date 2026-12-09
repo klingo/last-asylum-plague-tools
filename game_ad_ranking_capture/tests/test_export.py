@@ -31,7 +31,6 @@ def test_the_site_has_the_page_the_week_list_and_a_table_per_week(tmp_path):
     written = export.export_site(tmp_path / "site", tmp_path / "data")
     out = tmp_path / "site"
     assert sorted(p.relative_to(out).as_posix() for p in written) == [
-        ".nojekyll",
         "api/bottom.json",
         "api/week/2026-W46.json",
         "api/week/2026-W47.json",
@@ -64,7 +63,7 @@ def test_the_site_has_the_page_the_week_list_and_a_table_per_week(tmp_path):
     assert json.loads((out / "api" / "bottom.json").read_text(encoding="utf-8"))["weeks"] == ["2026-W46", "2026-W47"]
     page = (out / "details.html").read_text(encoding="utf-8")
     assert 'fetch("api/weeks.json")' in page and "api/week/" in page and 'name="robots" content="noindex' in page
-    assert "fetch(\"/" not in page  # relative URLs only: the site may live below /<repository>/
+    assert "fetch(\"/" not in page  # relative URLs only: the site lives below /duel/ of the hub
     assert 'href="index.html"' in page and "details.html?week=" in (out / "week-panel.js").read_text(encoding="utf-8")
 
 
@@ -106,7 +105,7 @@ def test_the_page_works_against_the_server_and_the_export_alike(tmp_path):
 
 
 def test_the_export_runs_without_the_image_and_ocr_packages(tmp_path):
-    """The publishing workflow installs nothing: the export must not need OpenCV, NumPy or the OCR."""
+    """The hub's build installs nothing: the export must not need OpenCV, NumPy or the OCR."""
     blocker = (
         "import sys, runpy\n"
         f"sys.path.insert(0, {str(HERE)!r})\n"

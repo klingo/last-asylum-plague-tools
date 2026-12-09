@@ -3,7 +3,7 @@
 `/api/weeks.json` lists the weeks that have a file (newest first), `/api/week/<year>-W<week>.json` is that week's table
 (`aggregate.week_table`), `/api/bottom.json` the Bottom lists over the newest weeks (`bottom.bottom_table`). The pages
 themselves only filter and sort. The routes are the files `export.py` writes for the
-static site, so the same page works here and on GitHub Pages. Shared by `main.py view` and the window's button.
+static site, so the same page works here and in the hub. Shared by `main.py view` and the window's button.
 """
 
 from __future__ import annotations

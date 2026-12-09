@@ -33,7 +33,6 @@ tr:hover td { background: #262a32; }
 <header>
   <h1></h1>
   <nav><a href="index.html" data-i18n="nav.overview"></a> <a href="details.html" data-i18n="nav.details"></a> <a href="bottom.html" data-i18n="nav.bottom"></a> <a href="bottom.html?list=p7" data-i18n="nav.bottom_p7"></a> <a href="bottom.html?list=p9" data-i18n="nav.bottom_p9"></a></nav>
-  <a class="home" href="../" data-i18n="header.home"></a>
   <select id="lang"></select>
 </header>
 <div id="info"></div>
@@ -101,7 +100,7 @@ function render() {
   tr.append(head("#"), head(t("col.player"), "text"), head(t("col.rank"), "text"), head(t("col.days")));
   for (const phase of under ? [data[under.phase]] : [data.minimum, data.target]) tr.append(head(t("col.below", { phase })));
   tr.append(head(t("col.average")));
-  for (const week of weeks) tr.append(head(t("duel.week", { n: weekNumber(week) }), "", "details.html?week=" + encodeURIComponent(week)));   // relative: also works under /<repo>/
+  for (const week of weeks) tr.append(head(t("duel.week", { n: weekNumber(week) }), "", "details.html?week=" + encodeURIComponent(week)));   // relative: the site lives below /duel/ in the hub
   document.querySelector("#table thead").replaceChildren(tr);
   const tbody = document.querySelector("#table tbody");
   tbody.replaceChildren();
@@ -185,7 +184,7 @@ async function start() {
   const lang = el("lang");
   for (const [code, name] of LANGUAGES) lang.add(new Option(name, code));
   lang.onchange = () => { localStorage.setItem("lat_lang", lang.value); setLanguage(lang.value); };
-  state.data = await (await fetch("api/bottom.json")).json();   // relative: also works under /<repo>/ on GitHub Pages
+  state.data = await (await fetch("api/bottom.json")).json();   // relative: the site lives below /duel/ in the hub
   await setLanguage(pickLanguage(localStorage.getItem("lat_lang"), navigator.languages || [navigator.language]));
 }
 

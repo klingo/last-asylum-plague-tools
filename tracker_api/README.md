@@ -24,18 +24,18 @@ easy on them (cache, never poll), and never call what the spec marks `x-never-ca
 
 | operationId | Route | What it gives | Used by |
 |---|---|---|---|
-| `getPlayer` | `GET /v1/players/{uid}` | profile, squads, history, alliance and its roster | squad_ranking, unshield_watch, plunder_watch |
+| `getPlayer` | `GET /v1/players/{uid}` | profile, squads, history, alliance and its roster | hub: squads, plunder |
 | `getPlayerByName` | `GET /v1/players/name/{name}` | the same, by name on any server | |
-| `getPlayerOnServer` | `GET /v1/players/{server}/{name}` | the same, by server and name | unshield_watch, plunder_watch |
+| `getPlayerOnServer` | `GET /v1/players/{server}/{name}` | the same, by server and name | hub: plunder |
 | `getPlayerSquads` | `GET /v1/players/{uid}/squads` | only the squads (identical, not fresher) | |
-| `getAllianceByTag` | `GET /v1/alliances/{server}/{tag}` | alliance and roster (no squads, no shield) | squad_ranking, unshield_watch |
+| `getAllianceByTag` | `GET /v1/alliances/{server}/{tag}` | alliance and roster (no squads, no shield) | hub: squads |
 | `getAllianceByName` | `GET /v1/alliances/name/{name}` | the same, by full name | |
 | `getAlliance` | `GET /v1/alliances/{aid}` | the same, by id | |
 | `getQuota` | `GET /v1/quota` | the key's limit and use | |
 | `getStatus`, `getGameStatus` | `GET /v1/status`, `GET /api/game-status` | whether the game is reachable | |
-| `getMap` | `GET /api/map?kid=` | a server's whole map: players, caravans, resource nodes, Mecha Cities | caravan_finder |
-| `getMapUpdateStatus` | `GET /api/map/update/status` | the map update's job and cooldowns | caravan_finder |
-| `getSite...` | `GET /api/players/{uid}`, `/trend`, `/arena`, `/refresh/status`; `/api/alliances/{aid}`, `/trend`, `/history`, `/events`, `/refresh/status` | the website's own, **fresher** player and alliance data, charts, arena heroes, joins and leaves | |
+| `getMap` | `GET /api/map?kid=` | a server's whole map: players, caravans, resource nodes, Mecha Cities | hub: caravans |
+| `getMapUpdateStatus` | `GET /api/map/update/status` | the map update's job and cooldowns | hub: caravans |
+| `getSite...` | `GET /api/players/{uid}`, `/trend`, `/arena`, `/refresh/status`; `/api/alliances/{aid}`, `/trend`, `/history`, `/events`, `/refresh/status` | the website's own, **fresher** player and alliance data, charts, arena heroes, joins and leaves | hub: arena (`/api/players/{uid}`, `/arena`, `/api/search`) |
 | `getSiteServer...`, `getSiteServers` | `GET /api/servers`, `/api/servers/catalog...` | server directory, king, growth, top-100 boards | |
 | `searchSite`, `getSiteLeaderboard...`, `getSiteStats` | `GET /api/search`, `/api/leaderboard`, `/api/stats` | name search, strongest players and alliances, totals | |
 | `postMapUpdate`, `postSite...Refresh` | `POST` | **never called** | |

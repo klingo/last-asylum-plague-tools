@@ -77,20 +77,167 @@ npx wrangler d1 execute last-asylum --local --file .wrangler/live.sql
 | 10 ms CPU per run | the squad job merges 20 players per run; the ranking table is built by the page; of a server's map only the filtered answer is kept |
 | 5 cron triggers per account (all its Workers together) | the hub takes one, and the time of a firing picks the job (`src/cron.js`) |
 
-## Moving from the old tools (one-off)
+## What the pages show
 
-1. Freeze them: set `crons = []` in `../plunder_watch`, `../arena_compare` and `../squad_ranking/trigger`'s `wrangler.toml`
-   and `npx wrangler deploy` in each.
-2. Export into `migrate/` (git-ignored; keep it as the backup):
+The rules behind the numbers are in the header comments of the modules named below; this is what the pages do with them.
+Times are shown in the viewer's own time zone, the texts in English, German or Russian (the masthead's language).
 
-   ```bash
-   mkdir -p migrate
-   npx wrangler kv key get state --namespace-id fe94a06cbc824a969b256868e0dffd02 --remote > migrate/plunder.json
-   npx wrangler kv key get state --namespace-id f9791dc61ca54b3f84bfdf3252072129 --remote > migrate/arena.json
-   git -C ../squad_ranking/data pull
-   ```
-3. Import: `node scripts/import.js`, then `npx wrangler d1 execute last-asylum --remote --file migrate/import.sql`.
-4. Compare: `node scripts/compare.js https://last-asylum.<you>.workers.dev`, with `ACTION_PASSWORD`, `OLD_PLUNDER_TOKEN` and
-   `OLD_ARENA_TOKEN` in the environment.
+### Squad ranking (`/squads/`)
 
-`scripts/import.js`, `scripts/compare.js`, `test/migrate.test.js` and this section go once the old tools are gone.
+The rules: `public/squads/table.js` (which reading counts, the places, the comparison), `config.js` (the periods),
+`src/tools/squads/job.js` and `snapshot.js` (what is taken twice a day and kept: 90 days).
+
+- **Columns.** The three strongest squads of a player, strongest first: a ranking by might, not squad numbers (hover a value to
+  see which squad it is). **Σ Top 3** is their sum; the list is sorted by it, ties by name. A player with fewer than three known
+  squads has gaps, one without any comes last with no place. **Δ** is the places gained or lost and **Change** the change of
+  the total, both against the newest snapshot at least `COMPARE_DAYS` (7) older than the newest (`new` for a player who wasn't a
+  member then; nothing in the first week).
+- **A squad counts with the latest reading the tracker has for it, not the highest**: a might doesn't only go up, since gear
+  moves between squads. A squad the tracker hasn't seen again keeps its old reading, which can put the same gear on two squads
+  for a while: the tracker's gap, not ours to fix. The squad cards say when each squad was last seen.
+- **A faded row**: the newest sighting of its counted squads is more than `STALE_SQUAD_DAYS` (14) days old (counted up to the
+  time the data was fetched). **Possibly outdated readings**: a squad whose reading is more than `OUTDATED_HOURS` (24) older than
+  the player's newest one is marked: its "Last seen" turns amber with a dot, an amber dot stands before the sum, in the charts the
+  day is a hollow point with dashed lines, the day table has the dot, and the Change is faint with a "~" when either day it
+  compares is such a day. The numbers stay as the tracker has them: the mark only says how far to trust them, nothing is dropped
+  or smoothed.
+- **Layout.** From 720 px the table's two head rows stay in view below the top bar. On a phone only the columns marked `phone`
+  show, and the table scrolls sideways with the name in view. Below it: when the data was fetched, the date it is compared
+  with, the number of members and the rule of the ranking.
+- **The avatar** left of a name is the game's picture, loaded lazily and without a referrer, only from an `https` link; an
+  empty circle stands in where there is none or it doesn't load.
+- **A row opens** into the player's head (avatar, name, chips: alliance rank, VIP, Sanctuary level, highest soldier tier, and a
+  Profile link to the tracker; the first day in the data and earlier names), the squads as cards in the order of the game (Squad 1
+  to 4: might, a Top 3 pill where it counts, otherwise dimmed; five heroes with picture, level, stars, awakening level and the
+  frame of their quality; the most soldiers it can lead; when it was last seen), three charts at the full width (the sum, the three
+  strongest squads, the place; hovering one marks the same day in all three; days away are gaps) and the day table. Only one
+  player is open at a time, and the address holds it (`?player=<uid>`), so a reload or a shared link opens the same one.
+- **Former members** (folded): everyone in the data who isn't on the roster, with their last values and history. They go 90
+  days after their last day; if they come back, their history continues. A player is their `uid`, so a rename keeps it.
+
+### Pumpkin Caravans and Visitors (`/caravans/`, `/caravans/visitors`)
+
+The rules: `src/tools/caravans/` (`caravans.js`: the quality looked for and the row format; `hives.js`: the hive rule and where its
+numbers come from; `foreigners.js`; `update.js`).
+
+- **The server**: bubbles for `SHORTCUT_SERVERS` and a field for any server from 1 to 9999. It is in the address (`?server=118`);
+  without it the last server used is searched again.
+- **Two pages.** The caravans (any server), and the Visitor Finder, which is about our own server (`SERVER` in `wrangler.toml`,
+  given to the pages by `/api/config`): it has no server to pick and shows on its map the players who are from another server,
+  as dots, blue when shielded and red when not, and as table rows (player with alliance, home server, position, power),
+  strongest first. Pointing at a row lights up its dot.
+- **The map** is the game's world: X 0 to 1000 from left to right, Y 0 to 1000 from bottom to top, a grid line every 200. The
+  thin outer line is the border where nothing can stand (the playable squares are 1 to 999). The middle is a dark brown square
+  (X and Y 448 to 552) with an even darker core (490 to 510), under a dark layer on 200 to 800 and a second one on 400 to 600.
+  A caravan is a **dot** with its number from the table (hover: owner and route), a **line** to its destination and a **ring** there.
+  Dots are redrawn with the countdowns every 15 seconds, so they move on: the position is on the straight line between the two
+  ends, as far as the time passed says (`positionAt` in `public/caravans/format.js`; a steady march on a straight line is an
+  **assumption**, not checked against the game). Pointing at a table row lights up its caravan. **Alliance hives** are a dashed
+  yellow box with the alliance tag around the players of a base.
+- **The summary**: how many caravans match (still on the way and not plundered), how many are on the map in all, and how old the
+  tracker's last scan of the map is. Positions and times are only as fresh as that scan.
+- **The map update line** is read from the tracker (every 30 seconds while idle, every 3 while a job runs or for two minutes
+  after the link was clicked, not while the tab is hidden). While an update is possible, **"Update on the site"** opens the
+  tracker's map in a new tab, where its own button starts it. Everybody waits 30 minutes between updates, Pro members only
+  5 (`PRO_COOLDOWN_SEC`; the site's button stays disabled for everybody else: its decision, the link only opens its page). The
+  page **never starts an update itself**; it notices when one it saw has ended and loads the caravans again at once.
+- **The table**, soonest first: the number on the map, **Arrives** (a countdown, below it the arrival as server time and in the
+  viewer's time zone), **Owner** with `[alliance]`, **Now ≈** (where the caravan probably is, the same estimate as its dot) and **To**.
+  A caravan that has arrived leaves the list by itself. Server time is UTC−2 all year: the game's 00:00 is our 02:00 UTC.
+
+### Plunder Watch (`/plunder/`)
+
+The rules: `src/tools/plunder/watchlist.js` (the entry, the distance, the sort, the "joined an alliance" mark) and the header of
+`index.js` (what a refresh costs).
+
+- **My base** (`ME`) is refreshed with the targets. **The map** is the same square as the Caravan Finder's, with the base as a
+  white ring and a dot per target of your kingdom, coloured by its resource with the largest share (Grain yellow, Herb green, Timber
+  brown; grey for no share or a tie at the top). A **red ring** marks a player who joined an alliance. Hover a dot for name, place
+  and share, click it to jump to the card. Targets of another kingdom aren't on it (a note says how many).
+- **A card per target**, nearest first: the avatar and name (a link to their place on the tracker's map, to their page while the
+  place is unknown), `[alliance]`, kingdom (amber when it isn't yours), level and "Shielded" while shielded; the share bar in the
+  middle; at the right the coordinates in large type, the distance, how old the tracker's scan is and the Remove button. A target
+  that moved says where it was; one whose last refresh failed says so and keeps its older data. Power and VIP are read but not
+  shown. A target in another kingdom has no distance and comes last.
+- **Travel time** next to the distance (`≈ 2 min 50 s`): the distance times a constant measured once in the game (131.7 took
+  2 min 50 s, `SECONDS_PER_UNIT` in `public/plunder/format.js`). It assumes the time grows in proportion to the distance and
+  ignores the march, so it is only as good as that one measurement.
+- **Joined an alliance**: a player who had none when last read and is in one now gets a red border and "Now in an alliance
+  (TAG), seen <date>: do not plunder" and stays marked while they are in one (`alliance_joined_at`). A player first seen in an
+  alliance isn't marked.
+- **The avatar** is the link the tracker gives; without one, its default head (`/static/avatars/head_<icon_id>.png` on the
+  tracker's site), and without an `icon_id` `DEFAULT_AVATAR`.
+- **The share (Grain / Herb / Timber)** is your own note, as the tracker has no resource data: typed in once when adding the
+  player (amounts as plain numbers; only whole percentages adding up to 100 are kept), read-only afterwards (remove the player
+  and add them again to correct it). Without amounts the player has no share, and none can be set later.
+- **Add** takes a name (on `SERVER`) or a player id, up to `MAX_TARGETS` (40); **Remove** asks a second time; **Refresh now**
+  waits 5 minutes after the last refresh.
+- **The position is as old as the tracker's own scan of the game map**: a player who moved after that scan is found at the old place.
+
+### Arena Compare (`/arena/`)
+
+The rules: `src/tools/arena/snapshot.js` (what is kept of an arena answer, the gear ids), `state.js` (the 30 days, the limits),
+`public/arena/compare.js` (the comparison).
+
+- **Where am I**: one table, you first, then the others (click a head to sort). Arena power, the sum of all skill levels (five
+  slots per hero), the sum of all gear levels, the number of heroes in the arena teams, Raven level, Raven power, the sum of the
+  Raven's six gear levels and a 30-day line of the arena power. The small number under a value is the change over 7 days (hover:
+  since yesterday). Below the table: your rank in each column ("3 of 12"), the best value and the median.
+- **My heroes against one player**: my arena heroes (my teams in order) as cards against the player chosen in the table (click a
+  row or use "Compare with"; by default the strongest other player; the choice is in the address as `?player=<uid>`). A card pairs
+  my hero with the same hero of theirs (by id, their strongest copy from any of their teams): **one bar per row**, grey up to what
+  both have, then **green for what I am ahead by or red for what I am behind by**; their value left of the bar, mine right of it,
+  then my difference (mine minus theirs; where a gear piece's rarity differs, the rarity step). The rows are the stars, the
+  awakening level, the five skills (with picture and name where known, else the generic name) and the four gear pieces, with
+  both heroes' power above. A hero they don't have is dimmed with only my side. The awakening row is left out while it is 0 on
+  both sides, and the fifth skill while it is level 1 on both.
+- **The Raven** of the chosen player is one more card of the same kind: level, stars, power, skill power and damage, the six
+  pieces (level in a frame of the piece's quality, with the progress to the next level on the outer side) and the two sets. Its
+  piece and set names are the game's English texts from the tracker, not translated. Remove is in the player's head above it.
+- **Add** takes a name (exact, on `SERVER`) or a player id (any server), up to `MAX_PLAYERS` (20) besides you; you can't remove
+  yourself. There is no refresh button: the daily run reads everyone, and adding a player reads them at once.
+
+What the numbers are, and are not:
+
+- **The arena teams are the lineups a player registered for the Triangular Arena, not their squads.** Measured on one alliance,
+  only about a quarter of the arena teams had exactly the heroes of a squad. A player who doesn't change their teams shows the
+  same heroes day after day (the numbers still move with their levels); some have fewer than three teams or none ("No arena team
+  set"; they have a Raven, though).
+- **The read time is the time of the request**: the tracker reads the game live on each call, so a day's numbers are as old as
+  the last run, not as old as the tracker's map scan.
+- **The arena is only played two weeks, then it rests two weeks.** Whether the teams stay readable during the break was not
+  checked: a failed read keeps the last good day (and marks the player), an empty answer is stored as "no team".
+- **Gear is compared by rarity (R, SR, SSR, UR), then level.** A piece's id is `1 0 <rarity> <slot>` (100503 = UR Gauntlets); the
+  slots are Sword, Armor, Gauntlets, Boots, as in the game's own table. The Raven's quality colours (4 purple, 5 gold, 6 red)
+  are an assumption.
+- **Gear has no star level.** The tracker gives a piece only as an id and a level (0 to 60), never its stars (0 to 5). A level
+  above 44 / 48 / 52 / 56 means at least 1 / 2 / 3 / 4 stars (the UR gear caps of the webapp), but a lower level can have any
+  stars, so the page compares rarity and level only.
+- **A hero's five skills are the game's own slots**: 1 Auto Attack, 2 Ultimate, 3 Active, 4 Passive, 5 Tenacity (the header of
+  `scripts/skills.js` says where the names come from). Only the UR heroes' skills are numbered that way in the game's readable
+  tables, and the pictures are the webapp's, so about half of the heroes in the arena teams (the SSR and SR ones) show the
+  generic slot name and no picture. All five slots count (the fifth is level 1 on every hero seen).
+
+## Pictures
+
+- **Heroes**: `public/assets/heroes/<hero id>.png` (so `public/assets/heroes/50010.png`), committed with the rest, no extra step.
+  Square PNG, about 76 x 76 (shown up to about 56 px; more is sharper on high-density screens). A hero without a picture shows a
+  dark tile with its name (its id where there is no name; on the arena page the first letters), so a new hero or a missing file
+  is visible, never broken. The game's own portraits (`game_asset_extractor`) are named by card codes (`pic_card4_01`), not by
+  these ids, so the id has to be mapped to the picture by hand. The **names** are `public/assets/heroes.json` (`npm run heroes`,
+  see its header): the game's own, never typed in or translated, shown first in a hero's tooltip (`Annie · level 150 · 10★ ·
+  awakening 40`); a language the game lacks a name in falls back to English.
+- **Icons** go in front of a text, in `public/assets/icons/`:
+
+  | File | Shown in front of |
+  | --- | --- |
+  | `vip.png` | the VIP chip in a player's details (Squad ranking) |
+  | `skins/skin_<skin id>.png`, `skins/castle_7.png` | the Sanctuary level chip: the picture of the player's current castle skin (the latest `skin_id` seen; the tracker serves the same picture as its `hq_skin`); `castle_7.png` where none is recorded yet; a skin without a file shows no icon |
+  | `tracker.png` | the Profile chip, which opens the player's page on the tracker in a new tab |
+  | `soldiers/t<tier>.png`, tier 1 to 10 | the soldiers' icon, which depends on the tier: on the chip the player's highest, on a squad card that squad's own (the player's highest where an older squad has none recorded) |
+  | `grain.png`, `herb.png`, `timber.png` | the resource names of the Plunder Watch's share bar (a colour swatch where a file is missing) |
+
+  Square PNG with a transparent background, shown at 16 to 22 px (32 x 32 or 64 x 64 is sharp on any screen). A missing file is
+  never an error: the text shows without its icon, so icons can be added one at a time.
+- **Arena**: `public/arena/assets/gear/` holds copies of the webapp's `items/gear` (R, SR, SSR, UR) and `gear/slots/`, and
+  `public/arena/assets/skills/` with `public/arena/skills.json` is what `npm run skills` writes (see its header).

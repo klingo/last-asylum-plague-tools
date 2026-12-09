@@ -42,8 +42,7 @@
     "week": "Woche",
     "mine": "Meine Allianz",
     "mine_named": "Meine Allianz ({name})",
-    "language": "Sprache",
-    "home": "Alle Tools"
+    "language": "Sprache"
   },
   "col": {
     "player": "Spieler",

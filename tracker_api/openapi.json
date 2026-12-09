@@ -35,7 +35,7 @@
         "security": [{ "ApiKey": [] }],
         "x-cost": 1,
         "x-freshness": "Cached for an hour and served stale while refreshing; ?fresh=1 is live. Position, shield and power are as old as `map_updated_at` (the tracker's own scan of the game map); squads as old as each `seen_at`.",
-        "x-used-by": ["squad_ranking/src/api.js#getPlayer", "unshield_watch/src/api.js#getPlayer", "plunder_watch/src/api.js#getPlayer"]
+        "x-used-by": ["hub/src/tools/plunder/index.js#refreshAll", "hub/src/tools/squads/job.js#tick"]
       }
     },
     "/v1/players/name/{name}": {
@@ -73,7 +73,7 @@
         "security": [{ "ApiKey": [] }],
         "x-cost": 1,
         "x-freshness": "As getPlayer.",
-        "x-used-by": ["unshield_watch/src/api.js#getPlayerByName", "plunder_watch/src/api.js#getPlayerByName"]
+        "x-used-by": ["hub/src/tools/plunder/index.js#refreshAll"]
       }
     },
     "/v1/players/{uid}/squads": {
@@ -144,7 +144,7 @@
         "security": [{ "ApiKey": [] }],
         "x-cost": 1,
         "x-freshness": "Cached for an hour and served stale while refreshing (9.6 hours old was seen); ?fresh=1 is live. Positions are as old as the tracker's map scan.",
-        "x-used-by": ["squad_ranking/src/api.js#getAlliance", "unshield_watch/src/api.js#getAlliance"]
+        "x-used-by": ["hub/src/tools/squads/job.js#tick"]
       }
     },
     "/v1/alliances/name/{name}": {
@@ -191,7 +191,6 @@
         "tags": ["Service"],
         "summary": "The key's daily limit and what is left",
         "description": "Also counts as a request (the `used` it reports includes it). The same `x-ratelimit-*` headers come with every `/v1` answer, which is how the tools cap their batches without asking.",
-        "x-used-by": ["hub/src/tracker/index.js#keyStatus"],
         "responses": {
           "200": {
             "description": "The quota.",
@@ -219,7 +218,7 @@
         "security": [{ "ApiKey": [] }],
         "x-cost": 1,
         "x-freshness": "Live.",
-        "x-used-by": []
+        "x-used-by": ["hub/src/tracker/index.js#keyStatus"]
       }
     },
     "/v1/status": {
@@ -299,8 +298,8 @@
         },
         "security": [],
         "x-cost": 0,
-        "x-freshness": "As old as the tracker's last scan of the server's map (`stats.last_updated_at`); the Worker in caravan_finder reuses an answer for 60 seconds.",
-        "x-used-by": ["caravan_finder/src/api.js#getMap"]
+        "x-freshness": "As old as the tracker's last scan of the server's map (`stats.last_updated_at`); the hub's caravans tool reuses an answer for 60 seconds.",
+        "x-used-by": ["hub/src/tools/caravans/index.js#handle"]
       }
     },
     "/api/map/update/status": {
@@ -341,8 +340,8 @@
         },
         "security": [],
         "x-cost": 0,
-        "x-freshness": "Live; caravan_finder caches it for 12 seconds.",
-        "x-used-by": ["caravan_finder/src/api.js#getUpdateStatus"]
+        "x-freshness": "Live; the hub's caravans tool caches it for 12 seconds.",
+        "x-used-by": ["hub/src/tools/caravans/index.js#handle"]
       }
     },
     "/api/map/update": {
@@ -450,7 +449,7 @@
         "security": [],
         "x-cost": 0,
         "x-freshness": "Fresher than the key API's cached answer; `map_updated_at` and each squad's `seen_at` are still the tracker's own scan times.",
-        "x-used-by": ["arena_compare/src/api.js#getProfile"]
+        "x-used-by": ["hub/src/tools/arena/index.js#refreshAll"]
       }
     },
     "/api/players/{uid}/trend": {
@@ -535,7 +534,7 @@
         "security": [],
         "x-cost": 0,
         "x-freshness": "A live read per call (`fetched_at` = the time of the request); a stored copy (hours old, `stale`) is served while it refreshes. Says nothing about when the player last changed the lineup.",
-        "x-used-by": ["arena_compare/src/api.js#getArena"]
+        "x-used-by": ["hub/src/tools/arena/index.js#refreshAll"]
       }
     },
     "/api/players/{uid}/refresh/status": {
@@ -751,7 +750,7 @@
         },
         "security": [],
         "x-cost": 0,
-        "x-used-by": ["arena_compare/src/api.js#searchPlayers"]
+        "x-used-by": ["hub/src/tools/arena/index.js#refreshAll"]
       }
     },
     "/api/servers": {
@@ -1390,7 +1389,7 @@
         "description": "A hero in a squad.",
         "required": ["id", "lv", "star", "q", "awaken", "honor", "ue", "tier"],
         "properties": {
-          "id": { "type": "integer", "description": "The hero's id (`10007` Arthur, `50001` Daskal; the tens digit of the ten-thousands is the faction group). The game's own hero table has the names (`squad_ranking/viewer/heroes.json`)." },
+          "id": { "type": "integer", "description": "The hero's id (`10007` Arthur, `50001` Daskal; the tens digit of the ten-thousands is the faction group). The game's own hero table has the names (`hub/public/assets/heroes.json`)." },
           "lv": { "type": "integer", "x-seen-values": [150], "description": "The hero's level." },
           "star": { "type": "integer", "x-seen-values": ["0 to 50"], "description": "Stars in fifths: 50 is 10 stars, 5 per displayed star (the squad ranking shows `star / 5`)." },
           "q": { "type": "integer", "x-meaning": "inferred", "x-seen-values": [4, 5], "description": "The hero's quality tier (4 and 5 seen; 5 the top). The page colours the card frame by it." },

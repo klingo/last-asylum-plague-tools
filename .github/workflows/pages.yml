@@ -1,18 +1,18 @@
-name: Publish the rankings
+name: Publish the redirects
 
-# Every push to main publishes one site to GitHub Pages: a neutral landing page (landing/) at the root with a card to each
-# of the two pages below it, which do not link to each other (each links back to the landing page, `../`): the Alliance Duel
-# rankings at `/duel/` (game_ad_ranking_capture/data: the viewer's page and one table per week, built by `export.py`, which
-# needs nothing installed beyond Python itself) and the squad ranking at `/squads/` (built by `build.js`, Node without
-# dependencies, from the data on the branch `squad-data`, checked out into squad_ranking/data). `squads.yml` calls this
-# workflow after each commit of new data (a push made with the default token starts nothing by itself), hence
-# `workflow_call`.
+# Every web tool lives on the hub (https://last-asylum.klingo.workers.dev, deployed by deploy.yml). What this workflow
+# publishes to GitHub Pages is only a redirect for each page that used to be here, so that old links and bookmarks still
+# arrive: the root, the Alliance Duel (`/duel/`, `details.html`, `bottom.html`) and the squad ranking (`/squads/`). Each page
+# is `.github/redirect.html` with the hub's address filled in; it forwards with the query string and the hash
+# (`?week=2026-W49`, `?player=<uid>`), so a shared link still opens the same view. No other page is published.
 # One-time setup in the repository: Settings > Pages > Build and deployment > Source: GitHub Actions.
 on:
     push:
         branches: [main]
+        paths:
+            - '.github/redirect.html'
+            - '.github/workflows/pages.yml'
     workflow_dispatch: {}
-    workflow_call: {}
 
 # Least privilege: the build only reads the repository; the deployment alone may write to Pages.
 permissions:
@@ -31,45 +31,24 @@ jobs:
             contents: read
             pages: read
         steps:
-            # `main` explicitly: the code is always main's, whoever calls
             - name: Checkout
               uses: actions/checkout@v7
-              with:
-                  ref: main
 
-            # the squad data is its own branch (squads.yml writes it): the newest commit, called right after one or not
-            - name: Check out the squad data
-              run: |
-                  if git ls-remote --exit-code --heads origin squad-data > /dev/null; then
-                      git fetch --depth=1 origin squad-data
-                      git worktree add squad_ranking/data FETCH_HEAD
-                  else
-                      echo 'No squad-data branch yet: the squad page will say there is no data.'
-                  fi
-
-            - name: Setup Python
-              uses: actions/setup-python@v7
-              with:
-                  python-version: '3.12'
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version: 24
-
-            - name: Copy the landing page
+            - name: Write the redirect pages
+              env:
+                  HUB: https://last-asylum.klingo.workers.dev
               run: |
                   mkdir _site
-                  cp landing/* _site/
                   touch _site/.nojekyll
-
-            - name: Build the Alliance Duel site
-              working-directory: game_ad_ranking_capture
-              run: python export.py --out ../_site/duel
-
-            - name: Build the squad ranking site
-              working-directory: squad_ranking
-              run: npm run build -- --out ../_site/squads
+                  redirect() { # redirect <file in the site> <path on the hub>
+                      mkdir -p "_site/$(dirname "$1")"
+                      sed "s|__TARGET__|$HUB$2|g" .github/redirect.html > "_site/$1"
+                  }
+                  redirect index.html /
+                  redirect duel/index.html /duel/
+                  redirect duel/details.html /duel/details.html
+                  redirect duel/bottom.html /duel/bottom.html
+                  redirect squads/index.html /squads/
 
             - name: Setup Pages
               uses: actions/configure-pages@v6
