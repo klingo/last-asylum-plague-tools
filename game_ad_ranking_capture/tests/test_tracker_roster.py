@@ -84,6 +84,11 @@ class FakeTracker:
 
     def __init__(self):
         self.calls = []
+        self.events = [  # 2026-12-09 00:09 UTC is still the game day of Dec 8
+            {"t": 1796774940, "kind": "leave", "nick_name": "Noggi", "nick_then": "Noggi"},
+            {"t": 1796680000, "kind": "join", "nick_name": "RUS26", "nick_then": "Rus26old"},
+            {"t": 1796680001, "kind": "other", "nick_name": "X", "nick_then": "X"},
+        ]
         self.members = {
             16805095: alliance_answer(16805095, "SoIM", "Mice", 127, "Sаurоn", "Bella1401"),
             16801749: alliance_answer(16801749, "3DD", "Dangerous Doctors", 115, "Луффи", "Crazy~Lady"),
@@ -95,6 +100,8 @@ class FakeTracker:
             return server_board()
         if url.endswith("/servers/catalog/127/ranks"):
             return {"boards": [{"alliance": True, "rows": [{"id": 16805095, "name": "Mice", "abbr": "SoIM"}]}]}
+        if url.endswith("/events?limit=100"):
+            return {"events": self.events, "more": False}
         if "/alliances/" in url:
             return self.members[int(url.rsplit("/", 1)[1])]
         raise AssertionError(url)
@@ -117,11 +124,11 @@ def test_both_rosters_are_read_once_and_a_second_run_asks_nothing(tmp_path):
         ("SoIM", 127, 16805095, ["Bella1401", "Sаurоn"]),
     ]
     asked = len(tracker.calls)
-    assert asked == 4  # a board and a roster for each
+    assert asked == 5  # a board and a roster for each, and the own alliance's joins and leaves
     assert T.refresh("2026-W47", week, said.append, directory=tmp_path, get=tracker) is True
     assert len(tracker.calls) == asked  # nothing asked: the week has both
     assert T.refresh("2026-W47", week, said.append, force=True, directory=tmp_path, get=tracker) is True
-    assert len(tracker.calls) == asked + 2  # forced: the ids are known from the file, only the rosters again
+    assert len(tracker.calls) == asked + 3  # forced: the ids are known from the file, only the rosters and the events again
     assert any("Dangerous Doctors [3DD] #115, 2 names" in line for line in said)
 
 
@@ -365,3 +372,61 @@ def test_a_scrambled_name_and_a_name_of_symbols_are_completed_only_when_one_free
     assert completed(twins, "иффЛц") == ["иффЛц"]  # two players fit about as well: no guess
     assert completed(NameBook({"3DD": ["Bob-•Анна•-", "-•Кира•-"]}), "-•-") == ["-•-"]  # several fit the symbols
     assert completed(NameBook({"3DD": ["Annabelle"]}), "Anabele") == ["Anabele"]  # Latin names are the OCR's strength
+
+
+# -- players who joined or left: no zero for the days they were not (fully) members
+def test_the_tracker_says_who_joined_and_left_and_the_files_keep_it_for_every_week(tmp_path):
+    week = week_with_opponent()
+    T.refresh("2026-W47", week, lambda _: None, directory=tmp_path, get=FakeTracker())
+    own = next(a for a in T.load_week("2026-W47", tmp_path)["alliances"] if a["tag"] == "SoIM")
+    assert own["events"] == [  # the name as it was then, the other kinds left out, oldest first
+        {"at": "2026-12-07T21:46:40Z", "kind": "join", "name": "Rus26old"},
+        {"at": "2026-12-09T00:09:00Z", "kind": "leave", "name": "Noggi"},
+    ]
+    assert "events" not in next(a for a in T.load_week("2026-W47", tmp_path)["alliances"] if a["tag"] == "3DD")
+    moves = T.load_moves(tmp_path)["soim"]
+    assert moves[namematch.fold("Noggi")] == [(date(2026, 12, 8), "leave")]  # 00:09 UTC is still Tuesday's game day
+    assert T.load_moves(tmp_path / "none") == {}
+
+
+def test_a_week_file_from_before_the_events_gets_them_on_the_next_read(tmp_path):
+    week, tracker = week_with_opponent(), FakeTracker()
+    T.refresh("2026-W47", week, lambda _: None, directory=tmp_path, get=tracker)
+    data = T.load_week("2026-W47", tmp_path)
+    del next(a for a in data["alliances"] if a["tag"] == "SoIM")["events"]
+    T.save_week(data, tmp_path)
+    tracker.calls.clear()
+    T.refresh("2026-W47", week, lambda _: None, directory=tmp_path, get=tracker)
+    assert [url.rsplit("/", 1)[-1] for url in tracker.calls] == ["16805095", "events?limit=100"]  # the own alliance only
+    assert "events" in next(a for a in T.load_week("2026-W47", tmp_path)["alliances"] if a["tag"] == "SoIM")
+
+
+def test_a_member_counts_for_the_days_between_a_join_and_a_leave_and_not_on_those_days_themselves():
+    moves = {"soim": {namematch.fold("Noggi"): [(date(2026, 12, 8), "leave")], namematch.fold("Rus"): [(date(2026, 12, 7), "join")],
+                      namematch.fold("Back"): [(date(2026, 12, 2), "leave"), (date(2026, 12, 5), "join")]}}
+    fixes = corrections.Corrections(moves=moves)
+
+    def counts(name, *days):
+        return [fixes.full_member(name, "SolM", date(2026, 12, day)) for day in days]
+
+    assert counts("Noggi", 6, 7, 8, 9) == [True, True, False, False]  # played Monday, left on Tuesday's game day
+    assert counts("Rus", 6, 7, 8) == [False, False, True]  # not yet a member, joining on Monday, a member from Tuesday
+    assert counts("Back", 1, 2, 3, 5, 6) == [True, False, False, False, True]  # left, came back
+    assert counts("Nobody", 7, 8) == [True, True] and fixes.full_member("Noggi", "3DD", date(2026, 12, 9))  # no event: the list decides
+
+
+def test_a_member_who_left_gets_no_zero_for_the_days_after_and_a_card_is_still_a_card():
+    moves = {"soim": {namematch.fold("Noggi"): [(date(2026, 11, 17), "leave")]}}  # a Tuesday
+    fixes = corrections.Corrections(moves=moves)
+    week = stored_week(mon=[(1, "Noggi", 900), (2, "Ann", 800)], tue=[(1, "Ann", 800)], wed=[(1, "Ann", 800)])
+    week["meta"]["my_tag"] = "SoIM"
+    members = R.Roster()
+    members.add(date(2026, 11, 16), utc(2026, 11, 16, 12), [{"name": "Noggi", "rank": "R4"}, {"name": "Ann", "rank": "R4"}], 2)
+    by_name = {p["name"]: p for p in aggregate.week_table(week, fixes, members, utc(2026, 11, 20))["players"]}
+    assert by_name["Noggi"]["points"] == {"mon": 900, "tue": None, "wed": None} and by_name["Noggi"]["filled"] == []
+    assert by_name["Noggi"]["days"] == 1 and by_name["Noggi"]["average"] == 900  # the gap is left out of the average
+    week["days"]["tue"]["rows"].append({"rank": 2, "name": "Noggi", "alliance": "Mice", "tag": "SoIM", "points": 5})
+    again = {p["name"]: p for p in aggregate.week_table(week, fixes, members, utc(2026, 11, 20))["players"]}
+    assert again["Noggi"]["points"]["tue"] == 5  # a card on the day she left still counts
+    plain = {p["name"]: p for p in aggregate.week_table(week, corrections.Corrections(), members, utc(2026, 11, 20))["players"]}
+    assert plain["Noggi"]["points"]["wed"] == 0  # without the tracker's events the list decides, as before

@@ -5,6 +5,11 @@
 player leaves during the week (the rosters of a week are merged), and `namematch.NameBook` uses the names of every week
 of an alliance, so a leaver's older cards still match.
 
+The own alliance's entry also has `events`, who joined and left it and when (`/api/alliances/<id>/events`, `{at, kind,
+name}`, the name as it was then; the tracker notices a move at its next look, about every six hours, so a time is
+"before this"). They are pooled over all files; `Corrections.full_member` uses them so that a player who left is not given
+zero points for the days after, see there.
+
 Which alliances: the own one (`my_tag` / `my_server` of the week file's `meta`) and the opponent (the other tag in the
 week's rows, `opponent_server`), or the one given by hand (`SERVER:TAG`, or the tracker's alliance id). Their ids come
 from the server's alliance board (`/api/servers/catalog/<server>/ranks`, one request); an alliance seen before keeps its id.
@@ -19,13 +24,13 @@ import json
 import urllib.request
 from collections import Counter
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import config as C
 import store
 import weeks
-from namematch import NameBook
+from namematch import NameBook, fold
 from store import spelling_key
 
 SITE = "https://lastasylumtracker.com/api"
@@ -58,7 +63,13 @@ def dumps(data: dict) -> str:
         lines.append('      "members": [')
         for number, name in enumerate(alliance["members"]):
             lines.append(f"        {json.dumps(name, ensure_ascii=False)}{',' if number < len(alliance['members']) - 1 else ''}")
-        lines.append("      ]")
+        events = alliance.get("events")
+        lines.append("      ]" + ("," if events is not None else ""))
+        if events is not None:
+            lines.append('      "events": [')
+            for number, event in enumerate(events):
+                lines.append(f"        {json.dumps(event, ensure_ascii=False)}{',' if number < len(events) - 1 else ''}")
+            lines.append("      ]")
         lines.append("    }" + ("," if index < len(data["alliances"]) - 1 else ""))
     return "\n".join([*lines, "  ]", "}"]) + "\n"
 
@@ -80,6 +91,41 @@ def load_book(directory: Path | None = None) -> NameBook:
         for alliance in json.loads(path.read_text(encoding="utf-8"))["alliances"]:
             names.setdefault(alliance["tag"], set()).update(alliance["members"])
     return NameBook(names)
+
+
+def game_day(at: str) -> date:
+    return weeks.game_date(datetime.fromisoformat(at.replace("Z", "+00:00")))
+
+
+def load_moves(directory: Path | None = None) -> dict[str, dict[str, list[tuple[date, str]]]]:
+    """Who joined and left, from every file: alliance tag key -> player key (`fold`) -> [(game day, kind), ...] in time order."""
+    directory = directory or C.TRACKER_DIR
+    seen: dict[str, set[tuple[str, str, str]]] = {}
+    for path in sorted(directory.glob("*-W*.json")) if directory.exists() else []:
+        for alliance in json.loads(path.read_text(encoding="utf-8"))["alliances"]:
+            events = seen.setdefault(spelling_key(alliance["tag"]), set())
+            events.update((e["at"], e["kind"], e["name"]) for e in alliance.get("events", []))
+    moves: dict[str, dict[str, list[tuple[date, str]]]] = {}
+    for tag, events in seen.items():
+        for at, kind, name in sorted(events):
+            moves.setdefault(tag, {}).setdefault(fold(name), []).append((game_day(at), kind))
+    return moves
+
+
+def fetch_events(alliance_id: int, get: Get) -> list[dict]:
+    """The alliance's joins and leaves (the newest 100, the most the tracker allows), oldest first, as `{at, kind, name}`; the name is the one the
+    player had then."""
+    data = get(f"{SITE}/alliances/{alliance_id}/events?limit=100")
+    events = [
+        {
+            "at": datetime.fromtimestamp(event["t"], tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "kind": event["kind"],
+            "name": event.get("nick_then") or event["nick_name"],
+        }
+        for event in data["events"]
+        if event["kind"] in ("join", "leave")
+    ]
+    return sorted(events, key=lambda event: (event["at"], event["name"]))  # oldest first, as a stored file keeps them
 
 
 def find_alliance_id(server: int, tag: str, get: Get) -> int | None:
@@ -161,13 +207,14 @@ def refresh(
     get = get or http_get  # looked up here, so a test can replace it
     data = load_week(week_name, directory)
     complete = True
-    for server, tag, alliance_id in wanted(week, opponent, with_opponent):
+    for index, (server, tag, alliance_id) in enumerate(wanted(week, opponent, with_opponent)):
+        own = index == 0  # the alliance whose members the ranking counts: its joins and leaves are read too
         if alliance_id is None and (not server or not tag):
             progress("Tracker roster: an alliance's server or tag is not known yet (it is in the week file after a scan).")
             complete = False
             continue
         have = in_file(data, server, tag)
-        if have and not force:
+        if have and not force and not (own and "events" not in have):
             continue
         try:
             alliance_id = alliance_id or known_id(server, tag, directory) or find_alliance_id(server, tag, get)
@@ -176,19 +223,27 @@ def refresh(
                 complete = False
                 continue
             roster = fetch_roster(alliance_id, get)
+            if own:
+                roster["events"] = fetch_events(alliance_id, get)
         except (OSError, ValueError, KeyError) as error:  # no network, a changed answer: never stops a scan
             progress(f"Tracker roster of {tag or alliance_id} not read: {error}")
             complete = False
             continue
         have = in_file(data, roster["server"], roster["tag"])
-        if have and not force:
+        if have and not force and not (own and "events" not in have):
             continue  # given by id, and the file has it already
         roster["fetched_at"] = weeks.now_utc().strftime("%Y-%m-%dT%H:%M:%SZ")
         if have:  # the names of the week's earlier reading stay: a player who left is still on the week's cards
             roster["members"] = sorted({*have["members"], *roster["members"]}, key=str.lower)
+            if "events" in roster:
+                roster["events"] = sorted(
+                    {(e["at"], e["kind"], e["name"]) for e in [*have.get("events", []), *roster["events"]]}
+                )
+                roster["events"] = [{"at": at, "kind": kind, "name": name} for at, kind, name in roster["events"]]
             data["alliances"].remove(have)
         data["alliances"].append(roster)
-        progress(f"Tracker roster: {roster['name']} [{roster['tag']}] #{roster['server']}, {len(roster['members'])} names.")
+        moves = f", {len(roster['events'])} joins and leaves" if "events" in roster else ""
+        progress(f"Tracker roster: {roster['name']} [{roster['tag']}] #{roster['server']}, {len(roster['members'])} names{moves}.")
     data["alliances"].sort(key=lambda a: a["tag"].lower())
     if data["alliances"]:
         save_week(data, directory)

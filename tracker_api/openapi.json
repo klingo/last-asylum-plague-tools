@@ -670,10 +670,10 @@
         "operationId": "getSiteAllianceEvents",
         "tags": ["Website"],
         "summary": "Who joined and who left an alliance",
-        "description": "The newest joins and leaves first, with the player as he or she was then (`nick_then`, `power`) and now (`now_aid`, `now_abbr`: where the player is today, so a leaver's new alliance shows). `limit` (the site sends 40) caps the list, `more` says there are older ones. `summary` counts the last week and month. Useful for who left and where to.",
+        "description": "The newest joins and leaves first, with the player as he or she was then (`nick_then`, `power`) and now (`now_aid`, `now_abbr`: where the player is today, so a leaver's new alliance shows). `limit` (the site sends 40) caps the list, `more` says there are older ones. `summary` counts the last week and month. Useful for who left and where to. `game_ad_ranking_capture/tracker_roster.py` reads the own alliance's joins and leaves from it (limit 100) to stop giving a player who left zero points for the days after (not listed in `x-used-by`: Python).",
         "x-undocumented": true,
         "servers": [{ "url": "https://lastasylumtracker.com" }],
-        "parameters": [{ "$ref": "#/components/parameters/SiteAid" }, { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "examples": [40] }, "description": "How many events (the site's script sends 40). The maximum has not been checked." }],
+        "parameters": [{ "$ref": "#/components/parameters/SiteAid" }, { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "examples": [40] }, "maximum": 100, "description": "How many events (the site's script sends 40). 100 works, 101 and more answer 422 (checked 2026-12-09)." }],
         "responses": {
           "200": {
             "description": "The events.",

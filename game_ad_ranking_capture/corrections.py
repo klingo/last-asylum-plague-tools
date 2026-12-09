@@ -29,7 +29,9 @@ from pathlib import Path
 
 import config as C
 import tracker_roster
-from namematch import NameBook
+from datetime import date
+
+from namematch import NameBook, fold
 from store import spelling_key
 
 MAX_CHAIN = 5  # renames followed one after the other
@@ -41,6 +43,7 @@ class Corrections:
     aliases: dict[str, str] = field(default_factory=dict)  # spelling key of the old name -> the name to use
     names: NameBook = field(default_factory=NameBook)  # the exact names of the alliances' players (the tracker)
     known: set[str] = field(default_factory=set)  # spelling keys of the names accepted though not in a roster
+    moves: dict = field(default_factory=dict)  # the own alliance's joins and leaves (the tracker): `full_member`
 
     def fix(self, text: str) -> str:
         return self.fixes.get(text, text)
@@ -60,6 +63,19 @@ class Corrections:
     def day(self, rows: list[dict], week: str, day: str) -> list[dict]:
         """A day's rows as they are meant: each `row`, then the names the OCR cut short completed (`namematch`)."""
         return self.names.complete([self.row(row, week, day) for row in rows], self.known)
+
+    def full_member(self, name: str, tag: str, day: date) -> bool:
+        """False when the tracker's joins and leaves say the player was not a member for the whole of that game day: before
+        the join, after the leave, and on the day of either (a member for a part of the day is given no zero: it is not
+        known how much of it they could have played). No event for the player says True (the member list decides)."""
+        events = self.moves.get(spelling_key(tag), {}).get(fold(name))
+        if not events:
+            return True
+        past = [event for event in events if event[0] <= day]
+        if past:
+            moved, kind = past[-1]
+            return kind == "join" and moved < day
+        return events[0][1] != "join"  # the first event still to come: a join says the player was not a member yet
 
     def unlisted(self, name: str, tag: str) -> bool:
         """A name that is not in its alliance's roster and has not been accepted (`known`): to be checked."""
@@ -103,11 +119,11 @@ def unlisted_cards(week: dict, fixes: Corrections) -> dict[tuple[str, str], list
 
 
 def load(path: Path | None = None, tracker_directory: Path | None = None) -> Corrections:
-    names = tracker_roster.load_book(tracker_directory)
+    names, moves = tracker_roster.load_book(tracker_directory), tracker_roster.load_moves(tracker_directory)
     path = path or C.CORRECTIONS
     if not path.exists():
-        return Corrections(names=names)
+        return Corrections(names=names, moves=moves)
     raw = json.loads(path.read_text(encoding="utf-8"))
     aliases = {spelling_key(old): new for old, new in raw.get("aliases", {}).items()}
     known = {spelling_key(name) for name in raw.get("known", [])}
-    return Corrections(dict(raw.get("corrections", {})), aliases, names, known)
+    return Corrections(dict(raw.get("corrections", {})), aliases, names, known, moves)

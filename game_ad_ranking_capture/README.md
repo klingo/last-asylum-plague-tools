@@ -70,7 +70,7 @@ Command line (from this folder): `.venv/Scripts/python main.py check | capture [
     of them). Look-alike spellings of OldName match too, and renames can be chained (`"A": "B", "B": "C"`).
 - `members/<year>-W<week>.json`: the alliance's member lists, one file per calendar week (see **Members** below).
 - `tracker/<year>-W<week>.json`: the two alliances' rosters (exact in-game names) from the tracker, one file per calendar week,
-  committed (see **Names: the tracker's rosters** below).
+  committed, and the own alliance's joins and leaves (see **Names: the tracker's rosters** and **Members** below).
 - `review/<week>/<day>/rank-<n>.png` (git-ignored): pictures of the cards the OCR was unsure about, to check by eye.
 
 ## Members: the zero-point days
@@ -99,6 +99,13 @@ alliances are not touched.
   and Tuesday); else the day has no member list and gets no zeros, so weeks before the first list stay as they are.
 - The zeros are worked out when the table is built, never written into the weekly points files: a corrected or backfilled
   list changes the history at once.
+- **The tracker tells who left and joined, and when.** The member list is only read now and then, so a player who left
+  would keep getting zeros until the next read. `tracker_roster.py` reads the own alliance's joins and leaves (`events` in
+  `data/tracker/`, every scan and member scan, the tracker's newest 100, pooled over all weeks) and `Corrections.full_member`
+  gives no zero for a day before a join, after a leave, or on the day of either (a member for only a part of a day: how
+  much they could have played is unknown). The day shows `-` and is left out of the average; points on such a day still
+  count. The tracker notices a move at its next look (about every six hours), so a time is "before this"; the game day
+  turns at 02:00 UTC, so a leave at 00:09 UTC is still the day before. A player the events do not know is judged by the list alone.
 - **The ranking tells when the list is out of date.** After each ranking scan, players of your alliance who are not in the
   list that applies are reported as probably joined, and listed members who appear under another alliance as probably left
   ("Read the member list again"): you do not have to remember to re-scan.
