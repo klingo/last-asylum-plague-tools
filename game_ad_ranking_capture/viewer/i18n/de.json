@@ -20,8 +20,12 @@
       "one": "Wochen {first} bis {last}: {n} beendeter Tag",
       "other": "Wochen {first} bis {last}: {n} beendete Tage"
     },
+    "full_window": {
+      "one": "Vollständige Wochen {weeks}: {n} beendeter Tag",
+      "other": "Vollständige Wochen {weeks}: {n} beendete Tage"
+    },
     "rule": "Minimum: Phase {minimum}, Ziel: Phase {target}. Wer jeden Tag Phase {target} erreicht, steht nie auf der Liste.",
-    "count_under": "Tagesdurchschnitt in jeder Woche unter Phase {phase}: {n} von {total} Mitgliedern",
+    "count_under": "Tagesdurchschnitt in jeder vollständigen Woche unter Phase {phase}: {n} von {total} Mitgliedern",
     "early": "Gezählte Samstage: {n}. Das Spiel zeigt nach dem Reset am Samstag keine Rangliste mehr, sie stammen daher vom letzten Scan davor und können die letzten Minuten an Punkten verpassen.",
     "on_leave": "R2: als im Urlaub markiert. Wird wie alle anderen eingestuft, beurteile selbst."
   },
@@ -97,8 +101,9 @@
   },
   "msg": {
     "none": "Noch keine Ranglisten: Starte zuerst einen Scan im Fenster.",
+    "no_full_week": "Noch keine vollständige Woche: Diese Liste braucht eine Woche, in der alle sechs Tage beendet sind.",
     "nobody": "Keine Spieler vorhanden.",
     "bottom_nobody": "Niemand auf der Liste: Alle Mitglieder haben jeden Tag Phase {target} erreicht.",
-    "under_nobody": "Niemand auf der Liste: Alle Mitglieder lagen in mindestens einer Woche im Durchschnitt auf Phase {phase} oder höher."
+    "under_nobody": "Niemand auf der Liste: Alle Mitglieder lagen in mindestens einer vollständigen Woche im Durchschnitt auf Phase {phase} oder höher."
   }
 }

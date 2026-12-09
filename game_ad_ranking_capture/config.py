@@ -33,7 +33,7 @@ COLOR_SCALE = (("red", 5), ("amber", 7), ("green", 9))
 # the Bottom lists: what is expected of a member each day, which weeks they look at and how many the Bottom 10 lists
 MINIMUM_PHASE = 7  # the bare minimum: a day below this phase is a miss (the "Bottom P7" texts in viewer/i18n name it)
 TARGET_PHASE = 9  # the goal: a member who reaches it every day is not in the Bottom 10 (the "Bottom P9" texts name it)
-BOTTOM_WEEKS = 4  # the newest week files it looks at
+BOTTOM_WEEKS = 4  # the newest week files the Bottom 10 looks at, and the newest complete weeks the P7 / P9 lists look at
 BOTTOM_SIZE = 10
 
 # -- timings (seconds)

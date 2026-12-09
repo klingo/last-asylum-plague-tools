@@ -20,8 +20,12 @@
       "one": "Weeks {first} to {last}: {n} finished day",
       "other": "Weeks {first} to {last}: {n} finished days"
     },
+    "full_window": {
+      "one": "Complete weeks {weeks}: {n} finished day",
+      "other": "Complete weeks {weeks}: {n} finished days"
+    },
     "rule": "Minimum: phase {minimum}, goal: phase {target}. Whoever reaches phase {target} every day is never listed.",
-    "count_under": "Daily average below phase {phase} in every week: {n} of {total} members",
+    "count_under": "Daily average below phase {phase} in every complete week: {n} of {total} members",
     "early": "Saturdays counted: {n}. The game shows no ranking after Saturday's reset, so they come from the last scan before it and can miss the last minutes of points.",
     "on_leave": "R2: flagged as on vacation. Ranked like everyone else, judge for yourself."
   },
@@ -97,8 +101,9 @@
   },
   "msg": {
     "none": "No rankings yet: run a scan from the window first.",
+    "no_full_week": "No complete week yet: this list needs a week with all six days finished.",
     "nobody": "Nobody to show.",
     "bottom_nobody": "Nobody on the list: every member reached phase {target} every day.",
-    "under_nobody": "Nobody on the list: every member averaged phase {phase} or higher in at least one week."
+    "under_nobody": "Nobody on the list: every member averaged phase {phase} or higher in at least one complete week."
   }
 }

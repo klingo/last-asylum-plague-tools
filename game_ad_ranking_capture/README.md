@@ -130,13 +130,16 @@ ten. The order is: most misses, then most days below phase 9, then the lowest av
 shown with a highlighted rank and a tooltip but ranked like everyone else; R1 is treated normally. Each week's average is
 shown too, its heading links to that week's details. The week columns run from the newest on the left to the oldest on the right.
 
-The **Bottom P7** and **Bottom P9** lists (the same page with `?list=p7` / `?list=p9`, `under_minimum` / `under_target` in
-the same table) are for kick candidates: **every** member whose daily average was below phase 7 (9) in **each** week of the
-same window, however many there are, the lowest average of the window first. The line above the table says how many of the
-members that is. Single days at that phase or higher do not matter, but one week averaging it takes a member off the list;
-a week without counted days (not a member yet) is skipped. The newest week counts with the days it has, so early in a week
-one day decides its average. Check the days column (a new member may have only a few) and the R2 flag. Each list has the
-"below phase" column of its own phase only.
+The **Bottom P7** and **Bottom P9** lists (the same page with `?list=p7` / `?list=p9`, the table's `full` block) are for kick
+candidates: **every** member whose daily average was below phase 7 (9) in **each** of the newest 4 **complete** weeks,
+however many there are, the lowest average of those weeks first. A week is complete when all six days are read and final
+(`bottom.is_complete`, the details page's "Incomplete" badge says the same): the week in progress and a week with a day
+that was never read are skipped, so the window reaches back past them and its weeks need not follow each other (the info
+line names them). Single days at that phase or higher do not matter, but one complete week averaging it takes a member off
+the list; a week the member was not there for is skipped, and a member who joined after the window has no counted day and is not
+judged. The days, average and week columns are those of this window, not the Bottom 10's. The line above the table says
+how many of the members are listed. Check the days column (a new member may have only a few) and the R2 flag. Each list has
+the "below phase" column of its own phase only.
 
 Every page has the same header (`viewer/base.css`): the title, the links to the overview, the details and the three bottom lists, and the language
 selector. On the details page a bar below it has the week selector and the info line (preliminary days, last scan), and a bar

@@ -42,11 +42,11 @@ tr:hover td { background: #262a32; }
 <script src="i18n.js"></script>
 <script>
 // One page for all Bottom lists: the Bottom 10, and with ?list=p7 / ?list=p9 everyone whose daily average was below the
-// minimum / target phase in every week.
+// minimum / target phase in every one of the newest complete weeks (the table's `full` block, with its own weeks).
 // dicts: the loaded language files by code; data: the API's bottom table (api/bottom.json)
-const LISTS = {   // the weekly average lists: the names their phase, players and days below have in the API's table
-  p7: { phase: "minimum", players: "under_minimum", below: "below_minimum" },
-  p9: { phase: "target", players: "under_target", below: "below_target" },
+const LISTS = {   // the weekly average lists: their phase (also the name of their players in `full`) and the days below it
+  p7: { phase: "minimum", below: "below_minimum" },
+  p9: { phase: "target", below: "below_target" },
 };
 const list = new URLSearchParams(location.search).get("list");
 const under = Object.hasOwn(LISTS, list) ? LISTS[list] : null;   // null: the Bottom 10
@@ -95,7 +95,8 @@ const weekNumber = (week) => Number(week.split("-W")[1]);
 function render() {
   const data = state.data;
   if (!data) return;
-  const weeks = data.weeks.slice().reverse();   // the API lists them oldest first; the columns run newest to oldest, the oldest on the right
+  const view = under ? data.full : data;   // the window the list is about: the newest complete weeks, or the newest week files
+  const weeks = view.weeks.slice().reverse();   // the API lists them oldest first; the columns run newest to oldest, the oldest on the right
   const tr = document.createElement("tr");
   tr.append(head("#"), head(t("col.player"), "text"), head(t("col.rank"), "text"), head(t("col.days")));
   for (const phase of under ? [data[under.phase]] : [data.minimum, data.target]) tr.append(head(t("col.below", { phase })));
@@ -104,7 +105,7 @@ function render() {
   document.querySelector("#table thead").replaceChildren(tr);
   const tbody = document.querySelector("#table tbody");
   tbody.replaceChildren();
-  const players = under ? data[under.players] : data.players;
+  const players = under ? data.full[under.phase] : data.players;
   players.forEach((player, index) => {
     const row = document.createElement("tr");
     cell(row, index + 1, "rank");
@@ -124,14 +125,15 @@ function render() {
   });
   const info = [];
   if (weeks.length) {
-    info.push(t("bottom.window", { first: weekNumber(weeks[weeks.length - 1]), last: weekNumber(weeks[0]), n: data.days }));
-    info.push(under ? t("bottom.count_under", { phase: data[under.phase], n: players.length, total: data.members })
+    info.push(under ? t("bottom.full_window", { weeks: view.weeks.map(weekNumber).join(", "), n: view.days })   // the weeks need not follow each other
+      : t("bottom.window", { first: weekNumber(weeks[weeks.length - 1]), last: weekNumber(weeks[0]), n: view.days }));
+    info.push(under ? t("bottom.count_under", { phase: data[under.phase], n: players.length, total: view.members })
       : t("bottom.rule", { minimum: data.minimum, target: data.target }));
-    if (data.early) info.push(t("bottom.early", { n: data.early }));
+    if (view.early) info.push(t("bottom.early", { n: view.early }));
   }
   el("info").textContent = info.join(" | ");
   const nobody = under ? t("msg.under_nobody", { phase: data[under.phase] }) : t("msg.bottom_nobody", { target: data.target });
-  showMessage(!weeks.length ? t("msg.none") : players.length ? "" : nobody);
+  showMessage(!data.weeks.length ? t("msg.none") : !weeks.length ? t("msg.no_full_week") : players.length ? "" : nobody);
 }
 
 // the texts that render() does not rebuild: the labels of the page, its title, the language selector
