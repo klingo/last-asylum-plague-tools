@@ -36,3 +36,10 @@ export function siteConfig() {
     asked ??= api('GET', '/api/config').then(({ body }) => ({ server: body.homeServer ?? '?', alliance: body.alliance ?? '?' }));
     return asked;
 }
+
+let authAsked;
+/** What the browser may do (`GET /api/auth`: `{ status, body: { level } }`), asked for once per page: unlocking and locking reload it. */
+export function authAnswer() {
+    authAsked ??= api('GET', '/api/auth');
+    return authAsked;
+}

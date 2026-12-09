@@ -42,6 +42,7 @@
   },
   "lock": {
     "needed": "Passwort erforderlich",
+    "open": "Freigeschaltet",
     "label": "Passwort",
     "unlock": "Entsperren",
     "cancel": "Abbrechen",

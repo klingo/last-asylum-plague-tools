@@ -3,7 +3,7 @@
 // with the action password it edits the draft in a table (cards on a phone; a tap on a seat, a cell or a task; seats can
 // also be dragged), which "Publish" makes the published one. The rules are plan.js, the routes src/tools/leadership/index.js. Names go in as text, never as markup.
 // Tasks and groups read in the reader's language where they are named like a preset or the admin has given a translation.
-import { api, h, siteConfig } from '../shell/dom.js';
+import { api, authAnswer, h, siteConfig } from '../shell/dom.js';
 import { avatarSrc } from '../shell/format.js';
 import { LANGUAGES, loadTexts } from '../shell/i18n.js';
 import {
@@ -569,7 +569,7 @@ async function load() {
 }
 
 async function start() {
-    const [texts, site, auth] = await Promise.all([loadTexts(), siteConfig(), api('GET', '/api/auth')]);
+    const [texts, site, auth] = await Promise.all([loadTexts(), siteConfig(), authAnswer()]);
     t = texts.t;
     lang = texts.lang;
     document.documentElement.lang = texts.lang;
