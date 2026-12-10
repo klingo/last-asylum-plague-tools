@@ -310,6 +310,22 @@ def test_a_name_the_roster_lacks_is_flagged_with_what_it_may_be_unless_it_is_kno
     assert not fixes.names.snap("72", "3DD") == "Марри72"  # flagged, never guessed
 
 
+def test_a_player_another_card_of_the_day_has_is_not_suggested(tmp_path):
+    own_roster(tmp_path / "tracker", "Aliskaa", "Maaike", "Bella1401")
+    week = stored_week(mon=[(1, "Aliskaa", 900), (2, "Aa", 800), (3, "Bella1401", 700)], tue=[(1, "Aa", 900), (2, "Bella1401", 800)])
+    week["meta"]["my_tag"] = "SoIM"
+    path = tmp_path / "corrections.json"
+    path.write_text("{}", encoding="utf-8")
+    fixes = corrections.load(path, tmp_path / "tracker")
+    mon = capture.roster_lines("2026-W47", "mon", week["days"]["mon"]["rows"], fixes)
+    assert 'maybe "Maaike"' in mon[2] and "Aliskaa" not in mon[2]  # Aliskaa is rank 1 that day
+    tue = capture.roster_lines("2026-W47", "tue", week["days"]["tue"]["rows"], fixes)
+    assert 'maybe "Maaike", "Aliskaa"' in tue[1]  # nobody has Aliskaa on Tuesday
+    store.save(week, tmp_path / "data")
+    report = capture.unlisted_report(tmp_path / "data", fixes)
+    assert len(report) == 1 and '"Maaike"' in report[0] and '"Aliskaa"' in report[0]  # free on Tuesday: still a candidate overall
+
+
 def test_the_report_names_every_flagged_card_and_the_known_list_comes_from_the_corrections_file(tmp_path):
     own_roster(tmp_path / "tracker", "Bella1401")
     week = stored_week(mon=[(1, "Bella1401", 900), (2, "72", 800), (3, "Leaver", 700)])

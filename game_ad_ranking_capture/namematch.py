@@ -19,7 +19,7 @@ its own alliance (by tag), in three steps, and the first that finds exactly one 
 
 Anything else, a tie included, stays as the OCR read it: a leaver is not in today's roster, and a wrong snap would merge
 two players. Such a name is *flagged* (`NameBook.is_unknown`, with `suggest` for the roster names it may be: the OCR
-can drop letters, so `72` may be `Марри72`), never guessed. The result of a name is remembered, as the table asks for
+can drop letters, so `72` may be `Марри72`; a roster name another card of that day already has is left out), never guessed. The result of a name is remembered, as the table asks for
 every row of every week.
 """
 
@@ -103,13 +103,13 @@ class Names:
         return names[0] if len(names) == 1 else None
 
 
-    def suggest(self, name: str, limit: int = 3) -> list[str]:
+    def suggest(self, name: str, limit: int = 3, taken: Iterable[str] = ()) -> list[str]:
         """The roster names `name` may be: names that contain it or are contained in it (the OCR dropped letters), then
-        the loosely similar ones, best first."""
+        the loosely similar ones, best first. A name in `taken` is not offered."""
         key = fold(name)
         scored = []
         for other, names in self.by_key.items():
-            if not key or not other:
+            if not key or not other or names[0] in taken:
                 continue
             if len(key) >= 2 and (key in other or other in key):
                 scored.append((1 + min(len(key), len(other)) / max(len(key), len(other)), names[0]))
@@ -158,7 +158,7 @@ class NameBook:
             names = self.alliances.get(tag)
             if names is None:
                 continue
-            claimed = {rows[i]["name"] for i in indexes if rows[i]["name"] in names.names}
+            claimed = self.claimed(rows, tag)
             free = [(fold(name), name) for name in sorted(names.names - claimed) if any(ord(c) > 127 for c in name)]
             wanted = {}
             for index in indexes:
@@ -180,9 +180,17 @@ class NameBook:
         names = self.alliances.get(spelling_key(tag))
         return names is not None and name != UNREADABLE and name not in names.names
 
-    def suggest(self, name: str, tag: str) -> list[str]:
+    def claimed(self, rows: list[dict], tag: str) -> set[str]:
+        """The roster names of the alliance `tag` that a card of this day's `rows` has: those players are found."""
         names = self.alliances.get(spelling_key(tag))
-        return names.suggest(name) if names else []
+        if names is None:
+            return set()
+        return {row["name"] for row in rows if spelling_key(row["tag"]) == spelling_key(tag) and row["name"] in names.names}
+
+    def suggest(self, name: str, tag: str, taken: Iterable[str] = ()) -> list[str]:
+        """The roster names `name` may be, but for the `taken` ones (`claimed`: a player is in a day's list once)."""
+        names = self.alliances.get(spelling_key(tag))
+        return names.suggest(name, taken=taken) if names else []
 
     def snap(self, name: str, tag: str) -> str:
         return self.find(name, tag) or name

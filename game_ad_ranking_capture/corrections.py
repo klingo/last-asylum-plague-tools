@@ -108,13 +108,16 @@ def apply_week(week: dict, fixes: Corrections) -> int:
     return changed
 
 
-def unlisted_cards(week: dict, fixes: Corrections) -> dict[tuple[str, str], list[tuple[str, int]]]:
-    """The cards of a week file whose name is not in its alliance's roster: (tag, name) -> [(day, rank), ...]."""
-    found: dict[tuple[str, str], list[tuple[str, int]]] = {}
+def unlisted_cards(week: dict, fixes: Corrections) -> dict[tuple[str, str], list[tuple[str, int, set[str]]]]:
+    """The cards of a week file whose name is not in its alliance's roster: (tag, name) -> [(day, rank, the roster
+    names the day's other cards have), ...]."""
+    found: dict[tuple[str, str], list[tuple[str, int, set[str]]]] = {}
     for day, entry in week["days"].items():
-        for row, corrected in zip(entry["rows"], fixes.day(entry["rows"], week["week"], day)):
+        corrected_rows = fixes.day(entry["rows"], week["week"], day)
+        for row, corrected in zip(entry["rows"], corrected_rows):
             if fixes.unlisted(corrected["name"], corrected["tag"]):
-                found.setdefault((corrected["tag"], corrected["name"]), []).append((day, row["rank"]))
+                taken = fixes.names.claimed(corrected_rows, corrected["tag"])
+                found.setdefault((corrected["tag"], corrected["name"]), []).append((day, row["rank"], taken))
     return found
 
 

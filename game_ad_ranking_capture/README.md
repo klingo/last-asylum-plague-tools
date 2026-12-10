@@ -141,7 +141,8 @@ the roster settles. The member list's names are snapped the same way.
 
 **A name that is not in the roster is flagged, never guessed.** What step 4 cannot settle (no or several players could be
 meant, a leaver, a scrambled name) stays as read. After every day the report lists each card whose name its alliance's roster does not have, with the
-roster names it may be (`? rank 113: "Noggi" (SoIM): not in the tracker's roster, maybe "Nogi99"`), and **Apply corrections**
+roster names it may be (`? rank 113: "Noggi" (SoIM): not in the tracker's roster, maybe "Nogi99"`; a player another card of that day
+already has cannot be it, so that name is left out; the all-weeks list leaves out the names every one of the text's days has), and **Apply corrections**
 (and the end of every scan) lists them for all weeks. Fix each one in `corrections.json`: `"misread": "Right"` (every card of
 that text) or a card key, or put the name under `"known"` when it is right (a leaver). Names of an alliance without a roster
 are not checked, and a `?` is the OCR review's business.

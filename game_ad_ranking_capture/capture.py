@@ -77,12 +77,14 @@ def quoted(names: list[str]) -> str:
 
 
 def roster_lines(week: str, day: str, rows: list[dict], fixes: corrections.Corrections) -> dict[int, str]:
-    """rank -> a line for each stored card whose name is not in its alliance's roster: what the roster may mean, and the
-    card key that sets the name in `corrections.json` (or the name goes under `known` when it is right)."""
+    """rank -> a line for each stored card whose name is not in its alliance's roster: what the roster may mean (not a
+    name another card of the day has), and the card key that sets the name in `corrections.json` (or the name goes
+    under `known` when it is right)."""
     lines = {}
-    for row in fixes.day(rows, week, day):
+    corrected = fixes.day(rows, week, day)
+    for row in corrected:
         if fixes.unlisted(row["name"], row["tag"]):
-            maybe = fixes.names.suggest(row["name"], row["tag"])
+            maybe = fixes.names.suggest(row["name"], row["tag"], fixes.names.claimed(corrected, row["tag"]))
             hint = f", maybe {quoted(maybe)}" if maybe else ""
             lines[row["rank"]] = (
                 f'rank {row["rank"]}: "{row["name"]}" ({row["tag"]}): not in the tracker\'s roster{hint}'
@@ -94,12 +96,15 @@ def roster_lines(week: str, day: str, rows: list[dict], fixes: corrections.Corre
 def unlisted_report(directory: Path, fixes: corrections.Corrections) -> list[str]:
     """One line per name of the week files that is not in its alliance's roster (see `corrections.unlisted_cards`)."""
     found: dict[tuple[str, str], list[str]] = {}
+    taken: dict[tuple[str, str], set[str]] = {}  # the roster names every one of the text's days already has
     for name in store.list_weeks(directory):
         for (tag, text), cards in corrections.unlisted_cards(store.load(name, directory), fixes).items():
-            found.setdefault((tag, text), []).extend(f"{name} {day}" for day, _ in cards)
+            found.setdefault((tag, text), []).extend(f"{name} {day}" for day, _, _ in cards)
+            for _, _, claimed in cards:
+                taken[(tag, text)] = taken.get((tag, text), claimed) & claimed
     lines = []
     for (tag, text), where in sorted(found.items()):
-        maybe = fixes.names.suggest(text, tag)
+        maybe = fixes.names.suggest(text, tag, taken[(tag, text)])
         hint = f" -> maybe {quoted(maybe)}" if maybe else ""
         lines.append(f'{tag} "{text}": {len(where)} cards ({where[0]}{", ..." if len(where) > 1 else ""}){hint}')
     return lines
