@@ -7,6 +7,7 @@
     "details": "Details",
     "bottom": "Letzte 10",
     "bottom_p7": "Unter P7",
+    "bottom_p8": "Unter P8",
     "bottom_p9": "Unter P9"
   },
   "overview": {
@@ -15,6 +16,7 @@
   "bottom": {
     "title": "Allianz-Duell: Letzte 10",
     "title_p7": "Allianz-Duell: Unter P7",
+    "title_p8": "Allianz-Duell: Unter P8",
     "title_p9": "Allianz-Duell: Unter P9",
     "window": {
       "one": "Wochen {first} bis {last}: {n} beendeter Tag",
@@ -26,7 +28,6 @@
     },
     "rule": "Minimum: Phase {minimum}, Ziel: Phase {target}. Wer jeden Tag Phase {target} erreicht, steht nie auf der Liste.",
     "count_under": "Tagesdurchschnitt in jeder vollständigen Woche unter Phase {phase}: {n} von {total} Mitgliedern",
-    "early": "Gezählte Samstage: {n}. Das Spiel zeigt nach dem Reset am Samstag keine Rangliste mehr, sie stammen daher vom letzten Scan davor und können die letzten Minuten an Punkten verpassen.",
     "on_leave": "R2: als im Urlaub markiert. Wird wie alle anderen eingestuft, beurteile selbst."
   },
   "duel": {

@@ -8,7 +8,7 @@ import store
 
 FIXES = corrections.Corrections()
 READ = datetime(2027, 1, 31, tzinfo=timezone.utc)  # after every game day of the test weeks: all days final
-PHASE_5, PHASE_7, PHASE_9 = C.PHASES[4], C.PHASES[6], C.PHASES[8]
+PHASE_5, PHASE_7, PHASE_8, PHASE_9 = C.PHASES[4], C.PHASES[6], C.PHASES[7], C.PHASES[8]
 
 
 def entry(name, points, alliance="Mice", tag="SoIM"):
@@ -122,17 +122,11 @@ def test_saturday_counts_from_its_last_scan_once_its_game_day_is_over_and_no_oth
     write_week(tmp_path, 47, {"mon": [("Ann", PHASE_9)], "fri": [("Ann", 0)], "sat": [("Ann", PHASE_7)]}, final=False)
     reset = datetime(2026, 11, 22, 2, tzinfo=timezone.utc)  # Saturday's game day ends: 03:00 in Germany in winter
     during = table(tmp_path, now=reset - timedelta(minutes=1))  # Saturday is still being played: nothing is final yet
-    assert during["players"] == [] and (during["days"], during["early"]) == (0, 0)
+    assert during["players"] == [] and during["days"] == 0
     after = table(tmp_path, now=reset)  # the last scan of Saturday is all there will be
-    assert (after["days"], after["early"]) == (1, 1)
+    assert after["days"] == 1
     ann = after["players"][0]
     assert (ann["days"], ann["below_minimum"], ann["below_target"]) == (1, 0, 1)  # phase 7: no miss, short of the goal
-
-
-def test_a_final_saturday_is_not_counted_as_early(tmp_path):
-    write_week(tmp_path, 47, {"sat": [("Ann", PHASE_5)]})
-    result = table(tmp_path)
-    assert (result["days"], result["early"]) == (1, 0)
 
 
 def all_days(players, **days):
@@ -151,6 +145,18 @@ def test_the_p7_list_is_everyone_averaging_below_the_minimum_every_complete_week
     assert [p["name"] for p in full["minimum"]] == ["New", *(name for name, _ in low), "Spike"]
     assert full["members"] == 15 and full["weeks"] == ["2026-W46", "2026-W47"] and full["days"] == 12
     assert len(result["players"]) == C.BOTTOM_SIZE
+
+
+def test_the_p8_list_is_the_same_against_the_middle_phase_3_620_000_points(tmp_path):
+    assert C.MIDDLE_PHASE == 8 and C.PHASES[7] == 3_620_000
+    write_week(tmp_path, 46, all_days([("Ann", PHASE_8 - 1), ("Bob", PHASE_8), ("Cid", PHASE_7)]))
+    write_week(tmp_path, 47, all_days([("Ann", PHASE_7), ("Bob", PHASE_8), ("Cid", PHASE_9)]))
+    result = table(tmp_path)
+    full = result["full"]
+    # Ann stays below phase 8 in both weeks; Bob averages exactly phase 8 and Cid reaches phase 9 in week 47: both are off
+    assert [p["name"] for p in full["middle"]] == ["Ann"] and full["middle"][0]["below_middle"] == 12
+    assert full["minimum"] == []  # nobody averages below phase 7
+    assert [p["name"] for p in full["target"]] == ["Ann", "Bob"] and result["middle"] == C.MIDDLE_PHASE
 
 
 def test_the_p9_list_is_the_same_against_the_target_phase(tmp_path):
@@ -184,4 +190,4 @@ def test_without_a_complete_week_the_p_lists_are_empty(tmp_path):
 def test_no_data_gives_an_empty_table(tmp_path):
     result = table(tmp_path / "nothing")
     assert result["weeks"] == [] and result["players"] == [] and result["days"] == 0
-    assert result["full"] == {"weeks": [], "days": 0, "early": 0, "members": 0, "minimum": [], "target": []}
+    assert result["full"] == {"weeks": [], "days": 0, "members": 0, "minimum": [], "middle": [], "target": []}

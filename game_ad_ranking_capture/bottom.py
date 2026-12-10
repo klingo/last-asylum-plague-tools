@@ -1,26 +1,24 @@
-"""The alliance's weak members over the newest weeks, for the viewer's Bottom lists: the Bottom 10, P7 and P9.
+"""The alliance's weak members over the newest weeks, for the viewer's Bottom lists: the Bottom 10, P7, P8 and P9.
 
 The members are the own alliance's players of the newest week file (`aggregate.week_table`, so corrections, renames and
 the zero days of the member list apply); a player who left or who plays for another alliance is not listed.
 Only final days count: a preliminary day can still change. Saturday is final from the moment its game day ends
-(`aggregate.closed_days`: the game shows no ranking after its reset, so its last scan is all there will be); points only
-grow during a day, so such a scan can miss the last minutes of play, never invent any. `early` says how many days of a
-window are final only for that reason.
+(`aggregate.closed_days`).
 A day counts for a member when they have a value for it (`None`: not a member yet); a 0 filled in for a member missing
 from the ranking counts as a day.
 
 Each day is measured against the Duel's phases: a day below `config.MINIMUM_PHASE` is a miss, a day below
-`config.TARGET_PHASE` is short of the goal.
+`config.TARGET_PHASE` is short of the goal (`config.MIDDLE_PHASE` only sets the Bottom P8 list's line).
 
 `players` is the Bottom 10, over the newest `config.BOTTOM_WEEKS` week files, whatever state they are in: a member who
 reached the target on every day they have is never listed, even when they would be among the bottom ten. The rest are
 ordered by the misses, then the days short of the target, then the lowest average, then the name, and cut at
 `config.BOTTOM_SIZE`.
 
-`full` is the window of the Bottom P7 (`minimum`) and Bottom P9 (`target`): the newest `config.BOTTOM_WEEKS` *complete*
+`full` is the window of the Bottom P7 (`minimum`), Bottom P8 (`middle`) and Bottom P9 (`target`): the newest `config.BOTTOM_WEEKS` *complete*
 weeks (every day of the Duel read and final, so the week in progress and a week with a day missing do not count and the
 window reaches back past them). It lists every member whose daily average was below that phase (`config.MINIMUM_PHASE`,
-`config.TARGET_PHASE`) in every one of those weeks they have counted days in (single days may reach it), the lowest
+`config.MIDDLE_PHASE`, `config.TARGET_PHASE`) in every one of those weeks they have counted days in (single days may reach it), the lowest
 average of the window first, not cut: the page says how many of the `members` (those with a counted day in the window)
 they are. A member's numbers (days, average, weeks) are those of the list's window.
 
@@ -46,15 +44,14 @@ def is_complete(table: dict) -> bool:
 
 
 def rate(tables: list[dict], members: dict[str, dict]) -> dict:
-    """The members' numbers over these week tables (oldest first), final days only: the weeks, the finished `days`, the
-    `early` Saturdays and one row per member with a counted day (`rated`)."""
+    """The members' numbers over these week tables (oldest first), final days only: the weeks, the finished `days` and one
+    row per member with a counted day (`rated`)."""
     ids = [table["week"] for table in tables]
     counted = {key: {"points": [], "weeks": {}} for key in members}
-    days = early = 0
+    days = 0
     for table in tables:
         closed = [day for day in table["days"] if table["final"][day]]
         days += len(closed)
-        early += len(table["early"])
         for player in table["players"]:
             entry = counted.get(store.spelling_key(player["name"]))
             if entry is None:
@@ -76,6 +73,7 @@ def rate(tables: list[dict], members: dict[str, dict]) -> dict:
                 "on_leave": player["alliance_rank"] == "R2",
                 "days": len(points),
                 "below_minimum": sum(aggregate.phase(value) < C.MINIMUM_PHASE for value in points),
+                "below_middle": sum(aggregate.phase(value) < C.MIDDLE_PHASE for value in points),
                 "below_target": sum(aggregate.phase(value) < C.TARGET_PHASE for value in points),
                 "average": average,
                 "heat": aggregate.heat(average),
@@ -85,7 +83,7 @@ def rate(tables: list[dict], members: dict[str, dict]) -> dict:
                 "week_phase": {week: aggregate.phase(averages.get(week)) for week in ids},
             }
         )
-    return {"weeks": ids, "days": days, "early": early, "rated": rated}
+    return {"weeks": ids, "days": days, "rated": rated}
 
 
 def under_every_week(rated: list[dict], phase: int) -> list[dict]:
@@ -118,14 +116,14 @@ def bottom_table(
         "from": tables[0]["start"] if tables else None,
         "to": tables[-1]["start"] if tables else None,
         "days": 0,
-        "early": 0,
         "minimum": C.MINIMUM_PHASE,
+        "middle": C.MIDDLE_PHASE,
         "target": C.TARGET_PHASE,
         "phases": list(C.PHASES),
         "my_alliance": tables[-1]["my_alliance"] if tables else "",
         "my_tag": tables[-1]["my_tag"] if tables else "",
         "players": [],
-        "full": {"weeks": [], "days": 0, "early": 0, "members": 0, "minimum": [], "target": []},
+        "full": {"weeks": [], "days": 0, "members": 0, "minimum": [], "middle": [], "target": []},
     }
     if not tables:
         return result
@@ -138,7 +136,7 @@ def bottom_table(
     recent = rate(tables, members)
     short = [p for p in recent["rated"] if p["below_target"]]
     short.sort(key=lambda p: (-p["below_minimum"], -p["below_target"], p["average"], p["name"].lower()))
-    result.update(days=recent["days"], early=recent["early"], players=short[: C.BOTTOM_SIZE])
+    result.update(days=recent["days"], players=short[: C.BOTTOM_SIZE])
     complete: list[dict] = []
     for week in reversed(every):
         if len(complete) == C.BOTTOM_WEEKS:
@@ -149,9 +147,9 @@ def bottom_table(
     result["full"] = {
         "weeks": full["weeks"],
         "days": full["days"],
-        "early": full["early"],
         "members": len(full["rated"]),
         "minimum": under_every_week(full["rated"], C.MINIMUM_PHASE),
+        "middle": under_every_week(full["rated"], C.MIDDLE_PHASE),
         "target": under_every_week(full["rated"], C.TARGET_PHASE),
     }
     return result

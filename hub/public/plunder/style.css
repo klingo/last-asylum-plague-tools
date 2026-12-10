@@ -59,10 +59,11 @@ main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 .map .dot.joined circle { stroke: var(--danger); stroke-width: 4; }
 .map .me .ring { fill: none; stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; }
 .map .me .core { fill: #fff; }
-.map .me text { fill: var(--text); font-size: 28px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; }
 .legend-item { white-space: nowrap; }
 .swatch.mixed { background: var(--mixed); }
+/* the base: the map's white ring with a dot in it */
+.swatch.base { box-sizing: border-box; border: 2px solid #fff; border-radius: 50%; background: radial-gradient(#fff 1.5px, transparent 2px); }
 .card.flash { box-shadow: 0 0 0 2px var(--link) inset; }
 
 /* a target is one full-width card of three sections: who (avatar, name, kingdom, level), the share bar (centered in the card), and the coordinates

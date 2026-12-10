@@ -183,18 +183,18 @@ week count, and only **final** days (a preliminary day can still change; on a Mo
 summer time), whatever its last scan was: the game shows no ranking after its reset, so it can never be read again. Scan it
 as late as you can; points only grow during a day, so an early scan can miss the last minutes of play, never invent any.
 This holds on every page (Saturday loses its "preliminary" mark, the week is no longer "In progress", Saturday's duel points
-count); the Bottom 10 info line says how many Saturdays are counted this way. The static site only knows it at the time it
+count). The static site only knows it at the time it
 is built, so it moves on with the next deploy.
 The two "below phase" columns show the share of the member's days first, then the count (`60% (3/5)`).
 Every day is measured against the Duel's phases: below phase 7 (`MINIMUM_PHASE`) is a miss, below phase 9 (`TARGET_PHASE`)
-is short of the goal, and **whoever reaches phase 9 on every day is never listed**, even if they would be among the bottom
+is short of the goal (phase 8, `MIDDLE_PHASE`: 3'620'000 points a day, only draws the Bottom P8 line), and **whoever reaches phase 9 on every day is never listed**, even if they would be among the bottom
 ten. The order is: most misses, then most days below phase 9, then the lowest average, then the name. A day filled in with
 0 points (member missing from the ranking) counts; a day before a member joined does not. **R2** (the vacation flag) is
 shown with a highlighted rank and a tooltip but ranked like everyone else; R1 is treated normally. Each week's average is
 shown too, its heading links to that week's details. The week columns run from the newest on the left to the oldest on the right.
 
-The **Bottom P7** and **Bottom P9** lists (the same page with `?list=p7` / `?list=p9`, the table's `full` block) are for kick
-candidates: **every** member whose daily average was below phase 7 (9) in **each** of the newest 4 **complete** weeks,
+The **Bottom P7**, **Bottom P8** and **Bottom P9** lists (the same page with `?list=p7` / `?list=p8` / `?list=p9`, the table's `full` block) are for kick
+candidates: **every** member whose daily average was below phase 7 (8, 9) in **each** of the newest 4 **complete** weeks,
 however many there are, the lowest average of those weeks first. A week is complete when all six days are read and final
 (`bottom.is_complete`, the details page's "Incomplete" badge says the same): the week in progress and a week with a day
 that was never read are skipped, so the window reaches back past them and its weeks need not follow each other (the info
@@ -204,7 +204,7 @@ judged. The days, average and week columns are those of this window, not the Bot
 how many of the members are listed. Check the days column (a new member may have only a few) and the R2 flag. Each list has
 the "below phase" column of its own phase only.
 
-Every page has the same header (`viewer/base.css`): the title, the links to the overview, the details and the three bottom lists, and the language
+Every page has the same header (`viewer/base.css`): the title, the links to the overview, the details and the four bottom lists, and the language
 selector. On the details page a bar below it has the week selector and the info line (preliminary days, last scan), and a bar
 above the table the "My alliance" filter and the colour legend.
 

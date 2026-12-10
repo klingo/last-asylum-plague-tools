@@ -35,7 +35,7 @@ function drawTarget({ svg, px, py }, target, t, onPick) {
   svg.append(dot);
 }
 
-/** The player's own base: a ring with a dot in it and the label, drawn on top of the targets. */
+/** The player's own base: a ring with a dot in it (named in the legend and by its tooltip), drawn on top of the targets. */
 function drawMe({ svg, px, py }, me, t) {
   svg.append(
     s(
@@ -44,13 +44,12 @@ function drawMe({ svg, px, py }, me, t) {
       s('title', {}, `${t('map.me')}: ${fmtCoords(me.x, me.y)}`),
       s('circle', { class: 'ring', cx: px(me.x), cy: py(me.y), r: 17 }),
       s('circle', { class: 'core', cx: px(me.x), cy: py(me.y), r: 6 }),
-      s('text', { x: px(me.x) + 24, y: py(me.y) - 16 }, t('map.me')),
     ),
   );
 }
 
-/** The legend: a swatch and the name of each resource, then the grey of "no share or a tie". */
-function legend(t) {
+/** The legend: a swatch and the name of each resource, then the grey of "no share or a tie" and, with `hasMe`, the base's ring. */
+function legend(t, hasMe) {
   const item = (className, text) => {
     const entry = document.createElement('span');
     entry.className = 'legend-item';
@@ -61,7 +60,7 @@ function legend(t) {
   };
   const box = document.createElement('p');
   box.className = 'legend muted small';
-  box.append(...RESOURCES.map((key) => item(key, t(`ratio.${key}`))), item('mixed', t('map.mixed')));
+  box.append(...RESOURCES.map((key) => item(key, t(`ratio.${key}`))), item('mixed', t('map.mixed')), ...(hasMe ? [item('base', t('map.me'))] : []));
   return box;
 }
 
@@ -82,7 +81,7 @@ export function renderMap(box, { targets, me, others }, t, onPick) {
   const hint = document.createElement('p');
   hint.className = 'muted small';
   hint.textContent = t('map.hint');
-  box.append(title, map.svg, legend(t), hint);
+  box.append(title, map.svg, legend(t, hasMe), hint);
   if (others > 0) {
     const note = document.createElement('p');
     note.className = 'muted small';

@@ -291,8 +291,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   The Bottom pages (`bottom.html`, `bottom.py`, route `api/bottom.json` in `viewer_server.py` and `export.py`): the Bottom 10 lists the
   own alliance's weakest members over the newest `BOTTOM_WEEKS` week files, final days only; whoever reaches `TARGET_PHASE`
   (9) every day is never listed, misses are days below `MINIMUM_PHASE` (7), R2 (vacation) is flagged but not excused. The
-  Bottom P7 and P9 lists (`?list=p7` / `?list=p9`, the table's `full` block) are the kick candidates: every member whose daily
-  average was below phase 7 (9) in each of the newest `BOTTOM_WEEKS` *complete* weeks (all six days read and final; a week in
+  Bottom P7, P8 and P9 lists (`?list=p7` / `?list=p8` / `?list=p9`, the table's `full` block) are the kick candidates: every member whose daily
+  average was below phase 7 (8, 9) in each of the newest `BOTTOM_WEEKS` *complete* weeks (all six days read and final; a week in
   progress or with a day never read is skipped, the window reaches back past it).
 - The only game input is taps and swipes: never start a capture (or anything that taps) unless asked, and never while the
   user may be using the emulator (they play on it too). Navigation checks the screen after every step and gives up on an
