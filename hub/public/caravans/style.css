@@ -53,7 +53,6 @@ a.button-link:hover, a.button-link:focus-visible { border-color: var(--link); ou
     .layout { grid-template-columns: minmax(470px, 5fr) minmax(0, 6fr); gap: 28px; align-items: start; }
 }
 .summary { margin: 0 0 2px; font-size: 16px; }
-.summary .muted { font-size: 13px; margin-left: 6px; }
 .empty { color: var(--text-2); padding: 24px 0; text-align: center; }
 
 .table-wrap { overflow-x: auto; margin-top: 12px; }

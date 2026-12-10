@@ -19,8 +19,8 @@
       "one": "{n} player from another server",
       "other": "{n} players from other servers"
     },
-    "filter": "not plundered yet · all caravans on the map: {total}",
-    "foreign_filter": "not from server {server} · all players on the map: {total}",
+    "filter": "Of the {total} caravans on the map, only those not plundered yet are listed.",
+    "foreign_filter": "Of the {total} players on the map, only those not from server {server} are listed.",
     "scan": "Map scan {age} ago",
     "scan_title": "How old the tracker's last scan of the map is: the positions and times are only as fresh as this.",
     "scan_unknown": "Scan time unknown"

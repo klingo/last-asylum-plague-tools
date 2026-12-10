@@ -19,8 +19,8 @@
       "one": "{n} Spieler von einem anderen Server",
       "other": "{n} Spieler von anderen Servern"
     },
-    "filter": "noch nie geplündert · alle Karawanen auf der Karte: {total}",
-    "foreign_filter": "nicht von Server {server} · alle Spieler auf der Karte: {total}",
+    "filter": "Von den {total} Karawanen auf der Karte sind nur die noch nie geplünderten aufgelistet.",
+    "foreign_filter": "Von den {total} Spielern auf der Karte sind nur die nicht von Server {server} aufgelistet.",
     "scan": "Kartenscan vor {age}",
     "scan_title": "Wie alt der letzte Scan der Karte durch den Tracker ist: Positionen und Zeiten sind nur so aktuell.",
     "scan_unknown": "Scan-Zeit unbekannt"

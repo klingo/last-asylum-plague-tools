@@ -161,7 +161,8 @@ function renderResult() {
     const count = foreign ? t('summary.foreign_count', { n: rows.length }) : t('summary.count', { n: rows.length });
     const filter = foreign ? t('summary.foreign_filter', { server: data.kid, total: data.total }) : t('summary.filter', { total: data.total });
     box.append(
-        h('p', { className: 'summary' }, h('strong', {}, count), ' ', h('span', { className: 'muted' }, filter)),
+        h('p', { className: 'summary' }, h('strong', {}, count)),
+        h('p', { className: 'muted small' }, filter),
         h('p', { className: 'muted small', title: t('summary.scan_title') }, scan),
     );
     renderMap(rows, now, foreign);
