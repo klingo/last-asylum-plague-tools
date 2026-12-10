@@ -74,7 +74,7 @@ export function renderMap(box, { targets, me, others }, t, onPick) {
   box.replaceChildren();
   box.hidden = targets.length === 0 && !hasMe;
   if (box.hidden) return;
-  const map = createMap({ role: 'group', 'aria-label': t('map.label') });
+  const map = createMap({ role: 'group', 'aria-label': t('map.label') }, t('map.royal_city'));
   for (const target of targets) drawTarget(map, target, t, onPick);
   if (hasMe) drawMe(map, me, t);
   const title = document.createElement('h2');

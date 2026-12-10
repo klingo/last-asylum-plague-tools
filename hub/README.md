@@ -128,7 +128,8 @@ numbers come from; `foreigners.js`; `update.js`).
   strongest first. Pointing at a row lights up its dot.
 - **The map** is the game's world: X 0 to 1000 from left to right, Y 0 to 1000 from bottom to top, a grid line every 200. The
   thin outer line is the border where nothing can stand (the playable squares are 1 to 999). The middle is a dark brown square
-  (X and Y 448 to 552) with an even darker core (490 to 510), under a dark layer on 200 to 800 and a second one on 400 to 600.
+  (X and Y 448 to 552) with the Royal City's picture on it (`assets/icons/map/royal-city.png`, over X and Y 490 to 510), under a dark
+  layer on 200 to 800 and a second one on 400 to 600.
   A caravan is a **dot** with its number from the table (hover: owner and route), a **line** to its destination and a **ring** there.
   Dots are redrawn with the countdowns every 15 seconds, so they move on: the position is on the straight line between the two
   ends, as far as the time passed says (`positionAt` in `public/caravans/format.js`; a steady march on a straight line is an

@@ -222,7 +222,7 @@ function renderMap(rows, now, foreign) {
     box.hidden = rows.length === 0 && hives.length === 0;
     if (box.hidden) return;
     const bounds = state.data.bounds ?? DEFAULT_BOUNDS;
-    const map = createMap({ role: 'img', 'aria-label': t(foreign ? 'map.foreign_label' : 'map.label') }, bounds);
+    const map = createMap({ role: 'img', 'aria-label': t(foreign ? 'map.foreign_label' : 'map.label') }, t('map.royal_city'), bounds);
     if (foreign) {
         drawHives(map, hives);
         drawForeigners(map, rows);

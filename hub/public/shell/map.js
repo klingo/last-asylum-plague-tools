@@ -10,8 +10,10 @@ const GRID = [0, 200, 400, 600, 800, 1000];
 const MARGIN = { left: 70, top: 30, right: 30, bottom: 50 };
 // The dark brown square in the middle of the map: top left X 448 : Y 552, bottom right X 552 : Y 448.
 const CENTER = { left: 448, top: 552, right: 552, bottom: 448 };
-// The even darker brown square in the very middle, 20 by 20: top left X 490 : Y 510, bottom right X 510 : Y 490.
-const CENTER_CORE = { left: 490, top: 510, right: 510, bottom: 490 };
+// The Royal City in the very middle, a picture over the 20 by 20 square from top left X 490 : Y 510 to bottom right
+// X 510 : Y 490 (kept in proportion and centered in it).
+const CITY = { left: 490, top: 510, right: 510, bottom: 490 };
+const CITY_IMAGE = '/assets/icons/map/royal-city.png';
 // Two dark translucent layers over the ground, one inside the other (the same range on both axes); they add up.
 const ZONES = [
     { className: 'zone-wide', from: 200, to: 800 },
@@ -28,21 +30,38 @@ export function s(tag, attrs = {}, ...children) {
 
 /**
  * A new map with its ground drawn: `{ svg, px, py }`, `px` / `py` turning a game coordinate into the drawing's (x to the
- * right, y upwards). `attrs` go on the `svg` (its role and label).
+ * right, y upwards). `attrs` go on the `svg` (its role and label), `cityTitle` is the Royal City's name in its tooltip.
  */
-export function createMap(attrs, { min, max } = DEFAULT_BOUNDS) {
+export function createMap(attrs, cityTitle, { min, max } = DEFAULT_BOUNDS) {
     const px = (x) => x;
     const py = (y) => max - y;
     const width = MARGIN.left + max + MARGIN.right;
     const height = MARGIN.top + max + MARGIN.bottom;
     const svg = s('svg', { viewBox: `${-MARGIN.left} ${-MARGIN.top} ${width} ${height}`, ...attrs });
-    const rect = (className, left, top, right, bottom) =>
-        svg.append(s('rect', { class: className, x: px(left), y: py(top), width: right - left, height: top - bottom }));
+    const box = (className, left, top, right, bottom) =>
+        s('rect', { class: className, x: px(left), y: py(top), width: right - left, height: top - bottom });
     svg.append(s('rect', { class: 'frame', x: 0, y: 0, width: max, height: max }));
-    rect('ground', min, max - 1, max - 1, min);
-    for (const { className, from, to } of ZONES) rect(className, from, to, to, from);
-    rect('center', CENTER.left, CENTER.top, CENTER.right, CENTER.bottom);
-    rect('center-core', CENTER_CORE.left, CENTER_CORE.top, CENTER_CORE.right, CENTER_CORE.bottom);
+    svg.append(box('ground', min, max - 1, max - 1, min));
+    for (const { className, from, to } of ZONES) svg.append(box(className, from, to, to, from));
+    // the Royal City: the brown square with its picture, one hover target (`cityTitle` and the middle's coordinates)
+    const cityCoords = `X ${(CITY.left + CITY.right) / 2} : Y ${(CITY.top + CITY.bottom) / 2}`;
+    svg.append(
+        s(
+            'g',
+            { class: 'royal-city' },
+            s('title', {}, `${cityTitle}\n${cityCoords}`),
+            box('center', CENTER.left, CENTER.top, CENTER.right, CENTER.bottom),
+            s('image', {
+                class: 'city',
+                href: CITY_IMAGE,
+                x: px(CITY.left),
+                y: py(CITY.top),
+                width: CITY.right - CITY.left,
+                height: CITY.top - CITY.bottom,
+                preserveAspectRatio: 'xMidYMid meet',
+            }),
+        ),
+    );
     for (const value of GRID.filter((v) => v <= max)) {
         svg.append(s('line', { class: 'grid', x1: px(value), y1: 0, x2: px(value), y2: max }));
         svg.append(s('line', { class: 'grid', x1: 0, y1: py(value), x2: max, y2: py(value) }));

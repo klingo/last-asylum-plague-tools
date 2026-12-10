@@ -16,6 +16,7 @@
   "map": {
     "title": "Karte",
     "label": "Karte meiner Basis und der Ziele",
+    "royal_city": "Königsstadt",
     "me": "Meine Basis",
     "hint": "Punktfarbe: die Ressource mit dem größten Anteil. Roter Ring: einer Allianz beigetreten, nicht plündern. Klicke einen Punkt, um zu seiner Karte zu springen.",
     "no_share": "Kein Anteil bekannt",

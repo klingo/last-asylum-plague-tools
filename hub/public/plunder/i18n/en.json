@@ -16,6 +16,7 @@
   "map": {
     "title": "Map",
     "label": "Map of my base and the targets",
+    "royal_city": "Royal City",
     "me": "My base",
     "hint": "Dot colour: the resource with the largest share. A red ring: joined an alliance, do not plunder. Click a dot to jump to its card.",
     "no_share": "No share known",

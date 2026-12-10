@@ -50,6 +50,7 @@
   "map": {
     "title": "#{server} Map",
     "label": "Map of the caravans, each with a line to its destination",
+    "royal_city": "Royal City",
     "hint": "Dot: where the caravan is now, worked out on the straight line from its start to its destination by the time passed. Ring: the destination. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0. The playable squares are X and Y {min} to {last}; the thin outer edge is the border.",
     "caravan": "{number}. {name}{tag}: {from} → {to}",
     "foreign_label": "Map of the players from other servers",
