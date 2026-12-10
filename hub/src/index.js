@@ -7,22 +7,23 @@
  * `/duel/api/`, are only handed out with the view password.
  */
 import { VIEW, handleAuth, refuse } from './auth.js';
+import { homeServer } from './base.js';
 import { runCron } from './cron.js';
 import { fail, json } from './http.js';
 import * as admin from './tools/admin/index.js';
 import * as arena from './tools/arena/index.js';
-import { parseKid } from './tools/caravans/caravans.js';
 import * as caravans from './tools/caravans/index.js';
 import * as leadership from './tools/leadership/index.js';
 import * as plunder from './tools/plunder/index.js';
 import * as squads from './tools/squads/index.js';
+import * as thieves from './tools/thieves/index.js';
 
-const TOOLS = { admin, arena, caravans, leadership, plunder, squads };
+const TOOLS = { admin, arena, caravans, leadership, plunder, squads, thieves };
 
-/** `GET /api/config`: what the pages show of wrangler.toml: our own server and our alliance's tag. */
-function siteConfig(env) {
-    const homeServer = parseKid(env.SERVER);
-    return homeServer === null ? fail('not_configured', 500) : json({ homeServer, alliance: env.ALLIANCE });
+/** `GET /api/config`: what the pages show of our own: the home server (the player's profile's, `base.js`) and our alliance's tag (wrangler.toml). */
+async function siteConfig(env) {
+    const server = await homeServer(env);
+    return server === null ? fail('not_configured', 500) : json({ homeServer: server, alliance: env.ALLIANCE });
 }
 
 /** The path as the asset server will read it: decoded, forward slashes only, none doubled, in lower case. */

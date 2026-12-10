@@ -1,0 +1,9 @@
+/* The map update's status and the link to the tracker's own button (map-update.js). A page may set --pumpkin for the busy states. */
+/* a constant height: the line is 30 px with the link and would be 18 px without it, so it is held at 31 px, which moved everything below it */
+.update { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 14px; font-size: 13px; min-height: 31px; }
+.update strong { font-weight: 600; }
+.update .state-running, .update .state-queued { color: var(--pumpkin, #e8833a); }
+.update .state-cooldown { color: var(--text-2); }
+.update .state-outage, .update .state-paused { color: var(--warn); }
+a.button-link { display: inline-block; background: var(--surface-2); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 5px 12px; text-decoration: none; }
+a.button-link:hover, a.button-link:focus-visible { border-color: var(--link); outline: none; }

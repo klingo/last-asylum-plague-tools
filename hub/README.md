@@ -6,9 +6,10 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | --- | --- | --- |
 | `/` | nothing | A card per tool; those that need the action password only show once it is entered. |
 | `/squads/` | nothing | The alliance's squad ranking, read twice a day. |
-| `/caravans/`, `/caravans/visitors` | nothing | Pumpkin Caravans nobody has plundered, and the players from other servers on our own. |
+| `/caravans/`, `/caravans/visitors` | nothing | Pumpkin Caravans nobody has plundered, and "Alliances & Visitors": the alliance hives and the players from other servers on our own server. |
 | `/leadership/` ("SoIM 2.0") | exclusive password | The new leadership (one R5, up to eight R4s) and who takes which responsibility (a lead and a team per task). The admin edits a draft and publishes it; this password sees what is published. Ready-made tasks (alliance events and affairs) are named in the reader's language; other tasks and groups take optional translations. |
 | `/duel/` | view password | The Alliance Duel rankings the local capture (`../game_ad_ranking_capture`) commits. |
+| `/thieves/` | action password | The thieves on a server's map, the one that disappears first on top, with level, owner and who may hit them. |
 | `/plunder/` | action password | Plunder targets, nearest first. |
 | `/arena/` | action password | My arena teams and Raven against others, read daily. |
 | `/admin/` | action password | When each scheduled job runs and how its last run went, and the API calls left today per key. |
@@ -41,7 +42,14 @@ order). Pushing to `main` deploys by itself once the repository has the secrets 
 ```bash
 npm test                                         # node:test, no network and no Cloudflare needed
 npm run dev                                      # build, migrate the local database, run on http://localhost:8787
+npm run dev:mock                                 # the same with a mocked tracker (server 88's thieves), see below
 ```
+
+`dev:mock` is for the map pages when the live data has nothing to show (the thieves are rarely on our own server): `dev/mock-worker.js` is
+the Worker unchanged with the tracker mocked, `fetch` answers `/api/map` with `test/fixtures/map-88.json` moved to the present (its thieves keep
+the time left they had; `dev/mock-map.js`) and an idle map update status, and every other tracker call fails (503). It runs with `SERVER` 88 and
+a player profile seeded once (server 88, alliance `AP3X`, so the Thieves Watch and Alliances & Visitors show server 88), in a database of its own
+(`.wrangler/mock`), so `npm run dev` keeps its data. The passwords are the same `.dev.vars`.
 
 For `dev`, put `VIEW_PASSWORD=...`, `EXCLUSIVE_PASSWORD=...`, `ACTION_PASSWORD=...` and, to ask the key API, `LAT_API_KEYS=...` into `.dev.vars`
 (git-ignored). A job is fired by the time it runs at, here the Arena Compare's 02:40 UTC:
@@ -122,8 +130,8 @@ numbers come from; `foreigners.js`; `update.js`).
 
 - **The server**: bubbles for `SHORTCUT_SERVERS` and a field for any server from 1 to 9999. It is in the address (`?server=118`);
   without it the last server used is searched again.
-- **Two pages.** The caravans (any server), and the Visitor Finder, which is about our own server (`SERVER` in `wrangler.toml`,
-  given to the pages by `/api/config`): it has no server to pick and shows on its map the players who are from another server,
+- **Two pages.** The caravans (any server), and "Alliances & Visitors", which is about our own server (the kingdom of your own profile as the Plunder Watch
+  last read it, else `SERVER` in `wrangler.toml`; given to the pages by `/api/config`, `src/base.js`): it has no server to pick and shows on its map the players who are from another server,
   as dots, blue when shielded and red when not, and as table rows (player with alliance, home server, position, power),
   strongest first. Pointing at a row lights up its dot.
 - **The map** is the game's world: X 0 to 1000 from left to right, Y 0 to 1000 from bottom to top, a grid line every 200. The
@@ -145,6 +153,29 @@ numbers come from; `foreigners.js`; `update.js`).
 - **The table**, soonest first: the number on the map, **Arrives** (a countdown, below it the arrival as server time and in the
   viewer's time zone), **Owner** with `[alliance]`, **Now ≈** (where the caravan probably is, the same estimate as its cart) and **To**.
   A caravan that has arrived leaves the list by itself. Server time is UTC−2 all year: the game's 00:00 is our 02:00 UTC.
+
+### Thieves Watch (`/thieves/`)
+
+The rules: `src/tools/thieves/` (`thieves.js`: the row format, the power-to-level table, the three-hour rule; `index.js`: the route).
+Needs the action password, because it shows your base.
+
+- **The thieves** come from the same tracker map as the caravans (`thieves` in `GET /api/map?kid=`, the same 60-second cache, no key).
+  A row is `[x, y, camp type, gone at, spawned at, owner, alliance tag, power]`; a thief lives about 3.9 hours. The page lists the
+  ones that are not gone yet, **the one that disappears first on top**, and drops each at its time. It asks again every two minutes.
+- **The level** is worked out from the power (`LEVELS`: 5 to 100 in steps of 5, the tracker's own `thief_leaders.json`: for instance
+  22M power is level 55, 33M is level 80). A power that isn't in the table shows `Lvl ?` and its power.
+- **The level filter** ("Highest level to show": all levels, or up to level 40, 50, 60, 70, 80 or 90) leaves out the thieves above the chosen level, in
+  the table and on the map; the summary then says "n of m". The choice is kept in the browser. A thief whose level isn't known is never hidden.
+- **The map update line** is the caravans page's (`public/shell/map-update.js`): the status of the tracker's map update for this server, with the
+  link to the tracker's own "Update Map" button. The page never starts an update; when it has seen one end it loads the thieves again.
+- **The server's rule**: a thief of another alliance is fair game only once less than 3 hours are left of it (it has gone unkilled
+  for an hour). Each thief says so: **Fair game**, **Reserved for …** (the time until it is fair game) or **Our alliance**; on the map the reserved ones are faded.
+- **Our alliance** is not a setting: it is the alliance tag of your own profile, as the Plunder Watch last refreshed it (its daily run or
+  its refresh button). The answer carries that base (`me`: place and tag) outside the shared cache, so a move to another alliance
+  follows at the next refresh. Without a refreshed profile nobody is "our own".
+- **The map** is the shared one with the Royal City; a thief is `assets/icons/map/thief-leader.png` with its level beside it, and your
+  base is the white ring. Pointing at a table row lights up its thief. There is **no server to pick**: it is always the home server, the
+  kingdom of your own profile as the Plunder Watch last read it (`SERVER` in `wrangler.toml` until it has), so the base and the thieves are on the same map.
 
 ### Plunder Watch (`/plunder/`)
 

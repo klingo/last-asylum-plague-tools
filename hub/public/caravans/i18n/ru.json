@@ -1,7 +1,7 @@
 {
   "header": {
     "title": "Тыквенные караваны",
-    "visitors_title": "#{server} Гости"
+    "visitors_title": "Альянсы и гости"
   },
   "find": {
     "label": "Сервер",

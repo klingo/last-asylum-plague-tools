@@ -16,7 +16,8 @@ workers_dev = true
 preview_urls = false
 
 [vars]
-# Our own server: the Visitor Finder's, the squad ranking's, and where names are looked up.
+# Our own server: the squad ranking's, where names are looked up, and the home server until the Plunder Watch has read the player's own
+# profile (from then on the Alliances & Visitors and Thieves Watch pages follow the kingdom of that profile, `src/base.js`).
 SERVER = "127"
 # The alliance whose squads are ranked. The tag is SoIM: a capital i, not an l.
 ALLIANCE = "SoIM"

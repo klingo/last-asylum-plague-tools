@@ -17,7 +17,7 @@ tests and `.gitignore`; they share no code. The Python tools run on Windows with
 - `game_ad_ranking_capture/` reads the Alliance Duel's daily ranking from the game (ADB screenshots + OCR; the names are then snapped to the alliances' rosters from the tracker) into one file per
   calendar week and shows it in a local browser page. Usage is in the header of `main.py`, details in its `README.md`.
 - `hub/` is the one site of every web tool, a Cloudflare Worker with static pages and a D1 database: the squad ranking, the
-  Pumpkin Caravans and the Visitor Finder, the Plunder Watch, the Arena Compare, SoIM 2.0 and the Alliance Duel rankings.
+  Pumpkin Caravans and "Alliances & Visitors", the Thieves Watch, the Plunder Watch, the Arena Compare, SoIM 2.0 and the Alliance Duel rankings.
   `hub/README.md` has the pages, what they show, the setup and the layout; see "Hub" below.
 - `tracker_api/` is our own OpenAPI reference of the Last Asylum Tracker (the key API and the website's routes): every route,
   every field with what it means (the undocumented ones marked), anonymized examples, and a probe that reports new routes and
@@ -25,11 +25,11 @@ tests and `.gitignore`; they share no code. The Python tools run on Windows with
 
 ## Hub
 
-`hub/` serves `/squads/`, `/caravans/` (and `/caravans/visitors`), `/plunder/`, `/arena/`, `/leadership/`, `/admin/` and, behind the
+`hub/` serves `/squads/`, `/caravans/` (and `/caravans/visitors`), `/thieves/`, `/plunder/`, `/arena/`, `/leadership/`, `/admin/` and, behind the
 view password, the Alliance Duel at `/duel/` (the viewer of `game_ad_ranking_capture/`, exported into the build). `hub/README.md`
 has the pages, what they show and what their numbers mean, the setup, the layout and the free plan's limits.
 
-- Tests: `npm test` in `hub/` (`node:test`; D1 is `test/d1.js` on `node:sqlite`). `npm run dev` runs it locally. The Worker's
+- Tests: `npm test` in `hub/` (`node:test`; D1 is `test/d1.js` on `node:sqlite`). `npm run dev` runs it locally; `npm run dev:mock` runs it with the tracker mocked from `test/fixtures/map-88.json` (`dev/`, database in `.wrangler/mock`). The Worker's
   entry (`src/index.js`) may only export its handlers, or Cloudflare doesn't start it.
 - Four levels (`src/auth.js`), each opening those below: public, `VIEW_PASSWORD`, `EXCLUSIVE_PASSWORD`, `ACTION_PASSWORD`.
   A tool's `levelFor(method, path)` says what a request needs; a page says it with `<body data-requires="view">` and marks what only the action password may use with
@@ -95,7 +95,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 ### Pumpkin Caravans and Visitors (`src/tools/caravans/`, `public/caravans/`)
 
 - Pipeline: `index.js` (`handle`: public; `GET /api/caravans/list?kid=` and `/foreigners?kid=` fetch the server's map, filter it
-  and cache the filtered answer for 60 seconds, `/update?kid=` reads the update status, `/api/config` hands out `SERVER`)
+  and cache the filtered answer for 60 seconds, `/update?kid=` reads the update status, `/api/config` hands out the home server)
   on `caravans.js` (pure: `parseKid`, `findCaravans`, the `CARAVAN_QUALITY` / `CARAVAN_PLUNDERED` it looks for), `foreigners.js`,
   `hives.js`, `bounds.js` and `update.js`; no key. Both views of a map go through `handleView`, so the cache and the `nocache` limit
   are the same. The raw map (about 1 MB) is never stored: only the filtered answer.
@@ -110,7 +110,8 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   from the site" to anyone else**: a deliberate block of the maintainer, so this tool never calls it and never fakes headers to get
   past it (only with the maintainer's say-so). The page reads the status (`/api/caravans/update`, `update.js`; only the server's cooldown is
   kept, the IP one is the Worker's) and links to the site's own button; when it has seen a job end it loads the caravans again
-  with `nocache=1`.
+  with `nocache=1`. That status line is one shared piece, `public/shell/map-update.js` (+ `map-update.css`, `updateKind` / `mapUrl` in
+  `shell/format.js`), used by the caravans, visitors and Thieves Watch pages; each page keeps its own `update.*` texts.
   The user is a Pro member (Patreon: updates every 5 minutes instead of 30), so the link also shows from `PRO_COOLDOWN_SEC` (300 s) after
   the last update (`updateKind`'s `pro` state), not only when the 30-minute cooldown is over.
 - Be easy on the tracker's site: the answer of a server is reused for `CACHE_SECONDS` (60) and the page never asks by itself, so
@@ -127,13 +128,29 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   drops what has arrived. Server time is UTC−2 all year (`serverClock` in `public/caravans/format.js`, written `23:15 ST`).
 - The server is chosen with bubbles (`SHORTCUT_SERVERS` in `public/caravans/app.js`: 98, 100, 107, 110, 113, 118, 125, the user's list) or a small field
   for any number, and kept in the address as `?server=` (`history.replaceState`), else in `localStorage`.
-- Our own server, 127 (`SERVER` in `wrangler.toml`'s `[vars]`, the only place it is set; `GET /api/config` hands it to the pages, which keep it in `state.home`), has a page of its own, `visitors.html` titled "#127 Visitor Finder" (the same `app.js`, `VISITORS` from the `<body>`'s `data-page`; no
+- Our own server (`homeServer` in `src/base.js`: the `kid` of the Plunder Watch's stored profile `me`, so a server transfer follows the next refresh, else `SERVER` in `wrangler.toml`'s `[vars]`; `GET /api/config` hands it to the pages, which keep it in `state.home`), has a page of its own, `visitors.html` titled "Alliances & Visitors" (no server number in the title; the same `app.js`, `VISITORS` from the `<body>`'s `data-page`; no
   server field, no `?server=`; header links between it and `index.html`; the caravans page has no bubble for 127): not the caravans but the players on its map
   whose home server (the last value of a `cities` row; the rows are read as the tracker's own page script `/static/map.js` reads them, see
   `foreigners.js`) is not 127, as dots (blue = shielded by the row's shield flag, red = not) and table rows (`foreigners.js`,
   `GET /api/caravans/foreigners`). Its map also shows the alliance hives (`hives.js`: at least 15 players of one alliance in a 40 × 40 square that are 40% of it
   (20% for a second base), or more than 30; the numbers were set from five real maps, see the file's header; a dashed box drawn around the
   players with the tag; `hiveRule` comes with the answer so the page's text follows the rule).
+
+### Thieves Watch (`src/tools/thieves/`, `public/thieves/`)
+
+- `GET /api/thieves/list` (action password: it carries the user's base; **no `kid`**: the server is always `homeServer(env)` of `src/base.js`, the kingdom of
+  the stored profile) is the caravans' `handleView` over the tracker map's `thieves` list (same cache key scheme `view:thieves:<kid>`, same 60 s, only the filtered answer kept); `thieves.js` is pure (`findThieves`, `levelOfPower`,
+  `FAIR_GAME_MS`). A row is `[x, y, camp type, gone at, spawned at, owner, tag, power]` (the OpenAPI names "protection" / "ability" for [4] / [7]
+  were guesses: [4] is the spawn time, [7] the power, probed on server 88). The level is looked up by power (`LEVELS`, copied from the tracker's
+  `/static/thief_leaders.json`, levels 5 to 100): unknown power = level `null`, shown as `?`.
+- The server's rule: a thief of another alliance is fair game only when less than 3 h of it are left. **Our alliance is never hard-coded**
+  (`ALLIANCE` in `wrangler.toml` is the squad ranking's, not this page's): it is the `abbr` of the Plunder Watch's stored `me`, i.e. of the user's own
+  profile as last refreshed, added to every answer outside the shared cache as `me.tag` (`''` when there is none: nobody is "own"). The page's
+  `thiefStatus` (`public/thieves/format.js`) turns it into `own` / `fair` / `reserved`. Keep it that way.
+- The page has **no server picker** (the user's decision: only the home server; so the test server 88 can't be looked at any more), shows the same map update
+  line (`shell/map-update.js`, `reload` = a quiet search with `nocache=1`) and the shared map (`shell/map.js`); the base is drawn like the Plunder Watch's.
+- The level filter ("Highest level to show": `LEVEL_STEPS` 40 to 90 in steps of 10, or all) is the user's choice of choices: keep it short. It lives in
+  `localStorage` (`tw_maxlevel`); a saved level that isn't offered any more is no filter; a thief with an unknown level always shows.
 
 ### Plunder Watch (`src/tools/plunder/`, `public/plunder/`)
 

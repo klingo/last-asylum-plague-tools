@@ -1,16 +1,17 @@
 // The Pumpkin Caravans and Visitors pages: takes a server number (a bubble, the field, or `?server=` in the address), loads that server's caravans from
 // /api/caravans/list and draws them (soonest to arrive first, the order the Worker gives). The countdowns are worked out from
 // the Worker's server clock and redrawn every few seconds without asking again. Next to them is the status of the
-// server's map update (/api/caravans/update, polled) with a link to the tracker's own "Update Map" button: this page never starts an
+// server's map update (/api/caravans/update, polled; shell/map-update.js) with a link to the tracker's own "Update Map" button: this page never starts an
 // update, it notices when one has ended and loads the caravans again. Every text comes from i18n/<language>.json; names go
 // in as text, never as markup. The language is the masthead's (shell/nav.js). The routes are in src/tools/caravans/index.js.
-// Our own server (`SERVER` in wrangler.toml, read from /api/config: `state.home`) has a page of its own, visitors.html (the same script, `VISITORS`): no server to pick, and its map shows the
+// Our own server (the kingdom of the player's own profile, else `SERVER` in wrangler.toml; read from /api/config: `state.home`) has a page of its own, visitors.html (the same script, `VISITORS`): no server to pick, and its map shows the
 // players who are from another server (/api/caravans/foreigners) as dots (blue if shielded, red if not) and in the table, not the caravans, and on it the
 // alliance hives (a dashed box with the tag).
 import { api, h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
 import { DEFAULT_BOUNDS, createMap, s } from '../shell/map.js';
-import { ageParts, durationParts, fmtPower, mapUrl, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch, updateKind } from './format.js';
+import { createMapUpdate } from '../shell/map-update.js';
+import { ageParts, durationParts, fmtPower, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch } from './format.js';
 
 const KID_KEY = 'cf_kid';
 // The servers with a bubble of their own; any other number goes in the small field next to them.
@@ -19,35 +20,16 @@ const SHORTCUT_SERVERS = [98, 100, 107, 110, 113, 118, 125];
 const VISITORS = document.body.dataset.page === 'visitors';
 // How often the countdowns are redrawn, and so how soon an arrived caravan leaves the list.
 const REDRAW_MS = 15_000;
-// How often the map update's status is read: while a job runs or waits, otherwise, and after a failure.
-const UPDATE_BUSY_MS = 3_000;
-const UPDATE_IDLE_MS = 30_000;
-const UPDATE_FAILED_MS = 30_000;
-// After the "Update on the site" link is clicked, poll at UPDATE_BUSY_MS for this long (the user is expected to press the
-// real button about now), then back off to UPDATE_IDLE_MS.
-const LINK_GRACE_MS = 2 * 60_000;
-// The texts of the update's states (the same as the tracker's own page tells).
-const UPDATE_TEXT = {
-    ready: 'update.ready',
-    cooldown: 'update.cooldown',
-    pro: 'update.pro',
-    running: 'update.running',
-    queued: 'update.queued',
-    paused: 'update.paused',
-    outage: 'update.outage',
-};
 // data: the last answer of the Worker (null until loaded); loadedAt: when it came (the browser's clock), to tell how much
 // of the Worker's server clock has passed since; busy: a search is running; error: what the Worker answered with when the
 // last search failed (kept as it is, so the notice changes language with the page); hot: the id of the caravan whose table row
-// the pointer is on (lit up on the map); update: the last status of the map update (with `fetchedAt`), null where it could
-// not be read (undefined: not read yet, as after a switch to another server); sawJob: an update was running or waiting at
-// the last look; updateTimer: the next look at the status; linkClickedAt: when "Update on the site" was last clicked
-// (polls faster for a while after); server: the selected server (a number), also in the address as ?server=; home: our own server
+// the pointer is on (lit up on the map); server: the selected server (a number), also in the address as ?server=; home: our own server
 // (wrangler.toml's SERVER, null where /api/config could not be read)
-const state = { lang: 'en', home: null, data: null, loadedAt: 0, busy: false, error: null, hot: null, update: null, sawJob: false, updateTimer: 0, linkClickedAt: 0, server: null };
+const state = { lang: 'en', home: null, data: null, loadedAt: 0, busy: false, error: null, hot: null, server: null };
 
 const el = (id) => document.getElementById(id);
 let t = (key) => key; // set in start(), once the texts are loaded
+let mapUpdate; // the map update's status line (shell/map-update.js), made in start()
 
 // ---- the server -------------------------------------------------------------------------------------------------
 
@@ -244,7 +226,7 @@ function renderMap(rows, now, foreign) {
 
 /** Every text of the page in the chosen language (the list is drawn again too). */
 function render() {
-    const title = VISITORS ? t('header.visitors_title', { server: state.home ?? '?' }) : t('header.title');
+    const title = VISITORS ? t('header.visitors_title') : t('header.title');
     document.title = title;
     el('title').textContent = title;
     if (!VISITORS) {
@@ -255,70 +237,8 @@ function render() {
         markServer();
     }
     renderNotice();
-    renderUpdate();
+    mapUpdate.render();
     renderResult();
-}
-
-// ---- the map update ---------------------------------------------------------------------------------------------
-
-/** The update's status line, and, while it can be started, the link to the tracker's own button (opened in a new tab). */
-function renderUpdate() {
-    const box = el('update');
-    box.replaceChildren();
-    box.hidden = !state.data;
-    if (!state.data) return;
-    const label = h('span', { className: 'muted' }, `${t('update.label')}:`);
-    const { update } = state;
-    if (update === undefined) return box.append(label, h('span', { className: 'muted' }, '…')); // being read
-    if (!update) return box.append(label, h('span', { className: 'muted' }, t('update.unavailable')));
-    const left = Math.max(0, update.cooldownSec - (Date.now() - update.fetchedAt) / 1000);
-    const kind = updateKind(update, left);
-    const key = kind === 'queued' && update.queuePosition === null ? 'update.queued_plain' : UPDATE_TEXT[kind];
-    const vars = { pct: update.job?.progressPct ?? 0, position: update.queuePosition, length: update.queueLength, time: duration(left) };
-    box.append(label, h('strong', { className: `state-${kind}` }, t(key, vars)));
-    const url = mapUrl(state.data.kid);
-    if ((kind === 'ready' || kind === 'pro') && url) {
-        const link = h('a', { className: 'button-link', href: url, target: '_blank', rel: 'noopener noreferrer', title: t('update.link_title') }, t('update.link'));
-        link.addEventListener('click', () => {
-            state.linkClickedAt = Date.now();
-            loadUpdate(); // polls faster right away instead of waiting out the current idle gap
-        });
-        box.append(link);
-    }
-}
-
-/**
- * Reads the status of the displayed server's map update and looks again soon (quicker while a job runs or waits; not while
- * the tab is hidden). When a job that was seen has ended, the map is new: the caravans are loaded again, skipping the Worker's
- * one-minute reuse. Nothing here starts an update.
- */
-async function loadUpdate() {
-    clearTimeout(state.updateTimer);
-    const kid = state.data?.kid;
-    if (!kid) return;
-    const later = (ms) => {
-        clearTimeout(state.updateTimer);
-        state.updateTimer = setTimeout(loadUpdate, ms);
-    };
-    if (document.hidden) return later(UPDATE_IDLE_MS);
-    const { status, body } = await api('GET', `/api/caravans/update?kid=${kid}`);
-    if (state.data?.kid !== kid) return; // another server was looked up meanwhile: its own look follows
-    if (status !== 200) {
-        state.update = null;
-        renderUpdate();
-        return later(UPDATE_FAILED_MS);
-    }
-    state.update = { ...body, fetchedAt: Date.now() };
-    const kind = updateKind(state.update);
-    const active = kind === 'running' || kind === 'queued';
-    renderUpdate();
-    if (active) state.sawJob = true;
-    else if (state.sawJob) {
-        state.sawJob = false;
-        if (await search(String(kid), { nocache: true })) return; // its own look at the status follows
-    }
-    const inGrace = Date.now() - state.linkClickedAt < LINK_GRACE_MS;
-    later(active || inGrace ? UPDATE_BUSY_MS : UPDATE_IDLE_MS);
 }
 
 // ---- actions ----------------------------------------------------------------------------------------------------
@@ -379,20 +299,17 @@ async function search(kid, { nocache = false } = {}) {
     state.busy = false;
     lockForm(false);
     if (status === 200) {
-        if (state.data?.kid !== body.kid) {
-            state.update = undefined; // another server: its update status is read anew
-            state.sawJob = false;
-        }
+        if (state.data?.kid !== body.kid) mapUpdate.reset();
         state.data = body;
         state.loadedAt = Date.now();
         state.hot = null;
     } else {
         state.data = null;
         state.error = body;
-        clearTimeout(state.updateTimer);
+        mapUpdate.stop();
     }
     render();
-    if (status === 200) loadUpdate();
+    if (status === 200) mapUpdate.load();
     return true;
 }
 
@@ -409,6 +326,7 @@ async function start() {
     state.lang = texts.lang;
     t = texts.t;
     document.documentElement.lang = state.lang;
+    mapUpdate = createMapUpdate({ box: el('update'), t, duration, kid: () => state.data?.kid, reload: (kid) => search(String(kid), { nocache: true }) });
     const config = await api('GET', '/api/config'); // our own server, from wrangler.toml
     if (config.status === 200) state.home = config.body.homeServer;
     else state.error = config.body;
@@ -420,9 +338,9 @@ async function start() {
     setInterval(() => {
         if (!state.data) return;
         renderResult();
-        renderUpdate();
+        mapUpdate.render();
     }, REDRAW_MS);
-    document.addEventListener('visibilitychange', () => state.data && !document.hidden && loadUpdate());
+    document.addEventListener('visibilitychange', () => state.data && !document.hidden && mapUpdate.load());
     await enter();
 }
 

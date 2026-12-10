@@ -10,6 +10,7 @@ import { DEFAULT_BOUNDS } from '../../public/shell/map.js';
 
 const PUBLIC = fileURLToPath(new URL('../../public/caravans/', import.meta.url));
 const read = (file) => readFileSync(join(PUBLIC, file), 'utf8');
+const pageScripts = () => read('app.js') + read('../shell/map-update.js'); // the page and the update line it shares with the thieves page
 const dictionary = (code) => JSON.parse(read(`i18n/${code}.json`));
 
 /** Every leaf of a dictionary as `[path, text]`. */
@@ -19,7 +20,7 @@ function leaves(node, path = []) {
 }
 
 test('every text of en.json is used by the page', () => {
-    const script = read('app.js');
+    const script = pageScripts();
     const dynamic = ['table.', 'duration.', 'age.', 'error.']; // used through a variable
     for (const [path] of leaves(dictionary('en'))) {
         const key = path.replace(/\.(zero|one|two|few|many|other)$/, '');
@@ -76,13 +77,13 @@ test('the caravans page is headed as the masthead names it', () => {
     for (const code of ['en', 'de', 'ru']) assert.equal(dictionary(code).header.title, JSON.parse(read(`../shell/i18n/${code}.json`)).pages.caravans.name, code);
 });
 
-test('the visitors page is titled by its server in every language, as the masthead names it', () => {
+test("the visitors page is titled as the masthead names it in every language, with no server number in it (the server is the profile's)", () => {
     for (const code of ['en', 'de', 'ru']) {
-        const title = translate({ en: dictionary('en'), [code]: dictionary(code) }, code, 'header.visitors_title', { server: 127 });
         const menu = JSON.parse(read(`../shell/i18n/${code}.json`)).pages.visitors.name;
-        assert.ok(title.startsWith('#127 '), code);
-        assert.equal(title, menu.replace('{server}', '127'), code);
+        assert.equal(dictionary(code).header.visitors_title, menu, code);
+        assert.ok(!menu.includes('{server}') && !menu.includes('#'), code);
     }
+    assert.equal(dictionary('en').header.visitors_title, 'Alliances & Visitors');
 });
 
 test('the counts of the players from other servers read right in every language', () => {
@@ -137,7 +138,7 @@ test('updateKind sorts the state of a map update the way the page of the tracker
 });
 
 test('every text key the page script uses exists', () => {
-    const script = read('app.js');
+    const script = pageScripts();
     const used = new Set([...script.matchAll(/\bt\('([\w.]+)'/g)].map((m) => m[1]));
     for (const [, key] of script.matchAll(/'(update\.\w+)'/g)) used.add(key); // the update's states, by a table
     for (const key of used) assert.notEqual(lookup(dictionary('en'), key), undefined, key);

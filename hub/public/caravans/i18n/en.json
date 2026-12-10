@@ -1,7 +1,7 @@
 {
   "header": {
     "title": "Pumpkin Caravans",
-    "visitors_title": "#{server} Visitors"
+    "visitors_title": "Alliances & Visitors"
   },
   "find": {
     "label": "Server",

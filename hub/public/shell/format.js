@@ -56,3 +56,26 @@ export function avatarSrc(avatarUrl, iconId) {
     if (Number.isInteger(iconId) && iconId > 0) return `${TRACKER_SITE}/static/avatars/head_${iconId}.png`;
     return DEFAULT_AVATAR;
 }
+
+/** The tracker's page of a server's map, where its own "Update Map" button is; null for anything but a whole server number. */
+export function mapUrl(kid) {
+    return Number.isInteger(kid) && kid > 0 ? `${TRACKER_SITE}/map?kid=${kid}` : null;
+}
+
+/** A Pro member (Patreon) may update a map every 5 minutes instead of every 30: the seconds after the last update. */
+export const PRO_COOLDOWN_SEC = 300;
+
+/**
+ * The state of a server's map update (the Worker's `update`: paused, outage, job, cooldownSec), sorted the way the tracker's
+ * own page does: paused, a job running, a game outage, a job waiting, a cooldown still left, else ready. `cooldownSec` is
+ * what is left now (the answer's, less the time since it came). A cooldown that has run for `PRO_COOLDOWN_SEC` already is
+ * `pro`: over for a Pro member, who may update now, not yet for everybody else.
+ */
+export function updateKind(update, cooldownSec = update.cooldownSec) {
+    if (update.paused) return 'paused';
+    if (update.job?.status === 'running') return 'running';
+    if (update.outage) return 'outage';
+    if (update.job?.status === 'queued') return 'queued';
+    if (cooldownSec <= 0) return 'ready';
+    return update.cooldownTotalSec - cooldownSec >= PRO_COOLDOWN_SEC ? 'pro' : 'cooldown';
+}

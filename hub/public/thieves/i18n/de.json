@@ -1,0 +1,99 @@
+{
+  "header": {
+    "title": "Dieb-Wache"
+  },
+  "filter": {
+    "label": "Höchste angezeigte Stufe",
+    "all_levels": "Alle Stufen",
+    "up_to": "Bis Stufe {level}"
+  },
+  "summary": {
+    "count": {
+      "one": "{n} Dieb auf der Karte",
+      "other": "{n} Diebe auf der Karte"
+    },
+    "count_filtered": "{n} von {all} Dieben bis Stufe {max}",
+    "rule": "Diebe anderer Allianzen sind freigegeben, sobald weniger als {hours} Std. ihrer Zeit übrig sind (dann ist eine Stunde lang niemand an sie herangekommen). Der, der zuerst verschwindet, steht oben.",
+    "own": "Unsere Allianz: {tag} (aus deinem Profil)",
+    "own_unknown": "Unsere Allianz ist noch nicht bekannt: sie kommt aus deinem Profil, sobald die Plünder-Wache es aktualisiert.",
+    "scan": "Kartenscan vor {age}",
+    "scan_title": "Wie alt der letzte Scan der Karte durch den Tracker ist: die Diebe sind nur so aktuell.",
+    "scan_unknown": "Scanzeit unbekannt"
+  },
+  "table": {
+    "level": "Stufe",
+    "owner": "Besitzer",
+    "position": "Position",
+    "gone": "Verschwindet",
+    "status": "Status"
+  },
+  "thief": {
+    "level": "Stufe {level}",
+    "level_unknown": "Stufe ?",
+    "place": "X {x} : Y {y}",
+    "in": "in {time}",
+    "clock": "{server} · {local}",
+    "clock_title": "Verschwinden in Serverzeit (ST, UTC−2) und in deiner eigenen Zeitzone"
+  },
+  "status": {
+    "own": "Unsere Allianz",
+    "reserved": "Reserviert für {time}",
+    "fair": "Freigegeben"
+  },
+  "legend": {
+    "fair": "Freigegeben",
+    "reserved": "Reserviert",
+    "own": "Unsere Allianz"
+  },
+  "map": {
+    "title": "#{server} Karte",
+    "label": "Karte der Diebe und deiner Basis",
+    "royal_city": "Königsstadt",
+    "base": "Meine Basis",
+    "thief": "{owner}{tag}: {place}, Stufe {level}, Stärke {power}, {status}",
+    "hint": "Die Zahl neben einem Dieb ist seine Stufe; ein blasser ist noch für seine eigene Allianz reserviert. Ring: deine Basis. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0. Begehbar sind die Felder X und Y {min} bis {last}; der dünne äußere Rand ist die Grenze."
+  },
+  "update": {
+    "label": "Karten-Update",
+    "ready": "bereit",
+    "cooldown": "nächstes in {time} möglich",
+    "pro": "bereit für Pro-Mitglieder, für alle in {time}",
+    "running": "läuft, {pct}%",
+    "queued": "wartet ({position} von {length})",
+    "queued_plain": "wartet",
+    "paused": "pausiert",
+    "outage": "Spielausfall, später erneut versuchen",
+    "link": "Auf der Seite aktualisieren",
+    "link_title": "Öffnet die Karte des Trackers in einem neuen Tab: Drücke dort „Update Map“. Diese Seite merkt, wann das Update fertig ist, und lädt die Diebe neu.",
+    "unavailable": "Status nicht verfügbar"
+  },
+  "empty": "Auf dieser Karte ist gerade kein Dieb.",
+  "empty_filtered": "Auf dieser Karte ist gerade kein Dieb bis Stufe {max}.",
+  "duration": {
+    "h": "{n} Std.",
+    "min": "{n} Min.",
+    "s": "{n} Sek."
+  },
+  "age": {
+    "min": {
+      "one": "{n} Min.",
+      "other": "{n} Min."
+    },
+    "hour": {
+      "one": "{n} Std.",
+      "other": "{n} Std."
+    },
+    "day": {
+      "one": "{n} Tag",
+      "other": "{n} Tagen"
+    }
+  },
+  "error": {
+    "network": "Der Server war nicht erreichbar.",
+    "unknown_server": "Der Tracker kennt diesen Server nicht.",
+    "upstream_failed": "Die Karte des Trackers konnte nicht geladen werden. Versuche es später noch einmal.",
+    "upstream_changed": "Die Karte des Trackers hat ein neues Format: diese Seite braucht ein Update.",
+    "not_configured": "Der Worker hat keine gültige SERVER-Einstellung (wrangler.toml).",
+    "generic": "Etwas ist schiefgelaufen ({error})."
+  }
+}

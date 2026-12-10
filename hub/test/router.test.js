@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as entry from '../src/index.js';
 import { CRON, SCHEDULE, runCron } from '../src/cron.js';
-import { getDoc } from '../src/db.js';
+import { getDoc, putDoc } from '../src/db.js';
 import { ACTION, EXCLUSIVE, VIEW, call, isolate, makeEnv } from './helpers.js';
 
 isolate();
@@ -55,7 +55,15 @@ test('each tool asks for its level: none for the public ones, exclusive for the 
     }
 });
 
-test("/api/config hands the pages our own server and alliance from wrangler.toml, and says so when the server isn't one", async () => {
+test("/api/config's home server is the kingdom of the player's own profile once the Plunder Watch has read it, else SERVER", async () => {
+    const env = makeEnv();
+    await putDoc(env.DB, 'plunder', 'state', { me: { nick: 'Klingo', abbr: 'SoIM', kid: 88, x: 5, y: 6 }, targets: {} });
+    assert.deepEqual((await call(env, '/api/config', { password: null })).body, { homeServer: 88, alliance: 'SoIM' });
+    await putDoc(env.DB, 'plunder', 'state', { me: { nick: 'Klingo', kid: null, x: 5, y: 6 }, targets: {} }); // a profile without a kingdom
+    assert.equal((await call(env, '/api/config', { password: null })).body.homeServer, 127);
+});
+
+test("/api/config hands the pages our own server (SERVER until a profile is read) and alliance from wrangler.toml, and says so when the server isn't one", async () => {
     assert.deepEqual((await call(makeEnv(), '/api/config', { password: null })).body, { homeServer: 127, alliance: 'SoIM' });
     for (const SERVER of [undefined, '', 'abc', '0', '10000']) {
         const answer = await call(makeEnv({ SERVER }), '/api/config', { password: null });

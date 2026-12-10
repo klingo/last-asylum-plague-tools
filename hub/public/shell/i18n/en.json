@@ -24,8 +24,12 @@
       "text": "Pumpkin Caravans nobody has plundered yet, soonest first."
     },
     "visitors": {
-      "name": "#{server} Visitors",
-      "text": "The players from other servers on our own server."
+      "name": "Alliances & Visitors",
+      "text": "Alliance hives and the players from other servers on our own server."
+    },
+    "thieves": {
+      "name": "Thieves Watch",
+      "text": "The thieves on a server, the one that disappears first on top, and who may hit them."
     },
     "plunder": {
       "name": "Plunder Watch",

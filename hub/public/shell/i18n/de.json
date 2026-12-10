@@ -24,8 +24,12 @@
       "text": "Ungeplünderte Kürbis-Karawanen, die nächsten zuerst."
     },
     "visitors": {
-      "name": "#{server} Besucher",
-      "text": "Die Spieler von anderen Servern auf unserem eigenen Server."
+      "name": "Allianzen & Besucher",
+      "text": "Allianz-Nester und die Spieler von anderen Servern auf unserem eigenen Server."
+    },
+    "thieves": {
+      "name": "Dieb-Wache",
+      "text": "Die Diebe eines Servers, der zuerst verschwindende oben, und wer sie angreifen darf."
     },
     "plunder": {
       "name": "Plünder-Wache",

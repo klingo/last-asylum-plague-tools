@@ -11,8 +11,8 @@ import { textOutsideTags } from './helpers.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
 const read = (file) => readFileSync(join(PUBLIC, file), 'utf8');
-const FOLDERS = ['shell', 'squads', 'caravans', 'plunder', 'arena', 'admin', 'leadership'];
-const HTML = ['index.html', 'squads/index.html', 'caravans/index.html', 'caravans/visitors.html', 'plunder/index.html', 'arena/index.html', 'admin/index.html', 'leadership/index.html'];
+const FOLDERS = ['shell', 'squads', 'caravans', 'thieves', 'plunder', 'arena', 'admin', 'leadership'];
+const HTML = ['index.html', 'squads/index.html', 'caravans/index.html', 'caravans/visitors.html', 'thieves/index.html', 'plunder/index.html', 'arena/index.html', 'admin/index.html', 'leadership/index.html'];
 const dictionary = (folder, code) => JSON.parse(read(`${folder}/i18n/${code}.json`));
 
 const PLURAL = new Set(['zero', 'one', 'two', 'few', 'many', 'other']);
@@ -113,14 +113,14 @@ test('the masthead uses only texts that exist', () => {
 test('the current page is found by its address', () => {
     const key = (path) => currentPage(path)?.key ?? null;
     assert.deepEqual(
-        ['/', '/duel/', '/duel/details.html', '/duel/bottom', '/squads/', '/caravans/', '/caravans/index.html', '/caravans/visitors', '/caravans/visitors.html', '/plunder/', '/arena/', '/admin/', '/leadership/'].map(key),
-        [null, 'duel', 'duel', 'duel', 'squads', 'caravans', 'caravans', 'visitors', 'visitors', 'plunder', 'arena', 'admin', 'leadership'],
+        ['/', '/duel/', '/duel/details.html', '/duel/bottom', '/squads/', '/caravans/', '/caravans/index.html', '/caravans/visitors', '/caravans/visitors.html', '/thieves/', '/plunder/', '/arena/', '/admin/', '/leadership/'].map(key),
+        [null, 'duel', 'duel', 'duel', 'squads', 'caravans', 'caravans', 'visitors', 'visitors', 'thieves', 'plunder', 'arena', 'admin', 'leadership'],
     );
 });
 
 test('only the pages the view password cannot open are kept off the lists until the action password is there', () => {
     const kept = (name) => PAGES.filter((page) => listClass(page) === name).map((page) => page.key);
-    assert.deepEqual([kept('needs-exclusive'), kept('needs-action')], [['leadership'], ['plunder', 'arena', 'admin']]);
+    assert.deepEqual([kept('needs-exclusive'), kept('needs-action')], [['leadership'], ['thieves', 'plunder', 'arena', 'admin']]);
 });
 
 test('a level allows its own pages and those below', () => {
@@ -170,7 +170,7 @@ test('a picture address is only ever an https link or the tracker’s own static
 });
 
 test('every CSS variable a page’s stylesheets use is defined by them (an undefined colour draws nothing)', () => {
-    for (const folder of ['squads', 'caravans', 'plunder', 'arena', 'admin', 'leadership']) {
+    for (const folder of ['squads', 'caravans', 'thieves', 'plunder', 'arena', 'admin', 'leadership']) {
         const css = read(`${folder}/style.css`) + read('shell/map.css');
         const used = new Set([...css.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]));
         const defined = new Set([...css.matchAll(/(?:^|[{;])\s*--([\w-]+):/gm)].map((m) => m[1]));

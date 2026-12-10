@@ -1,0 +1,99 @@
+{
+  "header": {
+    "title": "Thieves Watch"
+  },
+  "filter": {
+    "label": "Highest level to show",
+    "all_levels": "All levels",
+    "up_to": "Up to level {level}"
+  },
+  "summary": {
+    "count": {
+      "one": "{n} thief on the map",
+      "other": "{n} thieves on the map"
+    },
+    "count_filtered": "{n} of {all} thieves up to level {max}",
+    "rule": "Thieves of other alliances are fair game once less than {hours} h of their time are left (they have then gone unkilled for an hour). The one that disappears first is on top.",
+    "own": "Our alliance: {tag} (from your profile)",
+    "own_unknown": "Our alliance is not known yet: it comes from your profile when the Plunder Watch refreshes it.",
+    "scan": "Map scan {age} ago",
+    "scan_title": "How old the tracker's last scan of the map is: the thieves are only as fresh as this.",
+    "scan_unknown": "Scan time unknown"
+  },
+  "table": {
+    "level": "Level",
+    "owner": "Owner",
+    "position": "Position",
+    "gone": "Disappears",
+    "status": "Status"
+  },
+  "thief": {
+    "level": "Lvl {level}",
+    "level_unknown": "Lvl ?",
+    "place": "X {x} : Y {y}",
+    "in": "in {time}",
+    "clock": "{server} · {local}",
+    "clock_title": "Disappearing time in server time (ST, UTC−2) and in your own time zone"
+  },
+  "status": {
+    "own": "Our alliance",
+    "reserved": "Reserved for {time}",
+    "fair": "Fair game"
+  },
+  "legend": {
+    "fair": "Fair game",
+    "reserved": "Reserved",
+    "own": "Our alliance"
+  },
+  "map": {
+    "title": "#{server} Map",
+    "label": "Map of the thieves and your base",
+    "royal_city": "Royal City",
+    "base": "My base",
+    "thief": "{owner}{tag}: {place}, level {level}, power {power}, {status}",
+    "hint": "The number beside a thief is its level; a faded one is still reserved for its own alliance. Ring: your base. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0. The playable squares are X and Y {min} to {last}; the thin outer edge is the border."
+  },
+  "update": {
+    "label": "Map update",
+    "ready": "ready",
+    "cooldown": "next one possible in {time}",
+    "pro": "ready for Pro members, for everybody in {time}",
+    "running": "running, {pct}%",
+    "queued": "waiting ({position} of {length})",
+    "queued_plain": "waiting",
+    "paused": "paused",
+    "outage": "game outage, try again later",
+    "link": "Update on the site",
+    "link_title": "Opens the tracker's map in a new tab: press its “Update Map” button there. This page notices when the update is done and loads the thieves again.",
+    "unavailable": "status not available"
+  },
+  "empty": "No thief is on this map right now.",
+  "empty_filtered": "No thief up to level {max} is on this map right now.",
+  "duration": {
+    "h": "{n} h",
+    "min": "{n} min",
+    "s": "{n} s"
+  },
+  "age": {
+    "min": {
+      "one": "{n} min",
+      "other": "{n} min"
+    },
+    "hour": {
+      "one": "{n} h",
+      "other": "{n} h"
+    },
+    "day": {
+      "one": "{n} day",
+      "other": "{n} days"
+    }
+  },
+  "error": {
+    "network": "The server could not be reached.",
+    "unknown_server": "The tracker does not know this server.",
+    "upstream_failed": "The tracker's map could not be loaded. Try again later.",
+    "upstream_changed": "The tracker's map has a new format: this page needs an update.",
+    "not_configured": "The Worker has no valid SERVER setting (wrangler.toml).",
+    "generic": "Something went wrong ({error})."
+  }
+}

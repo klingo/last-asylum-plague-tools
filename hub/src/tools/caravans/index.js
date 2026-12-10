@@ -2,7 +2,7 @@
  * Pumpkin Caravans and Visitors, shown by `public/caravans/`: for a server number, the Pumpkin Caravans (the
  * top tier) nobody has plundered yet and that are still on the way (`GET /api/caravans/list?kid=`), and the players on a
  * server's map who are from another server (`GET /api/caravans/foreigners?kid=`, the visitors page, about our own server:
- * `SERVER`, handed to the pages by `/api/config`). `GET /api/caravans/update?kid=` answers the status of the server's map
+ * the player's own profile's kingdom, else `SERVER`, handed to the pages by `/api/config`). `GET /api/caravans/update?kid=` answers the status of the server's map
  * update, read from the tracker: the page shows it and links to the site's own "Update Map" button. This Worker never
  * starts an update (the tracker refuses that from anywhere but its own site).
  *
@@ -37,14 +37,15 @@ const VIEWS = {
 /** The kept answer of a key, if it is newer than `maxAge`. */
 const kept = async (env, key, maxAge, now) => (await readCache(env.DB, [key], maxAge, now)).get(key)?.body;
 
-/** One server in one view, from the cache while it is fresh enough. */
-async function handleView(view, request, env, now) {
-    const { build, log } = VIEWS[view];
+/**
+ * Server `kid` in one view of its map, from the cache while it is fresh enough (also the thieves' page: `src/tools/thieves/`).
+ * `view` is `{ build, log }` as in `VIEWS`, `name` the key it is kept under; the request's `nocache=1` is the look after a map update.
+ */
+export async function handleView(name, view, kid, request, env, now) {
+    const { build, log } = view;
     const params = new URL(request.url).searchParams;
-    const kid = parseKid(params.get('kid'));
-    if (kid === null) return fail('bad_kid', 400);
 
-    const key = `view:${view}:${kid}`;
+    const key = `view:${name}:${kid}`;
     const cached = await kept(env, key, params.get('nocache') === '1' ? REFRESH_MIN_AGE_MS : CACHE_SECONDS * 1000, now);
     if (cached) return json(cached);
 
@@ -55,7 +56,7 @@ async function handleView(view, request, env, now) {
     }
     const found = build(result.body, now.getTime());
     if (!found) {
-        console.error(`map of server ${kid} has an unknown format: no escorts / cities lists`);
+        console.error(`map of server ${kid} has an unknown format for the ${name} view`);
         return fail('upstream_changed', 502);
     }
     if (!found.known) return fail('unknown_server', 404);
@@ -95,8 +96,12 @@ export const levelFor = () => PUBLIC;
 /** `/api/caravans/<path>`. */
 export async function handle(request, env, path, now = new Date()) {
     if (request.method !== 'GET') return fail('not_found', 404);
-    if (path === '/list') return handleView('list', request, env, now);
-    if (path === '/foreigners') return handleView('foreigners', request, env, now);
+    if (path === '/list' || path === '/foreigners') {
+        const kid = parseKid(new URL(request.url).searchParams.get('kid'));
+        if (kid === null) return fail('bad_kid', 400);
+        const name = path.slice(1);
+        return handleView(name, VIEWS[name], kid, request, env, now);
+    }
     if (path === '/update') return handleUpdate(request, env, now);
     return fail('not_found', 404);
 }

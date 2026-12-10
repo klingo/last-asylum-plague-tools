@@ -1,7 +1,5 @@
 // What the Pumpkin Caravans page writes in its own way (pure, no DOM); the rest is shell/format.js.
-import { TRACKER_SITE } from '../shell/format.js';
-
-export { TRACKER_SITE, ageParts, durationParts, fmtPower } from '../shell/format.js';
+export { PRO_COOLDOWN_SEC, TRACKER_SITE, ageParts, durationParts, fmtPower, mapUrl, updateKind } from '../shell/format.js';
 
 /** The game's server time is UTC−2 all year (its day resets at its 00:00, our 02:00 UTC). */
 export const SERVER_OFFSET_HOURS = -2;
@@ -42,27 +40,4 @@ export function searchWithServer(search, server) {
     const params = new URLSearchParams(search);
     params.set('server', String(server));
     return `?${params}`;
-}
-
-/** The tracker's page of a server's map, where its own "Update Map" button is; null for anything but a whole server number. */
-export function mapUrl(kid) {
-    return Number.isInteger(kid) && kid > 0 ? `${TRACKER_SITE}/map?kid=${kid}` : null;
-}
-
-/** A Pro member (Patreon) may update a map every 5 minutes instead of every 30: the seconds after the last update. */
-export const PRO_COOLDOWN_SEC = 300;
-
-/**
- * The state of a server's map update (the Worker's `update`: paused, outage, job, cooldownSec), sorted the way the tracker's
- * own page does: paused, a job running, a game outage, a job waiting, a cooldown still left, else ready. `cooldownSec` is
- * what is left now (the answer's, less the time since it came). A cooldown that has run for `PRO_COOLDOWN_SEC` already is
- * `pro`: over for a Pro member, who may update now, not yet for everybody else.
- */
-export function updateKind(update, cooldownSec = update.cooldownSec) {
-    if (update.paused) return 'paused';
-    if (update.job?.status === 'running') return 'running';
-    if (update.outage) return 'outage';
-    if (update.job?.status === 'queued') return 'queued';
-    if (cooldownSec <= 0) return 'ready';
-    return update.cooldownTotalSec - cooldownSec >= PRO_COOLDOWN_SEC ? 'pro' : 'cooldown';
 }

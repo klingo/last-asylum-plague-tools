@@ -15,6 +15,7 @@ export const NAV = [
         pages: [
             { key: 'caravans', href: '/caravans/' },
             { key: 'visitors', href: '/caravans/visitors' },
+            { key: 'thieves', href: '/thieves/', level: 'action' },
             { key: 'plunder', href: '/plunder/', level: 'action' },
         ],
     },
