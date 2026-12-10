@@ -176,9 +176,19 @@ function renderResult() {
 
 // ---- the map ----------------------------------------------------------------------------------------------------
 
+// A caravan on the map: its picture (160 by 136), centered on where it is, drawn this wide and high in game squares.
+const CART_IMAGE = '/assets/icons/map/cart_6.png';
+const CART = { w: 56, h: 48 };
+
+/** The cart's picture at (x, y), mirrored about its middle where the caravan travels to the right (the picture itself faces left). */
+function cart(caravan, x, y, px, py) {
+    const picture = s('image', { href: CART_IMAGE, x: px(x) - CART.w / 2, y: py(y) - CART.h / 2, width: CART.w, height: CART.h });
+    return s('g', caravan.to.x > x ? { transform: `translate(${2 * px(x)} 0) scale(-1 1)` } : {}, picture);
+}
+
 /**
- * The caravans: a dot where each one probably is now (`positionAt`), a line from it to its destination, a ring on the destination,
- * and its number from the table. Hovering a dot names the owner and lights up its row.
+ * The caravans: a cart where each one probably is now (`positionAt`; facing the way it travels), a line from it to its destination, a ring on the destination,
+ * and its number from the table. Hovering a cart names the owner and lights up its row.
  */
 function drawCaravans({ svg: drawing, px, py }, rows, now) {
     const places = rows.map((caravan) => positionAt(caravan, now));
@@ -191,7 +201,7 @@ function drawCaravans({ svg: drawing, px, py }, rows, now) {
     rows.forEach((caravan, i) => {
         const { x, y } = places[i];
         const name = t('map.caravan', { number: i + 1, name: caravan.nick, tag: caravan.tag ? ` [${caravan.tag}]` : '', from: place(caravan.from), to: place(caravan.to) });
-        drawing.append(lightsUp(s('g', { class: 'caravan', 'data-id': caravan.id }, s('title', {}, name), s('circle', { cx: px(x), cy: py(y), r: 11 }), s('text', { x: px(x) + 16, y: py(y) - 14 }, String(i + 1))), caravan.id));
+        drawing.append(lightsUp(s('g', { class: 'caravan', 'data-id': caravan.id }, s('title', {}, name), cart(caravan, x, y, px, py), s('text', { x: px(x) + CART.w / 2, y: py(y) - CART.h / 2 }, String(i + 1))), caravan.id));
     });
 }
 

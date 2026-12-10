@@ -67,19 +67,20 @@ tbody tr:hover, tbody tr.hot { background: var(--surface-3); }
 .place { white-space: nowrap; }
 .place.to { font-weight: 700; }
 
-/* the map: a square playfield with a few grid lines; the dot is a caravan, the line leads to its destination (the ring) */
+/* the map: a square playfield with a few grid lines; a caravan is a cart (its number at the top right), the line leads to its destination (the ring) */
 .map svg { display: block; width: 100%; height: auto; }
 .map .route { stroke: var(--pumpkin); stroke-width: 2; opacity: 0.8; vector-effect: non-scaling-stroke; }
 .map .target { fill: none; stroke: var(--pumpkin); stroke-width: 3; vector-effect: non-scaling-stroke; }
-.map .caravan circle { fill: var(--pumpkin); stroke: var(--surface); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.map .caravan circle { stroke: var(--surface); stroke-width: 3; vector-effect: non-scaling-stroke; }
 .map .caravan text { fill: var(--text); font-size: 28px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
-/* a row of the table under the pointer lights up its caravan (dot, line and ring) and fades the others */
+/* a row of the table under the pointer lights up its caravan (cart, line and ring) and fades the others */
 .map .route, .map .target, .map .caravan { transition: opacity 0.12s; }
 .map.has-hot .route, .map.has-hot .target, .map.has-hot .caravan { opacity: 0.2; }
 .map.has-hot .hot { opacity: 1; }
 .map .route.hot { stroke: #ffb066; stroke-width: 4; }
 .map .target.hot { stroke: #ffb066; stroke-width: 5; }
-.map .caravan.hot circle { fill: #ffb066; r: 17px; }
+.map .caravan.hot circle { r: 17px; }
+.map .caravan.hot image { transform-box: fill-box; transform-origin: center; transform: scale(1.3); filter: drop-shadow(0 0 6px #ffb066); }
 .map .caravan.hot text { font-size: 34px; }
 /* the players from other servers: the same dots (and the same lighting up), in red */
 .map .foreigner circle { fill: var(--foreigner); }

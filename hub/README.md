@@ -130,7 +130,7 @@ numbers come from; `foreigners.js`; `update.js`).
   thin outer line is the border where nothing can stand (the playable squares are 1 to 999). The middle is a dark brown square
   (X and Y 448 to 552) with the Royal City's picture on it (`assets/icons/map/royal-city.png`, over X and Y 490 to 510), under a dark
   layer on 200 to 800 and a second one on 400 to 600.
-  A caravan is a **dot** with its number from the table (hover: owner and route), a **line** to its destination and a **ring** there.
+  A caravan is a **cart** (`assets/icons/map/cart_6.png`) with its number from the table (hover: owner and route), a **line** to its destination and a **ring** there.
   Dots are redrawn with the countdowns every 15 seconds, so they move on: the position is on the straight line between the two
   ends, as far as the time passed says (`positionAt` in `public/caravans/format.js`; a steady march on a straight line is an
   **assumption**, not checked against the game). Pointing at a table row lights up its caravan. **Alliance hives** are a dashed
@@ -143,7 +143,7 @@ numbers come from; `foreigners.js`; `update.js`).
   5 (`PRO_COOLDOWN_SEC`; the site's button stays disabled for everybody else: its decision, the link only opens its page). The
   page **never starts an update itself**; it notices when one it saw has ended and loads the caravans again at once.
 - **The table**, soonest first: the number on the map, **Arrives** (a countdown, below it the arrival as server time and in the
-  viewer's time zone), **Owner** with `[alliance]`, **Now ≈** (where the caravan probably is, the same estimate as its dot) and **To**.
+  viewer's time zone), **Owner** with `[alliance]`, **Now ≈** (where the caravan probably is, the same estimate as its cart) and **To**.
   A caravan that has arrived leaves the list by itself. Server time is UTC−2 all year: the game's 00:00 is our 02:00 UTC.
 
 ### Plunder Watch (`/plunder/`)
