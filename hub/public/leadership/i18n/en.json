@@ -89,6 +89,7 @@
     "bad_id": "A player ID is a number of 6 digits or more.",
     "not_found": "The tracker does not know this player.",
     "tracker_limit": "The tracker’s daily request limit is used up.",
+    "keys_used_up": "No API key has requests left today (the hub’s daily budget or the key’s limit).",
     "lookup_failed": "The tracker could not be asked. Try again later.",
     "unauthorized": "This needs the password again: unlock the page.",
     "forbidden": "This needs the full-access password.",

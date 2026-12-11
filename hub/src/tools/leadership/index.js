@@ -82,9 +82,9 @@ async function findPlayer(request, env, now) {
     const known = (await members(env)).find((person) => person.uid === uid);
     if (known) return json({ player: { uid, name: known.name, avatar: known.avatar }, member: true });
     const [result] = await askApi(env, [`/v1/players/${uid}`], { maxAge: MAX_AGE, now });
-    if (!result) return fail('tracker_limit', 502);
+    if (!result) return fail('keys_used_up', 502); // no key had a request left: nothing was sent
     if (result.status === 404) return fail('not_found', 404);
-    if (!result.ok) return fail('lookup_failed', 502);
+    if (!result.ok) return fail(result.status === 429 ? 'tracker_limit' : 'lookup_failed', 502, { upstream: result.status });
     const name = result.body.nick ?? result.body.nick_name ?? uid;
     return json({ player: { uid, name, avatar: result.body.avatar_url ?? null }, member: false });
 }

@@ -6,5 +6,8 @@ export function json(body, status = 200, headers = {}) {
     });
 }
 
-/** `{ error }` with a status; the pages translate the code. */
-export const fail = (error, status) => json({ error }, status);
+/**
+ * `{ error }` with a status; the pages translate the code. `detail` is more of the same body: where the cause is the tracker's answer, `upstream`
+ * is its status (0 for no answer at all), which the log line of a 5xx (index.js) repeats.
+ */
+export const fail = (error, status, detail = {}) => json({ error, ...detail }, status);

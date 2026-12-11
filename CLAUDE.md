@@ -34,6 +34,10 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 - Four levels (`src/auth.js`), each opening those below: public, `VIEW_PASSWORD`, `EXCLUSIVE_PASSWORD`, `ACTION_PASSWORD`.
   A tool's `levelFor(method, path)` says what a request needs; a page says it with `<body data-requires="view">` and marks what only the action password may use with
   `needs-action`. The Duel's tables are static files that the Worker gates (`run_worker_first = true`: keep it).
+- A failure is `fail(code, status, detail)` (`src/http.js`): `{ error: code }` that the page translates (`error.<code>` in its i18n, a test checks
+  every code has a text). A cause that is the tracker's answer says so in `upstream` (its status, 0 for no answer), and the code tells our own
+  limit from the tracker's (`keys_used_up`: no key had a request left, nothing was sent; `tracker_limit`: the tracker answered 429). Every 5xx is
+  logged by `src/index.js` as `METHOD path status code (upstream n)`, so Observability says why; a new 5xx code needs no logging of its own.
 - Every tracker call goes through `src/tracker/` (one client, one key pool, one cache with a `maxAge` per caller). Never a
   second client or a raw `fetch` of the tracker in a tool; the one exception is the caravans' map and status, which keep
   only their filtered answer.

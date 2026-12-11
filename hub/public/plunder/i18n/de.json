@@ -85,6 +85,7 @@
     "no_key": "Der Worker hat keinen Tracker-API-Schlüssel (LAT_API_KEYS).",
     "tracker_rejected": "Der Tracker hat den API-Schlüssel abgelehnt.",
     "tracker_limit": "Das Tageslimit des Trackers ist aufgebraucht.",
+    "keys_used_up": "Kein API-Schlüssel hat heute noch Anfragen übrig (Tagesbudget des Hubs oder Limit des Schlüssels).",
     "lookup_failed": "Der Tracker konnte nicht gefragt werden. Versuche es später erneut.",
     "unknown_target": "Dieser Spieler steht nicht mehr auf der Liste.",
     "stopped": "Der Tracker hat die Aktualisierung gestoppt (Status {status}): einige Spieler wurden nicht gelesen.",

@@ -52,7 +52,7 @@ export async function handleView(name, view, kid, request, env, now) {
     const result = await get(`${SITE}/api/map?kid=${kid}`);
     if (!result.ok) {
         warn('map', kid, result);
-        return fail('upstream_failed', 502);
+        return fail('upstream_failed', 502, { upstream: result.status });
     }
     const found = build(result.body, now.getTime());
     if (!found) {
@@ -79,7 +79,7 @@ async function handleUpdate(request, env, now) {
     const result = await get(`${SITE}/api/map/update/status?kid=${kid}&token=${UPDATE_TOKEN}`);
     if (!result.ok) {
         warn('update status', kid, result);
-        return fail('upstream_failed', 502);
+        return fail('upstream_failed', 502, { upstream: result.status });
     }
     const update = normalizeUpdate(result.body);
     if (!update) {

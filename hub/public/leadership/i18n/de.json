@@ -89,6 +89,7 @@
     "bad_id": "Eine Spieler-ID ist eine Zahl mit 6 oder mehr Ziffern.",
     "not_found": "Der Tracker kennt diesen Spieler nicht.",
     "tracker_limit": "Das Tageslimit des Trackers ist aufgebraucht.",
+    "keys_used_up": "Kein API-Schlüssel hat heute noch Anfragen übrig (Tagesbudget des Hubs oder Limit des Schlüssels).",
     "lookup_failed": "Der Tracker konnte nicht gefragt werden. Versuche es später noch einmal.",
     "unauthorized": "Dafür braucht es das Passwort erneut: Seite entsperren.",
     "forbidden": "Dafür braucht es das Passwort für vollen Zugriff.",

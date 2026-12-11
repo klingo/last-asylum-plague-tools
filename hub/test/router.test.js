@@ -14,6 +14,23 @@ test("the Worker's entry exports its handlers and nothing else (Cloudflare refus
     assert.deepEqual(Object.keys(entry), ['default']);
 });
 
+test("a 5xx is logged with its path, its code and the tracker's status; a 4xx is not", async () => {
+    const env = makeEnv();
+    const logged = [];
+    const real = console.error;
+    console.error = (line) => logged.push(line);
+    try {
+        globalThis.fetch = async () => new Response('error code: 503', { status: 503 });
+        const down = await call(env, '/api/plunder/targets', { method: 'POST', body: { query: '111111111' } });
+        assert.deepEqual([down.status, down.body.error], [502, 'lookup_failed']);
+        await call(env, '/api/plunder/targets', { method: 'POST', body: { query: '  ' } }); // a 400
+    } finally {
+        console.error = real;
+    }
+    // (Node's own one-time warning about SQLite goes through console.error too)
+    assert.deepEqual(logged.filter((line) => line.startsWith('POST ')), ['POST /api/plunder/targets 502 lookup_failed (upstream 503)']);
+});
+
 test('the pages and their files are public assets', async () => {
     const env = makeEnv();
     for (const path of ['/', '/plunder/', '/duel/', '/duel/i18n/en.json', '/shell/nav.js']) {

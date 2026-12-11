@@ -125,11 +125,11 @@ async function addTarget(request, env, now) {
 
     const path = query.uid ? byUid(query.uid) : byName(Number(env.SERVER), query.name);
     const [result] = await askApi(env, [path], { maxAge: REFRESH_COOLDOWN, now });
-    if (!result) return fail('tracker_limit', 502);
+    if (!result) return fail('keys_used_up', 502); // no key had a request left: nothing was sent
     if (!result.ok) {
         if (result.status === 404) return fail('not_found', 404);
         const reason = { 401: 'tracker_rejected', 429: 'tracker_limit' }[result.status] ?? 'lookup_failed';
-        return fail(reason, 502);
+        return fail(reason, 502, { upstream: result.status });
     }
     const uid = String(result.body.uid ?? result.body.player_id);
     const state = await loadState(env);

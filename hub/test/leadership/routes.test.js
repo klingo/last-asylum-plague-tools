@@ -95,11 +95,13 @@ test('someone who is not in the list is asked of the tracker once, with one key 
 test('adding by id says what went wrong', async () => {
     const e = await env();
     for (const uid of ['', 'abc', '12', undefined]) assert.equal((await api(e, 'POST', '/player', { uid })).body.error, 'bad_id');
-    for (const [status, error] of [[404, 'not_found'], [502, 'lookup_failed']]) {
+    for (const [status, error] of [[404, 'not_found'], [502, 'lookup_failed'], [429, 'tracker_limit']]) {
         globalThis.fetch = async () => new Response('{}', { status });
-        assert.equal((await api(await env(), 'POST', '/player', { uid: '999999999' })).body.error, error);
+        const answer = await api(await env(), 'POST', '/player', { uid: '999999999' });
+        assert.equal(answer.body.error, error);
+        assert.equal(answer.body.upstream, status === 404 ? undefined : status);
     }
-    assert.equal((await api(await env({ DAILY_BUDGETS: 0 }), 'POST', '/player', { uid: '999999999' })).body.error, 'tracker_limit');
+    assert.equal((await api(await env({ DAILY_BUDGETS: 0 }), 'POST', '/player', { uid: '999999999' })).body.error, 'keys_used_up');
 });
 
 test('the page has a text for every error and for what it makes of a seat, a part and a warning; its pictures exist', () => {

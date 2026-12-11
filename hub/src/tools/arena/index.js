@@ -147,11 +147,11 @@ async function addPlayer(request, env, now) {
     let profile;
     if (query.uid) {
         const [result] = await askSite(env, [profilePath(query.uid)], { maxAge: MAX_AGE, now });
-        if (!result.ok) return fail(result.status === 404 ? 'not_found' : 'lookup_failed', result.status === 404 ? 404 : 502);
+        if (!result.ok) return result.status === 404 ? fail('not_found', 404) : fail('lookup_failed', 502, { upstream: result.status });
         profile = result.body;
     } else {
         const [result] = await askSite(env, [searchPath(query.name)]);
-        if (!result.ok) return fail('lookup_failed', 502);
+        if (!result.ok) return fail('lookup_failed', 502, { upstream: result.status });
         profile = exactMatch(result.body, query.name, Number(env.SERVER));
         if (!profile) return fail('not_found', 404);
     }

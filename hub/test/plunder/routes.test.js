@@ -105,10 +105,15 @@ test('adding: an empty text, a player not found, a rejected key, a used up limit
     assert.equal((await api(env, 'POST', '/api/plunder/targets', { body: { query: '111111111' } })).body.error, 'tracker_rejected');
     env = makeEnv(); // a used up key stays out for the day
     w.status[111111111] = 429;
-    assert.equal((await api(env, 'POST', '/api/plunder/targets', { body: { query: '111111111' } })).body.error, 'tracker_limit');
+    const limited = await api(env, 'POST', '/api/plunder/targets', { body: { query: '111111111' } });
+    assert.deepEqual([limited.status, limited.body], [502, { error: 'tracker_limit', upstream: 429 }]); // the tracker said so
     env = makeEnv();
     w.status[111111111] = 502;
-    assert.equal((await api(env, 'POST', '/api/plunder/targets', { body: { query: '111111111' } })).body.error, 'lookup_failed');
+    const down = await api(env, 'POST', '/api/plunder/targets', { body: { query: '111111111' } });
+    assert.deepEqual([down.status, down.body], [502, { error: 'lookup_failed', upstream: 502 }]);
+    const sent = w.calls.length;
+    const none = await api(makeEnv({ DAILY_BUDGETS: 0 }), 'POST', '/api/plunder/targets', { body: { query: '111111111' } });
+    assert.deepEqual([none.status, none.body, w.calls.length], [502, { error: 'keys_used_up' }, sent]); // our own budget: nothing was sent
     assert.deepEqual((await state(env))?.targets ?? {}, {});
 });
 

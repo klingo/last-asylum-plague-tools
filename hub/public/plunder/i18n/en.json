@@ -85,6 +85,7 @@
     "no_key": "The Worker has no tracker API key (LAT_API_KEYS).",
     "tracker_rejected": "The tracker rejected the API key.",
     "tracker_limit": "The tracker's daily request limit is used up.",
+    "keys_used_up": "No API key has requests left today (the hub’s daily budget or the key’s limit).",
     "lookup_failed": "The tracker could not be asked. Try again later.",
     "unknown_target": "This player is no longer on the list.",
     "stopped": "The refresh was stopped by the tracker (status {status}): some players were not read.",

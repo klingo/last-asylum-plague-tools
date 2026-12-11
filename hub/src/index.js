@@ -60,9 +60,19 @@ async function serve(request, env, now) {
     return refused ?? tool.handle(request, env, match[2], now);
 }
 
+/** Says why a request failed in the Worker's log: a 5xx is only a status there. `POST /api/plunder/targets 502 lookup_failed (upstream 503)`. */
+async function logServerError(request, response) {
+    if (response.status < 500) return;
+    const body = await response.clone().json().catch(() => null);
+    const upstream = body?.upstream === undefined ? '' : ` (upstream ${body.upstream})`;
+    console.error(`${request.method} ${new URL(request.url).pathname} ${response.status} ${body?.error ?? 'no error code'}${upstream}`);
+}
+
 export default {
     async fetch(request, env) {
-        return serve(request, env, new Date());
+        const response = await serve(request, env, new Date());
+        await logServerError(request, response);
+        return response;
     },
     async scheduled(event, env, ctx) {
         ctx.waitUntil(runCron(new Date(event.scheduledTime), env));
