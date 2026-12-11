@@ -309,7 +309,7 @@
  },
  "events/raven_essence_pass.webp": {
   "source": "pictures/Zombie_Activity_BattlePass3/pic_zl_banner1_18",
-  "synced": "03a8107f652a1e2ea415e482d46b5fc9"
+  "synced": "29ad4a765cb2aec97ae7e7a254a7df27"
  },
  "events/ravens_might.webp": {
   "source": "pictures/Zombie_Activity_BattlePass2/pic_zl_banner1_10",
@@ -449,7 +449,7 @@
  },
  "events/trick_or_treat.webp": {
   "source": "pictures/Zombie_Activity_BattlePass3/img_wsj_banner_bp",
-  "synced": "24b4251b60132a558e237fb925ac3cf3"
+  "synced": "f2cdfa07161be681f55b610a19f77e81"
  },
  "events/wandering_phantom.webp": {
   "source": "pictures/Zombie_Act_MonsterInvasion/pic_jszrq_banner_boss01",
@@ -989,7 +989,7 @@
  },
  "heroes/weapons/annie.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_ue_50011",
-  "synced": "c1bb28d46a5d5ae0396c5c6b9a8f28ed"
+  "synced": "bd85691ef3dbfbff66e5b31f2af87999"
  },
  "heroes/weapons/billy.png": {
   "source": "pictures/Zombie_HeroUniqueWeapon/pic_zw_kuang",
@@ -997,19 +997,19 @@
  },
  "heroes/weapons/cynthia.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_ue_50006",
-  "synced": "a82e4c40f6223a96639d3aed79206193"
+  "synced": "e94446e2ac58f9e1a3b73e6abdecbc4a"
  },
  "heroes/weapons/daskal.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_ue_50001",
-  "synced": "8cddd82a64c45a8e08d9ce9bd81b1633"
+  "synced": "2e3af9b162660c856b9a748fde4fa60d"
  },
  "heroes/weapons/louis.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_ue_50005",
-  "synced": "e83c1b822c0cd1ed110e767af9429855"
+  "synced": "da99dd5b83b9ca457c2b1a4bfcf41cea"
  },
  "heroes/weapons/marlena.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_ue_30006",
-  "synced": "bae8a6a81a182d440dc305c91279552e"
+  "synced": "33d2628e4fed57ef35b1798b1c6c58e1"
  },
  "heroes/weapons/redlady.png": {
   "source": "pictures/Zombie_HeroUniqueWeapon/pic_zw_kuang",
@@ -1017,7 +1017,7 @@
  },
  "heroes/weapons/ulfrid.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_ue_50010",
-  "synced": "d63f7842218364655da233bceba0ec68"
+  "synced": "284f57f224969ec89f1ecf0a635c8a43"
  },
  "heroes/weapons/zoya.png": {
   "source": "pictures/Zombie_HeroUniqueWeapon/pic_zw_kuang",
@@ -1041,7 +1041,7 @@
  },
  "items/chest/city_seizure_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_lianmmengliwubox03",
-  "synced": "d0a28f91a0a558bc34b8c0dd92ff6530"
+  "synced": "51646b74ee99e7c8c758d73db5b487ac"
  },
  "items/chest/collectors_choice_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_haohuazixuan",
@@ -1069,7 +1069,7 @@
  },
  "items/chest/excl_weapon_shard_choice_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_ue_zixuanbox_1",
-  "synced": "d815b2ad4e489b45a0baf1573226be75"
+  "synced": "c4047c9359d1f1eaa91364582b3f8f5c"
  },
  "items/chest/gear_choice_supply.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_equip_zixuanbox_yinse",
@@ -1089,47 +1089,47 @@
  },
  "items/chest/lv1_raven_gear_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_qiguanqianghuasuijibox1",
-  "synced": "24091b7732f627c108ae0d8162d3ab17"
+  "synced": "3f385622c10da51b94cda27d9e86709f"
  },
  "items/chest/lv2_alliance_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_lianmmengliwubox01",
-  "synced": "6e4449e507424df359f4682938d3114b"
+  "synced": "4091704a62d4e211bbc433a7174a487b"
  },
  "items/chest/lv2_raven_gear_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_qiguanqianghuasuijibox1",
-  "synced": "24091b7732f627c108ae0d8162d3ab17"
+  "synced": "3f385622c10da51b94cda27d9e86709f"
  },
  "items/chest/lv2_raven_gear_choice_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_qiguanzixuanbox1",
-  "synced": "a4d7320951a62161f3facbd7a061e9aa"
+  "synced": "70762d87e4343a5a9b1edecd42dcff8e"
  },
  "items/chest/lv3_alliance_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_lianmmengliwubox02",
-  "synced": "fa2bfe85f741eaea66afca516d96204a"
+  "synced": "3bb779002c372f84001a285d3f0b79d9"
  },
  "items/chest/lv3_raven_gear_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_qiguanqianghuasuijibox1",
-  "synced": "24091b7732f627c108ae0d8162d3ab17"
+  "synced": "3f385622c10da51b94cda27d9e86709f"
  },
  "items/chest/lv3_raven_gear_choice_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_qiguanzixuanbox1",
-  "synced": "a4d7320951a62161f3facbd7a061e9aa"
+  "synced": "70762d87e4343a5a9b1edecd42dcff8e"
  },
  "items/chest/lv4_raven_gear_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_qiguanqianghuasuijibox1",
-  "synced": "24091b7732f627c108ae0d8162d3ab17"
+  "synced": "3f385622c10da51b94cda27d9e86709f"
  },
  "items/chest/lv4_raven_gear_choice_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_qiguanzixuanbox1",
-  "synced": "a4d7320951a62161f3facbd7a061e9aa"
+  "synced": "70762d87e4343a5a9b1edecd42dcff8e"
  },
  "items/chest/lv5_raven_gear_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_qiguanqianghuasuijibox1",
-  "synced": "24091b7732f627c108ae0d8162d3ab17"
+  "synced": "3f385622c10da51b94cda27d9e86709f"
  },
  "items/chest/lv5_raven_gear_choice_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_qiguanzixuanbox2",
-  "synced": "5dc14c2fff83fc72e1f724b7a9055f88"
+  "synced": "cc3687d50a7ec0993647221e4f31ac6c"
  },
  "items/chest/magic_hat_lucky_box.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_dfw_baoxiang05",
@@ -1161,7 +1161,7 @@
  },
  "items/chest/secret_reward.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_xiyoutansuobox",
-  "synced": "37d6af215e0d2dba6c1ff3af45b7d4de"
+  "synced": "caa28428d769015f6435451b52a10c14"
  },
  "items/chest/speedup_supply.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_jiasubujixiang",
@@ -1177,15 +1177,15 @@
  },
  "items/chest/ssr_explorer_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_lianmmengliwubox03",
-  "synced": "d0a28f91a0a558bc34b8c0dd92ff6530"
+  "synced": "51646b74ee99e7c8c758d73db5b487ac"
  },
  "items/chest/universal_curio_random_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_tongyongcangpinsuijibaoxiang",
-  "synced": "305935fdbf7e173212ab3d1899a3bb99"
+  "synced": "db71025f242eb52e58648244d858458e"
  },
  "items/chest/ur_adventure_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_lianmmengliwubox05",
-  "synced": "3744b8f547e06547f904ab3da5b4b3bc"
+  "synced": "d7d5a4b8e58406bc2f32ae0bc20d7880"
  },
  "items/chest/ur_epigraph_chest.png": {
   "source": "pictures/Zombie_ItemIcon144/Icon_item_UAVSkillChip_04",
@@ -1205,7 +1205,7 @@
  },
  "items/construction_speed.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_yuekajianzaojiasu",
-  "synced": "89d4d347fc53ab5d7b2fb983ba00cc45"
+  "synced": "57be4623a3bc7918678b8101b7e1b570"
  },
  "items/consumable/alliance_relocate.png": {
   "source": "pictures/Zombie_ItemIcon144/Icon_Item_MoveCity_Newbie",
@@ -1213,19 +1213,19 @@
  },
  "items/consumable/diamond_golden_egg.png": {
   "source": "pictures/Zombie_ItemIcon144/item_activity_jindan",
-  "synced": "300ba15a88211284e8a38cb82e84eaea"
+  "synced": "ad6fa40c2b1a7a41f21fd7e4d42c8024"
  },
  "items/consumable/direct_relocate.png": {
   "source": "pictures/Zombie_ItemIcon144/Icon_Item_MoveCity_Command",
-  "synced": "ea590e5fca72033187a1c6f78cd5c652"
+  "synced": "a6ad5a256cd85ba1f67a8f4c64c55444"
  },
  "items/consumable/march_speedup.png": {
   "source": "pictures/Zombie_ItemIcon144/Icon_Item_TroopSpeed1",
-  "synced": "2613800519746457fc4225ba9044728d"
+  "synced": "71c3ba4202b27f67081524a939c5d88e"
  },
  "items/consumable/random_relocate.png": {
   "source": "pictures/Zombie_ItemIcon144/Icon_Item_MoveCity_Random",
-  "synced": "eff275842e348d94549b356bc48be24b"
+  "synced": "a27bb0ebcf4c66667da8730289ec78cf"
  },
  "items/consumable/recruit_ticket.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_herozhaohuanquan",
@@ -1237,39 +1237,39 @@
  },
  "items/consumable/specialty_exp.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_lz_lingzhuzyjy",
-  "synced": "ae7debfadd52a1fe22a7314611a703a5"
+  "synced": "6ee62b0b04abb10532289b1fe1ebc4fb"
  },
  "items/consumable/survivor_recruit_ticket.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_xincunzhezhaomujuan",
-  "synced": "fd087ba1b9e3d387de1082966c54989f"
+  "synced": "7e238b2991dd8f62f159e796b2f5abc4"
  },
  "items/consumable/survivor_token.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_worker_token",
-  "synced": "c839d55a9d539f87c4c87385f12844cc"
+  "synced": "cf4c34934bded7eb7818635a8d5021d7"
  },
  "items/consumable/top_up_exp.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_meiribimai",
-  "synced": "7165d86671fa402cd64feb56322dd6a8"
+  "synced": "f85a78c2f8b14aaf4d6077ba5665514e"
  },
  "items/consumable/trade_agreement.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_maoyiqiyue",
-  "synced": "ce770b199e26f637b484b859ada0afb0"
+  "synced": "577e307d5d331b64d66e9cef418b7b91"
  },
  "items/consumable/vip_actication_time.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_vip",
-  "synced": "633a12915e96fbbeb5abf3f350d11d2b"
+  "synced": "565c37988f54e4b8f90712470ad83288"
  },
  "items/era_res_boost.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_lz_kangxingts_week",
-  "synced": "a8d72e50cf79512a3dc7bbaa1d339c18"
+  "synced": "632a20e367a21d1f3c301ae13ab04856"
  },
  "items/event_item/blessing_coin.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zhuanpanchoujiang_2",
-  "synced": "5c5307c97067335843365fb9421cf321"
+  "synced": "477d62e7a807fc1b75967b0bc8f0e0df"
  },
  "items/event_item/dwarven_pickaxe.png": {
   "source": "pictures/Zombie_ItemIcon144/item_activity_danyao",
-  "synced": "3f19967e72179fd2fbef9129fa9ce1d7"
+  "synced": "2417ece65367fb258f9ba7ae00625a4e"
  },
  "items/event_item/lion_coin.png": {
   "source": "pictures/Zombie_ItemIcon144/Icon_Item_AbyssalinvasionCoin",
@@ -1277,11 +1277,11 @@
  },
  "items/event_item/magic_hat.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_wsj_nvwumao",
-  "synced": "dc9e9c08b4f51737854c0a854655f5d9"
+  "synced": "3db46e3e085c28d334368fef43d045bc"
  },
  "items/event_item/moon_coin.png": {
   "source": "pictures/Zombie_ItemIcon144/ico_zq_yueliangjinbi",
-  "synced": "70c3c94c2711ae9a2b938e01c1895d40"
+  "synced": "267443eff5e4b8a8b0f6e4f23cd7c81d"
  },
  "items/event_item/pirate_anchor.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_hdhd_chuanmao",
@@ -1289,19 +1289,19 @@
  },
  "items/event_item/pirate_gold.png": {
   "source": "pictures/Zombie_ItemIcon144/ico_hdhd_haidaobi",
-  "synced": "143315fa8a4748e86bf31d5d040a20ee"
+  "synced": "5fb57aeca710f674dc5ae62b004d45f9"
  },
  "items/event_item/recluse_coin.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_yssr_yinshibi",
-  "synced": "87235027eee443e09f3d914fd1a469da"
+  "synced": "80d09211e575af4e7fe0ead69f25018e"
  },
  "items/event_item/star_moon_sigil.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zq_duihuanbi",
-  "synced": "f1ac43d0dd9019e9557d2b79fbab0185"
+  "synced": "f342e8948ad7a2196c216dc7c9b04aca"
  },
  "items/event_item/stone_blade.png": {
   "source": "pictures/Zombie_ItemIcon144/item_activity_beizhanjinquan",
-  "synced": "cc6c17621cbcf8f6889bb9b39d420e47"
+  "synced": "41007506043a3faefa7a81c310e4f699"
  },
  "items/event_item/strange_coin.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_item_goldMarket",
@@ -1309,11 +1309,11 @@
  },
  "items/event_item/surprise_emblem.png": {
   "source": "pictures/Zombie_ItemIcon144/item_activity_zhaohuanyaoshi",
-  "synced": "4ebe8389ac50bfdc7ab985e3b05687cc"
+  "synced": "8200ec8ad6b43b66e64729bff852850f"
  },
  "items/gathering_speedup.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_yuekacaijijiacheng",
-  "synced": "a727c7431d8ffefb13e2ce9829b9aea6"
+  "synced": "572d06991e5710538c4a61f1a1693bca"
  },
  "items/gear/mr_armor.png": {
   "source": "pictures/Zombie_EquipIcon/icon_equip_buwei2_6",
@@ -1397,7 +1397,7 @@
  },
  "items/march_queue_dmg_reduction_up.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_yuekajianshangbuff",
-  "synced": "48c45660bec83eab4112e1189e0e7608"
+  "synced": "3a4fecc55d51dd66c3ef049871d82e36"
  },
  "items/material/brass.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_equip_dazaocailiao3",
@@ -1409,15 +1409,15 @@
  },
  "items/material/covert_order.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_xuanshangrenwuquan",
-  "synced": "54c0aaff83d2d7b89565711c1061e833"
+  "synced": "773f7b19d80719ab3cc2e8dce3ee2f2d"
  },
  "items/material/exclusive_weapon_omni_shard.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zhuanwutongyong",
-  "synced": "b5b9a83cebe63ed611e6cdaa10238358"
+  "synced": "db6abb274f6895fe94524950187828a5"
  },
  "items/material/exclusive_weapon_shard.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zhuanwusuipian_50001",
-  "synced": "b50ab212514dd3b3ca8c93889657279c"
+  "synced": "bd9faf9af5e4ff95eeb33a5217b0d264"
  },
  "items/material/gear_blueprint_mr.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_equip_tuzi_hongse",
@@ -1433,7 +1433,7 @@
  },
  "items/material/hero_awaken_omni_shard.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_wannengsuipian_awaken",
-  "synced": "017c6494ebb171c8af4d0a357d123b78"
+  "synced": "28a01dc8e128dee9958bca4d5313aaad"
  },
  "items/material/hero_awaken_shard.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_awaken_suipian_21",
@@ -1453,15 +1453,15 @@
  },
  "items/material/sr_hero_omni_shard.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_wannengsuipian_lanse",
-  "synced": "60c9532b432ee4655b783de7cf932cdb"
+  "synced": "abe6a68a3127acf54e673dac4c9b3de0"
  },
  "items/material/ssr_hero_omni_shard.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_wannengsuipian_zise",
-  "synced": "d25959b99aea983d14cfaa91222bbee3"
+  "synced": "a789e608be092679ee9c800132bb4f2c"
  },
  "items/material/study_scroll.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_rongyudian",
-  "synced": "9aab259d1b845a81dce9145d0b7289cb"
+  "synced": "cfc155b9e8743a604a452379acb637f5"
  },
  "items/material/tempered_steel.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_equip_dazaocailiao5",
@@ -1469,11 +1469,11 @@
  },
  "items/material/ur_hero_omni_shard.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_wannengsuipian_chengse",
-  "synced": "90423059ad9403639b6f91843a2e41be"
+  "synced": "e9a32005992e78c82e267ba4ee45203e"
  },
  "items/mega_march_queue.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_yuekachaojicheku",
-  "synced": "e3b38f4528c809c9e87871ac6c032c3c"
+  "synced": "45515230def17404d692abc732c7b492"
  },
  "items/raven/attackers_claw.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_danao",
@@ -1481,11 +1481,11 @@
  },
  "items/raven/eye_of_perception.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_yanjing",
-  "synced": "ca6552ba349069d1e1e256cbdd7dd1c7"
+  "synced": "5865fcdadbcf98a6e34abdf15bb0a16a"
  },
  "items/raven/feather_of_the_night.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_jirou",
-  "synced": "2ebe17d71d584c1cf198cf1244a255e8"
+  "synced": "0ee223ac69e436359dede9164ce96f78"
  },
  "items/raven/frenzied_flock_iv_ranger.png": {
   "source": "pictures/Zombie_ItemIcon144/Icon_Item_drone07",
@@ -1513,7 +1513,7 @@
  },
  "items/raven/heart_of_wisdom.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_xinzang",
-  "synced": "7e26486e71b869b0faa583e1cb130a4c"
+  "synced": "9a3629d627284b47cb45a1f9431b1a14"
  },
  "items/raven/protective_charm_iv_ranger.png": {
   "source": "pictures/Zombie_ItemIcon144/Icon_Item_drone01",
@@ -1533,11 +1533,11 @@
  },
  "items/raven/raven_evolve_guide.png": {
   "source": "pictures/Zombie_ItemIcon144/Icon_item_Experiencebook3",
-  "synced": "1dcf597975481e131cf88ffa9d9d7cb8"
+  "synced": "45a77c8e90b4b08412ada9db57e57540"
  },
  "items/raven/raven_fruit.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_shrjinhua",
-  "synced": "399a82b925479fc17776d77c59c7e5f3"
+  "synced": "3efeb21a71ee82d385ba5a8cabb1b672"
  },
  "items/raven/reversal_power_iv_ranger.png": {
   "source": "pictures/Zombie_ItemIcon144/Icon_Item_drone04",
@@ -1561,15 +1561,15 @@
  },
  "items/raven/tail_of_wind.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_shijing",
-  "synced": "9dbb5b6a9f1c8ab0edc11c837f0c17bb"
+  "synced": "85522ff3ac6329c503a037b459ce6a1a"
  },
  "items/raven/ur_epigraph_shard.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_item_drone_chipMaterial_seniorl",
-  "synced": "3605130c1e8ab5b08261ca9a92cf5931"
+  "synced": "fb515df7deeae6ab9ac9095acf855c44"
  },
  "items/resource/alliance_coins.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_lianmenggongxiandian",
-  "synced": "fb691f7d61fbc3b11e773f4bf7812d08"
+  "synced": "d0695756d601dd6b42bb7fb2dce9ac15"
  },
  "items/resource/antitoxin.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_herojingyan",
@@ -1581,11 +1581,11 @@
  },
  "items/resource/copper_coin.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_tongbi",
-  "synced": "bfccfcc958e9135f5b16027bf558c3df"
+  "synced": "1c1640f972da2b96c2b8618123890286"
  },
  "items/resource/diamonds.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zuanshi",
-  "synced": "ca36a001193ca42f22effd44d63467f4"
+  "synced": "869201eb14fd6a81da0773c45f3dfdf2"
  },
  "items/resource/grain.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_food",
@@ -1597,51 +1597,51 @@
  },
  "items/resource/herb_level_supply.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_powerbox",
-  "synced": "af5aa9323ead9cc9b9ee5ee6181f422b"
+  "synced": "3c8bdb82e115068c71393fa014128137"
  },
  "items/resource/herbs.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_power",
-  "synced": "b4ca272aff228a37b24df90bad51dd72"
+  "synced": "9872864d733358e777a077cb522fe2d8"
  },
  "items/resource/resource_supply.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_resourcebox",
-  "synced": "7b605c8b66e7502aa67a88fc62b4366a"
+  "synced": "a8d79c539f45778541dd5a3c2b9b2ee8"
  },
  "items/resource/stamina.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_tili",
-  "synced": "117cf7e153ad3168c8cd87c030da1b12"
+  "synced": "9c8af115e1424be8a6f24460d993e024"
  },
  "items/resource/timber.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_wood",
-  "synced": "83113876fc8cb7fe7f2f696a83538ffc"
+  "synced": "0757429848d8a64b3b7e44c15da03ad6"
  },
  "items/resource/timber_level_supply.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_woodbox",
-  "synced": "88a451cb7291fd5f0b8cf5fcf68d9bf9"
+  "synced": "5bca7c6bb8e70c1de08e3c1c0d66fb3b"
  },
  "items/resource/vip_points.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_vip",
-  "synced": "633a12915e96fbbeb5abf3f350d11d2b"
+  "synced": "565c37988f54e4b8f90712470ad83288"
  },
  "items/skin_decor/beacon_of_the_era.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_35",
-  "synced": "82ca05c3c9f105e61150c1db63801ac0"
+  "synced": "b1fdeaeb1b15ccda0964651b9173ebc4"
  },
  "items/skin_decor/beast_teeth.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_05",
-  "synced": "3f8b16f97109ba4463049dcaf15c3c27"
+  "synced": "5075fd556d2d83927d07233525c54896"
  },
  "items/skin_decor/black_raven_fortress.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_Item_Skin_Castle8_shuishanghuati",
-  "synced": "8ed362f4d6dd684e215c7a2952852972"
+  "synced": "12b218765558c3e652cb36a07188a9fa"
  },
  "items/skin_decor/blue_nutcracker.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_24",
-  "synced": "c5677a25b3c743390837a3068a36a534"
+  "synced": "be735276a872b0495ebb76ad114ebb13"
  },
  "items/skin_decor/builders_hammer.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_38",
-  "synced": "9cb1e0e920919948c1e2eb81c4be3528"
+  "synced": "20972bd5d6c6ef5226930f65f4cb7ed2"
  },
  "items/skin_decor/castle_of_revival.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_building_plans_49",
@@ -1653,11 +1653,11 @@
  },
  "items/skin_decor/demons_eye.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_28",
-  "synced": "2f313de984450983cd68996ab04eda3e"
+  "synced": "1ba595f116a2930795153c277dd7bfb2"
  },
  "items/skin_decor/dragon_blood.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_29",
-  "synced": "ad2c78ccabea31a8c61e815e54be8bad"
+  "synced": "c532481ebfac804cd31e721ea78020f5"
  },
  "items/skin_decor/eagle_castle.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_building_plans_47",
@@ -1665,7 +1665,7 @@
  },
  "items/skin_decor/easter_egg_warrior.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_30",
-  "synced": "28b60d004f9ef467aff5a728b0f36a56"
+  "synced": "5d4e100a092362637cb0466eefb90fcf"
  },
  "items/skin_decor/fantasy_city.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_building_plans_43",
@@ -1673,15 +1673,15 @@
  },
  "items/skin_decor/fish_amulet.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_34",
-  "synced": "0cfb41e6e94bdf5b0abfc4bb6868f65e"
+  "synced": "e2e08cb8599d4b6cfa42f928383d1766"
  },
  "items/skin_decor/golden_feather.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_20",
-  "synced": "39a089bef72f4c8c381191f6a31b7f6c"
+  "synced": "554bcc4cb7e17877702d39e7529a7d3c"
  },
  "items/skin_decor/green_nutcracker.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_27",
-  "synced": "7a644cdc52ca3ffdc167fe176b720e09"
+  "synced": "76618063ab35f0a635d58b2b9481050c"
  },
  "items/skin_decor/greenery.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_building_plans_45",
@@ -1689,15 +1689,15 @@
  },
  "items/skin_decor/haunting_shadows_permanent.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_wanshengjie_fenwei",
-  "synced": "f2a48d904576277dbd4bd42621a4945f"
+  "synced": "1882cc857788c4b33a061ec0c5429071"
  },
  "items/skin_decor/heavy_knight.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_40",
-  "synced": "749ba676f52c6ace0a5ccd450d7f2be0"
+  "synced": "e55b794c882f74d9710dc0e64708314b"
  },
  "items/skin_decor/jade_rabbits_embrace.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_42",
-  "synced": "5d12ab8dbe57c1561147871e92adf108"
+  "synced": "653845b80c9fa15b1829ce832aee2091"
  },
  "items/skin_decor/land_of_purgatory.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_building_plans_42",
@@ -1705,7 +1705,7 @@
  },
  "items/skin_decor/lost_scroll.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_21",
-  "synced": "f71d57b5f4067b154089000b4b04e078"
+  "synced": "6def4ee60f44c40f3a7a955dc121a9c0"
  },
  "items/skin_decor/lunar_palace.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_building_plans_50",
@@ -1713,15 +1713,15 @@
  },
  "items/skin_decor/lunar_shadow.png": {
   "source": "pictures/Zombie_ItemIcon144/uav_skin_012",
-  "synced": "8584d88061e775e350553e8759d13d42"
+  "synced": "4311bf10d1bbb8559be5a6d55b3f7931"
  },
  "items/skin_decor/mad_hat.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_32",
-  "synced": "c67ba8c97965f5f0955c30611fcd0bdf"
+  "synced": "94c6ccc1e5d1fa27854c42f0027fb918"
  },
  "items/skin_decor/monthly_pass_frame.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_touxiangkuang1",
-  "synced": "f1f160e2cf2f41ac39d149f2ff9e5d44"
+  "synced": "e58652967b1ac24f15769cc1fea1a315"
  },
  "items/skin_decor/mystic_cabin.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_building_plans_41",
@@ -1729,11 +1729,11 @@
  },
  "items/skin_decor/panacea.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_31",
-  "synced": "c5dd0f3bd86f46abf36dc2203d36a764"
+  "synced": "d33a64509ac0e9128a0156b3d09de6f6"
  },
  "items/skin_decor/pearl_of_the_deep.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_36",
-  "synced": "68766cd44defdb0c502c2475ea623e88"
+  "synced": "aa9a5dced767a5b512eaf7ce84fc02f5"
  },
  "items/skin_decor/phantom.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_building_plans_48",
@@ -1741,15 +1741,15 @@
  },
  "items/skin_decor/pocket_watch.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_23",
-  "synced": "cfe44b3095f68266a8d39bd4fda37579"
+  "synced": "dded41c9eb4b062add738c504a770532"
  },
  "items/skin_decor/prophecy_card.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_19",
-  "synced": "49fc47f2279f1667e13bdac9f0d86508"
+  "synced": "424d89bf34dc3d4281deb7fc9ffd05f9"
  },
  "items/skin_decor/pumpkin_ghost.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_43",
-  "synced": "e8e171a890a57ec34c04d6ccd04e022a"
+  "synced": "a09349b1bbf2c76833e3380bb4875e1c"
  },
  "items/skin_decor/rabbits_tea_party.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_building_plans_46",
@@ -1757,59 +1757,59 @@
  },
  "items/skin_decor/ranger_epaulet.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_07",
-  "synced": "6e67a0b66dcb92b18b4eb29fc93d90c0"
+  "synced": "5ca1391f7a382dee4fa5568dc6408430"
  },
  "items/skin_decor/ranger_seal.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_15",
-  "synced": "50b2695aeab626020ac4314ca6e2cc88"
+  "synced": "ca27b0ca7557d767d7486c9f5825b8b3"
  },
  "items/skin_decor/ranger_stone.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_12",
-  "synced": "b962045de1236a2d35065f1051895f66"
+  "synced": "f32ad7bcb454202be72c3c570508231b"
  },
  "items/skin_decor/red_amber_amulet.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_09",
-  "synced": "6d5ba373bb5c0695bbd27bf33ecdb606"
+  "synced": "9f658d40cab56e5274b676160c0bffbd"
  },
  "items/skin_decor/red_nutcracker.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_25",
-  "synced": "579366a49d629cfa8da51802fb708e14"
+  "synced": "075917ad6a74c3b13dba7fb5d0ee8185"
  },
  "items/skin_decor/research_tome.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_39",
-  "synced": "8e6be5c9c748076650caebc63b9273e2"
+  "synced": "4970b4b840a94943bcc32f445b87cb5b"
  },
  "items/skin_decor/sacred_chalice.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_01",
-  "synced": "c42a9c55952cad9bee6b04e78a6a528f"
+  "synced": "2864e218baa6daf53d1a4332976995e6"
  },
  "items/skin_decor/ship_in_a_bottle.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_37",
-  "synced": "2a8b53284e9821ed69afdf70fd91de3e"
+  "synced": "f1555e897d8819eefca579e8dac5f22f"
  },
  "items/skin_decor/slow_pocket_watch.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_33",
-  "synced": "766258a553655a89a70bfaa8284d6971"
+  "synced": "80a3c3bd8577d03689d7b7c0475cc89d"
  },
  "items/skin_decor/sphinx.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_03",
-  "synced": "2abb0275ab592722782d85b2b1104275"
+  "synced": "474a2747bec6bdc4dd487a0803ade317"
  },
  "items/skin_decor/star_dice.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_18",
-  "synced": "a20252a5b26601e09d37d2c71f0d077f"
+  "synced": "02fbc58b2d373724e5157124779e7304"
  },
  "items/skin_decor/tulip.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_item_gift_rose",
-  "synced": "befa8c456ff0c899dabf825ed7103966"
+  "synced": "771d126cfda19d7bcf264ad81bdac14d"
  },
  "items/skin_decor/twin_dragon_brooch.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_04",
-  "synced": "838241c3f8beff23c8be5b119417a224"
+  "synced": "e385980d66dbfa879b6035820aa72a68"
  },
  "items/skin_decor/unity_mooncake.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_41",
-  "synced": "36325b569b4f5a96acb55279be7b8ea9"
+  "synced": "334092d28c0126cb8830c451199fb239"
  },
  "items/skin_decor/universal_curio_shard.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_changpinduihuanquan",
@@ -1817,51 +1817,51 @@
  },
  "items/skin_decor/warlock_epaulet.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_08",
-  "synced": "d1bf119b41a477bbecc290685260b35c"
+  "synced": "7eb5a84ad56e78e9d017aa6a5129806c"
  },
  "items/skin_decor/warlock_seal.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_16",
-  "synced": "1d28fe794ed3054048259cfafaf9e17a"
+  "synced": "8bba4cbdd53e7b09520e374b9900b8bb"
  },
  "items/skin_decor/warlock_stone.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_13",
-  "synced": "a45f7ef69f0b19a4c1bbc9180786de42"
+  "synced": "30de95f571c5f1125006cc94ca5bab0d"
  },
  "items/skin_decor/warrior_epaulet.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_06",
-  "synced": "b9a4976b30946f13a3e5b180e158a553"
+  "synced": "8a0c14b9b9edb581e1a756e8c574498f"
  },
  "items/skin_decor/warrior_seal.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_14",
-  "synced": "cee407b7edd1175e9501f3e48e862a77"
+  "synced": "756112e95258a105191701de0b11c230"
  },
  "items/skin_decor/warrior_stone.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_11",
-  "synced": "1cc621a87e4c13e44b2e6fe2ffadf52e"
+  "synced": "46b6b28703c63ae03486e5ecc5c29ae3"
  },
  "items/skin_decor/yellow_nutcracker.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_26",
-  "synced": "a613ee355bce9a849884b3d084c0d379"
+  "synced": "c332e7d2075a981c1e011dfe36e150c3"
  },
  "items/speedup/construction_speedup.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_speed_jianzao",
-  "synced": "327b3d716ce43b9f513aa06b34642ece"
+  "synced": "0a8358439669af2ffc5011a98ce89185"
  },
  "items/speedup/healing_speedup.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_speed_yiliao",
-  "synced": "440d898f0095a01552ece748d0eb4a4a"
+  "synced": "4b0ea405b6eedc71a8a923c7559cb812"
  },
  "items/speedup/research_speedup.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_speed_yanfa",
-  "synced": "58d03c14dfa7194339d3727aa58acc51"
+  "synced": "a49711931551823e9d9f5d0d0c7ed1b2"
  },
  "items/speedup/speedup.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_speed_tongyong",
-  "synced": "0066b7c4f827786883e6ec87d59aa799"
+  "synced": "3c9977d6b1ed7b8e1ec8a50fe6eb6d79"
  },
  "items/speedup/training_speedup.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_speed_xunlian",
-  "synced": "6a6d5d63459b4b29280333c0e01d5368"
+  "synced": "a27a1334bc3588d7a4464caef2b9b835"
  },
  "lord/alliance_aid.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_10",
@@ -2221,7 +2221,7 @@
  },
  "ui/banknote.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_wangguojinquan",
-  "synced": "8ee8229a98a089729113e5e2f1ef0ff7"
+  "synced": "81155fe9c7f776f0e6278f90e445690f"
  },
  "ui/cross.png": {
   "source": "pictures/Zombie_Alliance/pic_lm_cw",
