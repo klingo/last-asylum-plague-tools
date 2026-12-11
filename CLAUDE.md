@@ -16,7 +16,7 @@ tests and `.gitignore`; they share no code. The Python tools run on Windows with
   the next tap. Advisory only by default, it taps only with `--auto-click`. Usage is in the header of `main.py`.
 - `game_ad_ranking_capture/` reads the Alliance Duel's daily ranking from the game (ADB screenshots + OCR; the names are then snapped to the alliances' rosters from the tracker) into one file per
   calendar week and shows it in a local browser page. Usage is in the header of `main.py`, details in its `README.md`.
-- `hub/` is the one site of every web tool, a Cloudflare Worker with static pages and a D1 database: the squad ranking, the
+- `hub/` is the one site of every web tool, a Cloudflare Worker with static pages and a D1 database: the squad ranking, the world ranks, the
   Pumpkin Caravans and "Alliances & Visitors", the Thieves Watch, the Plunder Watch, the Arena Compare, SoIM 2.0 and the Alliance Duel rankings.
   `hub/README.md` has the pages, what they show, the setup and the layout; see "Hub" below.
 - `tracker_api/` is our own OpenAPI reference of the Last Asylum Tracker (the key API and the website's routes): every route,
@@ -25,7 +25,7 @@ tests and `.gitignore`; they share no code. The Python tools run on Windows with
 
 ## Hub
 
-`hub/` serves `/squads/`, `/caravans/` (and `/caravans/visitors`), `/thieves/`, `/plunder/`, `/arena/`, `/leadership/`, `/admin/` and, behind the
+`hub/` serves `/squads/`, `/ranks/`, `/caravans/` (and `/caravans/visitors`), `/thieves/`, `/plunder/`, `/arena/`, `/leadership/`, `/admin/` and, behind the
 view password, the Alliance Duel at `/duel/` (the viewer of `game_ad_ranking_capture/`, exported into the build). `hub/README.md`
 has the pages, what they show and what their numbers mean, the setup, the layout and the free plan's limits.
 
@@ -91,6 +91,25 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   never typed in or guessed), the hero pictures `public/assets/heroes/<hero id>.png` (the tracker's numeric hero id, e.g.
   `50010.png`; a hero without one shows a tile with its name). The squad cards show the hero's id, level, stars (`star` / 5),
   quality `q` (frame colour) and awakening: exactly the fields `table.js` publishes in a squad's `heroes`.
+
+### World ranks (`src/tools/ranks/`, `public/ranks/`)
+
+- Pipeline: `job.js` (`tick`: the cron's firings every 2 minutes from 03:00 to 07:59 UTC, each doing the next part of the day's sweep: the server
+  list and the home server's boards, then 5 servers a run, then the finish; its state is `documents` 'ranks' / 'job') > `snapshot.js` (what is
+  kept of a ranks answer) > `count.js` (pure: the world place, counted against the home server's top 100 without merging the world's players;
+  `count` is saved in the job's state between runs). `GET /api/ranks/latest` and `/history` (public) hand out 'world_ranks' / 'latest' and
+  the days of 'world_rank_days' as they are stored; `public/shell/ranks.js` (pure) reads them for the ranks page and the squad ranking's details.
+- Both tracker calls are the **website's** routes (`getSiteServers`, `getSiteServerRanks`, no key, about 110 KB per server), asked with `maxAge` 0 so
+  that no answer goes into the tracker cache. Nothing of the key budget; keep it at about 460 requests a day and never poll. A 404 for a server is
+  `empty` (not a failure; unverified that the tracker answers that way), other failures are tried once more, then `failed`.
+- **Nothing reaches 'world_ranks' before every server was tried**: a sweep that can't finish (more than `MAX_FAILED_SHARE` of the servers failing, the
+  window ending first) leaves yesterday's ranks. A world place is exact only if the score reaches every full board's 100th score (`cutoff`) and no
+  server failed; otherwise it is a bound and shown with a `+`. Equal scores share a place. Don't "fix" the bound by guessing the players
+  outside a top 100.
+- The latest boards of every server are kept whole ('server_ranks' / server number, overwritten daily) for later reuse, with no page of their own yet;
+  only the home server's rows keep the avatar link (the page shows it, like the Arena Compare, with the tracker's default head as the fallback).
+  The ranks of the home server's players are kept 90 days (`HISTORY_DAYS`, older days are deleted in the finishing batch). The home server is
+  `homeServer(env)` (the profile's kingdom), so a transfer follows. Names are other players': the page is public by the user's decision, like the squad ranking.
 
 ### Pumpkin Caravans and Visitors (`src/tools/caravans/`, `public/caravans/`)
 

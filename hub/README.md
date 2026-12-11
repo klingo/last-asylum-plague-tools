@@ -6,6 +6,7 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | --- | --- | --- |
 | `/` | nothing | A card per tool; those that need the action password only show once it is entered. |
 | `/squads/` | nothing | The alliance's squad ranking, read twice a day. |
+| `/ranks/` | nothing | Where the top 100 of our server stand in the world (power, kills, hero power, sanctuary level), counted daily from every server's top 100. |
 | `/caravans/`, `/caravans/visitors` | nothing | Pumpkin Caravans nobody has plundered, and "Alliances & Visitors": the alliance hives and the players from other servers on our own server. |
 | `/leadership/` ("SoIM 2.0") | exclusive password | The new leadership (one R5, up to eight R4s) and who takes which responsibility (a lead and a team per task). The admin edits a draft and publishes it; this password sees what is published. Ready-made tasks (alliance events and affairs) are named in the reader's language; other tasks and groups take optional translations. |
 | `/duel/` | view password | The Alliance Duel rankings the local capture (`../game_ad_ranking_capture`) commits. |
@@ -47,7 +48,8 @@ npm run dev:mock                                 # the same with a mocked tracke
 
 `dev:mock` is for the map pages when the live data has nothing to show (the thieves are rarely on our own server): `dev/mock-worker.js` is
 the Worker unchanged with the tracker mocked, `fetch` answers `/api/map` with `test/fixtures/map-88.json` moved to the present (its thieves keep
-the time left they had; `dev/mock-map.js`) and an idle map update status, and every other tracker call fails (503). It runs with `SERVER` 88 and
+the time left they had; `dev/mock-map.js`), an idle map update status and made-up players for the world ranks (servers 88, 127 and 128; the sweep is run for the last three days when it
+starts, so `/ranks/` has data and a history at once), and every other tracker call fails (503). It runs with `SERVER` 88 and
 a player profile seeded once (server 88, alliance `AP3X`, so the Thieves Watch and Alliances & Visitors show server 88), in a database of its own
 (`.wrangler/mock`), so `npm run dev` keeps its data. The passwords are the same `.dev.vars`.
 
@@ -80,9 +82,9 @@ npx wrangler d1 execute last-asylum --local --file .wrangler/live.sql
 
 | Limit | Where it matters |
 | --- | --- |
-| 50 outgoing requests per run | `MAX_TARGETS` (40), `MAX_PLAYERS` (20), the squad job's batch of 35 |
+| 50 outgoing requests per run | `MAX_TARGETS` (40), `MAX_PLAYERS` (20), the squad job's batch of 35, the world rank sweep's 5 servers |
 | 50 database queries per run | several rows are written in one `batch()`, which counts as one |
-| 10 ms CPU per run | the squad job merges 20 players per run; the ranking table is built by the page; of a server's map only the filtered answer is kept |
+| 10 ms CPU per run | the squad job merges 20 players per run; the world rank sweep counts 5 servers (about 110 KB each) per run; the ranking table is built by the page; of a server's map only the filtered answer is kept |
 | 5 cron triggers per account (all its Workers together) | the hub takes one, and the time of a firing picks the job (`src/cron.js`) |
 
 ## What the pages show
@@ -120,8 +122,33 @@ The rules: `public/squads/table.js` (which reading counts, the places, the compa
   frame of their quality; the most soldiers it can lead; when it was last seen), three charts at the full width (the sum, the three
   strongest squads, the place; hovering one marks the same day in all three; days away are gaps) and the day table. Only one
   player is open at a time, and the address holds it (`?player=<uid>`), so a reload or a shared link opens the same one.
+  A second row of chips shows the player's world place on each board they are in the server's top 100 of (a link to `/ranks/`), or
+  says they are on none.
 - **Former members** (folded): everyone in the data who isn't on the roster, with their last values and history. They go 90
   days after their last day; if they come back, their history continues. A player is their `uid`, so a rename keeps it.
+
+### World ranks (`/ranks/`)
+
+The rules: `src/tools/ranks/count.js` (how a place is counted and when it is exact), `job.js` (the sweep), `snapshot.js` (what is kept).
+
+- **The sweep.** Once a day the cron (every 2 minutes from 03:00 to 07:59 UTC) reads the server list (`GET /api/servers`) and every
+  server's boards (`GET /api/servers/catalog/{sid}/ranks`, about 110 KB: the top 100 players by power, kills, hero power and
+  sanctuary level, and the alliances). Both are the tracker website's routes: no key, so nothing of the key budget, and about 460
+  requests a day. Five servers a run, so it takes about 3 hours; a server that fails is tried once more, and a server without
+  players is not asked for. The tracker's answers are not put into its cache.
+- **What is kept.** The latest boards of every server as they are (`documents` 'server_ranks' / server number, overwritten daily;
+  there is no page for them yet, they are there to reuse), the home server's rows with their world place ('world_ranks' / 'latest')
+  and, per day, the world place of each of those players ('world_rank_days' / date): 90 days, older days are deleted. Nothing of
+  the day is saved before every server was tried; a sweep that can't finish (more than 10 % of the servers failing, the window
+  ending) leaves yesterday's ranks.
+- **A world place** is 1 + the players of every server's top 100 with a higher score (equal scores share a place). Only the top 100
+  of a server is known, so the place is exact only where the score is at least every full board's 100th score, and when every
+  server was read. Otherwise it is shown with a **+** ("#1'234+"): players outside a server's top 100 may still be ahead, the true
+  place can only be worse. The home server is the one of the player's own profile (as everywhere), so a server transfer follows.
+- **The page.** A tab per board, each with the same columns in the same places: the player's avatar and name, the alliance tag (grey), the place on the
+  server, the place in the world and the score; our own alliance's rows are marked, as on the Arena Compare. A row opens into the player's place on every board and a chart of their world place
+  over the kept days per board (a hollow point and dashed line on a day the place was only a bound). The address holds the open
+  player (`?player=<uid>`); the squad ranking links to it.
 
 ### Pumpkin Caravans and Visitors (`/caravans/`, `/caravans/visitors`)
 

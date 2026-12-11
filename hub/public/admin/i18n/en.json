@@ -6,7 +6,7 @@
     "runs": "Runs daily at (your time)",
     "next": "Next run",
     "last": "Last run",
-    "note": "The squad snapshot takes about 20 minutes: it works through the alliance a part at a time. Not on a timer: the Alliance Duel updates when new weeks are pushed, the Pumpkin Caravans, Alliances & Visitors and Thieves Watch pages ask the tracker when someone opens them (no key), and the Plunder Watch also reads on “Refresh now” and when a target is added. Its read of your own profile gives the Alliances & Visitors and Thieves Watch pages their server and the Thieves Watch its alliance."
+    "note": "The squad snapshot takes about 20 minutes and the world rank sweep about 3 hours: they work through the alliance or the servers a part at a time. Not on a timer: the Alliance Duel updates when new weeks are pushed, the Pumpkin Caravans, Alliances & Visitors and Thieves Watch pages ask the tracker when someone opens them (no key), and the Plunder Watch also reads on “Refresh now” and when a target is added. Its read of your own profile gives the Alliances & Visitors and Thieves Watch pages their server and the Thieves Watch its alliance."
   },
   "job": {
     "plunder": {
@@ -20,6 +20,10 @@
     "cleanup": {
       "name": "Cache clean-up",
       "text": "Removes tracker answers older than a day from the shared cache. No key calls."
+    },
+    "ranks": {
+      "name": "World ranks",
+      "text": "Every server's top 100 boards, counted into the world ranks of our server's top 100. No key calls."
     },
     "squads": {
       "name": "Squad snapshot",
@@ -39,6 +43,10 @@
     "players": {
       "one": "{n} player read",
       "other": "{n} players read"
+    },
+    "servers": {
+      "one": "{n} server read",
+      "other": "{n} servers read"
     },
     "failed_reads": {
       "one": "{n} read failed",

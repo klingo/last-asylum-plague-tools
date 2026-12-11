@@ -774,7 +774,7 @@
         },
         "security": [],
         "x-cost": 0,
-        "x-used-by": []
+        "x-used-by": ["hub/src/tools/ranks/job.js#tick"]
       }
     },
     "/api/servers/catalog": {
@@ -873,7 +873,7 @@
         "operationId": "getSiteServerRanks",
         "tags": ["Website"],
         "summary": "A server's top 100 players and top alliances",
-        "description": "The server's leaderboards as the game shows them: `power`, `kills`, `heroes` (the heroes' total power) and `castle` (the base level) of the top 100 players, and `alliance_power` and `alliance_kills` of its alliances (as many as there are, 40 seen). About 110 KB. `pulled_at` is when the tracker read each board; `cached: true` / `stale` say whether it is the stored copy. `game_ad_ranking_capture/tracker_roster.py` reads the id of an alliance from the alliance boards (`abbr` is the tag) when it is not known yet (not listed in `x-used-by`: Python).",
+        "description": "The server's leaderboards as the game shows them: `power`, `kills`, `heroes` (the heroes' total power) and `castle` (the base level) of the top 100 players, and `alliance_power` and `alliance_kills` of its alliances (as many as there are, 40 seen). About 110 KB; the hub reads every server's once a day (`hub/src/tools/ranks/job.js`) for the world ranks. `pulled_at` is when the tracker read each board; `cached: true` / `stale` say whether it is the stored copy. `game_ad_ranking_capture/tracker_roster.py` reads the id of an alliance from the alliance boards (`abbr` is the tag) when it is not known yet (not listed in `x-used-by`: Python).",
         "x-undocumented": true,
         "servers": [{ "url": "https://lastasylumtracker.com" }],
         "parameters": [{ "$ref": "#/components/parameters/Sid" }],
@@ -912,7 +912,7 @@
         },
         "security": [],
         "x-cost": 0,
-        "x-used-by": []
+        "x-used-by": ["hub/src/tools/ranks/job.js#tick"]
       }
     },
     "/api/players/{uid}/refresh": {

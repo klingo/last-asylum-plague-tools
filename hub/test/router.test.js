@@ -90,7 +90,7 @@ test('wrangler.toml has the one cron, and it fires at every time a job needs', (
     }
 });
 
-test('the time of a firing picks the job: Plunder at 02:30, Arena at 02:40, squads at 09 and 21; nothing otherwise', async () => {
+test('the time of a firing picks the job: Plunder at 02:30, Arena at 02:40, the world ranks from 03:00 to 07:59, squads at 09 and 21; nothing otherwise', async () => {
     const env = makeEnv();
     const asked = [];
     globalThis.fetch = async (url) => {
@@ -107,6 +107,10 @@ test('the time of a firing picks the job: Plunder at 02:30, Arena at 02:40, squa
     env.DB.queries = 0;
     for (const time of ['02:00', '02:28', '02:32', '02:42', '02:58']) assert.deepEqual(await at(time), [], time);
     assert.equal(env.DB.queries, 0);
+    assert.deepEqual(await at('03:00'), ['/api/servers', '/api/servers/catalog/127/ranks']);
+    assert.equal((await getDoc(env.DB, 'ranks', 'job')).phase, 'failed'); // no server list saves nothing
+    assert.deepEqual(await at('07:58'), []); // a failed day stays failed
+    assert.deepEqual(await at('08:00'), []); // the window is over
     assert.deepEqual(await at('09:00'), ['/v1/alliances/127/SoIM']);
     assert.equal((await getDoc(env.DB, 'squads', 'job')).phase, 'failed'); // an empty roster saves nothing
     assert.deepEqual(await at('21:00'), ['/v1/alliances/127/SoIM']);

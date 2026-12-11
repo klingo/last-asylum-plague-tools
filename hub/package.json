@@ -11,7 +11,7 @@
         "test": "node --test",
         "build": "node build.js",
         "dev": "node build.js && npx wrangler d1 migrations apply last-asylum --local && npx wrangler dev --test-scheduled",
-        "dev:mock": "node build.js && npx wrangler d1 migrations apply last-asylum --local --persist-to .wrangler/mock && npx wrangler dev dev/mock-worker.js --var SERVER:88 --persist-to .wrangler/mock",
+        "dev:mock": "node build.js && npx wrangler d1 migrations apply last-asylum --local --persist-to .wrangler/mock && npx wrangler dev dev/mock-worker.js --test-scheduled --var SERVER:88 --persist-to .wrangler/mock",
         "deploy": "node build.js && npx wrangler d1 migrations apply last-asylum --remote && npx wrangler deploy",
         "heroes": "node scripts/heroes.js",
         "skills": "node scripts/skills.js"

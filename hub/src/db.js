@@ -31,3 +31,6 @@ export function putStatement(db, tool, id, value, now = Date.now()) {
 export const putDoc = (db, tool, id, value) => putStatement(db, tool, id, value).run();
 
 export const deleteStatement = (db, tool, id) => db.prepare('DELETE FROM documents WHERE tool = ?1 AND id = ?2').bind(tool, String(id));
+
+/** The statement that deletes a tool's documents whose id sorts before `id` (ids that are dates: the days that are too old). */
+export const deleteBeforeStatement = (db, tool, id) => db.prepare('DELETE FROM documents WHERE tool = ?1 AND id < ?2').bind(tool, String(id));

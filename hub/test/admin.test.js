@@ -136,6 +136,21 @@ test('the squad job shows as running in its hour, unfinished after it, then done
     assert.equal((await squads({ slot: '2026-12-08T09', phase: 'failed', error: 'no roster' })).error, 'no roster');
 });
 
+test('the world rank sweep shows as running in its window, unfinished after it, then done or failed with its numbers', async () => {
+    const env = makeEnv();
+    tracker();
+    const ranks = async (job, now) => {
+        await putDoc(env.DB, 'ranks', 'job', job);
+        return (await status(env, now)).jobs.find((one) => one.name === 'ranks').last;
+    };
+    const running = { slot: '2026-12-08', phase: 'fetch' };
+    assert.deepEqual(await ranks(running, new Date('2026-12-08T05:10:00Z')), { at: '2026-12-08T03:00:00.000Z', state: 'running' });
+    assert.equal((await ranks(running, new Date('2026-12-08T08:00:00Z'))).state, 'unfinished'); // the window is over
+    assert.equal((await ranks(running, new Date('2026-12-09T04:00:00Z'))).state, 'unfinished'); // a day old
+    assert.deepEqual(await ranks({ slot: '2026-12-08', phase: 'done', read: 450, failed: 2 }, NOW), { at: '2026-12-08T03:00:00.000Z', state: 'ok', read: 450, failed: 2 });
+    assert.equal((await ranks({ slot: '2026-12-08', phase: 'failed', error: 'no home server' }, NOW)).error, 'no home server');
+});
+
 test('only GET /status exists', async () => {
     const env = makeEnv();
     for (const [method, path] of [['POST', '/status'], ['GET', '/keys']]) {

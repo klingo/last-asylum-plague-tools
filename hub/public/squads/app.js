@@ -2,16 +2,18 @@
 // table, and opens a player's details in the row below. Every text comes from i18n/<language>.json; the player names are put
 // in as text, never as markup. The language is the masthead's (shell/nav.js). On a phone in portrait the tables have only
 // the columns marked `phone`, so that the ranking fits the screen (and a screenshot of it).
-import { chartModel, chartSvg, nearestIndex } from './chart.js';
 import { ageDays, ageHours, fmt, fmtChange, fmtMoment, fmtPower, isHttpsUrl, referenceSeconds } from './format.js';
+import { PLACE_CHART_HEIGHT, chartBox } from '../shell/chart-box.js';
 import { h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
+import { BOARDS, playerRanks, rankText } from '../shell/ranks.js';
 import { rankingFrom } from './ranking.js';
-import { openPlayer, withOpenPlayer } from './url.js';
+import { openPlayer, withOpenPlayer } from '../shell/url.js';
 
 // ranking: the table; failed: the data could not be loaded; players: every player's details, by uid;
-// open: the uid whose details are open, or null (it stays open when the language changes)
-const state = { lang: 'en', ranking: null, failed: false, players: new Map(), open: openPlayer(location.search), heroes: {} };
+// open: the uid whose details are open, or null (it stays open when the language changes); world: the answer of
+// /api/ranks/latest as a promise (null where there is none), the details wait for it
+const state = { lang: 'en', ranking: null, failed: false, players: new Map(), open: openPlayer(location.search), heroes: {}, world: Promise.resolve(null) };
 
 const el = (id) => document.getElementById(id);
 
@@ -134,8 +136,8 @@ function openDetail(tr, span) {
   tr.classList.add('open');
   tr.setAttribute('aria-expanded', 'true');
   state.open = tr.dataset.uid;
-  loadPlayer(tr.dataset.uid)
-    .then((player) => cell.replaceChildren(detailView(player)))
+  Promise.all([loadPlayer(tr.dataset.uid), state.world])
+    .then(([player, world]) => cell.replaceChildren(detailView(player, world)))
     .catch(() => cell.replaceChildren(h('div', { className: 'detail-box' }, t('detail.load_failed'))));
 }
 
@@ -214,71 +216,6 @@ function tableOf(all, rows) {
 function loadPlayer(uid) {
   const player = state.players.get(String(uid));
   return player ? Promise.resolve(player) : Promise.reject(new Error(`unknown player ${uid}`));
-}
-
-/**
- * The crosshair and the tooltip of a chart: the date and every series' value at the nearest day. The charts of one player
- * share a `group` (a Map), and hovering one of them shows the same day in all of them, since they all have the same days.
- */
-function addHover(plot, model, format, group) {
-  const svg = plot.querySelector('svg');
-  const cursor = svg.querySelector('.cursor');
-  const tooltip = h('div', { className: 'tooltip', hidden: true });
-  plot.append(tooltip);
-  const show = (index) => {
-    const x = model.xs[index];
-    cursor.setAttribute('x1', x);
-    cursor.setAttribute('x2', x);
-    cursor.removeAttribute('hidden');
-    tooltip.replaceChildren(
-      h('b', {}, model.dates[index]),
-      ...model.series.map((line) =>
-        h('div', {}, h('span', {}, line.label), h('span', {}, line.values[index] === null ? '—' : format(line.values[index]))),
-      ),
-      ...(model.mixed[index] ? [h('div', { className: 'mixed-note' }, t('detail.mixed_tip'))] : []),
-    );
-    const percent = (x / model.width) * 100;
-    tooltip.style.left = percent > 60 ? 'auto' : `${percent + 2}%`;
-    tooltip.style.right = percent > 60 ? `${100 - percent + 2}%` : 'auto';
-    tooltip.hidden = false;
-  };
-  const hide = () => {
-    cursor.setAttribute('hidden', '');
-    tooltip.hidden = true;
-  };
-  group.set(plot, { show, hide }); // a chart drawn again (a new width) takes the place of its old self
-  svg.addEventListener('pointermove', (event) => {
-    const rect = svg.getBoundingClientRect();
-    const index = nearestIndex(model, ((event.clientX - rect.left) / rect.width) * model.width);
-    if (index >= 0) for (const view of group.values()) view.show(index);
-  });
-  svg.addEventListener('pointerleave', () => {
-    for (const view of group.values()) view.hide();
-  });
-}
-
-const CHART_HEIGHT = 170; // px
-const PLACE_CHART_HEIGHT = 110; // px: one line, often a flat one, needs less
-
-/** A titled chart (with a legend for two or more series); null when there is nothing to draw. */
-function chartBox({ title, dates, series, mixed, invert = false, format, tipFormat, group, height = CHART_HEIGHT }) {
-  if (!series.some((line) => line.values.some((value) => value !== null))) return null;
-  const plot = h('div', { className: 'plot' });
-  // drawn at the width the chart has (so the text keeps its size), and again when that changes
-  let drawn = 0;
-  new ResizeObserver(() => {
-    const width = Math.round(plot.clientWidth);
-    if (width < 200 || width === drawn) return; // not laid out yet, or nothing new
-    drawn = width;
-    const model = chartModel({ dates, series, mixed, invert, format, width, height });
-    plot.innerHTML = chartSvg(model, title); // numbers, dates and the escaped title only
-    addHover(plot, model, tipFormat, group);
-  }).observe(plot);
-  const legend =
-    series.length > 1
-      ? h('div', { className: 'legend' }, ...series.map((line, index) => h('span', {}, h('i', { className: `swatch-${index + 1}` }), line.label)))
-      : null;
-  return h('div', { className: 'chartbox' }, h('h3', {}, title), legend, plot);
 }
 
 /** How long ago the tracker saw a squad, as the tracker's own page says it: in hours for the first day, then in days. Counted
@@ -397,10 +334,25 @@ function trackerChip(uid) {
 }
 
 /**
+ * The player's place in the world on each board of the server's top 100 they are in, as chips that open the world ranks page;
+ * one chip saying so where they are on none. Nothing before the first sweep (or where the ranks could not be loaded).
+ */
+function worldChips(uid, world) {
+  if (!world || !Number.isInteger(uid)) return null;
+  const ranks = playerRanks(world, uid);
+  const chips = BOARDS.filter((board) => ranks[board]).map((board) => {
+    const row = ranks[board];
+    const title = t(row.exact ? 'world.chip_title' : 'world.chip_title_lower', { server: row.serverRank });
+    return h('a', { className: 'chip link', href: `/ranks/?player=${uid}`, title }, t('world.chip', { board: t(`world.board.${board}`), rank: rankText(row.worldRank, row.exact) }));
+  });
+  return h('div', { className: 'chips' }, ...(chips.length ? chips : [h('span', { className: 'chip', title: t('world.none_title') }, t('world.none'))]));
+}
+
+/**
  * The head of a player's details: the avatar large, the name, a row of chips (the alliance rank, VIP, the sanctuary level
  * and the highest troop tier, each left out where it isn't known yet, then the link to the player's tracker page), and when they are in the data and under what names.
  */
-function profileHeader(player) {
+function profileHeader(player, world) {
   const chip = (text, title, icon) => h('span', { className: 'chip', title: title || undefined }, icon ? iconOf(icon) : null, text);
   const chips = [
     player.rank ? chip(player.rank, t('col.rank_title')) : null,
@@ -418,6 +370,7 @@ function profileHeader(player) {
       { className: 'profile-text' },
       h('h2', { className: 'profile-name' }, player.name),
       chips.length ? h('div', { className: 'chips' }, ...chips) : null,
+      worldChips(player.uid, world),
       h(
         'p',
         { className: 'meta' },
@@ -429,7 +382,7 @@ function profileHeader(player) {
   );
 }
 
-function detailView(player) {
+function detailView(player, world) {
   const dates = player.days.map((day) => day.date);
   const mixed = player.days.map((day) => day.mixed);
   const group = new Map(); // the charts' hover views: one crosshair for all of them
@@ -439,6 +392,7 @@ function detailView(player) {
     chartBox({
       group,
       mixed,
+      mixedNote: t('detail.mixed_tip'),
       title: t('detail.chart_total'),
       dates,
       series: [{ key: 'total', label: t('col.total'), className: 's1', values: player.days.map((day) => day.total) }],
@@ -448,6 +402,7 @@ function detailView(player) {
     chartBox({
       group,
       mixed,
+      mixedNote: t('detail.mixed_tip'),
       title: t('detail.chart_squads'),
       dates,
       series: [t('detail.strongest.first'), t('detail.strongest.second'), t('detail.strongest.third')].map((label, index) => ({
@@ -463,6 +418,7 @@ function detailView(player) {
     chartBox({
       group,
       mixed,
+      mixedNote: t('detail.mixed_tip'),
       height: PLACE_CHART_HEIGHT,
       title: t('detail.chart_place'),
       dates,
@@ -474,7 +430,7 @@ function detailView(player) {
   );
   // what is the case now (the squads) first, then how it came to be (the charts, the days)
   const note = mixed.some(Boolean) ? h('p', { className: 'hint' }, t('detail.mixed_hint')) : null;
-  return h('div', { className: 'detail-box' }, profileHeader(player), squadCards(player), charts, note, daysTable(player));
+  return h('div', { className: 'detail-box' }, profileHeader(player, world), squadCards(player), charts, note, daysTable(player));
 }
 
 // ---- the page --------------------------------------------------------------------------------------------------
@@ -527,6 +483,10 @@ async function start() {
   } catch {
     // without the names a hero is "Hero <id>"
   }
+  // the world ranks are not needed for the table: the details wait for them, the page does not
+  state.world = fetch('/api/ranks/latest')
+    .then((response) => (response.ok ? response.json() : null))
+    .catch(() => null);
   try {
     const response = await fetch('/api/squads/data');
     if (!response.ok) throw new Error(String(response.status));

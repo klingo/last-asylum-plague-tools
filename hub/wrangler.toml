@@ -41,10 +41,10 @@ database_id = "6d2bffa0-724d-4bb9-80af-2d48877b5965"
 migrations_dir = "migrations"
 
 # UTC (the game's daily reset is 02:00). One trigger for everything: a free account has only 5 across all its Workers.
-# Which job a firing runs goes by its time (src/cron.js): 02:30 Plunder Watch, 02:40 Arena Compare, the 09:00 and 21:00
-# hours the squad snapshot.
+# Which job a firing runs goes by its time (src/cron.js): 02:30 Plunder Watch, 02:40 Arena Compare, the 03:00 to 07:59 hours
+# the world rank sweep, the 09:00 and 21:00 hours the squad snapshot.
 [triggers]
-crons = ["*/2 2,9,21 * * *"]
+crons = ["*/2 2,3,4,5,6,7,9,21 * * *"]
 
 [observability.logs]
 enabled = true

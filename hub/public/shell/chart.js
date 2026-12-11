@@ -1,5 +1,5 @@
-// The line charts of a player's details, as SVG markup (pure, no DOM: test/squads/page.test.js imports it in Node).
-// One axis per chart: the total, the three squads and the place are separate charts, never a second scale.
+// The line charts of the pages (a player's details on the squad ranking and on the world ranks), as SVG markup (pure, no DOM:
+// test/chart.test.js imports it in Node). One axis per chart: the total, the three squads and the place are separate charts, never a second scale.
 // `chartModel` is the geometry, `chartSvg` the markup of it; the page puts the hover layer on top with `nearestIndex`.
 // The page draws a chart at the width it has (the geometry is made for that width, so the text keeps its size).
 

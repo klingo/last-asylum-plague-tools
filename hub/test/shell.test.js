@@ -6,13 +6,14 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_AVATAR, ageParts, avatarSrc, durationParts, fmt, fmtPower, isHttpsUrl } from '../public/shell/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../public/shell/i18n.js';
+import { openPlayer, withOpenPlayer } from '../public/shell/url.js';
 import { NAV, PAGES, allows, currentPage, listClass } from '../public/shell/pages.js';
 import { textOutsideTags } from './helpers.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
 const read = (file) => readFileSync(join(PUBLIC, file), 'utf8');
-const FOLDERS = ['shell', 'squads', 'caravans', 'thieves', 'plunder', 'arena', 'admin', 'leadership'];
-const HTML = ['index.html', 'squads/index.html', 'caravans/index.html', 'caravans/visitors.html', 'thieves/index.html', 'plunder/index.html', 'arena/index.html', 'admin/index.html', 'leadership/index.html'];
+const FOLDERS = ['shell', 'squads', 'ranks', 'caravans', 'thieves', 'plunder', 'arena', 'admin', 'leadership'];
+const HTML = ['index.html', 'squads/index.html', 'ranks/index.html', 'caravans/index.html', 'caravans/visitors.html', 'thieves/index.html', 'plunder/index.html', 'arena/index.html', 'admin/index.html', 'leadership/index.html'];
 const dictionary = (folder, code) => JSON.parse(read(`${folder}/i18n/${code}.json`));
 
 const PLURAL = new Set(['zero', 'one', 'two', 'few', 'many', 'other']);
@@ -113,8 +114,8 @@ test('the masthead uses only texts that exist', () => {
 test('the current page is found by its address', () => {
     const key = (path) => currentPage(path)?.key ?? null;
     assert.deepEqual(
-        ['/', '/duel/', '/duel/details.html', '/duel/bottom', '/squads/', '/caravans/', '/caravans/index.html', '/caravans/visitors', '/caravans/visitors.html', '/thieves/', '/plunder/', '/arena/', '/admin/', '/leadership/'].map(key),
-        [null, 'duel', 'duel', 'duel', 'squads', 'caravans', 'caravans', 'visitors', 'visitors', 'thieves', 'plunder', 'arena', 'admin', 'leadership'],
+        ['/', '/duel/', '/duel/details.html', '/duel/bottom', '/squads/', '/ranks/', '/caravans/', '/caravans/index.html', '/caravans/visitors', '/caravans/visitors.html', '/thieves/', '/plunder/', '/arena/', '/admin/', '/leadership/'].map(key),
+        [null, 'duel', 'duel', 'duel', 'squads', 'ranks', 'caravans', 'caravans', 'visitors', 'visitors', 'thieves', 'plunder', 'arena', 'admin', 'leadership'],
     );
 });
 
@@ -170,10 +171,26 @@ test('a picture address is only ever an https link or the tracker’s own static
 });
 
 test('every CSS variable a page’s stylesheets use is defined by them (an undefined colour draws nothing)', () => {
-    for (const folder of ['squads', 'caravans', 'thieves', 'plunder', 'arena', 'admin', 'leadership']) {
-        const css = read(`${folder}/style.css`) + read('shell/map.css');
+    for (const folder of ['squads', 'ranks', 'caravans', 'thieves', 'plunder', 'arena', 'admin', 'leadership']) {
+        const charted = folder === 'squads' || folder === 'ranks'; // the pages with charts also use shell/chart.css
+        const css = read(`${folder}/style.css`) + read('shell/map.css') + (charted ? read('shell/chart.css') : '');
         const used = new Set([...css.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]));
         const defined = new Set([...css.matchAll(/(?:^|[{;])\s*--([\w-]+):/gm)].map((m) => m[1]));
         assert.deepEqual([...used].filter((name) => !defined.has(name)), [], folder);
     }
+});
+
+test('the open player is read from the address: a digit string, or null; of several the first counts', () => {
+    assert.equal(openPlayer('?player=118101311615'), '118101311615');
+    assert.equal(openPlayer('?x=1&player=abc,7,12'), '7', 'an older link with several: the first valid one');
+    assert.equal(openPlayer(''), null);
+    assert.equal(openPlayer('?player='), null);
+    assert.equal(openPlayer('?player=javascript:alert(1),<b>,%22'), null);
+});
+
+test('the open player is put into the address, which keeps everything else', () => {
+    assert.equal(withOpenPlayer('https://x.github.io/repo/squads/', '1'), 'https://x.github.io/repo/squads/?player=1');
+    assert.equal(withOpenPlayer('https://x.github.io/squads/?player=1,22&lang=de#top', '22'), 'https://x.github.io/squads/?lang=de&player=22#top');
+    assert.equal(withOpenPlayer('https://x.github.io/squads/?player=1', null), 'https://x.github.io/squads/');
+    assert.equal(withOpenPlayer('https://x.github.io/squads/?a=b%20c&player=1', null), 'https://x.github.io/squads/?a=b%20c');
 });

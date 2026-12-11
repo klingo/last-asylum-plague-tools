@@ -1,0 +1,39 @@
+{
+  "header": {
+    "title": "Weltranglisten"
+  },
+  "msg": {
+    "none": "Noch keine Daten. Der erste Durchlauf läuft in den frühen Morgenstunden (UTC) und dauert einige Stunden.",
+    "load_failed": "Die Daten konnten nicht geladen werden."
+  },
+  "info": {
+    "data": "Daten vom {date}",
+    "servers": "{read} von {listed} Servern gezählt",
+    "failed": {
+      "one": "{n} Server konnte nicht gelesen werden, daher ist kein Platz sicher.",
+      "other": "{n} Server konnten nicht gelesen werden, daher ist kein Platz sicher."
+    },
+    "rule": "Der Weltplatz zählt die Spieler aus den Top 100 jedes Servers, die mehr Punkte haben. Ein + bedeutet: Spieler außerhalb der Top 100 eines Servers können noch davor liegen, der wahre Platz kann also nur schlechter sein."
+  },
+  "board": {
+    "power": "Macht",
+    "kills": "Kills",
+    "heroes": "Heldenmacht",
+    "castle": "Zuflucht-Stufe"
+  },
+  "col": {
+    "server": "Server",
+    "server_title": "Platz auf dem Server",
+    "world": "Welt",
+    "world_title": "Platz in der Welt",
+    "player": "Spieler",
+    "alliance": "Allianz",
+    "score": "Wert"
+  },
+  "detail": {
+    "not_ranked": "Nicht in den Top 100 des Servers",
+    "chart": "{board}: Platz in der Welt",
+    "inexact_tip": "Mindestens dieser Platz: Spieler außerhalb der Top 100 anderer Server können davor liegen.",
+    "history_failed": "Der Verlauf konnte nicht geladen werden."
+  }
+}

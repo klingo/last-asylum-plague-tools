@@ -49,7 +49,7 @@ function entry(item) {
     const button = h(
         'button',
         { type: 'button', className: 'hub-group-button', 'aria-expanded': 'false', 'aria-haspopup': 'true' },
-        t(`groups.${item.group}`, site),
+        t(`groups.${item.group}`),
         h('span', { className: 'hub-caret', 'aria-hidden': 'true' }, '▾'),
     );
     const group = h('div', { className: active ? 'hub-group active' : 'hub-group' }, button, h('div', { className: 'hub-menu' }, ...item.pages.map(link)));

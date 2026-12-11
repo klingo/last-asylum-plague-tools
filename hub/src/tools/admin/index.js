@@ -9,6 +9,7 @@ import { SCHEDULE } from '../../cron.js';
 import { getTexts } from '../../db.js';
 import { fail, json } from '../../http.js';
 import { keyStatus } from '../../tracker/index.js';
+import { slotOf as rankDay } from '../ranks/job.js';
 import { slotOf } from '../squads/job.js';
 
 export const QUOTA_MAX_AGE = 10 * 60_000;
@@ -22,6 +23,15 @@ function squadRun(job, now) {
     return { at, state: job.slot === slotOf(now) ? 'running' : 'unfinished' };
 }
 
+/** The world rank sweep's document as a run: like the squad job's, but its window is the day's (03:00 to 07:59) and `failed` the servers it could not read. */
+function ranksRun(job, now) {
+    if (!job) return null;
+    const at = `${job.slot}T03:00:00.000Z`;
+    if (job.phase === 'done') return { at, state: 'ok', read: job.read, failed: job.failed };
+    if (job.phase === 'failed') return { at, state: 'failed', error: job.error };
+    return { at, state: job.slot === rankDay(now) && now.getUTCHours() < 8 ? 'running' : 'unfinished' };
+}
+
 /** A daily run as cron.js kept it. */
 function dailyRun(run) {
     if (!run) return null;
@@ -30,11 +40,12 @@ function dailyRun(run) {
 }
 
 async function status(env, now) {
-    const docs = new Map((await getTexts(env.DB, 'runs', 'squads')).map((row) => [`${row.tool}/${row.id}`, JSON.parse(row.json)]));
+    const docs = new Map((await getTexts(env.DB, 'runs', 'ranks', 'squads')).map((row) => [`${row.tool}/${row.id}`, JSON.parse(row.json)]));
     const last = {
         plunder: dailyRun(docs.get('runs/plunder')),
         arena: dailyRun(docs.get('runs/arena')),
         cleanup: dailyRun(docs.get('runs/cleanup')),
+        ranks: ranksRun(docs.get('ranks/job'), now),
         squads: squadRun(docs.get('squads/job'), now),
     };
     return json({

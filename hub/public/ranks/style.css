@@ -1,0 +1,84 @@
+/* The page: dark, like the Arena Compare. Chart colors are the data-viz skill's dark palette (series 1, used by the charts), every
+   color is a role here, used by name below (shell/chart.css uses the same names). */
+:root {
+  --page-width: 900px;
+  color-scheme: dark;
+  --surface: #1b1d22;
+  --surface-2: #23262d;
+  --surface-3: #14161a;
+  --line: #2c2f37;
+  --text: #e6e6e6;
+  --text-2: #9c9c9c;
+  --link: #6aa0d8;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+}
+body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
+main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
+.info { color: var(--text-2); margin: 12px 0 0; }
+.info .rule { display: block; margin-top: 4px; font-size: 12px; }
+#message { padding: 24px 0; color: #c9a227; }
+
+/* the boards as tabs */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+.tab { font: inherit; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; cursor: pointer; }
+.tab:hover { border-color: var(--text-2); }
+.tab.on { color: var(--text); border-color: var(--series-1); }
+
+/* the table in a box, as on the Arena Compare: grey heads, a row's background is `--row`. Its columns have the same widths on every
+   board (fixed layout), so that switching the tab doesn't move them: the player takes what the numbers leave. */
+.scroll { overflow-x: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; table-layout: fixed; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th.text, td.text { text-align: left; }
+th { font-size: 12px; color: var(--text-2); font-weight: 600; background: var(--surface-3); }
+tr:last-child td { border-bottom: 0; }
+td { background: var(--row, var(--surface-2)); }
+th.tag, td.tag { width: 80px; color: var(--text-2); }
+th.place, td.place { width: 80px; }
+th.world, td.world { width: 110px; font-weight: 600; }
+th.score, td.score { width: 100px; }
+td.name { overflow: hidden; text-overflow: ellipsis; }
+.who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.player-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.avatar { width: 32px; height: 32px; flex: none; border-radius: 50%; object-fit: cover; background: var(--surface-3); }
+.avatar.big { width: 56px; height: 56px; }
+.tag { color: var(--text-2); font-weight: normal; }
+/* From 720 px the table fits and needs no wrapper: its head stays in view below the masthead (`--hub-top`, shell/nav.js). */
+@media (min-width: 720px) {
+  .scroll { overflow: visible; }
+  .scroll > table > thead th { position: sticky; top: var(--hub-top, 0px); z-index: 2; }
+  .scroll > table > tbody > tr.row { scroll-margin-top: calc(var(--hub-top, 0px) + 40px); }
+}
+tr.row { cursor: pointer; scroll-margin-top: calc(var(--hub-top, 0px) + 8px); }
+tr.row:hover, tr.row:focus-visible { --row: #2c313a; }
+tr.row:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+tr.row.own { --row: #31363f; } /* our own alliance, with a light edge as `me` on the Arena Compare */
+tr.row.own td:first-child { box-shadow: inset 3px 0 0 var(--text); }
+tr.row.open, tr.row.open:hover { --row: #27486c; }
+tr.row.open td:first-child { box-shadow: inset 3px 0 0 var(--link); }
+
+/* the details of a player */
+tr.detail > td { padding: 0; background: var(--surface-3); white-space: normal; text-align: left; }
+.detail-box { padding: 12px 16px 16px; }
+.detail-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.detail-head h2 { margin: 0; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.detail-box table.places { width: auto; min-width: 420px; table-layout: auto; margin-bottom: 14px; }
+.detail-box table.places td { background: var(--surface-3); }
+.detail-box td.faint { color: #777; }
+.hint { color: var(--text-2); font-size: 12px; margin: 0 0 8px; }
+
+@media (max-width: 640px) {
+  body { font-size: 13px; }
+  main { padding: 10px; }
+  th, td { padding: 5px 7px; }
+  .wide { display: none; } /* the alliance's tag: the phone keeps the player, the places and the score */
+  th.place, td.place { width: 54px; }
+  th.world, td.world { width: 84px; }
+  th.score, td.score { width: 66px; }
+  .who { gap: 7px; }
+  .avatar { width: 24px; height: 24px; }
+  .detail-box { padding: 10px 8px 14px; width: calc(100vw - 20px); box-sizing: border-box; overflow-x: auto; }
+  .detail-box table.places { min-width: 0; }
+}

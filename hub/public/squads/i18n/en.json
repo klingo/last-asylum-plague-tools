@@ -101,5 +101,18 @@
     "mixed_hint": "Hollow points and dashed lines: that day counted a squad read more than 24 hours before the player's newest one, so gear moving between squads may be counted twice or missing.",
     "mixed_tip": "possibly out of date: gear in transit",
     "load_failed": "The details could not be loaded."
+  },
+  "world": {
+    "chip": "{board} · World {rank}",
+    "chip_title": "Place {server} on the server. Open the world ranks.",
+    "chip_title_lower": "Place {server} on the server. At least this place in the world: players outside other servers' top 100 may be ahead. Open the world ranks.",
+    "none": "No world rank",
+    "none_title": "Not in the top 100 of the server's boards, so there is no world rank.",
+    "board": {
+      "power": "Power",
+      "kills": "Kills",
+      "heroes": "Hero power",
+      "castle": "Sanctuary level"
+    }
   }
 }

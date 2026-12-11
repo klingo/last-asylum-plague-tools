@@ -7,6 +7,7 @@ export const NAV = [
         pages: [
             { key: 'duel', href: '/duel/', level: 'view' },
             { key: 'squads', href: '/squads/' },
+            { key: 'ranks', href: '/ranks/' },
             { key: 'leadership', href: '/leadership/', level: 'exclusive' },
         ],
     },

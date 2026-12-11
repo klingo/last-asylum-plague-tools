@@ -6,7 +6,7 @@
     "runs": "Läuft täglich um (deine Zeit)",
     "next": "Nächster Lauf",
     "last": "Letzter Lauf",
-    "note": "Die Truppen-Aufnahme dauert etwa 20 Minuten: sie arbeitet die Allianz in Teilen ab. Ohne Zeitplan: Das Allianz-Duell aktualisiert sich, wenn neue Wochen gepusht werden, die Seiten Kürbis-Karawanen, Allianzen & Besucher und Dieb-Wache fragen den Tracker, wenn jemand sie öffnet (ohne Schlüssel), und die Plünder-Wache liest auch bei „Jetzt aktualisieren“ und beim Hinzufügen eines Ziels. Ihr Lesen deines eigenen Profils gibt den Seiten Allianzen & Besucher und Dieb-Wache ihren Server und der Dieb-Wache ihre Allianz."
+    "note": "Die Truppen-Aufnahme dauert etwa 20 Minuten und die Zählung der Weltranglisten etwa 3 Stunden: sie arbeiten die Allianz bzw. die Server in Teilen ab. Ohne Zeitplan: Das Allianz-Duell aktualisiert sich, wenn neue Wochen gepusht werden, die Seiten Kürbis-Karawanen, Allianzen & Besucher und Dieb-Wache fragen den Tracker, wenn jemand sie öffnet (ohne Schlüssel), und die Plünder-Wache liest auch bei „Jetzt aktualisieren“ und beim Hinzufügen eines Ziels. Ihr Lesen deines eigenen Profils gibt den Seiten Allianzen & Besucher und Dieb-Wache ihren Server und der Dieb-Wache ihre Allianz."
   },
   "job": {
     "plunder": {
@@ -20,6 +20,10 @@
     "cleanup": {
       "name": "Zwischenspeicher aufräumen",
       "text": "Entfernt Tracker-Antworten, die älter als ein Tag sind, aus dem gemeinsamen Zwischenspeicher. Ohne Schlüssel-Aufrufe."
+    },
+    "ranks": {
+      "name": "Weltranglisten",
+      "text": "Die Top-100-Ranglisten jedes Servers, gezählt zu den Weltplätzen der Top 100 unseres Servers. Ohne Schlüssel-Aufrufe."
     },
     "squads": {
       "name": "Truppen-Aufnahme",
@@ -39,6 +43,10 @@
     "players": {
       "one": "{n} Spieler gelesen",
       "other": "{n} Spieler gelesen"
+    },
+    "servers": {
+      "one": "{n} Server gelesen",
+      "other": "{n} Server gelesen"
     },
     "failed_reads": {
       "one": "{n} Abfrage fehlgeschlagen",

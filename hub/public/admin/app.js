@@ -23,7 +23,7 @@ function table(columns, rows) {
 function result(name, last) {
     if (!last) return h('span', { className: 'muted' }, t('result.never'));
     const parts = [t(`result.${last.state}`)];
-    if (last.read !== undefined) parts.push(t(name === 'plunder' ? 'result.targets' : 'result.players', { n: last.read }));
+    if (last.read !== undefined) parts.push(t({ plunder: 'result.targets', ranks: 'result.servers' }[name] ?? 'result.players', { n: last.read }));
     if (last.failed) parts.push(t('result.failed_reads', { n: last.failed }));
     if (last.removed !== undefined) parts.push(t('result.removed', { n: last.removed }));
     if (last.error) parts.push(last.error);

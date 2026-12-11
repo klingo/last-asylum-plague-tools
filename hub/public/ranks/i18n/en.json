@@ -1,0 +1,39 @@
+{
+  "header": {
+    "title": "World ranks"
+  },
+  "msg": {
+    "none": "No data yet. The first sweep runs in the early hours (UTC) and takes a few hours.",
+    "load_failed": "The data could not be loaded."
+  },
+  "info": {
+    "data": "Data of {date}",
+    "servers": "{read} of {listed} servers counted",
+    "failed": {
+      "one": "{n} server could not be read, so no place is certain.",
+      "other": "{n} servers could not be read, so no place is certain."
+    },
+    "rule": "The world place counts the players of every server's top 100 who score higher. A + means that players outside a server's top 100 may still be ahead: the true place can only be worse."
+  },
+  "board": {
+    "power": "Power",
+    "kills": "Kills",
+    "heroes": "Hero power",
+    "castle": "Sanctuary level"
+  },
+  "col": {
+    "server": "Server",
+    "server_title": "Place on the server",
+    "world": "World",
+    "world_title": "Place in the world",
+    "player": "Player",
+    "alliance": "Alliance",
+    "score": "Score"
+  },
+  "detail": {
+    "not_ranked": "Not in the server's top 100",
+    "chart": "{board}: place in the world",
+    "inexact_tip": "At least this place: players outside other servers' top 100 may be ahead.",
+    "history_failed": "The history could not be loaded."
+  }
+}

@@ -3,7 +3,7 @@
   "language": "Language",
   "menu": "Menu",
   "groups": {
-    "alliance": "{alliance} Alliance",
+    "alliance": "Alliance",
     "map": "Map"
   },
   "pages": {
@@ -14,6 +14,10 @@
     "squads": {
       "name": "Squad ranking",
       "text": "The alliance's strongest squads, with their history."
+    },
+    "ranks": {
+      "name": "World ranks",
+      "text": "Where the strongest players of our server stand in the world: power, kills, hero power and sanctuary level."
     },
     "leadership": {
       "name": "{alliance} 2.0",
