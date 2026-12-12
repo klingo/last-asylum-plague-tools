@@ -23,7 +23,7 @@ import { fail, json } from '../../http.js';
 import { KEEP_MS, claimLease, readCache, releaseLease, writeCache } from '../../tracker/cache.js';
 import { errorCodeOf } from '../../tracker/client.js';
 import { askApi, sendApi } from '../../tracker/index.js';
-import { offered } from '../../../public/caravans/servers.js';
+import { SCAN_GAP_MS, offered } from '../../../public/caravans/servers.js';
 import { CACHE_SECONDS, findCaravans, parseKid } from './caravans.js';
 import { findForeigners } from './foreigners.js';
 import { afterJob, afterStart, emptyState, isActive, pollDelayMs, publicState, settle } from './update.js';
@@ -105,9 +105,24 @@ export async function handleView(name, view, kid, env, now) {
 }
 
 /**
+ * How long (ms) the tracker will still refuse a scan of the server because the kingdom was scanned less than ten minutes ago (by anybody), as far as the
+ * kept views know: their `scanAt` on the tracker's clock. 0 where they say nothing. Asking would cost a request to be told the same.
+ */
+async function freshLeftMs(env, kid, nowMs, now) {
+    const views = await readCache(env.DB, ['list', 'foreigners', 'thieves'].map((name) => `view:${name}:${kid}`), KEEP_MS, now);
+    let left = 0;
+    for (const { body, fetchedAt } of views.values()) {
+        if (body.scanAt == null) continue;
+        left = Math.max(left, body.scanAt + SCAN_GAP_MS - (body.serverMs + (nowMs - fetchedAt)));
+    }
+    return left;
+}
+
+/**
  * `GET /update`: the scan state of the server as stored (a request that may follow the job, the action password, also looks the job up
  * once the tracker's pause between looks has passed). `POST /update` (the action password): starts a scan unless one is going, the
- * server's ten minutes are not over, or the day's budget is used up.
+ * server's ten minutes are not over (the key's own, or the kingdom's from its last scan by anybody, as the kept views know it), or the day's budget
+ * is used up.
  */
 async function handleUpdate(request, env, kid, now) {
     const nowMs = now.getTime();
@@ -127,6 +142,12 @@ async function handleUpdate(request, env, kid, now) {
     }
 
     if (isActive(state) || (state.nextAt !== null && nowMs < state.nextAt)) {
+        await save();
+        return answer();
+    }
+    const fresh = await freshLeftMs(env, kid, nowMs, now);
+    if (fresh > 0) {
+        state = { ...state, nextAt: nowMs + fresh }; // scanned a short while ago, by somebody: no request to be told so
         await save();
         return answer();
     }

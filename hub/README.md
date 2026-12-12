@@ -187,7 +187,8 @@ per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/
   tracker's last scan of the map is. Positions and times are only as fresh as that scan.
 - **The map update line** shows the state of the server's scan, read from what the Worker has stored (every 30 seconds while idle, every 2
   while a scan goes, not while the tab is hidden; a public look asks the tracker nothing). With the action password (or the admin's) there is
-  an **"Update map"** button while no scan goes, the server's 10 minutes are over and the day's map budget is not used up: it asks the
+  an **"Update map"** button while no scan goes, the server's 10 minutes are over (also the map's own: the tracker refuses a scan while the kingdom was scanned
+  less than ten minutes ago by anybody, and every map answer says when that was, so the button waits for it) and the day's map budget is not used up: it asks the
   tracker for a fresh scan of that server (`POST /v1/map/<server>/update`, one request; 20 to 40 seconds), and that browser then follows
   the job (`GET /v1/map/jobs/<id>`, free, at most once a second) and moves the stored state on; when it is done the page loads the new map.
   A server can be scanned every 10 minutes (the tracker's rule, per key and server); a scan somebody else started is joined; a job nobody

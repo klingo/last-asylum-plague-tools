@@ -141,7 +141,8 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   `documents` 'map' / 'usage', shown on the admin page): used up, the kept view is shown (`stale: 'budget'`) or `map_budget_used`. A failed read also
   shows the kept view (`stale: 'failed'`), except an unknown server. Don't add a way around any of these (no `nocache`, no polling of the map).
 - **Scans** (`update.js`, `handleUpdate`): `POST /api/caravans/update?kid=` (action password) is `POST /v1/map/<server>/update` (one request); it is not sent while
-  a scan goes, before the server's ten minutes are over (`nextAt`), or with the budget used up, and two at once send one (lease). The tracker lets a key start
+  a scan goes, before the server's ten minutes are over (`nextAt`), while the kingdom was scanned less than ten minutes ago **by anybody** (the kept views' `scanAt`
+  tells: `freshLeftMs`; the pages know it too, `scanGapLeft` / `SCAN_GAP_MS`, so the button is only there when a scan can be taken; a refused POST costs a request all the same), or with the budget used up, and two at once send one (lease). The tracker lets a key start
   one per server every 10 minutes and none while anybody scanned it in the last 10; joining somebody's scan, a `fresh` answer and a failed scan don't use the
   cooldown; a 429 that is only a cooldown must not put the key out of the pool (`sendApi`). `GET /update` is public and answers only what is **stored**
   (`tracker_cache` `view:update:<kid>`: `job`, `nextAt`, `doneAt`, `problem`); only a request with the action password moves the job on

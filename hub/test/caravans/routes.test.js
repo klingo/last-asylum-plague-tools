@@ -23,7 +23,7 @@ const caravan = (name, { quality = 'UR+', plundered = 0, arrives = 17 } = {}) =>
     departed_at: seconds(T0) - 360,
     arrives_at: seconds(T0 + arrives * MINUTE),
 });
-const mapOf = (server, caravans) => ({ server, scanned_at: seconds(T0) - 360, age_sec: 360, bounds: { min: 1, max: 1000 }, layers: ['caravans'], caravans });
+const mapOf = (server, caravans, scannedAgo = 3600) => ({ server, scanned_at: seconds(T0) - scannedAgo, age_sec: scannedAgo, bounds: { min: 1, max: 1000 }, layers: ['caravans'], caravans });
 /** A city of the map's `cities`. */
 const city = (id, name, home) => ({ player_id: id, name, x: 500, y: 500, level: 30, power: id * 1000, kills: 0, alliance_id: null, alliance_tag: '', home_server: home, shielded: false, permanent_shield: false, skin_id: null });
 const citiesOf = (server, cities) => ({ server, scanned_at: seconds(T0) - 360, age_sec: 360, bounds: { min: 1, max: 1000 }, layers: ['cities'], cities, alliances: [] });
@@ -72,7 +72,7 @@ test('the caravans of a server: top quality, not plundered, still on the way, so
     const answer = await list(env, 98);
     assert.equal(answer.status, 200);
     assert.deepEqual(answer.body.caravans.map((c) => c.nick), ['Soon', 'Late']);
-    assert.deepEqual([answer.body.kid, answer.body.total, answer.body.serverMs, answer.body.scanAt], [98, 5, T0, T0 - 360_000]);
+    assert.deepEqual([answer.body.kid, answer.body.total, answer.body.serverMs, answer.body.scanAt], [98, 5, T0, T0 - 3_600_000]);
     assert.deepEqual(api.calls.map((c) => [c.method, c.path, c.key]), [['GET', '/v1/map/98?layers=caravans', 'lap_test']]);
     assert.equal((await call(env, '/api/caravans/list?kid=98', { password: null })).headers.get('Cache-Control'), 'no-store');
 });
@@ -324,4 +324,24 @@ test('a scan that finishes soon after the page was loaded still gets its new map
     const after = await list(env, 98, at(0.4)); // 24 s after the first read, which held the lease
     assert.deepEqual([after.status, after.body.stale], [200, undefined]);
     assert.equal(api.calls.filter((c) => c.path.startsWith('/v1/map/98?')).length, 2);
+});
+
+test('no scan is asked for while the map was scanned less than ten minutes ago, by anybody: the kept view says so, and nothing is sent', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, [], 120) } }); // scanned two minutes before the look
+    await list(env, 98, at(0));
+    const refused = await look(env, 'POST', '/update?kid=98', at(1), ACTION);
+    assert.deepEqual([refused.status, refused.body.job, refused.body.cooldownSec], [200, null, 420]); // 10 min from the scan, which was 3 min ago by now
+    assert.equal(api.calls.filter((c) => c.method === 'POST').length, 0);
+    assert.equal((await look(env, 'GET', '/update?kid=98', at(2))).body.cooldownSec, 360); // and it stays: the next one waits
+    await look(env, 'POST', '/update?kid=98', at(7), ACTION);
+    assert.equal(api.calls.filter((c) => c.method === 'POST').length, 0); // still within ten minutes of that scan (it was at minute -2)
+    await look(env, 'POST', '/update?kid=98', at(9), ACTION);
+    assert.equal(api.calls.filter((c) => c.method === 'POST').length, 1); // ten minutes after the scan it may be asked for
+});
+
+test('a kept view that is old says nothing against a scan: it is asked, and the tracker has the say', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, [], 30) } });
+    await list(env, 98, at(0));
+    await look(env, 'POST', '/update?kid=98', at(30), ACTION); // the scan of the view was 30 s old, but that was half an hour ago
+    assert.equal(api.calls.filter((c) => c.method === 'POST').length, 1);
 });

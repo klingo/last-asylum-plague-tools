@@ -13,7 +13,7 @@ import { loadTexts } from '../shell/i18n.js';
 import { DEFAULT_BOUNDS, createMap, s } from '../shell/map.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { ageParts, durationParts, fmtPower, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch } from './format.js';
-import { SHORTCUT_SERVERS, offered } from './servers.js';
+import { SCAN_GAP_MS, SHORTCUT_SERVERS, offered } from './servers.js';
 
 const KID_KEY = 'cf_kid';
 // The visitors page (the <body>'s data-page) is about our own server, whose map shows the players from other servers instead of the caravans.
@@ -51,6 +51,9 @@ const localTime = (ms) => new Intl.DateTimeFormat(state.lang, { timeStyle: 'shor
 
 /** The server's clock now: its clock when the answer came, plus the time that has passed here since. */
 const serverNow = () => state.data.serverMs + (Date.now() - state.loadedAt);
+
+/** Seconds until the tracker takes a new scan of the displayed server: it refuses one while the map was scanned less than ten minutes ago, by anybody. */
+const scanGapLeft = () => (state.data?.scanAt == null ? 0 : Math.max(0, (state.data.scanAt + SCAN_GAP_MS - serverNow()) / 1000));
 
 /** The notice above the list: the last search's error, in the page's language. */
 function renderNotice() {
@@ -324,7 +327,7 @@ async function start() {
     state.lang = texts.lang;
     t = texts.t;
     document.documentElement.lang = state.lang;
-    mapUpdate = createMapUpdate({ box: el('update'), t, duration, kid: () => state.data?.kid, reload: (kid) => search(String(kid)) });
+    mapUpdate = createMapUpdate({ box: el('update'), t, duration, kid: () => state.data?.kid, freshLeft: scanGapLeft, reload: (kid) => search(String(kid)) });
     const config = await api('GET', '/api/config'); // our own server, from wrangler.toml
     if (config.status === 200) state.home = config.body.homeServer;
     else state.error = config.body;

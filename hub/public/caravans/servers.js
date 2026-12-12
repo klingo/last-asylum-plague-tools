@@ -2,6 +2,12 @@
 // tracker's key, so nothing else is looked at: the Worker answers any other server with `server_not_offered` before it reads a cache or calls the
 // tracker, and the page doesn't ask.
 
+/**
+ * How long the tracker refuses a new scan of a kingdom after its last one (by anybody): 10 minutes, counted from the map's `scanned_at`, which every
+ * map answer carries. So the page and the Worker know a scan is pointless without asking (a refused one costs a request all the same).
+ */
+export const SCAN_GAP_MS = 600_000;
+
 /** The servers with a bubble on the Pumpkin Caravans page (the user's list). */
 export const SHORTCUT_SERVERS = [98, 100, 107, 110, 113, 118, 125];
 

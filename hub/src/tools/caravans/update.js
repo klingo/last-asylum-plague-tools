@@ -13,10 +13,11 @@
  * was seen to finish (the kept views older than that are read again), `problem` a game outage or paused updates for a few minutes.
  * Only a request that is allowed to follow the job moves it on, so one nobody follows is given up after `JOB_STALE_MS`.
  */
+import { SCAN_GAP_MS } from '../../../public/caravans/servers.js';
 import { errorCodeOf } from '../../tracker/client.js';
 
-/** A server's scans are 10 minutes apart. */
-export const COOLDOWN_MS = 600_000;
+/** A server's scans are 10 minutes apart (the key's own cooldown; the kingdom's, from its last scan by anybody, is the same time). */
+export const COOLDOWN_MS = SCAN_GAP_MS;
 /** A job nobody has followed for this long is given up as lost (a scan takes 20 to 40 seconds). */
 export const JOB_STALE_MS = 180_000;
 /** The least time between two looks at one job (the tracker answers `poll_too_fast` below about a second). */

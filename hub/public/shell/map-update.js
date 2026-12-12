@@ -28,12 +28,13 @@ const STARTABLE = new Set(['ready', 'failed']);
 
 /**
  * The page's update status line in `box`. `t(key, vars)`: its texts; `duration(seconds)`: a time in words; `kid()`: the displayed
- * server (nothing while no map is shown: the line is hidden then); `reload(kid)`: loads that server's map again and says whether it did
+ * server (nothing while no map is shown: the line is hidden then); `freshLeft()`: the seconds the tracker still refuses a scan of it because the map was
+ * scanned less than ten minutes ago, by anybody (the map's own scan time tells, nothing to ask); `reload(kid)`: loads that server's map again and says whether it did
  * (false where a search was running). Returns `{ render, load, reset, stop }`: `render` draws the line (also to count down its cooldown),
  * `load` reads the state and looks again soon (call it after every map shown and when the tab is back), `reset` forgets what is known
  * (another server is shown), `stop` ends the polling (the map could not be loaded).
  */
-export function createMapUpdate({ box, t, duration, kid, reload }) {
+export function createMapUpdate({ box, t, duration, kid, freshLeft, reload }) {
     // update: the last state (with `fetchedAt`), null where it could not be read, undefined while not read yet; sawJob: a scan was going at
     // the last look; timer: the next look; starting: the start request is on its way; startError: why the last start was refused
     const state = { update: undefined, sawJob: false, timer: 0, starting: false, startError: null };
@@ -63,7 +64,7 @@ export function createMapUpdate({ box, t, duration, kid, reload }) {
         const { update } = state;
         if (update === undefined) return box.append(label, h('span', { className: 'muted' }, '…'), ...(link ? [link] : [])); // being read
         if (!update) return box.append(label, h('span', { className: 'muted' }, t('update.unavailable')), ...(link ? [link] : []));
-        const left = Math.max(0, update.cooldownSec - (Date.now() - update.fetchedAt) / 1000);
+        const left = Math.max(0, update.cooldownSec - (Date.now() - update.fetchedAt) / 1000, freshLeft());
         const kind = updateKind(update, left);
         const key = kind === 'queued' && update.job.queuePosition === null ? 'update.queued_plain' : TEXT[kind];
         const vars = { pct: update.job?.progressPct ?? 0, position: update.job?.queuePosition, time: duration(left) };

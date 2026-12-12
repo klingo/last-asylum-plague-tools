@@ -97,7 +97,7 @@ test('the counts of the players from other servers read right in every language'
 
 test('the shortcut servers are the ones asked for, in order, and the page takes them from the module the Worker uses', () => {
     assert.deepEqual(SHORTCUT_SERVERS, [98, 100, 107, 110, 113, 118, 125]);
-    assert.match(read('app.js'), /import \{ SHORTCUT_SERVERS, offered \} from '\.\/servers\.js';/);
+    assert.match(read('app.js'), /import \{ SCAN_GAP_MS, SHORTCUT_SERVERS, offered \} from '\.\/servers\.js';/);
 });
 
 test('only the bubble servers have caravans, only our own server has visitors, and either may be scanned', () => {
