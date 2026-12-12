@@ -18,6 +18,8 @@ import { SCAN_GAP_MS, SHORTCUT_SERVERS, offered } from './servers.js';
 const KID_KEY = 'cf_kid';
 // The visitors page (the <body>'s data-page) is about our own server, whose map shows the players from other servers instead of the caravans.
 const VISITORS = document.body.dataset.page === 'visitors';
+// How soon the map is asked for again while a scan that just finished is not in it yet (the tracker reuses its answers for about 30 seconds).
+const PENDING_RETRY_MS = 35_000;
 // How often the countdowns are redrawn, and so how soon an arrived caravan leaves the list.
 const REDRAW_MS = 15_000;
 // data: the last answer of the Worker (null until loaded); loadedAt: when it came (the browser's clock), to tell how much
@@ -298,11 +300,13 @@ async function search(kid) {
     render();
     const { status, body } = await api('GET', `/api/caravans/${view}?kid=${encodeURIComponent(kid)}`);
     state.busy = false;
+    clearTimeout(state.retryTimer);
     if (status === 200) {
         if (state.data?.kid !== body.kid) mapUpdate.reset();
         state.data = body;
         state.loadedAt = Date.now();
         state.hot = null;
+        if (body.stale === 'pending') state.retryTimer = setTimeout(() => search(String(kid)), PENDING_RETRY_MS); // the scan's map is not there yet
     } else {
         state.data = null;
         state.error = body;

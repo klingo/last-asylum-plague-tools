@@ -26,7 +26,7 @@ import { askApi, sendApi } from '../../tracker/index.js';
 import { SCAN_GAP_MS, offered } from '../../../public/caravans/servers.js';
 import { CACHE_SECONDS, findCaravans, parseKid } from './caravans.js';
 import { findForeigners } from './foreigners.js';
-import { afterJob, afterStart, emptyState, isActive, pollDelayMs, publicState, settle } from './update.js';
+import { API_REUSE_MS, afterJob, afterStart, emptyState, isActive, pollDelayMs, publicState, scanMissing, settle } from './update.js';
 import { callsLeft, countCall, readUsage } from './usage.js';
 
 /** How long one run holds the right to read a view's map, and one the right to start a scan (ms). */
@@ -76,8 +76,13 @@ export async function handleView(name, view, kid, env, now) {
     const found = await readCache(env.DB, [key, stateKey(kid)], KEEP_MS, now);
     const kept = found.get(key);
     const state = await settledState(env, found, kid, now);
-    const young = kept && now.getTime() - kept.fetchedAt < CACHE_SECONDS * 1000;
-    if (young && !(state.doneAt !== null && state.doneAt > kept.fetchedAt)) return json(aged(kept, now));
+    const nowMs = now.getTime();
+    const young = kept && nowMs - kept.fetchedAt < CACHE_SECONDS * 1000;
+    // a scan that was seen to finish and is not in the kept map yet (the tracker reuses its answers for a while): asked again, not faster than that
+    const pending = kept && scanMissing(state, kept.body.scanAt, nowMs);
+    if (young && !(state.doneAt !== null && state.doneAt > kept.fetchedAt) && !(pending && nowMs - kept.fetchedAt >= API_REUSE_MS)) {
+        return json(pending ? { ...aged(kept, now), stale: 'pending' } : aged(kept, now));
+    }
 
     /** The kept view, marked why it is old. */
     const stale = (reason) => json({ ...aged(kept, now), stale: reason });
@@ -94,7 +99,7 @@ export async function handleView(name, view, kid, env, now) {
             await writeCache(env.DB, [[key, built]], now);
             await releaseLease(env.DB, `lease:${key}`); // done: a scan that ends soon after must not find the map "being read"
             console.log(`server ${kid}: ${view.log(built)}`);
-            return json({ ...built, readAgoSec: 0 });
+            return json({ ...built, readAgoSec: 0, ...(scanMissing(state, built.scanAt, nowMs) ? { stale: 'pending' } : {}) });
         }
         console.error(`map of server ${kid} has an unknown format for the ${name} view`);
         failure = fail('upstream_changed', 502);

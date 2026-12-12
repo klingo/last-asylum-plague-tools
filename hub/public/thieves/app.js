@@ -18,6 +18,8 @@ const MAX_LEVEL_KEY = 'tw_maxlevel';
 // How often the countdowns are redrawn, and so how soon a thief that is gone leaves the list; and how often the list is asked for again.
 const REDRAW_MS = 15_000;
 const RELOAD_MS = 2 * 60_000;
+// How soon the list is asked for again while a scan that just finished is not in the map yet (the tracker reuses its answers for about 30 seconds).
+const PENDING_RETRY_MS = 35_000;
 // A thief on the map: its picture (220 by 250), centered on its place, drawn this wide and high in game squares.
 const THIEF_IMAGE = '/assets/icons/map/thief-leader.png';
 const THIEF = { w: 44, h: 50 };
@@ -266,7 +268,7 @@ async function search({ quiet = false } = {}) {
         state.loadedAt = Date.now();
         state.error = null;
         state.hot = null;
-        state.reloadTimer = setTimeout(reload, RELOAD_MS);
+        state.reloadTimer = setTimeout(reload, body.stale === 'pending' ? PENDING_RETRY_MS : RELOAD_MS); // pending: the scan's map is not there yet
     } else if (status !== 401) {
         // a 401 is the masthead's gate (the password is missing): nothing to say here
         if (!quiet) {

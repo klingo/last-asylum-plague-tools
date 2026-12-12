@@ -10,7 +10,7 @@
  *
  * The state is kept per server (index.js): `{ job, nextAt, doneAt, problem }`. `nextAt` is when the next scan may be asked (the
  * cooldown is ten minutes per server; joining somebody's scan, a fresh answer and a failed scan don't use it), `doneAt` when a scan
- * was seen to finish (the kept views older than that are read again), `problem` a game outage or paused updates for a few minutes.
+ * was seen to finish (the kept views older than that are read again), `scanSeenAt` when a scan's job was seen `done` (its map is waited for: `scanMissing`), `problem` a game outage or paused updates for a few minutes.
  * Only a request that is allowed to follow the job moves it on, so one nobody follows is given up after `JOB_STALE_MS`.
  */
 import { SCAN_GAP_MS } from '../../../public/caravans/servers.js';
@@ -27,7 +27,23 @@ export const PROBLEM_MS = 300_000;
 /** The statuses of a job that is still going. */
 const ACTIVE = new Set(['queued', 'logging_in', 'scanning', 'saving']);
 
-export const emptyState = () => ({ job: null, nextAt: null, doneAt: null, problem: null });
+/**
+ * The tracker answers a map from a copy it reuses for about 30 seconds (`cache-control: private, max-age=30`; two reads 21 s apart had the same
+ * `age_sec`), so a map read right after a scan can still be the old one. A scan that was seen to finish (`scanSeenAt`) is therefore asked for again,
+ * not faster than that, until the map's own scan time shows it: `scanMissing`.
+ */
+export const API_REUSE_MS = 30_000;
+/** How long after a scan was seen to finish its map is still waited for, and how far before that moment a scan time still counts as that scan. */
+export const SCAN_WAIT_MS = 600_000;
+const SCAN_SLACK_MS = 90_000;
+
+export const emptyState = () => ({ job: null, nextAt: null, doneAt: null, scanSeenAt: null, problem: null });
+
+/** Whether a map (its `scanAt`, ms, on the tracker's clock; null where unknown) still lacks the scan seen to finish, which it is waited for. */
+export function scanMissing(state, scanAt, nowMs) {
+    const seen = state.scanSeenAt ?? null;
+    return seen !== null && scanAt !== null && scanAt !== undefined && nowMs - seen < SCAN_WAIT_MS && scanAt < seen - SCAN_SLACK_MS;
+}
 
 /** Whether a scan of the server is going (the state as `settle` returns it). */
 export const isActive = (state) => Boolean(state.job && ACTIVE.has(state.job.status));
@@ -89,7 +105,7 @@ export function afterJob(state, status, body, nowMs) {
     if (status !== 200 || !body || typeof body !== 'object') return state;
     const job = jobOf({ job_id: state.job.id, ...body }, nowMs);
     if (!job) return state;
-    if (job.status === 'done') return { ...state, job, doneAt: nowMs };
+    if (job.status === 'done') return { ...state, job, doneAt: nowMs, scanSeenAt: nowMs };
     if (job.status === 'failed') {
         const outage = job.error === 'game_outage' ? { code: 'game_outage', until: nowMs + PROBLEM_MS } : state.problem;
         return { ...state, job, nextAt: null, problem: outage };
