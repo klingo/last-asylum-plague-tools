@@ -1867,6 +1867,10 @@
   "source": "pictures/LordJobSkillIcon/icon_lzzc_10",
   "synced": "abf5f4473e8cd09ab7fb28a106622764"
  },
+ "lord/another_round.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_1023",
+  "synced": "6ce8ed94c7bb654334ab0a3f8b4c9e04"
+ },
  "lord/art_of_architecture.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_13",
   "synced": "f84589193974a3bad2b6674a25e8e9b2"
@@ -1874,6 +1878,10 @@
  "lord/barracks_expansion.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_22",
   "synced": "6835924da20583a17189eecc99fface1"
+ },
+ "lord/blazing_overload.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_3206",
+  "synced": "8d4499d2531086a6d41c27eda9a1b4b2"
  },
  "lord/bond_shield.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_15",
@@ -1899,6 +1907,26 @@
   "source": "pictures/LordJobSkillIcon/icon_lzzc_26",
   "synced": "3423d9d711124355ac634d59bfd9cfe5"
  },
+ "lord/construction_inspiration_i.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_3202",
+  "synced": "1c916b325bb22b4647e3bc927d7e8e5c"
+ },
+ "lord/cooling_mine.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_3029",
+  "synced": "4e4770fc29eb6a7bef02a9930477f42d"
+ },
+ "lord/double_exchange.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_3203",
+  "synced": "2a66c93c6b26d3e9020a5c99da52f5c6"
+ },
+ "lord/efficient_gathering.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_1025",
+  "synced": "84e8ffbb6066e679ec2e0f17ed966efc"
+ },
+ "lord/efficient_training.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_2026",
+  "synced": "7723ac8d13815dd52b85812350e13791"
+ },
  "lord/eliminate_threats.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_44",
   "synced": "eeba4416bef2c384652bd292d034545d"
@@ -1906,6 +1934,26 @@
  "lord/emergency_treatment.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_25",
   "synced": "87f24053f05a8b32e8a1ca085e6707b5"
+ },
+ "lord/first_aid_expert.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_1026",
+  "synced": "5599cfdf4f48091559e01529dbed713e"
+ },
+ "lord/frames/hexagon.png": {
+  "source": "pictures/LordJob/pic_lztf_zhudongdi",
+  "synced": "0dccfbeb25d3b544bf749d93d6a720a5"
+ },
+ "lord/frames/hexagon_frozen.png": {
+  "source": "pictures/LordJob/pic_lztf_saijizhuanchangdi",
+  "synced": "c43b1cfe91eaa4958b88d17697b681fb"
+ },
+ "lord/frames/level.png": {
+  "source": "pictures/LordJob/pic_lztf_zidiban4",
+  "synced": "351495c98df44a0b8d9a66e01ef77162"
+ },
+ "lord/frames/square.png": {
+  "source": "pictures/LordJob/pic_lztf_beidongdi",
+  "synced": "2267fc7f726e015d1b289f8d8c64c16f"
  },
  "lord/free_build.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_05",
@@ -1939,9 +1987,21 @@
   "source": "pictures/LordJobSkillIcon/icon_lzzc_12",
   "synced": "07f7faf2eb126786a4e059681f287722"
  },
+ "lord/hidden_peril.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_19",
+  "synced": "9c423fe89b36b5ad597467d3bf9b4df6"
+ },
  "lord/hold_the_line.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_38",
   "synced": "1ae5b3401fa164cdcbbf607f017d320f"
+ },
+ "lord/ice_bomb.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_3208",
+  "synced": "3f486212ef8c522c7d8802a7664f7114"
+ },
+ "lord/incendiary_bomb.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_3204",
+  "synced": "9cf6826fdba57d6278619d023bdb2d9b"
  },
  "lord/infirmary_expansion.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_23",
@@ -1975,9 +2035,13 @@
   "source": "pictures/LordJobSkillIcon/icon_lzzc_39",
   "synced": "180941061839727400a2f5ffa31f700b"
  },
+ "lord/rally_vanguard.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_2024",
+  "synced": "05fffbe52fe1e767c327252001759326"
+ },
  "lord/random_visitor.png": {
-  "source": "pictures/LordJobSkillIcon/icon_lzzc_18",
-  "synced": "5dc5e7e535ad00d0d853b1af0a7bab1e"
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_1021",
+  "synced": "df39b81f56ef449d03da8083db50dcaf"
  },
  "lord/raven_supply.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_16",
@@ -1995,6 +2059,14 @@
   "source": "pictures/LordJobSkillIcon/icon_lzzc_20",
   "synced": "5f0ebd9f81d8102f71def8ad170e2add"
  },
+ "lord/riot_squad.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_2025",
+  "synced": "218979571561079d12bf961a51002f12"
+ },
+ "lord/shared_warmth.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_3207",
+  "synced": "c3154844f322d5f77f5be4b829b21807"
+ },
  "lord/siege_frenzy.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_04",
   "synced": "fd3c814eaa0ff02d2ad199f6b7bb28d4"
@@ -2006,6 +2078,18 @@
  "lord/solid_defense.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_17",
   "synced": "ed8e1a0c2dd9532abc31afaf826da4e7"
+ },
+ "lord/specialty_insight.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_3205",
+  "synced": "6b1071207fcc678b6f0267f11c27ea47"
+ },
+ "lord/super_frenzy.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_2023",
+  "synced": "34d107ef137575518e8175cfc73cb109"
+ },
+ "lord/support_boost.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_1024",
+  "synced": "b6002724250c4504d0f9ec88b974990b"
  },
  "lord/swift_stride.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_07",

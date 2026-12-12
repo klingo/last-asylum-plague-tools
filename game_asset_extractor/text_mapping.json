@@ -1001,6 +1001,9 @@
  "lord_specialty:lords.handyman.talents[alliance_aid].name": {
   "source": "tables/LordJobSkill:1012.name"
  },
+ "lord_specialty:lords.handyman.talents[another_round].name": {
+  "source": "tables/LordJobSkill:1023.name"
+ },
  "lord_specialty:lords.handyman.talents[art_of_architecture].description": {
   "source": "tables/LordJobSkill:1015.desc"
  },
@@ -1114,6 +1117,9 @@
  },
  "lord_specialty:lords.handyman.talents[solid_defense].name": {
   "source": "tables/LordJobSkill:1020.name"
+ },
+ "lord_specialty:lords.handyman.talents[support_boost].name": {
+  "source": "tables/LordJobSkill:1024.name"
  },
  "lord_specialty:lords.handyman.talents[swift_stride].description": {
   "source": "tables/LordJobSkill:1009.desc"
@@ -1281,6 +1287,24 @@
   "source": "tables/LordJobSkill:3203.name"
  },
  "lord_specialty:next_season.talents[specialty_insight].name": {
+  "source": "tables/LordJobSkill:3205.name"
+ },
+ "lord_specialty:season.name": {
+  "source": "tables/AgeConfig:2.ageName"
+ },
+ "lord_specialty:season.talents[blazing_overload].name": {
+  "source": "tables/LordJobSkill:3206.name"
+ },
+ "lord_specialty:season.talents[builders_inspiration_i].name": {
+  "source": "tables/LordJobSkill:3202.name"
+ },
+ "lord_specialty:season.talents[combat_exp_ii].name": {
+  "source": "tables/LordJobSkill:3201.name"
+ },
+ "lord_specialty:season.talents[double_exchange].name": {
+  "source": "tables/LordJobSkill:3203.name"
+ },
+ "lord_specialty:season.talents[specialty_insight].name": {
   "source": "tables/LordJobSkill:3205.name"
  },
  "pack_data:exchange_shops.alliance_shop.name": {
