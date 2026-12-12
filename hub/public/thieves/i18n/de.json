@@ -70,7 +70,7 @@
     "button": "Karte aktualisieren",
     "button_title": "Fordert beim Tracker einen neuen Scan der Karte dieses Servers an (etwa 30 Sekunden). Ein Server kann alle 10 Minuten gescannt werden. Diese Seite lädt die neue Karte, wenn der Scan fertig ist.",
     "link": "Auf der Seite aktualisieren",
-    "link_title": "Öffnet die Karte des Trackers in einem neuen Tab, wo dessen eigener „Update Map“-Knopf für dich funktionieren kann. Diese Seite zeigt die neue Karte, sobald ihre gespeicherte Kopie (bis zu 30 Minuten) erneuert wird.",
+    "link_title": "Öffnet die Karte des Trackers in einem neuen Tab, wo dessen eigener „Update Map“-Knopf den Server ebenfalls scannen kann: Er hat eine eigene Sperrzeit, getrennt vom Knopf hier. Diese Seite zeigt die neue Karte, sobald ihre gespeicherte Kopie erneuert wird.",
     "unavailable": "Status nicht verfügbar"
   },
   "stale": {

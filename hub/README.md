@@ -191,7 +191,9 @@ per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/
   tracker for a fresh scan of that server (`POST /v1/map/<server>/update`, one request; 20 to 40 seconds), and that browser then follows
   the job (`GET /v1/map/jobs/<id>`, free, at most once a second) and moves the stored state on; when it is done the page loads the new map.
   A server can be scanned every 10 minutes (the tracker's rule, per key and server); a scan somebody else started is joined; a job nobody
-  follows is given up after 3 minutes. The page never starts a scan by itself.
+  follows is given up after 3 minutes. The page never starts a scan by itself. **Everybody always has "Update on the site"** next to it: a link to the
+  tracker's own map page, whose "Update Map" button has a cooldown of its own, apart from the key's, so both can be used (a scan started there is not followed
+  here; the new map shows once the kept view is renewed).
 - **The table**, soonest first: the number on the map, **Arrives** (a countdown, below it the arrival as server time and in the
   viewer's time zone), **Owner** with `[alliance]`, **Now ≈** (where the caravan probably is, the same estimate as its cart) and **To**.
   A caravan that has arrived leaves the list by itself. Server time is UTC−2 all year: the game's 00:00 is our 02:00 UTC.

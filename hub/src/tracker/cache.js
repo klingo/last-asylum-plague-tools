@@ -44,6 +44,9 @@ export async function claimLease(db, key, ttlMs, now = new Date()) {
     return meta.changes > 0;
 }
 
+/** Lets a lease go (the work it guarded is done), so the next run needs not wait for its time to run out. */
+export const releaseLease = (db, key) => db.prepare('DELETE FROM tracker_cache WHERE url = ?1').bind(key).run();
+
 /** Drops them; returns how many there were. */
 export async function prune(db, now = new Date()) {
     const { meta } = await db.prepare('DELETE FROM tracker_cache WHERE fetched_at < ?1').bind(now.getTime() - KEEP_MS).run();

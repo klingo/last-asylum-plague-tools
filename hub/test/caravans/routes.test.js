@@ -315,3 +315,13 @@ test('every public route asks the tracker for nothing but one map of an offered 
     }
     assert.deepEqual(api.calls.map((c) => c.path).sort(), ['/v1/map/127?layers=cities', '/v1/map/98?layers=caravans']); // once each, the second round was kept
 });
+
+test('a scan that finishes soon after the page was loaded still gets its new map: the lease of a finished read is let go', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]) }, jobs: { 7: { status: 'done', progress_pct: 100 } } });
+    await list(env, 98, at(0)); // the page is loaded
+    await look(env, 'POST', '/update?kid=98', at(0.1), ACTION);
+    await look(env, 'GET', '/update?kid=98', at(0.3), ACTION); // the scan was quick: done
+    const after = await list(env, 98, at(0.4)); // 24 s after the first read, which held the lease
+    assert.deepEqual([after.status, after.body.stale], [200, undefined]);
+    assert.equal(api.calls.filter((c) => c.path.startsWith('/v1/map/98?')).length, 2);
+});

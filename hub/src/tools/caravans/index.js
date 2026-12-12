@@ -12,7 +12,8 @@
  *    the tracker is touched; nothing is asked of the tracker for a request that can be answered from what is kept;
  *  - a view is kept `CACHE_SECONDS` (half an hour; the caravans, which are on the road for 14 minutes, `CARAVAN_CACHE_SECONDS`: 5), and ends
  *    early only when a scan of the server was seen to finish (`doneAt`);
- *  - of several looks at once one reads the map (a lease), the others get the kept view, marked `stale`;
+ *  - of several looks at once one reads the map (a lease, let go when the view is kept; after a failed read it runs out by itself, so the
+ *    tracker is not asked over and over), the others get the kept view, marked `stale`;
  *  - looks and scans have a daily budget of their own (usage.js); used up, the kept view is shown, marked `stale`.
  * Only the action password starts a scan or follows its job (the tracker lets a key start one per server every 10 minutes); a public
  * request only reads what is stored. Don't add a way around any of this.
@@ -20,7 +21,7 @@
 import { ACTION, PUBLIC, levelOfRequest } from '../../auth.js';
 import { homeServer } from '../../base.js';
 import { fail, json } from '../../http.js';
-import { KEEP_MS, claimLease, readCache, writeCache } from '../../tracker/cache.js';
+import { KEEP_MS, claimLease, readCache, releaseLease, writeCache } from '../../tracker/cache.js';
 import { errorCodeOf } from '../../tracker/client.js';
 import { askApi, sendApi } from '../../tracker/index.js';
 import { offered } from '../../../public/caravans/servers.js';
@@ -92,6 +93,7 @@ export async function handleView(name, view, kid, env, now) {
         const built = view.build(result.body, now.getTime());
         if (built) {
             await writeCache(env.DB, [[key, built]], now);
+            await releaseLease(env.DB, `lease:${key}`); // done: a scan that ends soon after must not find the map "being read"
             console.log(`server ${kid}: ${view.log(built)}`);
             return json({ ...built, readAgoSec: 0 });
         }
@@ -137,6 +139,7 @@ async function handleUpdate(request, env, kid, now) {
     if (!next) return result?.ok ? fail('upstream_changed', 502) : trackerFailure('update', kid, result);
     state = next;
     await save();
+    await releaseLease(env.DB, `lease:scan:${kid}`);
     return answer();
 }
 

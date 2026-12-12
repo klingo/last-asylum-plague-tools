@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { KEEP_MS, claimLease, prune, readCache, writeCache } from '../src/tracker/cache.js';
+import { KEEP_MS, claimLease, prune, readCache, releaseLease, writeCache } from '../src/tracker/cache.js';
 import { askApi, askSite, sendApi } from '../src/tracker/index.js';
 import { DEFAULT_BUDGET, budgetOf, keysOf, openPool } from '../src/tracker/keys.js';
 import { isolate, makeEnv } from './helpers.js';
@@ -171,4 +171,6 @@ test('a lease is held for its time by one run only', async () => {
     const env = makeEnv();
     assert.deepEqual([await claimLease(env.DB, 'lease:x', 30_000, NOW), await claimLease(env.DB, 'lease:x', 30_000, later(10_000)), await claimLease(env.DB, 'lease:y', 30_000, later(10_000))], [true, false, true]);
     assert.equal(await claimLease(env.DB, 'lease:x', 30_000, later(30_001)), true); // it ran out
+    await releaseLease(env.DB, 'lease:x');
+    assert.equal(await claimLease(env.DB, 'lease:x', 30_000, later(30_002)), true); // or was let go
 });

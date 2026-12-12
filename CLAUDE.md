@@ -136,7 +136,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   server for the visitors, the thieves and scans; `public/caravans/servers.js`, shared by the Worker and the page): any other is `server_not_offered`
   before a cache or the tracker is touched, and the page asks nothing for it (no free server field, none through `?server=`). A view is kept
   `CACHE_SECONDS` (30 min; the caravans, on the road for ~14 min, `CARAVAN_CACHE_SECONDS`: 5 min) and ends early only when a scan of the server was seen to finish (`doneAt`); a kept view's clock runs on (`serverMs`);
-  of several looks at once one reads the map (`claimLease`, also held 30 s after a failed read, so the tracker is not asked over and over), the others get
+  of several looks at once one reads the map (`claimLease`, let go when the view is kept, but held 30 s after a failed read so that the tracker is not asked over and over), the others get
   the kept view marked `stale` (`busy`) or `map_busy`; looks and scans together have a daily budget of their own (`MAP_DAILY_BUDGET`, 600, `usage.js`,
   `documents` 'map' / 'usage', shown on the admin page): used up, the kept view is shown (`stale: 'budget'`) or `map_budget_used`. A failed read also
   shows the kept view (`stale: 'failed'`), except an unknown server. Don't add a way around any of these (no `nocache`, no polling of the map).
@@ -148,7 +148,8 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   (`GET /v1/map/jobs/<id>`, free, not more than once per `poll_after_ms`, `counted: false`), so a public request never calls the tracker; a job nobody follows is
   given up after 3 minutes (`lost`; that also sets `doneAt`). The status line is one shared piece, `public/shell/map-update.js` (+ `map-update.css`, `updateKind` in
   `shell/format.js`), used by the caravans, visitors and Thieves Watch pages with the button `needs-action`; each page keeps its own `update.*`, `stale.*` and
-  `error.*` texts.
+  `error.*` texts. **The status line always also has a link to the tracker's own map page** (`mapUrl`, for every level, also while a scan goes): the site's
+  own "Update Map" button has a cooldown apart from the API key's, so both are to be offered; a scan started there is not ours and isn't followed.
 - The page draws a map of the world (0 to 1000 both ways, Y upwards: top left X 0 : Y 1000, bottom right X 1000 : Y 0; the user's
   definition). Its edges are the tracker's `bounds` (`bounds.js`, `{ min: 1, max: 1000 }`, sent on in every answer): the playable squares are `min` to
   `max - 1` (X and Y 1 to 999, checked in the game by the user), `max` and 0 are the border line, drawn darker around the green ground: per caravan a numbered dot, a line to the destination and a ring on it. The dot is `positionAt` (`public/caravans/format.js`): a

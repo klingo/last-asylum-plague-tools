@@ -1,8 +1,9 @@
 // The state of a server's map scan and the button that starts one, for the pages that show a server's map (Pumpkin Caravans, Visitors, Thieves
 // Watch). The state is read from /api/caravans/update (public, only what the Worker has stored, see src/tools/caravans/index.js); the button
 // (`needs-action`: only the action password and the admin password see it) is `POST /api/caravans/update`, and while that password is in
-// the browser the same polling also moves the scan's job on. Everybody else gets a link to the tracker's own map page instead (`tracker-link`,
-// hidden by map-update.css for the two levels that have the button), where its own "Update Map" button may be tried; it is not our key's scan. When a scan that was seen going has ended the page loads its map again (the
+// the browser the same polling also moves the scan's job on. Everybody, button or not, always gets a link to the tracker's own map page (`tracker-link`),
+// where its own "Update Map" button may be tried: its cooldown is not the API key's, so both can be used. A scan started there is not one of ours (the
+// page doesn't follow it; the new map shows once the kept view is renewed). When a scan that was seen going has ended the page loads its map again (the
 // Worker has the new one by then). The texts are the page's own (`update.*`, `error.*` in its i18n/<language>.json); the look is map-update.css.
 import { api, h } from './dom.js';
 import { mapUrl, updateKind } from './format.js';
@@ -50,16 +51,18 @@ export function createMapUpdate({ box, t, duration, kid, reload }) {
         await load(); // the scan is followed from here: quickly while it goes
     }
 
-    /** The status line, and, while a scan may be asked for, the button (only the action password sees it). */
+    /** The status line, the button while a scan may be asked for (only the action password sees it), and always the link to the tracker's own map page. */
     function render() {
         box.replaceChildren();
         const server = kid();
         box.hidden = !server;
         if (!server) return;
         const label = h('span', { className: 'muted' }, `${t('update.label')}:`);
+        const url = mapUrl(server);
+        const link = url ? h('a', { className: 'tracker-link', href: url, target: '_blank', rel: 'noopener noreferrer', title: t('update.link_title') }, t('update.link')) : null;
         const { update } = state;
-        if (update === undefined) return box.append(label, h('span', { className: 'muted' }, '…')); // being read
-        if (!update) return box.append(label, h('span', { className: 'muted' }, t('update.unavailable')));
+        if (update === undefined) return box.append(label, h('span', { className: 'muted' }, '…'), ...(link ? [link] : [])); // being read
+        if (!update) return box.append(label, h('span', { className: 'muted' }, t('update.unavailable')), ...(link ? [link] : []));
         const left = Math.max(0, update.cooldownSec - (Date.now() - update.fetchedAt) / 1000);
         const kind = updateKind(update, left);
         const key = kind === 'queued' && update.job.queuePosition === null ? 'update.queued_plain' : TEXT[kind];
@@ -71,11 +74,7 @@ export function createMapUpdate({ box, t, duration, kid, reload }) {
             button.addEventListener('click', () => start(server));
             box.append(button);
         }
-        const url = mapUrl(server);
-        if (url && kind !== 'running' && kind !== 'queued') {
-            const link = h('a', { className: 'tracker-link', href: url, target: '_blank', rel: 'noopener noreferrer', title: t('update.link_title') }, t('update.link'));
-            box.append(link);
-        }
+        if (link) box.append(link);
         if (state.startError) box.append(h('span', { className: 'state-outage' }, t(`error.${state.startError}`)));
     }
 
