@@ -2427,6 +2427,9 @@
  "pack_data:packages.gear_enhancement.name": {
   "source": "tables/GiftBase:900901061.giftName"
  },
+ "pack_data:packages.gear_enhancement_pack.name": {
+  "source": "tables/GiftBase:900901062.giftName"
+ },
  "pack_data:packages.gear_pass.name": {
   "source": "tables/ActivityDisplay:3100100.name"
  },
