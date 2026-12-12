@@ -10,8 +10,7 @@
  * Worker has. The pages are public, so they must not decide what the key is spent on:
  *  - only the offered servers (`public/caravans/servers.js`) are looked at, anything else is `server_not_offered` before a cache or
  *    the tracker is touched; nothing is asked of the tracker for a request that can be answered from what is kept;
- *  - a view is kept `CACHE_SECONDS` (half an hour; the caravans, which are on the road for 14 minutes, `CARAVAN_CACHE_SECONDS`: 5), and ends
- *    early only when a scan of the server was seen to finish (`doneAt`);
+ *  - a view is kept `CACHE_SECONDS` (five minutes), and ends early only when a scan of the server was seen to finish (`doneAt`);
  *  - of several looks at once one reads the map (a lease, let go when the view is kept; after a failed read it runs out by itself, so the
  *    tracker is not asked over and over), the others get the kept view, marked `stale`;
  *  - looks and scans have a daily budget of their own (usage.js); used up, the kept view is shown, marked `stale`.
@@ -25,7 +24,7 @@ import { KEEP_MS, claimLease, readCache, releaseLease, writeCache } from '../../
 import { errorCodeOf } from '../../tracker/client.js';
 import { askApi, sendApi } from '../../tracker/index.js';
 import { offered } from '../../../public/caravans/servers.js';
-import { CACHE_SECONDS, CARAVAN_CACHE_SECONDS, findCaravans, parseKid } from './caravans.js';
+import { CACHE_SECONDS, findCaravans, parseKid } from './caravans.js';
 import { findForeigners } from './foreigners.js';
 import { afterJob, afterStart, emptyState, isActive, pollDelayMs, publicState, settle } from './update.js';
 import { callsLeft, countCall, readUsage } from './usage.js';
@@ -36,7 +35,7 @@ const SCAN_LEASE_MS = 15_000;
 
 // The views of a map: which layers it asks for, how each is built from the tracker's map, and how a look at it is logged.
 const VIEWS = {
-    list: { layers: 'caravans', cacheSeconds: CARAVAN_CACHE_SECONDS, build: findCaravans, log: (found) => `${found.caravans.length} caravans of ${found.total} on the map` },
+    list: { layers: 'caravans', build: findCaravans, log: (found) => `${found.caravans.length} caravans of ${found.total} on the map` },
     foreigners: { layers: 'cities', build: findForeigners, log: (found) => `${found.players.length} players from another server of ${found.total}` },
 };
 
@@ -67,7 +66,7 @@ async function settledState(env, found, kid, now) {
 }
 
 /**
- * Server `kid` in one view of its map (also the thieves' page: `src/tools/thieves/`). `view` is `{ layers, cacheSeconds?, build, log }` as in `VIEWS`,
+ * Server `kid` in one view of its map (also the thieves' page: `src/tools/thieves/`). `view` is `{ layers, build, log }` as in `VIEWS`,
  * `name` what it is kept under. The order of a look: a kept view that is young enough and newer than the last scan seen to finish is
  * answered; else, unless the day's budget is used up or another run is reading, the map is read (one request of the key) and the
  * filtered view kept; a failure, the budget or a busy lease answer the last kept view (up to a day old), `stale` saying why, if there is one.
@@ -77,7 +76,7 @@ export async function handleView(name, view, kid, env, now) {
     const found = await readCache(env.DB, [key, stateKey(kid)], KEEP_MS, now);
     const kept = found.get(key);
     const state = await settledState(env, found, kid, now);
-    const young = kept && now.getTime() - kept.fetchedAt < (view.cacheSeconds ?? CACHE_SECONDS) * 1000;
+    const young = kept && now.getTime() - kept.fetchedAt < CACHE_SECONDS * 1000;
     if (young && !(state.doneAt !== null && state.doneAt > kept.fetchedAt)) return json(aged(kept, now));
 
     /** The kept view, marked why it is old. */

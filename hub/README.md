@@ -161,7 +161,7 @@ numbers come from; `foreigners.js`; `map.js`: the map's envelope and clock; `upd
 
 **Where the maps come from.** The tracker's key API: `GET /v1/map/<server>?layers=` with a **Pro** key (the website's own `/api/map` answers 403
 since 2026-12). One request of the key per look, whatever the layers, so the public pages are built to ask as little as possible: only the offered
-servers are ever looked at, a view is kept half an hour, the caravans five minutes as they are on the road for only about 14 (and ends early only when a scan of the server was seen to finish), of several looks
+servers are ever looked at, a view is kept five minutes (a caravan is on the road for only about 14; and it ends early only when a scan of the server was seen to finish), of several looks
 at once one reads the map, and looks and scans together have a budget of their own per day (`MAP_DAILY_BUDGET`, 600), so that nobody can use up
 the key's day. Used up, or if the tracker fails, the pages show the last map that was kept with a note. The admin page shows the day's count.
 

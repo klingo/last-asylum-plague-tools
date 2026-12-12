@@ -18,15 +18,11 @@ export const CARAVAN_QUALITY = 'UR+';
 /** How often a caravan must have been plundered already (not at all). */
 export const CARAVAN_PLUNDERED = 0;
 /**
- * How long a server's view is reused (seconds). The tracker scans a kingdom every 6 hours and whenever somebody starts an update,
- * and every look costs a request of the key's day, so a view is kept for half an hour; a scan seen to finish ends it at once (index.js).
+ * How long a server's view is reused (seconds). Every look costs a request of the key's day, but a caravan is on the road for only about 14
+ * minutes and anybody's scan of the tracker makes the map new, so a view is kept for five minutes (half an hour missed five caravans once: a view
+ * read from a 3 hour old scan, kept after somebody else's scan had found them); a scan seen to finish ends it at once (index.js).
  */
-export const CACHE_SECONDS = 1800;
-/**
- * The same for the caravans: one is on the road for about 14 minutes, so a view that is half an hour old has missed every caravan that left
- * since (found the hard way: a view read from a 3 hour old scan of the tracker, kept after somebody else's scan had found five caravans).
- */
-export const CARAVAN_CACHE_SECONDS = 300;
+export const CACHE_SECONDS = 300;
 /** The highest server number accepted (the tracker knows a few hundred). */
 export const MAX_KID = 9999;
 

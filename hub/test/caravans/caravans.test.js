@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CACHE_SECONDS, CARAVAN_CACHE_SECONDS, CARAVAN_PLUNDERED, CARAVAN_QUALITY, MAX_KID, findCaravans, parseKid } from '../../src/tools/caravans/caravans.js';
+import { CACHE_SECONDS, CARAVAN_PLUNDERED, CARAVAN_QUALITY, MAX_KID, findCaravans, parseKid } from '../../src/tools/caravans/caravans.js';
 
 const NOW = Date.parse('2026-12-05T17:50:50Z');
 const minutes = (n) => (NOW + n * 60_000) / 1000; // Unix seconds, as the key API gives times
@@ -101,6 +101,6 @@ test('what is not a map with a caravans list is null', () => {
     for (const bad of [null, undefined, 'text', 5, {}, { cities: [] }, { caravans: {} }]) assert.equal(findCaravans(bad, NOW), null);
 });
 
-test('a view is kept half an hour, the caravans only five minutes (they are on the road for about 14)', () => {
-    assert.deepEqual([CACHE_SECONDS, CARAVAN_CACHE_SECONDS], [1800, 300]);
+test('a view is kept five minutes (a caravan is on the road for about 14)', () => {
+    assert.equal(CACHE_SECONDS, 300);
 });

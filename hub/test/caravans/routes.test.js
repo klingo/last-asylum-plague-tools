@@ -77,7 +77,7 @@ test('the caravans of a server: top quality, not plundered, still on the way, so
     assert.equal((await call(env, '/api/caravans/list?kid=98', { password: null })).headers.get('Cache-Control'), 'no-store');
 });
 
-test('the caravans are reused for five minutes, the visitors for half an hour: the tracker is asked once, and its clock runs on', async () => {
+test('a view is reused for five minutes, whichever it is: the tracker is asked once, and its clock runs on', async () => {
     const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]), 127: citiesOf(127, []) } });
     assert.equal((await list(env, 98, at(0))).body.readAgoSec, 0);
     const later = await list(env, 98, at(4));
@@ -88,9 +88,9 @@ test('the caravans are reused for five minutes, the visitors for half an hour: t
     await list(env, 98, at(6));
     assert.equal(api.calls.length, 2); // a caravan is on the road for 14 minutes: read again
     await look(env, 'GET', '/foreigners?kid=127', at(10));
-    await look(env, 'GET', '/foreigners?kid=127', at(39));
-    assert.equal(api.calls.length, 3); // 29 minutes later it is still the kept one
-    await look(env, 'GET', '/foreigners?kid=127', at(41));
+    await look(env, 'GET', '/foreigners?kid=127', at(14));
+    assert.equal(api.calls.length, 3); // the visitors too: four minutes later it is still the kept one
+    await look(env, 'GET', '/foreigners?kid=127', at(16));
     assert.equal(api.calls.length, 4);
 });
 
