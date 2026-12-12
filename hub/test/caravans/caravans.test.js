@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CACHE_SECONDS, CARAVAN_PLUNDERED, CARAVAN_QUALITY, MAX_KID, findCaravans, parseKid } from '../../src/tools/caravans/caravans.js';
+import { CARAVAN_PLUNDERED, CARAVAN_QUALITY, MAX_KID, OVERDUE_REREAD_MS, REREAD_MIN_MS, findCaravans, parseKid, viewDueAt } from '../../src/tools/caravans/caravans.js';
 
 const NOW = Date.parse('2026-12-05T17:50:50Z');
 const minutes = (n) => (NOW + n * 60_000) / 1000; // Unix seconds, as the key API gives times
@@ -101,6 +101,14 @@ test('what is not a map with a caravans list is null', () => {
     for (const bad of [null, undefined, 'text', 5, {}, { cities: [] }, { caravans: {} }]) assert.equal(findCaravans(bad, NOW), null);
 });
 
-test('a view is kept five minutes (a caravan is on the road for about 14)', () => {
-    assert.equal(CACHE_SECONDS, 300);
+test('a view is due when a newer map can exist: the scan plus five minutes by the map clock, never under the tracker reuse', () => {
+    const view = (age, scanAt = 1_000_000) => ({ scanAt, serverMs: scanAt === null ? 0 : scanAt + age });
+    const due = (age) => viewDueAt(view(age), 5_000);
+    assert.equal(due(60_000) - 5_000, 240_000);
+    assert.equal(due(0) - 5_000, 300_000);
+    assert.equal(due(295_000) - 5_000, REREAD_MIN_MS); // 4:55 old: the tracker's 30 s, not 5 s
+    assert.equal(due(299_000) - 5_000, REREAD_MIN_MS);
+    assert.equal(due(300_000) - 5_000, OVERDUE_REREAD_MS); // already older: asked again every minute
+    assert.equal(due(3_600_000) - 5_000, OVERDUE_REREAD_MS);
+    assert.equal(viewDueAt(view(0, null), 5_000) - 5_000, 300_000); // no scan time: five minutes from the read
 });

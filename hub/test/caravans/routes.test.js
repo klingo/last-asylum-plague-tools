@@ -79,20 +79,43 @@ test('the caravans of a server: top quality, not plundered, still on the way, so
     assert.equal((await call(env, '/api/caravans/list?kid=98', { password: null })).headers.get('Cache-Control'), 'no-store');
 });
 
-test('a view is reused for five minutes, whichever it is: the tracker is asked once, and its clock runs on', async () => {
-    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]), 127: citiesOf(127, []) } });
+test('a view is kept until a newer map can exist: five minutes after its scan, by the map clock, and its clock runs on', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')], 60) } }); // scanned a minute before the read
     assert.equal((await list(env, 98, at(0))).body.readAgoSec, 0);
-    const later = await list(env, 98, at(4));
+    const later = await list(env, 98, at(3.9));
     assert.equal(api.calls.length, 1);
-    assert.equal(later.body.readAgoSec, 240); // the page says how old what it shows is
-    assert.equal(later.body.serverMs, T0 + 4 * MINUTE); // not the clock of four minutes ago
+    assert.equal(later.body.readAgoSec, 234); // the page says how old what it shows is
+    assert.equal(later.body.serverMs, T0 + 3.9 * MINUTE); // not the clock of four minutes ago
     assert.equal(later.body.stale, undefined);
-    await list(env, 98, at(6));
-    assert.equal(api.calls.length, 2); // a caravan is on the road for 14 minutes: read again
+    await list(env, 98, at(4.1)); // the scan is now five minutes old: a newer map may be there
+    assert.equal(api.calls.length, 2);
+});
+
+test('a map read just before its five minutes are up is read again soon after, not five minutes later; never faster than the tracker reuses its answer', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')], 295), 100: mapOf(100, [], 299) } });
+    await list(env, 98, at(0)); // the map is 4:55 old
+    await list(env, 98, at(0.4));
+    assert.equal(api.calls.length, 1); // 24 s later: the tracker would still answer from its copy
+    await list(env, 98, at(0.6));
+    assert.equal(api.calls.length, 2); // 36 s: a newer map may be there
+    await list(env, 100, at(0)); // 4:59 old: 1 s would do, the tracker's 30 s are waited for
+    await list(env, 100, at(0.4));
+    assert.equal(api.calls.length, 3);
+    await list(env, 100, at(0.6));
+    assert.equal(api.calls.length, 4);
+});
+
+test('a map that is already older than five minutes is read again every minute, the visitors too', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]), 127: citiesOf(127, []) } }); // scanned an hour and six minutes before the read
+    await list(env, 98, at(0));
+    await list(env, 98, at(0.9));
+    assert.equal(api.calls.length, 1);
+    await list(env, 98, at(1.1));
+    assert.equal(api.calls.length, 2); // nobody has scanned yet, but somebody may have
     await look(env, 'GET', '/foreigners?kid=127', at(10));
-    await look(env, 'GET', '/foreigners?kid=127', at(14));
-    assert.equal(api.calls.length, 3); // the visitors too: four minutes later it is still the kept one
-    await look(env, 'GET', '/foreigners?kid=127', at(16));
+    await look(env, 'GET', '/foreigners?kid=127', at(10.9));
+    assert.equal(api.calls.length, 3);
+    await look(env, 'GET', '/foreigners?kid=127', at(11.1));
     assert.equal(api.calls.length, 4);
 });
 
@@ -184,17 +207,17 @@ test('of several looks at once one reads the map and the others get what is kept
 });
 
 test('a scan that was seen to finish makes the kept view old at once, for everybody', async () => {
-    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]) }, jobs: { 7: { status: 'done', progress_pct: 100 } } });
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')], 660) }, jobs: { 7: { status: 'done', progress_pct: 100 } } }); // the last scan is over ten minutes old
     await list(env, 98, at(0));
-    await look(env, 'POST', '/update?kid=98', at(1), ACTION);
+    await look(env, 'POST', '/update?kid=98', at(0.2), ACTION);
     assert.equal(api.calls.length, 2); // the view and the POST
-    await list(env, 98, at(2));
+    await list(env, 98, at(0.4));
     assert.equal(api.calls.length, 2); // a scan going on changes nothing yet
-    await look(env, 'GET', '/update?kid=98', at(3), ACTION); // followed: done
-    api.maps[98] = scannedAt(98, [caravan('A')], 3); // and the map has that scan
-    await list(env, 98, at(4));
+    await look(env, 'GET', '/update?kid=98', at(0.6), ACTION); // followed: done
+    api.maps[98] = scannedAt(98, [caravan('A')], 0.6); // and the map has that scan
+    await list(env, 98, at(0.8));
     assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/98?layers=caravans', '/v1/map/98/update', '/v1/map/jobs/7', '/v1/map/98?layers=caravans']);
-    await list(env, 98, at(5));
+    await list(env, 98, at(1.5));
     assert.equal(api.calls.length, 4); // and the new view is kept again
 });
 
@@ -313,7 +336,7 @@ test('every public route asks the tracker for nothing but one map of an offered 
     const api = mapApi({ maps: { 98: mapOf(98, []), 100: mapOf(100, []), 127: citiesOf(127, []) } });
     const paths = ['/list?kid=98', '/list?kid=127', '/list?kid=99', '/foreigners?kid=127', '/foreigners?kid=98', '/update?kid=98', '/update?kid=127', '/update?kid=99'];
     for (const round of [0, 1]) {
-        for (const path of paths) await look(env, 'GET', path, at(round * 2));
+        for (const path of paths) await look(env, 'GET', path, at(round * 0.5));
         for (const path of ['/api/squads/data', '/api/ranks/latest', '/api/config']) await call(env, path, { password: null });
     }
     assert.deepEqual(api.calls.map((c) => c.path).sort(), ['/v1/map/127?layers=cities', '/v1/map/98?layers=caravans']); // once each, the second round was kept
@@ -379,6 +402,6 @@ test('a scan that never shows in the map is waited for ten minutes, not for ever
     assert.equal((await list(env, 98, at(10))).body.stale, 'pending');
     assert.equal((await list(env, 98, at(11))).body.stale, undefined); // ten minutes after it was seen: given up
     const before = reads();
-    await list(env, 98, at(12));
+    await list(env, 98, at(11.5));
     assert.equal(reads(), before); // an ordinary kept view again
 });

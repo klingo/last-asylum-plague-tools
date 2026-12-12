@@ -10,7 +10,8 @@
  * Worker has. The pages are public, so they must not decide what the key is spent on:
  *  - only the offered servers (`public/caravans/servers.js`) are looked at, anything else is `server_not_offered` before a cache or
  *    the tracker is touched; nothing is asked of the tracker for a request that can be answered from what is kept;
- *  - a view is kept `CACHE_SECONDS` (five minutes), and ends early only when a scan of the server was seen to finish (`doneAt`);
+ *  - a view is kept until a newer map can exist by the map's own clock (`viewDueAt`: its scan plus five minutes), and ends early when a scan
+ *    of the server was seen to finish (`doneAt`);
  *  - of several looks at once one reads the map (a lease, let go when the view is kept; after a failed read it runs out by itself, so the
  *    tracker is not asked over and over), the others get the kept view, marked `stale`;
  *  - looks and scans have a daily budget of their own (usage.js); used up, the kept view is shown, marked `stale`.
@@ -24,7 +25,7 @@ import { KEEP_MS, claimLease, readCache, releaseLease, writeCache } from '../../
 import { errorCodeOf } from '../../tracker/client.js';
 import { askApi, sendApi } from '../../tracker/index.js';
 import { SCAN_GAP_MS, offered } from '../../../public/caravans/servers.js';
-import { CACHE_SECONDS, findCaravans, parseKid } from './caravans.js';
+import { findCaravans, parseKid, viewDueAt } from './caravans.js';
 import { findForeigners } from './foreigners.js';
 import { API_REUSE_MS, afterJob, afterStart, emptyState, isActive, pollDelayMs, publicState, scanMissing, settle } from './update.js';
 import { callsLeft, countCall, readUsage } from './usage.js';
@@ -77,7 +78,7 @@ export async function handleView(name, view, kid, env, now) {
     const kept = found.get(key);
     const state = await settledState(env, found, kid, now);
     const nowMs = now.getTime();
-    const young = kept && nowMs - kept.fetchedAt < CACHE_SECONDS * 1000;
+    const young = kept && nowMs < viewDueAt(kept.body, kept.fetchedAt);
     // a scan that was seen to finish and is not in the kept map yet (the tracker reuses its answers for a while): asked again, not faster than that
     const pending = kept && scanMissing(state, kept.body.scanAt, nowMs);
     if (young && !(state.doneAt !== null && state.doneAt > kept.fetchedAt) && !(pending && nowMs - kept.fetchedAt >= API_REUSE_MS)) {

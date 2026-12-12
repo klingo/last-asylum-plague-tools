@@ -12,17 +12,37 @@
 
 import { mapBounds } from './bounds.js';
 import { mapClock, namedPlayer, placeOf, toMs } from './map.js';
+import { API_REUSE_MS } from './update.js';
 
 /** The quality of the caravans to find (the highest tier). */
 export const CARAVAN_QUALITY = 'UR+';
 /** How often a caravan must have been plundered already (not at all). */
 export const CARAVAN_PLUNDERED = 0;
 /**
- * How long a server's view is reused (seconds). Every look costs a request of the key's day, but a caravan is on the road for only about 14
- * minutes and anybody's scan of the tracker makes the map new, so a view is kept for five minutes (half an hour missed five caravans once: a view
- * read from a 3 hour old scan, kept after somebody else's scan had found them); a scan seen to finish ends it at once (index.js).
+ * The least time between two scans of a kingdom, by anybody, through the tracker's website: a map can't be newer than its scan plus this.
+ * (Our key's own scans are 10 minutes apart, `SCAN_GAP_MS`.)
  */
-export const CACHE_SECONDS = 300;
+export const MAP_SCAN_GAP_MS = 300_000;
+/** The least time between two reads of a view (the tracker reuses its answers that long: asking sooner gets the same map). */
+export const REREAD_MIN_MS = API_REUSE_MS;
+/** How often a view whose map is already older than `MAP_SCAN_GAP_MS` is read again: a newer scan may be there any time, nothing tells. */
+export const OVERDUE_REREAD_MS = 60_000;
+/** A view without a scan time is reused this long (ms). */
+const UNDATED_REUSE_MS = 300_000;
+
+/**
+ * When a kept view (`body` as `findCaravans` and the others make it, `fetchedAt` ms) is read again. Every look costs a request of the key's
+ * day, but a caravan is on the road for only about 14 minutes (half an hour missed five of them once: a view read from a 3 hour old scan, kept
+ * after somebody else's scan had found them), so the view is kept until a newer map can exist, by the map's own clock, not ours: its scan
+ * plus `MAP_SCAN_GAP_MS` (a view read when the map was 4:55 old is read again 30 seconds later, not 5 minutes). A map that is older than
+ * that already is read again after `OVERDUE_REREAD_MS`. Never sooner than `REREAD_MIN_MS` after the last read. A scan seen to finish ends
+ * it at once (index.js).
+ */
+export function viewDueAt(body, fetchedAt) {
+    if (body.scanAt == null) return fetchedAt + UNDATED_REUSE_MS;
+    const ageAtRead = body.serverMs - body.scanAt;
+    return fetchedAt + (ageAtRead >= MAP_SCAN_GAP_MS ? OVERDUE_REREAD_MS : Math.max(REREAD_MIN_MS, MAP_SCAN_GAP_MS - ageAtRead));
+}
 /** The highest server number accepted (the tracker knows a few hundred). */
 export const MAX_KID = 9999;
 

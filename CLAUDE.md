@@ -122,7 +122,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 
 - Pipeline: `index.js` (`handle`: `GET /api/caravans/list?kid=` and `/foreigners?kid=` read the server's map from the tracker's **key API**, filter it
   and keep only the filtered answer; `GET` / `POST /update?kid=` are the map scan, below; `/api/config` hands out the home server) on `caravans.js`
-  (pure: `parseKid`, `findCaravans`, `CARAVAN_QUALITY` / `CARAVAN_PLUNDERED`, `CACHE_SECONDS`), `foreigners.js`, `hives.js`, `bounds.js`, `map.js` (the
+  (pure: `parseKid`, `findCaravans`, `CARAVAN_QUALITY` / `CARAVAN_PLUNDERED`, `viewDueAt`), `foreigners.js`, `hives.js`, `bounds.js`, `map.js` (the
   envelope, the clock and the lenient row readers), `update.js` (the scan's state) and `usage.js` (the day's map budget). The views of a map all go
   through `handleView` (the thieves too), so the cache, the lease and the budget are the same.
 - **The data is the key API's `GET /v1/map/<server>?layers=`** (a **Pro** key; the website's own `/api/map` answers 403 since 2026-12), in the shape of
@@ -135,7 +135,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 - **Who may cause what** (the pages are public, the key is not): only the **offered servers** are ever looked at (`SHORTCUT_SERVERS` for the caravans, our own
   server for the visitors, the thieves and scans; `public/caravans/servers.js`, shared by the Worker and the page): any other is `server_not_offered`
   before a cache or the tracker is touched, and the page asks nothing for it (no free server field, none through `?server=`). A view is kept
-  `CACHE_SECONDS` (5 min: a caravan is on the road for ~14, and a longer reuse once hid five of them) and ends early only when a scan of the server was seen to finish (`doneAt`); a kept view's clock runs on (`serverMs`); **the tracker reuses its map answers for ~30 s** (`cache-control: max-age=30`), so a read right after a scan can still be the old map: a scan seen `done` (`scanSeenAt`) is waited for in the map's `scanAt` (`scanMissing`: asked again, not faster than every 30 s, for 10 minutes; meanwhile `stale: 'pending'` and the pages ask again after 35 s);
+  until a newer map can exist **by the map's own clock** (`viewDueAt`: its `scanAt` + `MAP_SCAN_GAP_MS`, 5 min, the least time between two scans of a kingdom through the tracker's website; a caravan is on the road for ~14, and a longer reuse once hid five of them), so a map read when it was 4:55 old is read again 30 s later, not 5 min; never sooner than `REREAD_MIN_MS` (30 s) after a read, and a map already older than 5 min is read again every `OVERDUE_REREAD_MS` (60 s) while somebody looks; it ends early when a scan of the server was seen to finish (`doneAt`); a kept view's clock runs on (`serverMs`); **the tracker reuses its map answers for ~30 s** (`cache-control: max-age=30`), so a read right after a scan can still be the old map: a scan seen `done` (`scanSeenAt`) is waited for in the map's `scanAt` (`scanMissing`: asked again, not faster than every 30 s, for 10 minutes; meanwhile `stale: 'pending'` and the pages ask again after 35 s);
   of several looks at once one reads the map (`claimLease`, let go when the view is kept, but held 30 s after a failed read so that the tracker is not asked over and over), the others get
   the kept view marked `stale` (`busy`) or `map_busy`; looks and scans together have a daily budget of their own (`MAP_DAILY_BUDGET`, 600, `usage.js`,
   `documents` 'map' / 'usage', shown on the admin page): used up, the kept view is shown (`stale: 'budget'`) or `map_budget_used`. A failed read also
@@ -171,7 +171,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 ### Thieves Watch (`src/tools/thieves/`, `public/thieves/`)
 
 - `GET /api/thieves/list` (**action password**; **no `kid`**: the server is always `homeServer(env)` of `src/base.js`, the kingdom of the stored profile) is the
-  caravans' `handleView` over the key API's `thieves` layer (same cache key scheme `view:thieves:<kid>`, same 5 min, budget and lease, only the filtered answer
+  caravans' `handleView` over the key API's `thieves` layer (same cache key scheme `view:thieves:<kid>`, same `viewDueAt`, budget and lease, only the filtered answer
   kept); `thieves.js` is pure (`findThieves`, `levelOfPower`, `FAIR_GAME_MS`). A row has `x`, `y`, `level`, `power`, `leaves_at`, `protected_until` and `found_by` (see the
   caravans' note: never seen with data, read leniently). The level is the API's; where a row has none it is looked up by power (`LEVELS`, copied from the
   tracker's old `/static/thief_leaders.json`, levels 5 to 100): unknown power = level `null`, shown as `?`.
