@@ -1001,6 +1001,9 @@
  "lord_specialty:lords.handyman.talents[alliance_aid].name": {
   "source": "tables/LordJobSkill:1012.name"
  },
+ "lord_specialty:lords.handyman.talents[another_round].description": {
+  "source": "tables/LordJobSkill:1023.desc"
+ },
  "lord_specialty:lords.handyman.talents[another_round].name": {
   "source": "tables/LordJobSkill:1023.name"
  },
@@ -1091,8 +1094,14 @@
  "lord_specialty:lords.handyman.talents[material_recycle].name": {
   "source": "tables/LordJobSkill:1016.name"
  },
+ "lord_specialty:lords.handyman.talents[outstanding_contribution].description": {
+  "source": "tables/LordJobSkill:1002.desc"
+ },
  "lord_specialty:lords.handyman.talents[outstanding_contribution].name": {
   "source": "tables/LordJobSkill:1002.name"
+ },
+ "lord_specialty:lords.handyman.talents[random_visitor].description": {
+  "source": "tables/LordJobSkill:1021.desc"
  },
  "lord_specialty:lords.handyman.talents[random_visitor].name": {
   "source": "tables/LordJobSkill:1021.name"
@@ -1108,6 +1117,9 @@
  },
  "lord_specialty:lords.handyman.talents[siege_frenzy].name": {
   "source": "tables/LordJobSkill:1004.name"
+ },
+ "lord_specialty:lords.handyman.talents[siege_war_flag].description": {
+  "source": "tables/LordJobSkill:1010.desc"
  },
  "lord_specialty:lords.handyman.talents[siege_war_flag].name": {
   "source": "tables/LordJobSkill:1010.name"
@@ -1126,6 +1138,9 @@
  },
  "lord_specialty:lords.handyman.talents[swift_stride].name": {
   "source": "tables/LordJobSkill:1009.name"
+ },
+ "lord_specialty:lords.handyman.talents[vitality_vigor].description": {
+  "source": "tables/LordJobSkill:1003.desc"
  },
  "lord_specialty:lords.handyman.talents[vitality_vigor].name": {
   "source": "tables/LordJobSkill:1003.name"
@@ -1147,6 +1162,9 @@
  },
  "lord_specialty:lords.legion_commander.talents[boost_morale].name": {
   "source": "tables/LordJobSkill:2011.name"
+ },
+ "lord_specialty:lords.legion_commander.talents[charging_war_flag].description": {
+  "source": "tables/LordJobSkill:2018.desc"
  },
  "lord_specialty:lords.legion_commander.talents[charging_war_flag].name": {
   "source": "tables/LordJobSkill:2018.name"
@@ -1207,6 +1225,12 @@
  },
  "lord_specialty:lords.legion_commander.talents[intensive_training].name": {
   "source": "tables/LordJobSkill:2008.name"
+ },
+ "lord_specialty:lords.legion_commander.talents[precision_training].description": {
+  "source": "tables/LordJobSkill:2026.desc"
+ },
+ "lord_specialty:lords.legion_commander.talents[precision_training].name": {
+  "source": "tables/LordJobSkill:2026.name"
  },
  "lord_specialty:lords.legion_commander.talents[rally_guardian].description": {
   "source": "tables/LordJobSkill:2020.desc"
@@ -1270,6 +1294,9 @@
  },
  "lord_specialty:lords.legion_commander.talents[wasteland_march].name": {
   "source": "tables/LordJobSkill:2009.name"
+ },
+ "lord_specialty:lords.legion_commander.talents[weakened].description": {
+  "source": "tables/LordJobSkill:2017.desc"
  },
  "lord_specialty:lords.legion_commander.talents[weakened].name": {
   "source": "tables/LordJobSkill:2017.name"
