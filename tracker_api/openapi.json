@@ -2169,7 +2169,7 @@
               "string",
               "integer"
             ],
-            "description": "`caravan` or train.",
+            "description": "`1`: a regular caravan, `2`: a Golden Train (alliance caravan), as the user told it (not yet seen in data; the hub reads it as a number and takes anything but 2 for a caravan). A train also has to be `UR+` (quality 6) for the hub.",
             "x-meaning": "inferred"
           },
           "quality_name": {

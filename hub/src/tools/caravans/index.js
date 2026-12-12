@@ -1,6 +1,7 @@
 /**
  * Pumpkin Caravans and Visitors, shown by `public/caravans/`: for a bubble server (`SHORTCUT_SERVERS`), the Pumpkin Caravans (the
- * top tier) nobody has plundered yet and that are still on the way (`GET /api/caravans/list?kid=`), and the players on our own
+ * top tier) nobody has plundered yet and the top tier Golden Trains (alliance caravans) plundered fewer than twice that are still on the way
+ * (`GET /api/caravans/list?kid=`), and the players on our own
  * server's map who are from another server (`GET /api/caravans/foreigners?kid=`, the visitors page; our own server is the player's
  * own profile's kingdom, else `SERVER`, handed to the pages by `/api/config`). The scan of a server's map is started with
  * `POST /api/caravans/update?kid=` and followed with `GET /api/caravans/update?kid=` (update.js).
@@ -36,7 +37,7 @@ const SCAN_LEASE_MS = 15_000;
 
 // The views of a map: which layers it asks for, how each is built from the tracker's map, and how a look at it is logged.
 const VIEWS = {
-    list: { layers: 'caravans', build: findCaravans, log: (found) => `${found.caravans.length} caravans of ${found.total} on the map` },
+    list: { layers: 'caravans', build: findCaravans, log: (found) => `${found.caravans.length} caravans and ${found.trains.length} trains of ${found.total} on the map` },
     foreigners: { layers: 'cities', build: findForeigners, log: (found) => `${found.players.length} players from another server of ${found.total}` },
 };
 

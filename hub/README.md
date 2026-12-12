@@ -7,7 +7,7 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | `/` | nothing | A card per tool; those that need a password only show once it is entered. |
 | `/squads/` | nothing | The alliance's squad ranking, read twice a day. |
 | `/ranks/` | nothing | Where the top 100 of our server stand in the world (power, kills, hero power, sanctuary level), counted daily from every server's top 100. |
-| `/caravans/`, `/caravans/visitors` | nothing (a scan: action password) | Pumpkin Caravans nobody has plundered (on the offered servers), and "Alliances & Visitors": the alliance hives and the players from other servers on our own server. |
+| `/caravans/`, `/caravans/visitors` | nothing (a scan: action password) | Pumpkin Caravans nobody has plundered and Golden Trains (alliance caravans) plundered fewer than twice (on the offered servers), and "Alliances & Visitors": the alliance hives and the players from other servers on our own server. |
 | `/leadership/` ("SoIM 2.0") | admin password | The new leadership (one R5, up to eight R4s) and who takes which responsibility (a lead and a team per task). The admin edits a draft and publishes it. Ready-made tasks (alliance events and affairs) are named in the reader's language; other tasks and groups take optional translations. |
 | `/duel/` | view password | The Alliance Duel rankings the local capture (`../game_ad_ranking_capture`) commits. |
 | `/thieves/` | action password | The thieves on our own server's map, the one that disappears first on top, with level, owner and who may hit them (your base on the map only with the admin password). |
@@ -179,11 +179,13 @@ per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/
   (X and Y 448 to 552) with the Royal City's picture on it (`assets/icons/map/royal-city.png`, over X and Y 490 to 510), under a dark
   layer on 200 to 800 and a second one on 400 to 600.
   A caravan is a **cart** (`assets/icons/map/cart_6.png`) with its number from the table (hover: owner and route), a **line** to its destination and a **ring** there.
+  A **Golden Train** (an alliance caravan, `kind` 2; top quality like the caravans, listed until it was plundered twice) is the same with `assets/icons/map/train_gold.png`, in gold,
+  numbered G1, G2 … in a table of its own below the caravans (with how often it was plundered); both pictures face left and are mirrored where the way leads to the right.
   Dots are redrawn with the countdowns every 15 seconds, so they move on: the position is on the straight line between the two
   ends, as far as the time passed says (`positionAt` in `public/caravans/format.js`; a steady march on a straight line is an
   **assumption**, not checked against the game). Pointing at a table row lights up its caravan. **Alliance hives** are a dashed
   yellow box with the alliance tag around the players of a base.
-- **The summary**: how many caravans match (still on the way and not plundered), how many are on the map in all, and how old the
+- **The summary**: how many caravans match (still on the way and not plundered; the Golden Trains are counted apart), how many are on the map in all, and how old the
   tracker's last scan of the map is. Positions and times are only as fresh as that scan.
 - **The map update line** shows the state of the server's scan, read from what the Worker has stored (every 30 seconds while idle, every 2
   while a scan goes, not while the tab is hidden; a public look asks the tracker nothing). With the action password (or the admin's) there is

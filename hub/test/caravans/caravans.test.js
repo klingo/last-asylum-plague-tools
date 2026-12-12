@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CARAVAN_PLUNDERED, CARAVAN_QUALITY, MAX_KID, OVERDUE_REREAD_MS, REREAD_MIN_MS, findCaravans, parseKid, viewDueAt } from '../../src/tools/caravans/caravans.js';
+import { CARAVAN_PLUNDERED, CARAVAN_QUALITY, MAX_KID, OVERDUE_REREAD_MS, REREAD_MIN_MS, TRAIN_KIND, TRAIN_PLUNDERED_LIMIT, findCaravans, parseKid, viewDueAt } from '../../src/tools/caravans/caravans.js';
 
 const NOW = Date.parse('2026-12-05T17:50:50Z');
 const minutes = (n) => (NOW + n * 60_000) / 1000; // Unix seconds, as the key API gives times
 
 /** A caravan of the map's `caravans` list, in the shape the docs' field names suggest (not yet seen with data: see src/tools/caravans/map.js). */
-const row = (name, { quality = 'UR+', plundered = 0, tag = 'STBF', from = [104, 576], to = [855, 296], left = -6, arrives = 17 } = {}) => ({
+const row = (name, { kind = 'caravan', quality = 'UR+', plundered = 0, tag = 'STBF', from = [104, 576], to = [855, 296], left = -6, arrives = 17 } = {}) => ({
     id: `id-${name}`,
-    kind: 'caravan',
+    kind,
     quality_name: quality,
     times_plundered: plundered,
     owner: { player_id: `uid-${name}`, name, alliance_tag: tag },
@@ -46,6 +46,28 @@ test('findCaravans keeps the top quality with no plunder that is still on the wa
     assert.deepEqual(found.bounds, { min: 1, max: 1000 });
     assert.equal(CARAVAN_QUALITY, 'UR+');
     assert.equal(CARAVAN_PLUNDERED, 0);
+});
+
+test('a Golden Train (kind 2) is listed apart, top quality only, until it was plundered twice; a regular caravan (kind 1) stays in the caravans', () => {
+    const map = mapOf([
+        row('Late', { kind: 2, arrives: 30 }),
+        row('Soon', { kind: 2, arrives: 3 }),
+        row('Once', { kind: 2, plundered: 1, arrives: 9 }),
+        row('Twice', { kind: 2, plundered: 2 }),
+        row('Lower', { kind: 2, quality: 'UR' }),
+        row('Arrived', { kind: 2, arrives: -2 }),
+        row('Text', { kind: '2', arrives: 20 }),
+        row('Regular', { kind: 1, arrives: 5 }),
+        row('RegularPlundered', { kind: 1, plundered: 1 }),
+    ]);
+    const found = findCaravans(map, NOW);
+    assert.deepEqual(found.trains.map((c) => [c.nick, c.plundered]), [['Soon', 0], ['Once', 1], ['Text', 0], ['Late', 0]]);
+    assert.deepEqual(found.caravans.map((c) => c.nick), ['Regular']); // a train is never one of the caravans, whatever its plunders
+    assert.equal(found.total, 9);
+    assert.deepEqual([TRAIN_KIND, TRAIN_PLUNDERED_LIMIT], [2, 2]);
+    assert.deepEqual(Object.keys(found.caravans[0]).sort(), ['arrivesAt', 'departedAt', 'from', 'id', 'nick', 'tag', 'to', 'uid']);
+    assert.deepEqual(Object.keys(found.trains[0]).sort(), ['arrivesAt', 'departedAt', 'from', 'id', 'nick', 'plundered', 'tag', 'to', 'uid']); // how often it was plundered is shown
+    assert.deepEqual(findCaravans(mapOf([]), NOW).trains, []);
 });
 
 test('a caravan is described by its owner, route and times (in ms), and nothing about its quality', () => {

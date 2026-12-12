@@ -122,7 +122,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 
 - Pipeline: `index.js` (`handle`: `GET /api/caravans/list?kid=` and `/foreigners?kid=` read the server's map from the tracker's **key API**, filter it
   and keep only the filtered answer; `GET` / `POST /update?kid=` are the map scan, below; `/api/config` hands out the home server) on `caravans.js`
-  (pure: `parseKid`, `findCaravans`, `CARAVAN_QUALITY` / `CARAVAN_PLUNDERED`, `viewDueAt`), `foreigners.js`, `hives.js`, `bounds.js`, `map.js` (the
+  (pure: `parseKid`, `findCaravans`, `CARAVAN_QUALITY` / `CARAVAN_PLUNDERED`, `TRAIN_KIND` / `TRAIN_PLUNDERED_LIMIT`, `viewDueAt`), `foreigners.js`, `hives.js`, `bounds.js`, `map.js` (the
   envelope, the clock and the lenient row readers), `update.js` (the scan's state) and `usage.js` (the day's map budget). The views of a map all go
   through `handleView` (the thieves too), so the cache, the lease and the budget are the same.
 - **The data is the key API's `GET /v1/map/<server>?layers=`** (a **Pro** key; the website's own `/api/map` answers 403 since 2026-12), in the shape of
@@ -156,6 +156,9 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   `max - 1` (X and Y 1 to 999, checked in the game by the user), `max` and 0 are the border line, drawn darker around the green ground: per caravan a numbered dot, a line to the destination and a ring on it. The dot is `positionAt` (`public/caravans/format.js`): a
   point on the straight line from start to destination by the elapsed time, an assumption (the data has no position), not checked in the game.
   The map is as wide as the table (side by side from 1060 px), and the row the pointer is on lights up its caravan on the map (`setHot` in `app.js`).
+  A row's `kind` (the user's word, not yet seen in data) is `1` for a regular caravan and `2` for a **Golden Train** (alliance caravan): the finder lists the regular ones as
+  `caravans` (top quality, never plundered) and the trains apart as `trains` (also top quality, `quality_name` `UR+` = quality 6, but plundered fewer than twice, `plundered` is sent), a train is never one of the caravans.
+  The page shows the trains in a table of their own (numbers G1, G2 ..., with how often plundered) and on the map with `assets/icons/map/train_gold.png` in gold, mirrored like the cart where it travels to the right.
   The table shows the same estimate as "Now ≈" (instead of the start, which is in the dot's hover text).
 - A caravan is on the way while it arrives after the map's own clock (`serverMs`, not ours); the page counts down from that clock and
   drops what has arrived. Server time is UTC−2 all year (`serverClock` in `public/caravans/format.js`, written `23:15 ST`).

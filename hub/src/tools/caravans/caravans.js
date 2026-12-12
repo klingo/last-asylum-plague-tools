@@ -18,6 +18,10 @@ import { API_REUSE_MS } from './update.js';
 export const CARAVAN_QUALITY = 'UR+';
 /** How often a caravan must have been plundered already (not at all). */
 export const CARAVAN_PLUNDERED = 0;
+/** The `kind` of an alliance caravan, the Golden Train (1 is a regular caravan). */
+export const TRAIN_KIND = 2;
+/** A Golden Train is listed until it has been plundered this often (twice). */
+export const TRAIN_PLUNDERED_LIMIT = 2;
 /**
  * The least time between two scans of a kingdom, by anybody, through the tracker's website: a map can't be newer than its scan plus this.
  * (Our key's own scans are 10 minutes apart, `SCAN_GAP_MS`.)
@@ -67,6 +71,7 @@ function caravanOf(row) {
         id: String(row.id ?? row.caravan_id ?? `${owner.uid || owner.nick}:${departedAt}`),
         quality: row.quality_name,
         plundered: row.times_plundered,
+        train: Number(row.kind) === TRAIN_KIND,
         uid: owner.uid,
         nick: owner.nick,
         tag: owner.tag,
@@ -79,18 +84,22 @@ function caravanOf(row) {
 
 /**
  * What the page gets for a map: the caravans of `CARAVAN_QUALITY` with `CARAVAN_PLUNDERED` plunders that are still on the way
- * (they arrive after the map's own clock, `serverMs`), soonest first, and what is needed to judge them: that clock, the time of
- * the tracker's last scan of the map and how many caravans there are in all. Null where the data isn't a map with a `caravans`
- * list, or where its rows can't be read at all.
+ * (they arrive after the map's own clock, `serverMs`), soonest first, the Golden Trains (`TRAIN_KIND`, also of `CARAVAN_QUALITY`) that are on the way and
+ * plundered fewer than `TRAIN_PLUNDERED_LIMIT` times, also soonest first, with how often (`plundered`), and what is needed to judge them: that
+ * clock, the time of the tracker's last scan of the map and how many caravans there are in all. Null where the data isn't a map with a
+ * `caravans` list, or where its rows can't be read at all.
  */
 export function findCaravans(map, nowMs = Date.now()) {
     if (!map || typeof map !== 'object' || !Array.isArray(map.caravans)) return null;
     const rows = map.caravans.map(caravanOf);
     if (rows.length > 0 && rows.every((row) => row === null)) return null;
     const { serverMs, scanAt } = mapClock(map, nowMs);
-    const caravans = rows
-        .filter((c) => c && c.quality === CARAVAN_QUALITY && c.plundered === CARAVAN_PLUNDERED && c.arrivesAt > serverMs)
-        .sort((a, b) => a.arrivesAt - b.arrivesAt)
-        .map(({ quality, plundered, ...caravan }) => caravan);
-    return { kid: Number(map.server), serverMs, scanAt, total: rows.length, bounds: mapBounds(map), caravans };
+    const onTheWay = rows.filter((c) => c && c.arrivesAt > serverMs).sort((a, b) => a.arrivesAt - b.arrivesAt);
+    const caravans = onTheWay
+        .filter((c) => !c.train && c.quality === CARAVAN_QUALITY && c.plundered === CARAVAN_PLUNDERED)
+        .map(({ quality, plundered, train, ...caravan }) => caravan);
+    const trains = onTheWay
+        .filter((c) => c.train && c.quality === CARAVAN_QUALITY && c.plundered < TRAIN_PLUNDERED_LIMIT)
+        .map(({ quality, train, ...caravan }) => caravan);
+    return { kid: Number(map.server), serverMs, scanAt, total: rows.length, bounds: mapBounds(map), caravans, trains };
 }

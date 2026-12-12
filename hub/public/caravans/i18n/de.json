@@ -17,18 +17,24 @@
       "other": "{n} Spieler von anderen Servern"
     },
     "filter": "Von den {total} Karawanen auf der Karte sind nur die noch nie geplünderten aufgelistet.",
+    "train_count": {
+      "one": "{n} Goldener Zug unterwegs",
+      "other": "{n} Goldene Züge unterwegs"
+    },
+    "train_filter": "Goldene Züge (Allianz-Karawanen) der höchsten Qualität sind aufgelistet, bis sie zweimal geplündert wurden.",
     "foreign_filter": "Von den {total} Spielern auf der Karte sind nur die nicht von Server {server} aufgelistet.",
     "scan": "Kartenscan vor {age}",
     "scan_title": "Wie alt der letzte Scan der Karte durch den Tracker ist: Positionen und Zeiten sind nur so aktuell.",
     "read": "Vom Tracker gelesen vor {age}",
     "read_now": "Gerade eben vom Tracker gelesen",
-    "read_title": "Diese Seite verwendet das Gelesene eine Weile weiter, um das Anfragelimit des Trackers zu schonen (5 Minuten); es kann also älter sein als der Scan selbst. Ein fertiger Scan erneuert es sofort.",
+    "read_title": "Diese Seite verwendet das Gelesene eine Weile weiter, um das Anfragelimit des Trackers zu schonen (bis eine neuere Karte möglich ist, 5 Minuten nach ihrem Scan); es kann also älter sein als der Scan selbst. Ein fertiger Scan erneuert es sofort.",
     "scan_unknown": "Scan-Zeit unbekannt"
   },
   "table": {
     "number": "#",
     "arrives": "Ankunft",
     "owner": "Besitzer",
+    "plundered": "Geplündert",
     "now": "Jetzt ≈",
     "now_title": "Wo die Karawane jetzt wahrscheinlich ist: auf der Geraden von ihrem Start zu ihrem Ziel, nach der vergangenen Zeit.",
     "to": "Nach",
@@ -52,6 +58,7 @@
     "label": "Karte der Karawanen, jede mit einer Linie zu ihrem Ziel",
     "royal_city": "Königsstadt",
     "hint": "Punkt: wo die Karawane jetzt ist, berechnet auf der Geraden von ihrem Start zu ihrem Ziel nach der vergangenen Zeit. Ring: das Ziel. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0. Begehbar sind die Felder X und Y {min} bis {last}; der dünne äußere Rand ist die Grenze.",
+    "train_hint": "Goldener Zug: eine Allianz-Karawane (Goldener Zug), nummeriert G1, G2 … wie in seiner Tabelle.",
     "caravan": "{number}. {name}{tag}: {from} → {to}",
     "foreign_label": "Karte der Spieler von anderen Servern",
     "foreign_hint": "Punkt: ein Spieler von einem anderen Server, an dem Ort, wo der Tracker ihn zuletzt gesehen hat. Blau: mit Schild, rot: ohne Schild. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0. Begehbar sind die Felder X und Y {min} bis {last}; der dünne äußere Rand ist die Grenze.",

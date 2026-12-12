@@ -1,6 +1,7 @@
 // The Pumpkin Caravans and Visitors pages: takes a server number (a bubble, or `?server=` in the address; only the offered servers, servers.js:
 // any other is told so without asking the Worker), loads that server's caravans from
-// /api/caravans/list and draws them (soonest to arrive first, the order the Worker gives). The countdowns are worked out from
+// /api/caravans/list and draws them (soonest to arrive first, the order the Worker gives), the Golden Trains (alliance caravans, `trains`) apart from them
+// in a table of their own, numbered G1, G2 ..., and on the map with their own picture. The countdowns are worked out from
 // the Worker's server clock and redrawn every few seconds without asking again. Next to them is the status of the
 // server's map update (/api/caravans/update, polled; shell/map-update.js), with a button that starts a scan for whoever has the action password;
 // when a scan has ended the caravans are loaded again. Every text comes from i18n/<language>.json; names go
@@ -68,14 +69,17 @@ function renderNotice() {
 
 const place = ({ x, y }) => t('caravan.place', { x, y });
 
-/** One caravan: its number on the map, when it arrives (in how long, and the time of day on the server's clock and the user's), who, where it probably is now, where it goes. */
-function row(caravan, number, now) {
+/**
+ * One caravan: its number on the map, when it arrives (in how long, and the time of day on the server's clock and the user's), who, where it probably is now, where it goes.
+ * A Golden Train (`train`) also says how often it was plundered.
+ */
+function row(caravan, number, now, train = false) {
     const here = positionAt(caravan, now); // where it probably is now: the same estimate as its dot on the map
     const clock = t('caravan.clock', { server: serverClock(caravan.arrivesAt), local: localTime(caravan.arrivesAt) });
     const tr = h(
         'tr',
         {},
-        h('td', { className: 'number' }, String(number)),
+        h('td', { className: train ? 'number train' : 'number' }, String(number)),
         h(
             'td',
             { className: 'arrives' },
@@ -83,6 +87,7 @@ function row(caravan, number, now) {
             h('div', { className: 'muted small', title: t('caravan.clock_title') }, clock),
         ),
         h('td', {}, h('span', { className: 'name' }, caravan.nick), caravan.tag ? h('span', { className: 'tag' }, ` [${caravan.tag}]`) : null),
+        ...(train ? [h('td', { className: 'plundered' }, String(caravan.plundered))] : []),
         h('td', { className: 'place' }, place({ x: Math.round(here.x), y: Math.round(here.y) })),
         h('td', { className: 'place to' }, place(caravan.to)),
     );
@@ -138,9 +143,15 @@ function readText(data) {
     return ago < 60 ? t('summary.read_now') : t('summary.read', { age: age(ago) });
 }
 
+/** A table of `columns` (the keys of `table.*`) with the `body` rows. */
+function table(columns, body) {
+    const head = columns.map((key) => h('th', { title: key === 'now' ? t('table.now_title') : undefined }, t(`table.${key}`)));
+    return h('div', { className: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, ...head)), h('tbody', {}, ...body)));
+}
+
 /**
  * The answer drawn: how many caravans (or, on the visitors page, players from another server), what is searched for, how old the scan is,
- * the map and the table (or that there is none).
+ * the map and the table (or that there is none), then the Golden Trains with a table of their own.
  */
 function renderResult() {
     const box = el('result');
@@ -150,6 +161,7 @@ function renderResult() {
     const foreign = Array.isArray(data.players);
     const now = serverNow();
     const rows = foreign ? data.players : data.caravans.filter((caravan) => caravan.arrivesAt > now); // an arrived caravan leaves the list
+    const trains = foreign ? [] : (data.trains ?? []).filter((train) => train.arrivesAt > now); // a view kept from before the trains were listed has none
     const scan = data.scanAt === null ? t('summary.scan_unknown') : t('summary.scan', { age: age((now - data.scanAt) / 1000) });
     const count = foreign ? t('summary.foreign_count', { n: rows.length }) : t('summary.count', { n: rows.length });
     const filter = foreign ? t('summary.foreign_filter', { server: data.kid, total: data.total }) : t('summary.filter', { total: data.total });
@@ -160,44 +172,57 @@ function renderResult() {
         h('p', { className: 'muted small', title: t('summary.read_title') }, readText(data)),
     );
     if (data.stale) box.append(h('p', { className: 'notice' }, t(`stale.${data.stale}`)));
-    renderMap(rows, now, foreign);
-    if (rows.length === 0) return box.append(h('p', { className: 'empty' }, t(foreign ? 'empty_foreign' : 'empty')));
-    const columns = foreign ? ['number', 'player', 'home', 'position', 'power'] : ['number', 'arrives', 'owner', 'now', 'to'];
-    const head = columns.map((key) => h('th', { title: key === 'now' ? t('table.now_title') : undefined }, t(`table.${key}`)));
-    const body = rows.map((item, i) => (foreign ? foreignerRow(item, i + 1) : row(item, i + 1, now)));
-    box.append(h('div', { className: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, ...head)), h('tbody', {}, ...body))));
+    renderMap(rows, trains, now, foreign);
+    if (rows.length === 0) box.append(h('p', { className: 'empty' }, t(foreign ? 'empty_foreign' : 'empty')));
+    else {
+        const columns = foreign ? ['number', 'player', 'home', 'position', 'power'] : ['number', 'arrives', 'owner', 'now', 'to'];
+        box.append(table(columns, rows.map((item, i) => (foreign ? foreignerRow(item, i + 1) : row(item, i + 1, now)))));
+    }
+    if (trains.length > 0) {
+        box.append(
+            h('p', { className: 'summary train-summary' }, h('strong', {}, t('summary.train_count', { n: trains.length }))),
+            h('p', { className: 'muted small' }, t('summary.train_filter')),
+            table(['number', 'arrives', 'owner', 'plundered', 'now', 'to'], trains.map((train, i) => row(train, `G${i + 1}`, now, true))),
+        );
+    }
     applyHot();
 }
 
 // ---- the map ----------------------------------------------------------------------------------------------------
 
-// A caravan on the map: its picture (160 by 136), centered on where it is, drawn this wide and high in game squares.
-const CART_IMAGE = '/assets/icons/map/cart_6.png';
-const CART = { w: 56, h: 48 };
+// A caravan on the map: its picture centered on where it is, drawn this wide and high in game squares (the cart's is 160 by 136, the Golden Train's 160 by 94).
+const CARTS = {
+    caravan: { href: '/assets/icons/map/cart_6.png', w: 56, h: 48 },
+    train: { href: '/assets/icons/map/train_gold.png', w: 64, h: 38 },
+};
 
-/** The cart's picture at (x, y), mirrored about its middle where the caravan travels to the right (the picture itself faces left). */
-function cart(caravan, x, y, px, py) {
-    const picture = s('image', { href: CART_IMAGE, x: px(x) - CART.w / 2, y: py(y) - CART.h / 2, width: CART.w, height: CART.h });
+/** The picture of a caravan (`kind`: `caravan` or `train`) at (x, y), mirrored about its middle where it travels to the right (both pictures face left). */
+function cart(caravan, kind, x, y, px, py) {
+    const { href, w, h: height } = CARTS[kind];
+    const picture = s('image', { href, x: px(x) - w / 2, y: py(y) - height / 2, width: w, height });
     return s('g', caravan.to.x > x ? { transform: `translate(${2 * px(x)} 0) scale(-1 1)` } : {}, picture);
 }
 
 /**
- * The caravans: a cart where each one probably is now (`positionAt`; facing the way it travels), a line from it to its destination, a ring on the destination,
- * and its number from the table. Hovering a cart names the owner and lights up its row.
+ * The caravans and the Golden Trains (numbered G1, G2 ... as in their table, in gold): a cart or train where each one probably is now (`positionAt`; facing the way
+ * it travels), a line from it to its destination, a ring on the destination, and its number from the table. Hovering one names the owner and lights up its row.
  */
-function drawCaravans({ svg: drawing, px, py }, rows, now) {
-    const places = rows.map((caravan) => positionAt(caravan, now));
-    rows.forEach((caravan, i) => {
-        const { x, y } = places[i];
+function drawCaravans({ svg: drawing, px, py }, rows, trains, now) {
+    const items = [
+        ...rows.map((caravan, i) => ({ caravan, kind: 'caravan', number: String(i + 1) })),
+        ...trains.map((caravan, i) => ({ caravan, kind: 'train', number: `G${i + 1}` })),
+    ].map((item) => ({ ...item, at: positionAt(item.caravan, now) }));
+    for (const { caravan, kind, at } of items) {
         const id = caravan.id;
-        drawing.append(s('line', { class: 'route', 'data-id': id, x1: px(x), y1: py(y), x2: px(caravan.to.x), y2: py(caravan.to.y) }));
-        drawing.append(s('circle', { class: 'target', 'data-id': id, cx: px(caravan.to.x), cy: py(caravan.to.y), r: 14 }));
-    });
-    rows.forEach((caravan, i) => {
-        const { x, y } = places[i];
-        const name = t('map.caravan', { number: i + 1, name: caravan.nick, tag: caravan.tag ? ` [${caravan.tag}]` : '', from: place(caravan.from), to: place(caravan.to) });
-        drawing.append(lightsUp(s('g', { class: 'caravan', 'data-id': caravan.id }, s('title', {}, name), cart(caravan, x, y, px, py), s('text', { x: px(x) + CART.w / 2, y: py(y) - CART.h / 2 }, String(i + 1))), caravan.id));
-    });
+        drawing.append(s('line', { class: `route ${kind}`, 'data-id': id, x1: px(at.x), y1: py(at.y), x2: px(caravan.to.x), y2: py(caravan.to.y) }));
+        drawing.append(s('circle', { class: `target ${kind}`, 'data-id': id, cx: px(caravan.to.x), cy: py(caravan.to.y), r: 14 }));
+    }
+    for (const { caravan, kind, number, at } of items) {
+        const name = t('map.caravan', { number, name: caravan.nick, tag: caravan.tag ? ` [${caravan.tag}]` : '', from: place(caravan.from), to: place(caravan.to) });
+        const { w, h: height } = CARTS[kind];
+        const label = s('text', { x: px(at.x) + w / 2, y: py(at.y) - height / 2 }, number);
+        drawing.append(lightsUp(s('g', { class: `caravan ${kind}`, 'data-id': caravan.id }, s('title', {}, name), cart(caravan, kind, at.x, at.y, px, py), label), caravan.id));
+    }
 }
 
 /** The alliance hives: a dashed box around the players of the base (x, y its middle, w, h its size), the alliance tag above it. Hovering names the alliance. */
@@ -220,20 +245,21 @@ function drawForeigners({ svg: drawing, px, py }, rows) {
     });
 }
 
-/** The map of the displayed server: the ground, then the caravans (or, on the visitors page, the players from other servers). */
-function renderMap(rows, now, foreign) {
+/** The map of the displayed server: the ground, then the caravans and trains (or, on the visitors page, the players from other servers). */
+function renderMap(rows, trains, now, foreign) {
     const box = el('map');
     box.replaceChildren();
     const hives = foreign ? state.data.hives ?? [] : []; // the alliance hives of the map (the visitors page only)
-    box.hidden = rows.length === 0 && hives.length === 0;
+    box.hidden = rows.length === 0 && trains.length === 0 && hives.length === 0;
     if (box.hidden) return;
     const bounds = state.data.bounds ?? DEFAULT_BOUNDS;
     const map = createMap({ role: 'img', 'aria-label': t(foreign ? 'map.foreign_label' : 'map.label') }, t('map.royal_city'), bounds);
     if (foreign) {
         drawHives(map, hives);
         drawForeigners(map, rows);
-    } else drawCaravans(map, rows, now);
+    } else drawCaravans(map, rows, trains, now);
     box.append(h('h2', {}, t('map.title', { server: state.data.kid })), map.svg, h('p', { className: 'muted small' }, t(foreign ? 'map.foreign_hint' : 'map.hint', { min: bounds.min, last: bounds.max - 1 })));
+    if (trains.length) box.append(h('p', { className: 'muted small' }, t('map.train_hint')));
     if (hives.length) box.append(h('p', { className: 'muted small' }, t('map.hive_hint', state.data.hiveRule)));
 }
 
