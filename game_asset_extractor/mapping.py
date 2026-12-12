@@ -50,7 +50,7 @@ import state as S
 
 PATH = C.HERE / "mapping.json"
 STATUSES = ("official", "to sync", "gone", "missing", "suggested", "unmapped", "none")
-MIN_BYTES = 1024  # a game picture's PNG under this is a blank placeholder, not a picture
+MIN_BYTES = 700  # a game picture's PNG under this is a blank placeholder, not a picture
 
 
 def load(path: Path = PATH) -> dict:
