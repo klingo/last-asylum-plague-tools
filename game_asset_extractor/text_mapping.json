@@ -2589,6 +2589,9 @@
  "pack_data:packages.resource_special_pack.name": {
   "source": "tables/GiftBase:800002016.giftName"
  },
+ "pack_data:packages.return_to_glory.name": {
+  "source": "tables/GiftBase:900902801.giftName"
+ },
  "pack_data:packages.speedup_special_pack.name": {
   "source": "tables/GiftBase:800004006.giftName"
  },
