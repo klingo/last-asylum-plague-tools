@@ -1,10 +1,11 @@
 // The Thieves Watch page: loads the thieves of the player's own home server from /api/thieves/list (the Worker knows the server: the kingdom of
 // the player's own profile, there is none to pick) and draws them on the map and in a table, the one that disappears first on top (the order the
 // Worker gives). The server's rule is shown on every thief: one of another alliance is fair game only once less than three hours are left of it.
-// Which alliance is ours comes with the answer: the tag of the player's own refreshed profile (the Plunder Watch's base, `me`), so nothing here
-// names an alliance. The countdowns are worked out from the Worker's server clock and redrawn every few seconds, the list is asked for again
-// every few minutes, and the status of the server's map update is shown as on the caravans page (shell/map-update.js). Every text comes from
-// i18n/<language>.json; names go in as text, never as markup. The password (the page needs the full-access one) and the language are the
+// Which alliance is ours comes with the answer: the tag of the player's own refreshed profile (`me.tag`, from the Plunder Watch), so nothing here
+// names an alliance; only the admin password also gets the place of the base (`me.x`, `me.y`), which is then drawn. The countdowns are worked out
+// from the Worker's server clock and redrawn every few seconds, the list is asked for again every few minutes (the Worker keeps a view half an
+// hour), and the state of the server's map scan is shown as on the caravans page (shell/map-update.js). Every text comes from
+// i18n/<language>.json; names go in as text, never as markup. The password (the page needs the action one) and the language are the
 // masthead's (shell/nav.js). The routes are in src/tools/thieves/index.js.
 import { api, h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
@@ -124,6 +125,12 @@ function ownLine() {
     return tag ? t('summary.own', { tag }) : t('summary.own_unknown');
 }
 
+/** How long ago this site read the tracker for what is shown (the Worker keeps a view for a while), in words. */
+function readText(data) {
+    const ago = data.readAgoSec + (Date.now() - state.loadedAt) / 1000;
+    return ago < 60 ? t('summary.read_now') : t('summary.read', { age: age(ago) });
+}
+
 /** The answer drawn: how many thieves, the rule and whose they are, how old the scan is, the map and the table (or that there is none). */
 function renderResult() {
     const box = el('result');
@@ -139,7 +146,9 @@ function renderResult() {
         h('p', { className: 'muted small' }, t('summary.rule', { hours: data.fairGameMs / 3_600_000 })),
         h('p', { className: 'muted small' }, ownLine()),
         h('p', { className: 'muted small', title: t('summary.scan_title') }, scan),
+        h('p', { className: 'muted small', title: t('summary.read_title') }, readText(data)),
     );
+    if (data.stale) box.append(h('p', { className: 'notice' }, t(`stale.${data.stale}`)));
     const listed = rows.map((thief) => ({ thief, status: thiefStatus(thief, now, ownTag(), data.fairGameMs) }));
     renderMap(listed, now);
     if (rows.length === 0) return box.append(h('p', { className: 'empty' }, state.maxLevel !== null && present.length > 0 ? t('empty_filtered', { max: state.maxLevel }) : t('empty')));
@@ -192,14 +201,14 @@ function legend(hasBase) {
 function renderMap(listed, now) {
     const box = el('map');
     box.replaceChildren();
-    const me = state.data.me;
-    box.hidden = listed.length === 0 && !me;
+    const base = Number.isFinite(state.data.me?.x) ? state.data.me : null; // only the admin password gets the place of the base
+    box.hidden = listed.length === 0 && !base;
     if (box.hidden) return;
     const bounds = state.data.bounds ?? DEFAULT_BOUNDS;
     const map = createMap({ role: 'img', 'aria-label': t('map.label') }, t('map.royal_city'), bounds);
-    if (me) drawBase(map, me);
+    if (base) drawBase(map, base);
     drawThieves(map, listed, now);
-    box.append(h('h2', {}, t('map.title', { server: state.data.kid })), map.svg, legend(Boolean(me)), h('p', { className: 'muted small' }, t('map.hint', { min: bounds.min, last: bounds.max - 1 })));
+    box.append(h('h2', {}, t('map.title', { server: state.data.kid })), map.svg, legend(Boolean(base)), h('p', { className: 'muted small' }, t('map.hint', { min: bounds.min, last: bounds.max - 1 })));
 }
 
 /** The level filter's choices in the page's language: all levels, or up to one of `LEVEL_STEPS`. */
@@ -235,17 +244,16 @@ function render() {
 
 /**
  * Loads the thieves. False where a search is running already and nothing was done. `quiet` (the look every few minutes) keeps the list as
- * it is until the answer comes, and keeps it where the answer is an error. `nocache`: the Worker asks the tracker again (the look after a
- * map update).
+ * it is until the answer comes, and keeps it where the answer is an error.
  */
-async function search({ quiet = false, nocache = false } = {}) {
+async function search({ quiet = false } = {}) {
     if (state.busy) return false;
     state.busy = true;
     if (!quiet) {
         state.error = null;
         render();
     }
-    const { status, body } = await api('GET', `/api/thieves/list${nocache ? '?nocache=1' : ''}`);
+    const { status, body } = await api('GET', '/api/thieves/list');
     state.busy = false;
     clearTimeout(state.reloadTimer);
     if (status === 200) {
@@ -278,7 +286,7 @@ async function start() {
     state.lang = texts.lang;
     t = texts.t;
     document.documentElement.lang = state.lang;
-    mapUpdate = createMapUpdate({ box: el('update'), t, duration, kid: () => state.data?.kid, reload: () => search({ quiet: true, nocache: true }) });
+    mapUpdate = createMapUpdate({ box: el('update'), t, duration, kid: () => state.data?.kid, reload: () => search({ quiet: true }) });
     el('max-level').addEventListener('change', chooseLevel);
     render();
     setInterval(() => {

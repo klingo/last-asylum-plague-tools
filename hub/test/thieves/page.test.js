@@ -26,7 +26,7 @@ const thief = (goneInHours, tag = 'AP3X') => ({ x: 10, y: 20, tag, goneAt: NOW +
 
 test('every text of en.json is used by the page', () => {
     const script = pageScripts();
-    const dynamic = ['table.', 'duration.', 'age.', 'error.', 'status.', 'legend.']; // used through a variable
+    const dynamic = ['table.', 'duration.', 'age.', 'error.', 'status.', 'legend.', 'stale.']; // used through a variable
     for (const [path] of leaves(dictionary('en'))) {
         const key = path.replace(/\.(zero|one|two|few|many|other)$/, '');
         if (dynamic.some((prefix) => key.startsWith(prefix))) continue;

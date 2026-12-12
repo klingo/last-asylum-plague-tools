@@ -1,5 +1,5 @@
 /**
- * The edges of a map (pure, no I/O): the tracker's `bounds` of `/api/map` is `{ min, max }`, 1 and 1000 on every server seen. The
+ * The edges of a map (pure, no I/O): the key API's map has `bounds`, a `{ min, max }`, 1 and 1000 on every server seen. The
  * playable squares run from `min` to `max - 1` (X and Y 1 to 999, checked in the game); `max` itself, like 0, is the border line
  * around the world and nothing can stand there. The page draws the border and the playable ground from these, so a server with
  * another size would draw right.

@@ -4,14 +4,14 @@ import worker from '../src/index.js';
 import { fakeD1 } from './d1.js';
 
 export const VIEW = 'look';
-export const EXCLUSIVE = 'inner';
 export const ACTION = 'act';
+export const ADMIN = 'boss';
 
 export const makeEnv = (extra = {}) => ({
     DB: fakeD1(),
     VIEW_PASSWORD: VIEW,
-    EXCLUSIVE_PASSWORD: EXCLUSIVE,
     ACTION_PASSWORD: ACTION,
+    ADMIN_PASSWORD: ADMIN,
     LAT_API_KEYS: 'lap_test',
     DAILY_BUDGETS: [900],
     SERVER: '127',
@@ -22,7 +22,7 @@ export const makeEnv = (extra = {}) => ({
 });
 
 /** One request through the Worker: `{ status, body, headers }`, `body` parsed where it is JSON. */
-export async function call(env, path, { method = 'GET', body, password = ACTION, headers = {} } = {}) {
+export async function call(env, path, { method = 'GET', body, password = ADMIN, headers = {} } = {}) {
     const request = new Request(`https://hub.test${path}`, {
         method,
         headers: { ...(password ? { Authorization: `Bearer ${password}` } : {}), ...headers },
@@ -37,6 +37,37 @@ export async function call(env, path, { method = 'GET', body, password = ACTION,
         // an asset
     }
     return { status: response.status, body: parsed, headers: response.headers };
+}
+
+/**
+ * A key API that answers the map routes (`GET /v1/map/<server>?layers=`, `POST /v1/map/<server>/update`, `GET /v1/map/jobs/<id>`).
+ * `maps`, `update` and `jobs` are looked up by server number / job id: a body (status 200, 202 for the update), `{ status, body }`,
+ * `'down'` (no answer at all), or a function of the call that returns one of these. A map nobody gave is an unknown server (404). `calls`
+ * records every request (`method`, `path` with its query, `key`).
+ */
+export function mapApi({ maps = {}, update = {}, jobs = {} } = {}) {
+    const api = { calls: [], maps, update, jobs };
+    const reply = (answer, call, fallbackStatus = 200) => {
+        const given = typeof answer === 'function' ? answer(call) : answer;
+        if (given === 'down') throw new Error('network down');
+        const wrapped = given && typeof given === 'object' && (typeof given.status === 'number' || 'body' in given); // `{ status, body }`, else the body itself
+        const { status = fallbackStatus, body } = wrapped ? given : { body: given };
+        return new Response(JSON.stringify(body ?? {}), { status, headers: { 'x-ratelimit-remaining': '1000' } });
+    };
+    globalThis.fetch = async (url, init = {}) => {
+        const { pathname, search } = new URL(url);
+        const method = init.method ?? 'GET';
+        const call = { method, path: pathname + search, key: init.headers?.['X-API-Key'] };
+        api.calls.push(call);
+        const map = /^\/v1\/map\/(\d+)$/.exec(pathname);
+        if (map && method === 'GET') return reply(api.maps[map[1]] ?? { status: 404, body: { detail: { error: 'unknown_server', server: Number(map[1]) } } }, call);
+        const start = /^\/v1\/map\/(\d+)\/update$/.exec(pathname);
+        if (start && method === 'POST') return reply(api.update[start[1]] ?? { status: 202, body: { job_id: 7, status: 'queued', queue_position: 1, eta_sec: 30 } }, call, 202);
+        const job = /^\/v1\/map\/jobs\/(\d+)$/.exec(pathname);
+        if (job && method === 'GET') return reply(api.jobs[job[1]] ?? { status: 404, body: { detail: { error: 'job_not_found' } } }, call);
+        return new Response('{}', { status: 404 });
+    };
+    return api;
 }
 
 /** Restores `fetch` after every test and keeps the Worker's logging out of the output. Call once per test file. */

@@ -1,8 +1,8 @@
 /**
- * Who may do what. Four levels, each opening what is below it too: `public` (no password), `view` (`VIEW_PASSWORD`: see
- * the Alliance Duel), `exclusive` (`EXCLUSIVE_PASSWORD`: also the published leadership plan) and `action`
- * (`ACTION_PASSWORD`: everything, and add, remove, change and refresh). All three are Worker secrets; one that isn't set
- * opens nothing.
+ * Who may do what. Four levels, each opening what is below it too: `public` (no password), `view` (`VIEW_PASSWORD`: the alliance
+ * sees the Alliance Duel), `action` (`ACTION_PASSWORD`: close friends, also the Thieves Watch and starting a map scan) and `admin`
+ * (`ADMIN_PASSWORD`: the owner, everything else: their own base, the Plunder Watch, the Arena Compare, SoIM 2.0, the admin
+ * page). All three are Worker secrets; one that isn't set opens nothing.
  *
  * The browser keeps the password as an HttpOnly, SameSite=Strict cookie (set by `POST /api/auth`), so no page script can
  * read it and no other site can send it along; a script of our own may send `Authorization: Bearer <password>` instead.
@@ -12,9 +12,9 @@ import { fail, json } from './http.js';
 
 export const PUBLIC = 0;
 export const VIEW = 1;
-export const EXCLUSIVE = 2;
-export const ACTION = 3;
-export const LEVEL_NAMES = ['public', 'view', 'exclusive', 'action'];
+export const ACTION = 2;
+export const ADMIN = 3;
+export const LEVEL_NAMES = ['public', 'view', 'action', 'admin'];
 
 export const COOKIE = 'lat_auth';
 const YEAR_SECONDS = 365 * 86_400;
@@ -33,8 +33,8 @@ async function same(given, expected) {
 /** The level a password opens (`PUBLIC` for a wrong one). */
 export async function levelOfPassword(password, env) {
     if (!password) return PUBLIC;
+    if (env.ADMIN_PASSWORD && (await same(password, env.ADMIN_PASSWORD))) return ADMIN;
     if (env.ACTION_PASSWORD && (await same(password, env.ACTION_PASSWORD))) return ACTION;
-    if (env.EXCLUSIVE_PASSWORD && (await same(password, env.EXCLUSIVE_PASSWORD))) return EXCLUSIVE;
     if (env.VIEW_PASSWORD && (await same(password, env.VIEW_PASSWORD))) return VIEW;
     return PUBLIC;
 }
@@ -51,6 +51,12 @@ export function passwordOf(request) {
         return '';
     }
 }
+
+/**
+ * The level of a request a handler is already answering (it passed `refuse`), for the handler that shows more to a higher
+ * level. No lockout bookkeeping: a wrong password is `PUBLIC` here, as `refuse` counts those.
+ */
+export const levelOfRequest = (request, env) => levelOfPassword(passwordOf(request), env);
 
 const addressOf = (request) => request.headers.get('CF-Connecting-IP') ?? 'local';
 

@@ -3,7 +3,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { PRO_COOLDOWN_SEC, SERVER_OFFSET_HOURS, mapUrl, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch, updateKind } from '../../public/caravans/format.js';
+import { SERVER_OFFSET_HOURS, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch } from '../../public/caravans/format.js';
+import { SHORTCUT_SERVERS, offered } from '../../public/caravans/servers.js';
+import { updateKind } from '../../public/shell/format.js';
 import { lookup, translate } from '../../public/shell/i18n.js';
 import { PAGES } from '../../public/shell/pages.js';
 import { DEFAULT_BOUNDS } from '../../public/shell/map.js';
@@ -21,7 +23,7 @@ function leaves(node, path = []) {
 
 test('every text of en.json is used by the page', () => {
     const script = pageScripts();
-    const dynamic = ['table.', 'duration.', 'age.', 'error.']; // used through a variable
+    const dynamic = ['table.', 'duration.', 'age.', 'error.', 'stale.']; // used through a variable
     for (const [path] of leaves(dictionary('en'))) {
         const key = path.replace(/\.(zero|one|two|few|many|other)$/, '');
         if (dynamic.some((prefix) => key.startsWith(prefix))) continue;
@@ -66,7 +68,7 @@ test('server 127 has a page of its own (visitors.html) instead of a bubble, and 
     const script = read('app.js');
     const home = readFileSync(join(PUBLIC, '..', '..', 'wrangler.toml'), 'utf8').match(/^SERVER = "(\d+)"$/m)[1]; // our own server is set there, nowhere else
     assert.ok(!/\b127\b/.test(script.replace(/\/\/.*$/gm, '')), 'the page script names no server of its own');
-    assert.ok(!script.match(/const SHORTCUT_SERVERS = \[([^\]]*)\]/)[1].split(',').map((n) => n.trim()).includes(home));
+    assert.ok(!SHORTCUT_SERVERS.includes(Number(home)), 'our own server has no bubble');
     const [caravans, visitors] = [read('index.html'), read('visitors.html')];
     assert.ok(caravans.includes('<body data-page="caravans">') && visitors.includes('<body data-page="visitors">'));
     assert.ok(caravans.includes('id="find"') && !visitors.includes('id="find"'), 'no server to pick on the visitors page');
@@ -93,9 +95,17 @@ test('the counts of the players from other servers read right in every language'
     assert.deepEqual([1, 3, 5, 21].map((n) => count('ru', n)), ['1 игрок с другого сервера', '3 игрока с другого сервера', '5 игроков с другого сервера', '21 игрок с другого сервера']);
 });
 
-test('the shortcut servers are the ones asked for, in order', () => {
-    const list = read('app.js').match(/const SHORTCUT_SERVERS = \[([^\]]*)\]/)[1];
-    assert.deepEqual(list.split(',').map((n) => Number(n)), [98, 100, 107, 110, 113, 118, 125]);
+test('the shortcut servers are the ones asked for, in order, and the page takes them from the module the Worker uses', () => {
+    assert.deepEqual(SHORTCUT_SERVERS, [98, 100, 107, 110, 113, 118, 125]);
+    assert.match(read('app.js'), /import \{ SHORTCUT_SERVERS, offered \} from '\.\/servers\.js';/);
+});
+
+test('only the bubble servers have caravans, only our own server has visitors, and either may be scanned', () => {
+    assert.deepEqual([98, 125, 127, 99].map((kid) => offered('list', kid, 127)), [true, true, false, false]);
+    assert.deepEqual([127, 98, 99].map((kid) => offered('foreigners', kid, 127)), [true, false, false]);
+    assert.deepEqual([127, 98, 99].map((kid) => offered('update', kid, 127)), [true, true, false]);
+    assert.deepEqual([127, 98].map((kid) => offered('foreigners', kid, null)), [false, false]); // our own server not known: no visitors
+    for (const bad of [null, undefined, NaN, '98', 98.5]) for (const view of ['list', 'foreigners', 'update', 'thieves']) assert.equal(offered(view, bad, 127), false);
 });
 
 test('parseServer takes a whole server number of 1 to 9999 and nothing else', () => {
@@ -112,29 +122,21 @@ test('the selected server is in the address as ?server=, and other parameters st
     assert.equal(searchWithServer('?a=1&server=98&b=2', '125'), '?a=1&server=125&b=2');
 });
 
-test('mapUrl: the map page of the tracker for a whole server number, nothing else', () => {
-    assert.equal(mapUrl(127), 'https://lastasylumtracker.com/map?kid=127');
-    for (const bad of [0, -1, 1.5, '127', '127&x=1', null, undefined, NaN]) assert.equal(mapUrl(bad), null, String(bad));
-});
-
-test('updateKind sorts the state of a map update the way the page of the tracker does', () => {
-    const status = (extra = {}) => ({ paused: false, outage: false, job: null, cooldownSec: 0, cooldownTotalSec: 1800, ...extra });
+test('updateKind sorts the state of a map scan: a job first, then what blocks a new one, then the cooldown', () => {
+    const status = (extra = {}) => ({ job: null, cooldownSec: 0, problem: null, budgetUsed: false, ...extra });
     assert.equal(updateKind(status()), 'ready');
-    assert.equal(updateKind(status({ cooldownSec: 1700 })), 'cooldown'); // 100 s after the last update: nobody can yet
-    assert.equal(updateKind(status({ cooldownSec: 316 }), 0), 'ready'); // what is left now, not what the answer said
-    // from 5 minutes after the last update a Pro member can: 'pro' until the 30 minutes are over for everybody
-    assert.equal(PRO_COOLDOWN_SEC, 300);
-    assert.equal(updateKind(status({ cooldownSec: 1500 })), 'pro');
-    assert.equal(updateKind(status({ cooldownSec: 1501 })), 'cooldown');
-    assert.equal(updateKind(status({ cooldownSec: 316 })), 'pro');
-    assert.equal(updateKind(status({ cooldownSec: 1 })), 'pro');
-    assert.equal(updateKind(status({ cooldownSec: 1700, cooldownTotalSec: 300 })), 'cooldown'); // a total of its own
-    assert.equal(updateKind(status({ job: { status: 'running', progressPct: 5 }, cooldownSec: 99 })), 'running');
-    assert.equal(updateKind(status({ job: { status: 'queued', progressPct: 0 } })), 'queued');
-    assert.equal(updateKind(status({ paused: true, job: { status: 'running' } })), 'paused');
-    assert.equal(updateKind(status({ outage: true })), 'outage');
-    assert.equal(updateKind(status({ outage: true, job: { status: 'running' } })), 'running'); // a job in progress goes on
-    assert.equal(updateKind(status({ outage: true, job: { status: 'queued' } })), 'outage');
+    assert.equal(updateKind(status({ cooldownSec: 300 })), 'cooldown');
+    assert.equal(updateKind(status({ cooldownSec: 300 }), 0), 'ready'); // what is left now, not what the answer said
+    assert.equal(updateKind(status({ job: { status: 'queued' }, cooldownSec: 590 })), 'queued');
+    for (const going of ['logging_in', 'scanning', 'saving']) assert.equal(updateKind(status({ job: { status: going } })), 'running');
+    assert.equal(updateKind(status({ job: { status: 'done' }, cooldownSec: 500 })), 'cooldown'); // a scan that is over is just a cooldown
+    assert.equal(updateKind(status({ job: { status: 'done' } })), 'ready');
+    assert.equal(updateKind(status({ job: { status: 'failed' } })), 'failed');
+    assert.equal(updateKind(status({ job: { status: 'lost' }, cooldownSec: 500 })), 'failed');
+    assert.equal(updateKind(status({ problem: 'game_outage' })), 'outage');
+    assert.equal(updateKind(status({ problem: 'map_updates_unavailable' })), 'paused');
+    assert.equal(updateKind(status({ problem: 'game_outage', job: { status: 'scanning' } })), 'running'); // a scan that goes on is shown as it is
+    assert.equal(updateKind(status({ budgetUsed: true, cooldownSec: 100 })), 'budget');
 });
 
 test('every text key the page script uses exists', () => {

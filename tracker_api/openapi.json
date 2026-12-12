@@ -2,20 +2,20 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Last Asylum Tracker: our reference",
-    "version": "2026-12-06",
-    "description": "Our own description of the Last Asylum Tracker (https://lastasylumtracker.com) as the tools in this repository use it. The tracker's official spec (https://api.lastasylumtracker.com/openapi.json) lists the routes but gives every response an empty schema `{}`; the schemas here are written from real answers, from the website's own scripts and from what the tools learned. Examples are anonymized (made-up names, ids and tags; hero ids, troop ids and codes are real game data).\n\nTwo hosts:\n- `https://api.lastasylumtracker.com`: the documented key API (`/v1/...`). Header `X-API-Key`; every call counts against the key's daily limit (1000 free, 2000 paid), errors included. Needs a normal `User-Agent` (a bare client gets a Cloudflare 403 before the key is checked).\n- `https://lastasylumtracker.com`: the website's own routes (`/api/...`). No key, no quota, no CORS headers (a browser page on another site can't read them; a Worker can). Undocumented, free to change or close; be easy on them (the tools cache and never poll).\n\nMarkers (grep for them):\n- `x-undocumented: true`: a route or field the tracker's own docs and site don't explain; found by probing.\n- `x-meaning: inferred`: what it means was read from the data or a script, not confirmed. The reasoning is in the description. `x-meaning: unknown`: seen, not understood.\n- `x-seen-values`: the values or range observed (not a guarantee).\n- `x-always-empty: true`: present in every answer seen, but never carries anything.\n- `x-never-called: true`: a route that starts work at the tracker or is refused to others; documented so nobody calls it by mistake. The probe skips it.\n- `x-used-by`: the tool files that call the route (so a change shows whom it affects).\n- `x-cost`: requests of the key's quota one call takes.\n- `x-freshness`: how old the data can be and what changes it.\n\nTimes: seconds since the epoch (a decimal) in the key API and on the website's player and alliance routes; milliseconds in the map's rows (`server_ms`, escorts, mechs, resources). Ids (`uid`, `aid`) are whole numbers that fit a JSON number, except a map escort's own `id` and owner, which are strings.\n\nHow it is kept: `npm run probe` (in `tracker_api/`) calls every route once, checks the answers against these schemas and looks for routes that aren't here; `npm test` checks that this file is consistent and that each example matches its schema. See README.md.",
+    "version": "2026-12-12",
+    "description": "Our own description of the Last Asylum Tracker (https://lastasylumtracker.com) as the tools in this repository use it. The tracker's official spec (https://api.lastasylumtracker.com/openapi.json) lists the routes but gives every response an empty schema `{}`; the schemas here are written from real answers, from the website's own scripts and from what the tools learned. Examples are anonymized (made-up names, ids and tags; hero ids, troop ids and codes are real game data).\n\nTwo hosts:\n- `https://api.lastasylumtracker.com`: the documented key API (`/v1/...`). Header `X-API-Key`; every call counts against the key's daily limit (1000 free, 2000 paid), errors included. Needs a normal `User-Agent` (a bare client gets a Cloudflare 403 before the key is checked).\n- `https://lastasylumtracker.com`: the website's own routes (`/api/...`). No key, no quota, no CORS headers (a browser page on another site can't read them; a Worker can). Undocumented, free to change or close; be easy on them (the tools cache and never poll).\n\nMarkers (grep for them):\n- `x-undocumented: true`: a route or field the tracker's own docs and site don't explain; found by probing.\n- `x-meaning: inferred`: what it means was read from the data or a script, not confirmed. The reasoning is in the description. `x-meaning: unknown`: seen, not understood.\n- `x-seen-values`: the values or range observed (not a guarantee).\n- `x-always-empty: true`: present in every answer seen, but never carries anything.\n- `x-never-called: true`: a route that starts work at the tracker or is refused to others; documented so nobody calls it by mistake. The probe skips it.\n- `x-starts-work: true`: a route that starts work at the tracker (the map scan), which our tools call only on a person's click, never by themselves, never in a loop. The probe skips it.\n- `x-used-by`: the tool files that call the route (so a change shows whom it affects).\n- `x-cost`: requests of the key's quota one call takes.\n- `x-freshness`: how old the data can be and what changes it.\n\nTimes: seconds since the epoch (a decimal), everywhere, the map's too. Ids (`uid`, `aid`, `player_id`) are whole numbers that fit a JSON number.\n\nHow it is kept: `npm run probe` (in `tracker_api/`) calls every route once, checks the answers against these schemas and looks for routes that aren't here; `npm test` checks that this file is consistent and that each example matches its schema. See README.md.",
     "license": { "name": "Notes on a third-party API, not affiliated with it" }
   },
   "servers": [
     { "url": "https://api.lastasylumtracker.com", "description": "The key API (documented routes, X-API-Key)" },
     { "url": "https://lastasylumtracker.com", "description": "The website's own routes (no key, no CORS)" }
   ],
-  "x-ignored-routes": ["/", "/auth/", "/account", "/docs", "/openapi.json", "/static/", "/health"],
+  "x-ignored-routes": ["/", "/auth/", "/account", "/docs", "/openapi.json", "/static/", "/health", "/api/map"],
   "tags": [
     { "name": "Players", "description": "A player's profile with squads, history and alliance." },
     { "name": "Alliances", "description": "An alliance with its member roster." },
     { "name": "Service", "description": "Quota and health." },
-    { "name": "Map", "description": "The website's map of a server: every player, caravan, resource node and Mecha City." },
+    { "name": "Map", "description": "The key API's map of a server (Pro): every player, thief camp and caravan by layer, and the scan that refreshes it." },
     { "name": "Website", "description": "The website's other routes: fresher player and alliance data, trends, arena, search, leaderboard." }
   ],
   "paths": {
@@ -250,114 +250,436 @@
         "x-used-by": []
       }
     },
-    "/api/map": {
+    "/v1/map/{server}": {
       "get": {
         "operationId": "getMap",
-        "tags": ["Map"],
-        "summary": "A server's whole map",
-        "description": "Every player (`cities`), alliance, resource node, Mecha City (`mechs`), caravan (`escorts`) and thief camp the tracker knows on a server, in one JSON of about 1 MB (2.6 MB measured on server 127, 14'681 players). It is what the website's own map page draws, and the one place with caravans and all players' positions. **No CORS headers**: only a server-side caller (a Worker) can read it for a page.\n\nThe rows (`cities`, `resources`, `thieves`, `mechs`, `escorts`) are arrays, not objects (`pack: 1` says the cities are packed like that); the position of each value is in the row schema (`prefixItems`), taken from the site's own script `/static/map.js` (`unpackCities` and the code after it). An unknown server number answers an empty map (no players).\n\nThe data is as old as the tracker's last scan of the map (`stats.last_updated_at`, seconds); `?fresh=1` is not used (it changed nothing). A scan of a server can be started on the website (`postMapUpdate`), which is refused to everybody but the website.",
-        "x-undocumented": true,
-        "servers": [{ "url": "https://lastasylumtracker.com" }],
-        "parameters": [{ "$ref": "#/components/parameters/Kid" }],
+        "tags": [
+          "Map"
+        ],
+        "summary": "A server's map, by layer (Pro)",
+        "description": "One kingdom's map as the tracker last scanned it (`scanned_at`, Unix seconds; `age_sec` is how old that is as it answers), by layer. **Needs a Pro key** (an active Patreon membership of the tracker): any other key gets `403 pro_required` and is not charged. Every call is one request of the key's day, whatever `layers` is. `layers` is a comma list of `cities` (which brings `alliances`), `resources`, `thieves`, `caravans`, `mechs`, `royal_city`; the default is all of them, and a full kingdom is several MB (about 15'000 cities: 3 MB for `cities` alone, 0.5 MB gzipped), so ask for what is needed. The tools use `cities`, `thieves` and `caravans`. `x0`, `y0`, `x1`, `y1` keep only what lies in that box. A kingdom is scanned every 6 hours and whenever somebody runs `postMapUpdate`. An unknown server answers `404 unknown_server`.\n\nWhat was seen and what was not: the envelope, `cities`, `alliances` and `bounds` are real answers (server 88, 2026-12-12). The `thieves` and `caravans` lists were EMPTY on every server asked (98, 100, 107, 110, 127, 88: their events were off), so the rows of those two are written from the docs' field names only (`x-meaning: inferred`: the shape of `owner`, `found_by`, `from` and `to` is a guess, which the hub's readers `src/tools/caravans/map.js` accept leniently). `resources`, `mechs` and `royal_city` were never asked for. This replaces the website's `/api/map`, which answers 403 to everybody but the website since 2026-12.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Server"
+          },
+          {
+            "name": "layers",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma list of `cities`, `resources`, `thieves`, `caravans`, `mechs`, `royal_city`. Default: all.",
+            "example": "cities,thieves,caravans"
+          },
+          {
+            "name": "x0",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1001
+            },
+            "description": "One side of a box: only what lies inside it is returned (`x0`)."
+          },
+          {
+            "name": "y0",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1001
+            },
+            "description": "One side of a box: only what lies inside it is returned (`y0`)."
+          },
+          {
+            "name": "x1",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1001
+            },
+            "description": "One side of a box: only what lies inside it is returned (`x1`)."
+          },
+          {
+            "name": "y1",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1001
+            },
+            "description": "One side of a box: only what lies inside it is returned (`y1`)."
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The map.",
+            "description": "The map: the layers asked for (the others are left out), with `alliances` where `cities` is.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "x-ratelimit-reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/MapResponse" },
+                "schema": {
+                  "$ref": "#/components/schemas/MapResponse"
+                },
                 "example": {
-                  "kid": 127,
-                  "sid": 127,
-                  "pack": 1,
-                  "bounds": { "min": 1, "max": 1000 },
-                  "temple": [500, 500],
+                  "quota": {
+                    "limit": 2000,
+                    "used": 126,
+                    "remaining": 1874,
+                    "patron": true,
+                    "pro": true,
+                    "resets": "00:00 UTC"
+                  },
+                  "server": 88,
+                  "server_name": "",
+                  "scanned_at": 1797077571,
+                  "age_sec": 8546,
+                  "bounds": {
+                    "min": 1,
+                    "max": 1000
+                  },
+                  "layers": [
+                    "cities",
+                    "thieves",
+                    "caravans"
+                  ],
                   "cities": [
-                    [100000000001, "ExamplePlayer", 101248101, 10, 20000001, 427, 527, 1001, 0, 0, 1604236, 127],
-                    [100000000002, "AnotherPlayer", 12327795, 12, 0, 936, 991, 0, 1, 1, null, 130]
+                    {
+                      "player_id": 100000000001,
+                      "name": "ExamplePlayer",
+                      "x": 330,
+                      "y": 763,
+                      "level": 27,
+                      "power": 18165882,
+                      "kills": 69189,
+                      "alliance_id": 20000001,
+                      "alliance_tag": "EXMP",
+                      "home_server": 88,
+                      "shielded": false,
+                      "permanent_shield": false,
+                      "skin_id": null
+                    },
+                    {
+                      "player_id": 100000000002,
+                      "name": "AnotherPlayer",
+                      "x": 261,
+                      "y": 958,
+                      "level": 30,
+                      "power": 95008304,
+                      "kills": 2857272,
+                      "alliance_id": null,
+                      "alliance_tag": "",
+                      "home_server": 87,
+                      "shielded": true,
+                      "permanent_shield": false,
+                      "skin_id": 1014
+                    }
                   ],
-                  "alliances": [{ "aid": 20000001, "abbr": "EXMP", "name": "Example Alliance", "n": 91 }],
-                  "skins": { "1001": "/static/hq/skin_1001.png" },
-                  "resources": [
-                    [968, 896, 102, 270000, 0, "", 0, 0],
-                    [564, 36, 305, 337500, 100000000001, "ExamplePlayer", 160919, 1796553564094]
+                  "alliances": [
+                    {
+                      "id": 20000001,
+                      "tag": "EXMP",
+                      "name": "Example Alliance",
+                      "cities": 95
+                    }
                   ],
-                  "thieves": [],
-                  "mechs": [[1001, 5, 50000, 20, 20000001, "EXMP", "Example Alliance", 1785694276093, 1785698535023, "[EX]Example Alliance"]],
-                  "escorts": [
-                    ["342283937617543295", 1, 6, 0, "100000000001", "ExamplePlayer", "EXMP", 954, 64, 135, 941, 1796580259270, 1796582419187, 1796580422270]
+                  "thieves": [
+                    {
+                      "x": 526,
+                      "y": 326,
+                      "level": 90,
+                      "power": 36000000,
+                      "leaves_at": 1796952590.115,
+                      "protected_until": 1796942090.115,
+                      "found_by": {
+                        "name": "ExamplePlayer",
+                        "alliance_tag": "EXMP"
+                      }
+                    }
                   ],
-                  "server_ms": 1796582301604,
-                  "objects": [],
-                  "stats": { "sid": 127, "cities": 14681, "last_updated_at": 1796580448.9924586 },
-                  "layers": ["cities"],
-                  "world": [1, 1000]
+                  "caravans": [
+                    {
+                      "id": "342283937617543295",
+                      "quality_name": "UR+",
+                      "times_plundered": 0,
+                      "owner": {
+                        "player_id": 100000000001,
+                        "name": "ExamplePlayer",
+                        "alliance_tag": "EXMP"
+                      },
+                      "from": {
+                        "x": 954,
+                        "y": 64
+                      },
+                      "to": {
+                        "x": 135,
+                        "y": 941
+                      },
+                      "departed_at": 1796580259.27,
+                      "arrives_at": 1796582419.187
+                    }
+                  ]
                 }
               }
             }
-          }
-        },
-        "security": [],
-        "x-cost": 0,
-        "x-freshness": "As old as the tracker's last scan of the server's map (`stats.last_updated_at`); the hub's caravans tool reuses an answer for 60 seconds.",
-        "x-used-by": ["hub/src/tools/caravans/index.js#handle"]
-      }
-    },
-    "/api/map/update/status": {
-      "get": {
-        "operationId": "getMapUpdateStatus",
-        "tags": ["Map"],
-        "summary": "The state of a server's map update and its cooldowns",
-        "description": "What the site's \"Update Map\" button reads: whether an update job is queued or running, and the cooldowns. `token` is a random text the site makes up per browser, not a credential; any `t_...` text works. The server's cooldown (`cooldown_total_sec` 1800) is the same for everybody; the IP cooldown is the caller's address (a Worker's, not the user's).",
-        "x-undocumented": true,
-        "servers": [{ "url": "https://lastasylumtracker.com" }],
-        "parameters": [{ "$ref": "#/components/parameters/Kid" }, { "name": "token", "in": "query", "required": true, "schema": { "type": "string", "examples": ["t_probe"] }, "description": "A random text (`t_` + letters), made up by the caller." }],
-        "responses": {
-          "200": {
-            "description": "The update status.",
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "`pro_required`: the key has no Pro membership. Not charged. (The shape of this answer is inferred from the other errors; it was not seen.)",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/MapUpdateStatus" },
+                "schema": {
+                  "$ref": "#/components/schemas/MapError"
+                },
                 "example": {
-                  "sid": 127,
-                  "kid": 127,
-                  "updates_paused": false,
-                  "game_outage": false,
-                  "crawl_running": false,
-                  "update_available": true,
-                  "cooldown_remaining_sec": 0,
-                  "cooldown_total_sec": 1800,
-                  "ip_cooldown_remaining_sec": 0,
-                  "ip_cooldown_total_sec": 1800,
-                  "job": null,
-                  "queue_position": null,
-                  "queue_length": 1,
-                  "request_token": "t_probe",
-                  "ok": true
+                  "detail": {
+                    "error": "pro_required"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_server`: the tracker has no players on that server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapError"
+                },
+                "example": {
+                  "detail": {
+                    "error": "unknown_server",
+                    "server": 9999
+                  }
                 }
               }
             }
           }
         },
-        "security": [],
-        "x-cost": 0,
-        "x-freshness": "Live; the hub's caravans tool caches it for 12 seconds.",
-        "x-used-by": ["hub/src/tools/caravans/index.js#handle"]
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "x-cost": 1,
+        "x-freshness": "As old as the tracker's last scan of the kingdom (`scanned_at`): every 6 hours, and whenever somebody runs `postMapUpdate`.",
+        "x-used-by": [
+          "hub/src/tools/caravans/index.js#handleView"
+        ]
       }
     },
-    "/api/map/update": {
+    "/v1/map/{server}/update": {
       "post": {
         "operationId": "postMapUpdate",
-        "tags": ["Map"],
-        "summary": "Start a map update (BLOCKED: never call it)",
-        "description": "The site's \"Update Map\" button: `POST /api/map/update?kid=&token=`. It answers 403 \"Refresh only from the site\" to anyone but the website: a deliberate block of the maintainer. **Our tools never call it and never fake headers to get past it** (only with the maintainer's say-so). It is in this file so nobody tries it by mistake. Not called, so the answer is not known beyond the 403 text.",
-        "x-undocumented": true,
-        "x-never-called": true,
-        "servers": [{ "url": "https://lastasylumtracker.com" }],
-        "parameters": [{ "$ref": "#/components/parameters/Kid" }, { "name": "token", "in": "query", "required": true, "schema": { "type": "string" }, "description": "The caller's made-up token." }],
-        "responses": { "403": { "description": "`Refresh only from the site`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "detail": "Refresh only from the site" } } } } },
-        "security": [],
+        "tags": [
+          "Map"
+        ],
+        "summary": "Ask for a fresh scan of a server's map (Pro)",
+        "description": "Starts a scan of the kingdom (20 to 40 seconds); follow it with `getMapJob`, then read the map with `getMap`. One request of the key. **It does work at the tracker: the hub calls it only when somebody with the action password presses \"Update map\", and never by itself, by a script or in a loop; the probe skips it.** Per kingdom a key may start a scan every 10 minutes, and none while the kingdom was scanned in the last 10 minutes by anybody. Answers: `202` with a job (`joined: true` where somebody else had started it: you follow their scan, and it does not use your cooldown), `200` with `fresh: true` (scanned less than 10 minutes ago; `next_update_after_sec` says when a new scan is allowed), `429 update_cooldown` (this key started one less than 10 minutes ago; `retry_after_sec`, also a `Retry-After` header; joining a scan, a fresh answer and a failed scan do not use the cooldown), `503 game_outage` or `map_updates_unavailable`. Only the 202 and 200 bodies are in the docs, the rest of their fields are not (`additionalProperties`); the 429 and 503 bodies are written from the docs' words.",
+        "x-starts-work": true,
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Server"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scanned less than 10 minutes ago: read the map.",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "x-ratelimit-reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapUpdateAnswer"
+                },
+                "example": {
+                  "fresh": true,
+                  "next_update_after_sec": 240
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A scan is queued or running (or somebody else's, `joined`).",
+            "headers": {
+              "x-ratelimit-limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "x-ratelimit-remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              },
+              "x-ratelimit-reset": {
+                "$ref": "#/components/headers/RateLimitReset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapUpdateAnswer"
+                },
+                "example": {
+                  "job_id": 36500,
+                  "status": "queued",
+                  "queue_position": 1,
+                  "eta_sec": 38,
+                  "joined": false
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "`pro_required`: the key has no Pro membership. (Inferred, not seen.)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapError"
+                },
+                "example": {
+                  "detail": {
+                    "error": "pro_required"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`update_cooldown`: this key started a scan of the server less than 10 minutes ago. (Written from the docs; the place of `retry_after_sec` is a guess.)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapError"
+                },
+                "example": {
+                  "detail": {
+                    "error": "update_cooldown",
+                    "retry_after_sec": 300
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`game_outage` or `map_updates_unavailable`. (Written from the docs.)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapError"
+                },
+                "example": {
+                  "detail": {
+                    "error": "game_outage"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "x-cost": 1,
+        "x-used-by": [
+          "hub/src/tools/caravans/index.js#handle"
+        ]
+      }
+    },
+    "/v1/map/jobs/{job_id}": {
+      "get": {
+        "operationId": "getMapJob",
+        "tags": [
+          "Map"
+        ],
+        "summary": "Follow a map scan (Pro)",
+        "description": "The progress of a scan started with `postMapUpdate`. It does not count against the daily quota (Pro keys only). Ask at most about once a second (`poll_after_ms` says when); faster answers `429 poll_too_fast`. A scan usually takes 20 to 40 seconds; when `done`, read the map (`map_url` is its address). Written from the docs only: never called while this was written, so every field is as the docs name it. The hub follows a job only for a request with the action password, and not more than once per `poll_after_ms`.",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The scan's id (`job_id` of `postMapUpdate`).",
+            "example": 36500
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapJob"
+                },
+                "example": {
+                  "status": "scanning",
+                  "progress_pct": 42,
+                  "eta_sec": 14,
+                  "poll_after_ms": 1000
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "description": "`poll_too_fast`: asked again within about a second. (Written from the docs.)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapError"
+                },
+                "example": {
+                  "detail": {
+                    "error": "poll_too_fast"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
         "x-cost": 0,
-        "x-used-by": []
+        "x-freshness": "Live.",
+        "x-used-by": [
+          "hub/src/tools/caravans/index.js#handle"
+        ]
       }
     },
     "/api/players/{uid}": {
@@ -1029,7 +1351,7 @@
   },
   "components": {
     "securitySchemes": {
-      "ApiKey": { "type": "apiKey", "in": "header", "name": "X-API-Key", "description": "The key of the tracker account (Patreon login on the website). 1000 requests a day free, 2000 for a patron; resets at 00:00 UTC." }
+      "ApiKey": { "type": "apiKey", "in": "header", "name": "X-API-Key", "description": "The key of the tracker account (Patreon login on the website). 1000 requests a day free, 2000 for a patron; resets at 00:00 UTC. The map routes (`/v1/map`) need a Pro key: any other gets `403 pro_required`, uncharged." }
     },
     "headers": {
       "RateLimitLimit": { "description": "The key's requests per day.", "schema": { "type": "integer" } },
@@ -1043,7 +1365,6 @@
       "Tag": { "name": "tag", "in": "path", "required": true, "schema": { "type": "string" }, "description": "The alliance's tag (`abbr`), case-sensitive.", "example": "EXMP" },
       "Aid": { "name": "aid", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The alliance's id (`union_id`, `aid` on a player).", "example": 20000001 },
       "Fresh": { "name": "fresh", "in": "query", "required": false, "schema": { "type": "boolean", "default": false }, "description": "Wait for a live game lookup instead of the cache (same cost, slower)." },
-      "Kid": { "name": "kid", "in": "query", "required": true, "schema": { "type": "integer" }, "description": "The server number.", "example": 127 },
       "SiteUid": { "name": "uid", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The player's id.", "example": 100000000001 },
       "SiteAid": { "name": "aid", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The alliance's id.", "example": 20000001 },
       "Sid": { "name": "sid", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The server number.", "example": 127 },
@@ -1245,6 +1566,7 @@
           "used": { "type": "integer", "description": "Requests made today, errors included." },
           "remaining": { "type": "integer", "description": "`limit - used`." },
           "patron": { "type": "boolean", "description": "Whether the key's account is a Patreon supporter." },
+          "pro": { "type": "boolean", "x-seen-values": [true], "description": "Whether the account has the Pro membership (LAP Tracker on Patreon), which the map routes need. Added with them; the older answers have none." },
           "resets": { "type": "string", "x-seen-values": ["00:00 UTC"], "description": "When the count starts again." }
         }
       },
@@ -1510,153 +1832,510 @@
           "declaration": { "type": "string", "x-undocumented": true, "description": "The alliance's public declaration text (the recruiting text; can be long, with emoji)." }
         }
       },
-      "MapResponse": {
+      "MapError": {
         "type": "object",
-        "x-undocumented": true,
-        "description": "A server's map. Rows are arrays; see the row schemas for what each position is.",
-        "required": ["kid", "sid", "pack", "bounds", "temple", "cities", "alliances", "skins", "resources", "thieves", "mechs", "escorts", "server_ms", "objects", "stats", "layers", "world"],
+        "description": "An error of the map routes: `detail` is an object with a code `error` (seen: `unknown_server` with the `server`; written from the docs: `pro_required`, `update_cooldown` with `retry_after_sec`, `poll_too_fast`, `game_outage`, `map_updates_unavailable`). Other routes of the key API send `detail` as a plain text (`Error`).",
+        "required": [
+          "detail"
+        ],
         "properties": {
-          "kid": { "type": "integer", "description": "The server asked for." },
-          "sid": { "type": "integer", "description": "The same." },
-          "pack": { "type": "integer", "x-seen-values": [1], "description": "1: `cities` are packed rows (arrays) with the alliance as an id into `alliances`. Without it the site's script expects objects." },
-          "bounds": { "type": "object", "required": ["min", "max"], "properties": { "min": { "type": "integer", "x-seen-values": [1] }, "max": { "type": "integer", "x-seen-values": [1000] } }, "description": "The map's edges. The playable squares are `min` to `max - 1` (1 to 999) per axis; `max` and 0 are the border line." },
-          "temple": { "type": "array", "items": { "type": "integer" }, "x-meaning": "inferred", "description": "`[x, y]` of the temple: 500, 500, the middle of the map." },
-          "cities": { "type": "array", "items": { "$ref": "#/components/schemas/MapCityRow" }, "description": "Every player the tracker knows on the server (14'681 seen), as rows." },
-          "alliances": { "type": "array", "items": { "$ref": "#/components/schemas/MapAlliance" }, "description": "The alliances of the players in `cities` (the lookup for a row's alliance id)." },
-          "skins": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Base skin id (as a key) to its picture path; the lookup for a row's skin id." },
-          "resources": { "type": "array", "items": { "$ref": "#/components/schemas/MapResourceRow" }, "description": "The resource nodes (8'008 seen). A node with an owner is being gathered." },
-          "thieves": { "type": "array", "items": { "$ref": "#/components/schemas/MapThiefRow" }, "x-meaning": "inferred", "description": "Thief camps (the site draws them; the lookup is `/static/thief_leaders.json`). Empty when seen, so the row layout is only the site script's." },
-          "mechs": { "type": "array", "items": { "$ref": "#/components/schemas/MapMechRow" }, "description": "The Mecha Cities (86 seen): their state, defence and who holds them. Look like Mecha City war records; not caravans." },
-          "escorts": { "type": "array", "items": { "$ref": "#/components/schemas/MapEscortRow" }, "description": "The caravans (and trains) on their way. A caravan counts as on the way while it arrives after `server_ms`." },
-          "server_ms": { "type": "integer", "description": "The tracker's clock when it built the answer, in ms. Use it, not yours, to decide what has arrived." },
-          "objects": { "type": "array", "items": {}, "x-always-empty": true, "description": "Always empty so far." },
-          "stats": {
+          "detail": {
             "type": "object",
-            "required": ["sid", "cities", "last_updated_at"],
-            "properties": { "sid": { "type": "integer" }, "cities": { "type": "integer", "description": "The number of rows in `cities`." }, "last_updated_at": { "type": "number", "description": "The tracker's last scan of this map, seconds. How old everything in here can be." } }
-          },
-          "layers": { "type": "array", "items": { "type": "string" }, "x-seen-values": [["cities"]], "description": "The layers sent: `cities`." },
-          "world": { "type": "array", "items": { "type": "integer" }, "description": "`[min, max]` of the world's coordinates: 1, 1000." }
+            "required": [
+              "error"
+            ],
+            "properties": {
+              "error": {
+                "type": "string"
+              },
+              "server": {
+                "type": "integer"
+              },
+              "retry_after_sec": {
+                "type": "integer",
+                "x-meaning": "inferred"
+              }
+            }
+          }
         }
       },
-      "MapCityRow": {
-        "type": "array",
-        "description": "One player on the map (read like the site's `unpackCities`).",
-        "prefixItems": [
-          { "type": "integer", "description": "[0] player id (`uid`)." },
-          { "type": "string", "description": "[1] name." },
-          { "type": "integer", "description": "[2] power." },
-          { "type": "integer", "x-meaning": "inferred", "description": "[3] the Sanctuary level (6 to 15 seen; the foreigners reading calls it that). Not the profile's `level` (30 for everybody)." },
-          { "type": "integer", "description": "[4] alliance id, 0 for none; look it up in `alliances`." },
-          { "type": "integer", "description": "[5] x." },
-          { "type": "integer", "description": "[6] y." },
-          { "type": "integer", "description": "[7] base skin id, 0 for none; look it up in `skins` (`1001` most common)." },
-          { "type": "integer", "x-seen-values": [0, 1], "description": "[8] shielding: truthy while the player has a shield." },
-          { "type": "integer", "x-seen-values": [0], "description": "[9] shield type: 1 for a permanent shield, else 0 (0 on every row seen)." },
-          { "type": ["integer", "null"], "description": "[10] kills; null where not read." },
-          { "type": "integer", "description": "[11] home server; 0 would be unknown. A value other than the map's `kid` is a \"visitor\"." }
-        ]
+      "MapResponse": {
+        "type": "object",
+        "description": "A server's map: the envelope, then one list per layer asked for. Times in Unix seconds.",
+        "required": [
+          "quota",
+          "server",
+          "server_name",
+          "scanned_at",
+          "age_sec",
+          "bounds",
+          "layers"
+        ],
+        "properties": {
+          "quota": {
+            "$ref": "#/components/schemas/Quota"
+          },
+          "server": {
+            "type": "integer",
+            "description": "The server asked for."
+          },
+          "server_name": {
+            "type": "string",
+            "description": "The server's name; empty on every server seen.",
+            "x-seen-values": [
+              ""
+            ]
+          },
+          "scanned_at": {
+            "type": "number",
+            "description": "When the tracker's copy of the map was scanned (Unix seconds)."
+          },
+          "age_sec": {
+            "type": "number",
+            "description": "How old that was when the tracker answered. `scanned_at + age_sec` is the tracker's own \"now\": count down from it, not from your clock."
+          },
+          "bounds": {
+            "type": "object",
+            "required": [
+              "min",
+              "max"
+            ],
+            "properties": {
+              "min": {
+                "type": "integer",
+                "x-seen-values": [
+                  1
+                ]
+              },
+              "max": {
+                "type": "integer",
+                "x-seen-values": [
+                  1000
+                ]
+              }
+            },
+            "description": "The map's edges: the playable squares are `min` to `max - 1` (checked in the game), `max` and 0 are the border line."
+          },
+          "layers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The layers sent, as asked."
+          },
+          "cities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapCity"
+            },
+            "description": "Every player the tracker knows on the server (14'990 seen on server 88)."
+          },
+          "alliances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapAlliance"
+            },
+            "description": "The alliances of the players in `cities` (comes with that layer)."
+          },
+          "thieves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapThief"
+            },
+            "x-meaning": "inferred",
+            "description": "Thief Leader camps. Empty when the event is off."
+          },
+          "caravans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapCaravan"
+            },
+            "x-meaning": "inferred",
+            "description": "Caravans and alliance trains on the road. Empty when the event is off."
+          },
+          "resources": {
+            "type": "array",
+            "items": {},
+            "x-meaning": "unknown",
+            "description": "Never asked for. The docs: `x`, `y`, `type` (food, wood, iron), `level`, `capacity`, `amount` and a `gatherer` (`gather_per_hour`, `gather_started_at`)."
+          },
+          "mechs": {
+            "type": "array",
+            "items": {},
+            "x-meaning": "unknown",
+            "description": "Never asked for. The docs: `name`, `level`, `x`, `y`, `state`, `hp`, `max_hp`, `npc_troops`, `alliance`, `protected_until`, `fight_at`, `first_occupied_by`."
+          },
+          "royal_city": {
+            "type": "object",
+            "additionalProperties": true,
+            "x-meaning": "unknown",
+            "description": "Never asked for. The docs: the Royal City at 500, 500 with its holding `alliance` and the `king`."
+          }
+        }
+      },
+      "MapCity": {
+        "type": "object",
+        "description": "One player on the map: where the tracker last saw their city.",
+        "required": [
+          "player_id",
+          "name",
+          "x",
+          "y",
+          "level",
+          "power",
+          "kills",
+          "alliance_id",
+          "alliance_tag",
+          "home_server",
+          "shielded",
+          "permanent_shield",
+          "skin_id"
+        ],
+        "properties": {
+          "player_id": {
+            "type": "integer",
+            "description": "The player's id (`uid` elsewhere)."
+          },
+          "name": {
+            "type": "string",
+            "description": "The player's name."
+          },
+          "x": {
+            "type": "integer",
+            "description": "Place, 1 to 999."
+          },
+          "y": {
+            "type": "integer",
+            "description": "Place, 1 to 999."
+          },
+          "level": {
+            "type": "integer",
+            "description": "Sanctuary level."
+          },
+          "power": {
+            "type": "integer",
+            "description": "Power."
+          },
+          "kills": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Kills (null where not known)."
+          },
+          "alliance_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The alliance's id (`aid`), null for none."
+          },
+          "alliance_tag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The alliance's tag, empty for none."
+          },
+          "home_server": {
+            "type": "integer",
+            "description": "The player's home server: not the map's for a visitor from another server. 0 where not known.",
+            "x-seen-values": [
+              88,
+              87,
+              85,
+              78
+            ]
+          },
+          "shielded": {
+            "type": "boolean",
+            "description": "Whether the city has a shield now."
+          },
+          "permanent_shield": {
+            "type": "boolean",
+            "description": "Whether that shield is a permanent one."
+          },
+          "skin_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The HQ skin's id, null for the standard one."
+          }
+        }
       },
       "MapAlliance": {
         "type": "object",
-        "required": ["aid", "abbr", "name", "n"],
+        "description": "An alliance on the map.",
+        "required": [
+          "id",
+          "tag",
+          "name",
+          "cities"
+        ],
         "properties": {
-          "aid": { "type": "integer" },
-          "abbr": { "type": "string", "description": "The tag." },
-          "name": { "type": "string" },
-          "n": { "type": "integer", "description": "How many of its players are on this map." }
+          "id": {
+            "type": "integer",
+            "description": "The alliance's id (`aid`)."
+          },
+          "tag": {
+            "type": "string",
+            "description": "Its tag."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "cities": {
+            "type": "integer",
+            "description": "How many of its players are on this map."
+          }
         }
       },
-      "MapResourceRow": {
-        "type": "array",
-        "description": "A resource node (read like the site's `state.resources`).",
-        "prefixItems": [
-          { "type": "integer", "description": "[0] x." },
-          { "type": "integer", "description": "[1] y." },
-          { "type": "integer", "description": "[2] node type id (101 to 105, 201 to 205, 301 to 307, ...); `/static/resource_nodes.json` maps it to `[resource, level, total]`: resource 1 Food, 2 Wood, 3 Iron." },
-          { "type": "integer", "description": "[3] the amount in the node (e.g. 270000)." },
-          { "type": "integer", "description": "[4] the gatherer's uid, 0 for a free node." },
-          { "type": "string", "description": "[5] the gatherer's name, \"\" for none." },
-          { "type": "integer", "description": "[6] the gathering speed per hour (0 when not gathered); the amount left is `amount - speed * hours since [7]`." },
-          { "type": "integer", "description": "[7] when gathering began, in ms (0 for none)." }
-        ]
-      },
-      "MapThiefRow": {
-        "type": "array",
-        "description": "A thief camp. Layout from the site's script; the list was empty when probed.",
-        "prefixItems": [
-          { "type": "integer", "description": "[0] x." },
-          { "type": "integer", "description": "[1] y." },
-          { "type": "integer", "description": "[2] camp type id (`/static/thief_leaders.json`: level, power, rewards)." },
-          { "type": "integer", "description": "[3] when it is gone (the site hides a camp after it)." },
-          { "type": "integer", "description": "[4] protection (the site's name, meaning unknown)." },
-          { "type": "string", "description": "[5] the owner's name." },
-          { "type": "string", "description": "[6] the owner's alliance tag." },
-          { "type": "integer", "description": "[7] ability (the site's name, meaning unknown)." }
-        ]
-      },
-      "MapMechRow": {
-        "type": "array",
-        "description": "A Mecha City (the site's `state.mechs`; names, level and place are in `/static/mech_cities.json`, keyed by the id).",
-        "prefixItems": [
-          { "type": "integer", "description": "[0] the Mecha City's id (1001, 1002, ...; 2001 ... in the lookup)." },
-          { "type": "integer", "x-seen-values": [2, 5], "x-meaning": "unknown", "description": "[1] state (the site's name; 5 on 80 of 86 rows, 2 on 6)." },
-          { "type": "integer", "x-seen-values": [50000, 60000, 80000, 110000, 150000, 200000], "description": "[2] hp: the city's defence points by level." },
-          { "type": "integer", "x-seen-values": [20, 30, 40, 60, 80, 100], "description": "[3] npc: the NPC defenders (the site's name)." },
-          { "type": "integer", "description": "[4] the holding alliance's id, 0 for none (the site's script doesn't read this position)." },
-          { "type": "string", "description": "[5] the holder's alliance tag." },
-          { "type": "string", "description": "[6] the holder's alliance name." },
-          { "type": "integer", "description": "[7] shield: when the shield began or ends, in ms (the site's name; exact meaning not checked)." },
-          { "type": "integer", "description": "[8] fight: the time of the last fight, in ms (the site's name; exact meaning not checked)." },
-          { "type": "string", "description": "[9] the first capturer's name, as `[TAG]Alliance`." }
-        ]
-      },
-      "MapEscortRow": {
-        "type": "array",
-        "description": "A caravan or train on its way (the site's `state.caravans`). Note: the id and the owner are strings here, unlike the players.",
-        "prefixItems": [
-          { "type": "string", "description": "[0] the caravan's id (an 18-digit number as text; too big for a JSON number)." },
-          { "type": "integer", "x-seen-values": [1], "description": "[1] kind: 2 is a train (the site tests `row[1] === 2`; no train seen yet, only 1), 1 a caravan." },
-          { "type": "integer", "x-meaning": "inferred", "x-seen-values": [1, 2, 3, 4, 5, 6], "description": "[2] quality, 1 to 6; 6 is the rarest tier (27 of 367 caravans on one look), taken as \"UR+\"." },
-          { "type": "integer", "x-meaning": "inferred", "x-seen-values": [0, 1, 2], "description": "[3] plundered: how often it was robbed (the site calls it `robbed`); the game's \"plundered 1/2\" is 1, never more than 2." },
-          { "type": "string", "description": "[4] the owner's uid, as text." },
-          { "type": "string", "description": "[5] the owner's name." },
-          { "type": "string", "description": "[6] the owner's alliance tag." },
-          { "type": "integer", "description": "[7] start x." },
-          { "type": "integer", "description": "[8] start y." },
-          { "type": "integer", "description": "[9] destination x." },
-          { "type": "integer", "description": "[10] destination y." },
-          { "type": "integer", "description": "[11] left at, in ms." },
-          { "type": "integer", "description": "[12] arrives at, in ms; compare with `server_ms`." },
-          { "type": "integer", "description": "[13] when the tracker last saw it, in ms." }
-        ]
-      },
-      "MapUpdateStatus": {
+      "MapThief": {
         "type": "object",
-        "x-undocumented": true,
-        "description": "The state of the site's \"Update Map\" for one server (read like the site's own page does).",
-        "required": ["sid", "kid", "updates_paused", "game_outage", "crawl_running", "update_available", "cooldown_remaining_sec", "cooldown_total_sec", "ip_cooldown_remaining_sec", "ip_cooldown_total_sec", "job", "queue_position", "queue_length", "request_token", "ok"],
+        "description": "A Thief Leader camp. Written from the docs (`x`, `y`, `level`, `power`, `leaves_at`, `protected_until`, `found_by`); the list was empty when this was written, so the type of `found_by` (a name, or an object with the name and the alliance tag as here) is a guess.",
+        "required": [
+          "x",
+          "y",
+          "level",
+          "power",
+          "leaves_at"
+        ],
         "properties": {
-          "sid": { "type": "integer" },
-          "kid": { "type": "integer" },
-          "updates_paused": { "type": "boolean", "description": "True while the tracker has paused map updates." },
-          "game_outage": { "type": "boolean", "description": "True while the game is down for the tracker (see `getGameStatus`)." },
-          "crawl_running": { "type": "boolean", "x-meaning": "inferred", "description": "True while a scan of the server's map is running." },
-          "update_available": { "type": "boolean", "x-meaning": "inferred", "description": "True when an update could be started now (cooldown over, nothing paused)." },
-          "cooldown_remaining_sec": { "type": "number", "description": "Seconds until the server's map can be updated again; 0 now." },
-          "cooldown_total_sec": { "type": "integer", "x-seen-values": [1800], "description": "The cooldown: 30 minutes (5 for a Pro member, per the site)." },
-          "ip_cooldown_remaining_sec": { "type": "number", "description": "The same for the caller's address." },
-          "ip_cooldown_total_sec": { "type": "integer", "x-seen-values": [1800] },
-          "job": {
-            "type": ["object", "null"],
-            "description": "The update job running or queued, null if none.",
-            "required": ["status", "progress_pct", "job_id"],
-            "properties": { "status": { "type": "string", "x-seen-values": ["queued", "running"] }, "progress_pct": { "type": "number" }, "job_id": { "type": ["string", "integer"] } }
+          "x": {
+            "type": "integer",
+            "description": "Place."
           },
-          "queue_position": { "type": ["integer", "null"], "description": "Place in the queue, null if not queued." },
-          "queue_length": { "type": "integer", "description": "How many updates are queued." },
-          "request_token": { "type": "string", "description": "The `token` sent, echoed." },
-          "ok": { "type": "boolean" }
+          "y": {
+            "type": "integer",
+            "description": "Place."
+          },
+          "level": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The camp's level, 5 to 100 in steps of 5 (one level has exactly one power).",
+            "x-meaning": "inferred"
+          },
+          "power": {
+            "type": "integer",
+            "description": "The camp's power.",
+            "x-meaning": "inferred"
+          },
+          "leaves_at": {
+            "type": "number",
+            "description": "When the camp is gone (Unix seconds). A camp lives about 3.9 hours.",
+            "x-meaning": "inferred"
+          },
+          "protected_until": {
+            "type": "number",
+            "description": "Until when the camp is protected (Unix seconds). The hub does not use it: its rule goes by `leaves_at`.",
+            "x-meaning": "inferred"
+          },
+          "found_by": {
+            "type": [
+              "object",
+              "string",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "Who owns the camp.",
+            "x-meaning": "inferred"
+          }
+        }
+      },
+      "MapCaravan": {
+        "type": "object",
+        "description": "A caravan or alliance train on the road. Written from the docs (`kind`, `quality_name`, `times_plundered`, `owner`, `from`, `to`, `departed_at`, `arrives_at`, `position`); the list was empty when this was written, so the shapes of `owner`, `from` and `to` are guesses. The hub reads `from` / `to` as `{ x, y }` or `[x, y]` and `owner` as a name or an object.",
+        "required": [
+          "quality_name",
+          "times_plundered",
+          "owner",
+          "from",
+          "to",
+          "departed_at",
+          "arrives_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "A caravan id: not in the docs (the website's map had one). The hub makes one from the owner and the departure where there is none.",
+            "x-meaning": "inferred"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "description": "`caravan` or train.",
+            "x-meaning": "inferred"
+          },
+          "quality_name": {
+            "type": "string",
+            "description": "The tier, `N` up to `UR+` (the rarest). The Pumpkin Caravans page looks for `UR+`.",
+            "x-meaning": "inferred"
+          },
+          "times_plundered": {
+            "type": "integer",
+            "description": "How often it was plundered already (0 to 2).",
+            "x-meaning": "inferred"
+          },
+          "owner": {
+            "type": [
+              "object",
+              "string"
+            ],
+            "additionalProperties": true,
+            "description": "Whose it is.",
+            "x-meaning": "inferred"
+          },
+          "from": {
+            "type": [
+              "object",
+              "array"
+            ],
+            "additionalProperties": true,
+            "description": "Where it started.",
+            "x-meaning": "inferred"
+          },
+          "to": {
+            "type": [
+              "object",
+              "array"
+            ],
+            "additionalProperties": true,
+            "description": "Where it goes.",
+            "x-meaning": "inferred"
+          },
+          "departed_at": {
+            "type": "number",
+            "description": "When it left (Unix seconds).",
+            "x-meaning": "inferred"
+          },
+          "arrives_at": {
+            "type": "number",
+            "description": "When it arrives (Unix seconds).",
+            "x-meaning": "inferred"
+          },
+          "position": {
+            "type": [
+              "object",
+              "array"
+            ],
+            "additionalProperties": true,
+            "description": "Where it is as the tracker answers (worked out from the two ends and the times; the hub works its own out).",
+            "x-meaning": "inferred"
+          }
+        }
+      },
+      "MapUpdateAnswer": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "The answer of `postMapUpdate` when it is not an error: `202` with a job, or `200` with `fresh: true`. The docs name these fields and elide the rest.",
+        "properties": {
+          "job_id": {
+            "type": "integer",
+            "description": "The scan to follow with `getMapJob`."
+          },
+          "status": {
+            "type": "string",
+            "description": "Where the job is: `queued` first."
+          },
+          "queue_position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Place in the queue."
+          },
+          "eta_sec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "About how long until it is done."
+          },
+          "joined": {
+            "type": "boolean",
+            "description": "True where somebody else had already started it and this is their scan."
+          },
+          "fresh": {
+            "type": "boolean",
+            "description": "True where the map was scanned less than 10 minutes ago: no scan was started."
+          },
+          "next_update_after_sec": {
+            "type": "integer",
+            "description": "In that case, in how many seconds a new scan is allowed."
+          }
+        }
+      },
+      "MapJob": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "The progress of a scan, as the docs list it (`status`, `progress_pct`, `tiles_done` of `tiles_total`, `cities_seen`, `queue_position`, `eta_sec`, timestamps, `error`, `poll_after_ms`, `map_url` when done).",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "logging_in",
+              "scanning",
+              "saving",
+              "done",
+              "failed"
+            ],
+            "description": "Where the job is."
+          },
+          "progress_pct": {
+            "type": "number",
+            "description": "Percent done."
+          },
+          "tiles_done": {
+            "type": "integer",
+            "description": "Map tiles scanned."
+          },
+          "tiles_total": {
+            "type": "integer",
+            "description": "Map tiles to scan."
+          },
+          "cities_seen": {
+            "type": "integer",
+            "description": "Cities found so far."
+          },
+          "queue_position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Place in the queue while queued."
+          },
+          "eta_sec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "About how long until it is done."
+          },
+          "poll_after_ms": {
+            "type": "integer",
+            "description": "How soon to ask again."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When failed: `scan_failed` or `game_outage`."
+          },
+          "map_url": {
+            "type": "string",
+            "description": "When done: where to read the map."
+          }
         }
       },
       "PlayerTrend": {

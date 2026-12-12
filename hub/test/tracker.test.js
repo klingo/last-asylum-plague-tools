@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { KEEP_MS, prune, readCache, writeCache } from '../src/tracker/cache.js';
-import { askApi, askSite } from '../src/tracker/index.js';
+import { KEEP_MS, claimLease, prune, readCache, writeCache } from '../src/tracker/cache.js';
+import { askApi, askSite, sendApi } from '../src/tracker/index.js';
 import { DEFAULT_BUDGET, budgetOf, keysOf, openPool } from '../src/tracker/keys.js';
 import { isolate, makeEnv } from './helpers.js';
 
@@ -115,4 +115,60 @@ test('the cache drops what nobody would take any more', async () => {
     await prune(env.DB, later(KEEP_MS + 1));
     const found = await readCache(env.DB, ['old', 'new'], 10 * KEEP_MS, later(KEEP_MS + 1));
     assert.deepEqual([...found.keys()], ['new']);
+});
+
+test('keep: false asks as usual but writes nothing to the cache (a map is too big to keep)', async () => {
+    const env = makeEnv();
+    const calls = tracker();
+    const [kept, dropped] = [await askApi(env, ['/v1/players/1'], { now: NOW }), await askApi(env, ['/v1/map/88?layers=cities'], { now: NOW, fresh: false, keep: false })];
+    assert.deepEqual([kept[0].ok, dropped[0].ok], [true, true]);
+    assert.equal(calls.at(-1).url, 'https://api.lastasylumtracker.com/v1/map/88?layers=cities'); // no ?fresh=1 added
+    assert.equal((await readCache(env.DB, ['https://api.lastasylumtracker.com/v1/players/1'], 60_000, NOW)).size, 1);
+    assert.equal((await readCache(env.DB, ['https://api.lastasylumtracker.com/v1/map/88?layers=cities'], 60_000, NOW)).size, 0);
+    await askApi(env, ['/v1/map/88?layers=cities'], { now: NOW }); // fresh on a path that has a query joins it with &
+    assert.equal(calls.at(-1).url, 'https://api.lastasylumtracker.com/v1/map/88?layers=cities&fresh=1');
+});
+
+/** A tracker for `sendApi`: records method and key, answers `answers[method path]` (status, body). */
+function sending(answers) {
+    const calls = [];
+    globalThis.fetch = async (url, init) => {
+        const path = new URL(url).pathname;
+        calls.push({ method: init.method, path, key: init.headers['X-API-Key'] });
+        const { status = 200, body = {} } = answers[`${init.method} ${path}`] ?? {};
+        return new Response(JSON.stringify(body), { status, headers: { 'x-ratelimit-remaining': '99' } });
+    };
+    return calls;
+}
+
+test('sendApi: a counted request takes one of the key\'s requests, a job status takes none and uses the first key', async () => {
+    const env = makeEnv({ LAT_API_KEYS: 'a,b', DAILY_BUDGETS: [5, 5] });
+    const calls = sending({ 'POST /v1/map/88/update': { status: 202, body: { job_id: 7 } }, 'GET /v1/map/jobs/7': { body: { status: 'scanning' } } });
+    assert.equal((await sendApi(env, 'POST', '/v1/map/88/update', { now: NOW })).body.job_id, 7);
+    const left = async () => (await openPool(env, NOW)).left();
+    assert.equal(await left(), 9); // one of the ten counted
+    await sendApi(env, 'GET', '/v1/map/jobs/7', { counted: false, now: NOW });
+    assert.deepEqual(calls.map((c) => [c.method, c.path, c.key]), [['POST', '/v1/map/88/update', 'a'], ['GET', '/v1/map/jobs/7', 'a']]);
+    assert.equal(await left(), 9);
+});
+
+test('sendApi: nothing is sent when no key has requests left; a cooldown 429 does not use the key up, a daily 429 does', async () => {
+    const env = makeEnv({ DAILY_BUDGETS: [2] });
+    const calls = sending({
+        'POST /v1/map/88/update': { status: 429, body: { detail: { error: 'update_cooldown', retry_after_sec: 300 } } },
+        'POST /v1/map/89/update': { status: 429, body: { detail: { error: 'rate_limited' } } },
+    });
+    assert.equal((await sendApi(env, 'POST', '/v1/map/88/update', { now: NOW })).status, 429);
+    const afterCooldown = await openPool(env, NOW);
+    assert.equal(afterCooldown.left(), 1); // still usable (the tracker's header said 99 left, the budget caps it)
+    assert.equal((await sendApi(env, 'POST', '/v1/map/89/update', { now: NOW })).status, 429);
+    assert.equal((await openPool(env, NOW)).left(), 0); // used up for the day
+    assert.equal(await sendApi(env, 'POST', '/v1/map/88/update', { now: NOW }), null);
+    assert.equal(calls.length, 2);
+});
+
+test('a lease is held for its time by one run only', async () => {
+    const env = makeEnv();
+    assert.deepEqual([await claimLease(env.DB, 'lease:x', 30_000, NOW), await claimLease(env.DB, 'lease:x', 30_000, later(10_000)), await claimLease(env.DB, 'lease:y', 30_000, later(10_000))], [true, false, true]);
+    assert.equal(await claimLease(env.DB, 'lease:x', 30_000, later(30_001)), true); // it ran out
 });

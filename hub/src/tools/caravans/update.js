@@ -1,31 +1,121 @@
 /**
- * The status of a server's map update, from the tracker's `GET /api/map/update/status` (pure, no I/O).
+ * The state of a server's map scan (pure, no I/O): what the tracker's update routes answered, as the page needs it.
  *
- * The answer (as the website's own page reads it) has: `updates_paused`, `game_outage`, `job` (null, or `{ status:
- * 'queued' | 'running', progress_pct, job_id }`), `queue_position` / `queue_length`, and two cooldowns in seconds: the
- * server's (`cooldown_remaining_sec`, of `cooldown_total_sec`, 1800: the same for everybody, since a new token sees it too,
- * so `total - remaining` is how long ago the last update was) and the caller's IP
- * (`ip_cooldown_remaining_sec`; the whole answer is in `tracker_api/openapi.json`, `MapUpdateStatus`). Only the server's is kept: the IP the tracker sees is this Worker's, not the user's, so its
- * cooldown says nothing about the user's own button. What the values mean is read from the data, not documented.
+ * `POST /v1/map/<server>/update` (a Pro key, 1 request) asks for a fresh scan of the kingdom: 202 with a job (`job_id`, `status`,
+ * `queue_position`, `eta_sec`; `joined: true` where somebody else had started it), 200 `fresh: true` (scanned less than 10 minutes
+ * ago; `next_update_after_sec`), 429 `update_cooldown` (this key started a scan of it less than 10 minutes ago; `retry_after_sec`) or
+ * 503 `game_outage` / `map_updates_unavailable`. `GET /v1/map/jobs/<job_id>` follows the job (free, at most once a second): `status`
+ * (`queued`, `logging_in`, `scanning`, `saving`, `done`, `failed`), `progress_pct`, `queue_position`, `eta_sec`, `poll_after_ms`,
+ * `error`. A scan takes 20 to 40 seconds. Where nothing was seen of these answers, how they are read is from the docs only.
+ *
+ * The state is kept per server (index.js): `{ job, nextAt, doneAt, problem }`. `nextAt` is when the next scan may be asked (the
+ * cooldown is ten minutes per server; joining somebody's scan, a fresh answer and a failed scan don't use it), `doneAt` when a scan
+ * was seen to finish (the kept views older than that are read again), `problem` a game outage or paused updates for a few minutes.
+ * Only a request that is allowed to follow the job moves it on, so one nobody follows is given up after `JOB_STALE_MS`.
  */
+import { errorCodeOf } from '../../tracker/client.js';
 
-/** How long the status of a server's update is reused (seconds): the page asks every few seconds while a job runs. */
-// Longer than the page's idle poll gap (UPDATE_IDLE_MS in app.js), so a routine poll is answered from the cache, not the
-// tracker; short enough that a running job's progress and a just-finished update are still seen soon.
-export const STATUS_CACHE_SECONDS = 12;
+/** A server's scans are 10 minutes apart. */
+export const COOLDOWN_MS = 600_000;
+/** A job nobody has followed for this long is given up as lost (a scan takes 20 to 40 seconds). */
+export const JOB_STALE_MS = 180_000;
+/** The least time between two looks at one job (the tracker answers `poll_too_fast` below about a second). */
+export const POLL_MIN_MS = 1000;
+/** How long an outage, and how long the end of a scan, stays in what the page shows. */
+export const PROBLEM_MS = 300_000;
+/** The statuses of a job that is still going. */
+const ACTIVE = new Set(['queued', 'logging_in', 'scanning', 'saving']);
 
-/** What the page needs of the status, or null where the data isn't one. */
-export function normalizeUpdate(body) {
-    if (!body || typeof body !== 'object' || Array.isArray(body) || !('cooldown_remaining_sec' in body)) return null;
-    const job = body.job && typeof body.job === 'object' ? body.job : null;
-    const number = (value) => (Number.isFinite(Number(value)) && value !== null && value !== '' ? Number(value) : null);
+export const emptyState = () => ({ job: null, nextAt: null, doneAt: null, problem: null });
+
+/** Whether a scan of the server is going (the state as `settle` returns it). */
+export const isActive = (state) => Boolean(state.job && ACTIVE.has(state.job.status));
+
+/** How long to wait before the job is looked at again (ms): what the tracker asked for, never under `POLL_MIN_MS`. */
+export const pollDelayMs = (job) => Math.max(POLL_MIN_MS, job?.pollAfterMs ?? 0);
+
+const number = (value) => (value !== null && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null);
+
+/** A job from a start answer or a job answer (`body.job_id` is the job's id), or null without an id. */
+function jobOf(body, nowMs) {
+    const id = number(body.job_id ?? body.id);
+    if (id === null) return null;
     return {
-        paused: Boolean(body.updates_paused),
-        outage: Boolean(body.game_outage),
-        job: job ? { status: String(job.status), progressPct: Math.round(number(job.progress_pct) ?? 0) } : null,
+        id,
+        status: String(body.status ?? 'queued'),
+        progressPct: Math.round(number(body.progress_pct) ?? 0),
         queuePosition: number(body.queue_position),
-        queueLength: number(body.queue_length) ?? 0,
-        cooldownSec: Math.max(0, Math.round(number(body.cooldown_remaining_sec) ?? 0)),
-        cooldownTotalSec: Math.max(0, Math.round(number(body.cooldown_total_sec) ?? 1800)),
+        etaSec: number(body.eta_sec),
+        pollAfterMs: number(body.poll_after_ms),
+        error: body.error == null ? null : String(body.error),
+        readAt: nowMs,
+    };
+}
+
+/**
+ * The state after the start request's answer (`previous` the state before it), or null where the answer isn't one of the documented ones.
+ */
+export function afterStart(status, body, nowMs, previous = emptyState()) {
+    if (!body || typeof body !== 'object') return null;
+    const detail = body.detail && typeof body.detail === 'object' ? body.detail : body;
+    if (status === 202) {
+        const job = jobOf(body, nowMs);
+        return job ? { ...previous, job, nextAt: body.joined ? previous.nextAt : nowMs + COOLDOWN_MS, problem: null } : null;
+    }
+    if (status === 200 && body.fresh === true) {
+        const after = number(body.next_update_after_sec);
+        return { ...previous, job: null, nextAt: nowMs + (after === null ? COOLDOWN_MS : after * 1000), doneAt: nowMs, problem: null };
+    }
+    const code = errorCodeOf(body);
+    if (status === 429 && code === 'update_cooldown') {
+        const retry = number(detail.retry_after_sec ?? body.retry_after_sec);
+        return { ...previous, nextAt: nowMs + (retry === null ? COOLDOWN_MS : retry * 1000), problem: null };
+    }
+    if (status === 503 && (code === 'game_outage' || code === 'map_updates_unavailable')) {
+        return { ...previous, problem: { code, until: nowMs + PROBLEM_MS } };
+    }
+    return null;
+}
+
+/**
+ * The state after a look at the job (`state.job` is the job followed). A look that can't be read, and `poll_too_fast`, change
+ * nothing; a job the tracker no longer knows (404) is lost. A job that is `done` sets `doneAt`; one that failed gives the scan's
+ * cooldown back (a failed scan doesn't use it) and, for a game outage, shows it.
+ */
+export function afterJob(state, status, body, nowMs) {
+    if (!state.job) return state;
+    if (status === 404) return { ...state, job: { ...state.job, status: 'lost', readAt: nowMs }, doneAt: nowMs };
+    if (status !== 200 || !body || typeof body !== 'object') return state;
+    const job = jobOf({ job_id: state.job.id, ...body }, nowMs);
+    if (!job) return state;
+    if (job.status === 'done') return { ...state, job, doneAt: nowMs };
+    if (job.status === 'failed') {
+        const outage = job.error === 'game_outage' ? { code: 'game_outage', until: nowMs + PROBLEM_MS } : state.problem;
+        return { ...state, job, nextAt: null, problem: outage };
+    }
+    return { ...state, job };
+}
+
+/** The state with a job nobody has followed for `JOB_STALE_MS` given up as lost (that also sets `doneAt`, as a map may be newer). */
+export function settle(state, nowMs) {
+    const { job } = state;
+    if (job && ACTIVE.has(job.status) && nowMs - job.readAt >= JOB_STALE_MS) return { ...state, job: { ...job, status: 'lost' }, doneAt: nowMs };
+    return state;
+}
+
+/**
+ * What the page gets: the job while it goes and for `PROBLEM_MS` after it ended, the seconds until the next scan may be asked
+ * (0: now), a game outage or paused updates (`game_outage`, `map_updates_unavailable`) while it lasts, and whether the day's map
+ * calls are used up.
+ */
+export function publicState(kid, state, nowMs, budgetUsed) {
+    const { job, nextAt, problem } = state;
+    const shown = job && (ACTIVE.has(job.status) || nowMs - job.readAt < PROBLEM_MS) ? job : null;
+    return {
+        kid,
+        job: shown && { status: shown.status, progressPct: shown.progressPct, queuePosition: shown.queuePosition, etaSec: shown.etaSec },
+        cooldownSec: nextAt !== null && nextAt > nowMs ? Math.ceil((nextAt - nowMs) / 1000) : 0,
+        problem: problem && problem.until > nowMs ? problem.code : null,
+        budgetUsed,
     };
 }

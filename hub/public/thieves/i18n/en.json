@@ -18,6 +18,9 @@
     "own_unknown": "Our alliance is not known yet: it comes from your profile when the Plunder Watch refreshes it.",
     "scan": "Map scan {age} ago",
     "scan_title": "How old the tracker's last scan of the map is: the thieves are only as fresh as this.",
+    "read": "Read from the tracker {age} ago",
+    "read_now": "Read from the tracker just now",
+    "read_title": "This site reuses what it read for a while to spare the tracker's request limit (5 minutes for the caravans, 30 for the rest), so it can be older than the scan itself. A finished scan renews it at once.",
     "scan_unknown": "Scan time unknown"
   },
   "table": {
@@ -51,21 +54,29 @@
     "royal_city": "Royal City",
     "base": "My base",
     "thief": "{owner}{tag}: {place}, level {level}, power {power}, {status}",
-    "hint": "The number beside a thief is its level; a faded one is still reserved for its own alliance. Ring: your base. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0. The playable squares are X and Y {min} to {last}; the thin outer edge is the border."
+    "hint": "The number beside a thief is its level; a faded one is still reserved for its own alliance. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0. The playable squares are X and Y {min} to {last}; the thin outer edge is the border."
   },
   "update": {
     "label": "Map update",
     "ready": "ready",
     "cooldown": "next one possible in {time}",
-    "pro": "ready for Pro members, for everybody in {time}",
     "running": "running, {pct}%",
-    "queued": "waiting ({position} of {length})",
+    "queued": "waiting, place {position}",
     "queued_plain": "waiting",
+    "failed": "the last scan did not finish",
     "paused": "paused",
     "outage": "game outage, try again later",
+    "budget": "today's map calls are used up",
+    "button": "Update map",
+    "button_title": "Asks the tracker for a fresh scan of this server's map (about 30 seconds). A server can be scanned every 10 minutes. This page loads the new map when the scan is done.",
     "link": "Update on the site",
-    "link_title": "Opens the tracker's map in a new tab: press its “Update Map” button there. This page notices when the update is done and loads the thieves again.",
+    "link_title": "Opens the tracker's map in a new tab, where its own “Update Map” button may work for you. This page shows the new map once its kept copy (up to 30 minutes) is renewed.",
     "unavailable": "status not available"
+  },
+  "stale": {
+    "budget": "Today's map calls are used up: this is the last map that was kept.",
+    "busy": "Another visitor is loading the newer map right now: this is the last map that was kept.",
+    "failed": "The tracker's map could not be loaded: this is the last map that was kept."
   },
   "empty": "No thief is on this map right now.",
   "empty_filtered": "No thief up to level {max} is on this map right now.",
@@ -91,8 +102,13 @@
   "error": {
     "network": "The server could not be reached.",
     "unknown_server": "The tracker does not know this server.",
+    "pro_required": "The tracker's key has no Pro membership: maps are not available.",
+    "keys_used_up": "No request of the tracker's key is left today.",
+    "tracker_limit": "The tracker's request limit is reached. Try again later.",
     "upstream_failed": "The tracker's map could not be loaded. Try again later.",
     "upstream_changed": "The tracker's map has a new format: this page needs an update.",
+    "map_budget_used": "Today's map calls of this site are used up. Try again tomorrow.",
+    "map_busy": "The map is being loaded right now. Try again in a moment.",
     "not_configured": "The Worker has no valid SERVER setting (wrangler.toml).",
     "generic": "Something went wrong ({error})."
   }

@@ -4,9 +4,9 @@
 // for the whole site; changing it reloads the page). On narrow screens ☰ shows the pages stacked, every group open, with
 // the language below them.
 //
-// A page that needs a password says so with `<body data-requires="view">` (or `"exclusive"`, `"action"`): its content stays hidden until
-// the browser has that level. What only the action password may use carries the class `needs-action` and shows only with
-// it (`<html data-level>`), as do the entries of the pages that need it (`listClass`). The Worker checks every request
+// A page that needs a password says so with `<body data-requires="view">` (or `"action"`, `"admin"`): its content stays hidden until
+// the browser has that level. What only a level and the ones above it may use carries the class `needs-action` or `needs-admin` and shows
+// only with it (`<html data-level>`), as do the entries of the pages that need it (`listClass`). The Worker checks every request
 // itself; this is only what the page shows.
 //
 // `--hub-top` (on `<html>`) is the height the bar takes at the top while it stays there (wide screens), 0 otherwise: what

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import * as entry from '../src/index.js';
 import { CRON, SCHEDULE, runCron } from '../src/cron.js';
 import { getDoc, putDoc } from '../src/db.js';
-import { ACTION, EXCLUSIVE, VIEW, call, isolate, makeEnv } from './helpers.js';
+import { ACTION, ADMIN, VIEW, call, isolate, makeEnv } from './helpers.js';
 
 isolate();
 
@@ -44,7 +44,7 @@ test("the Duel's tables need the view password, however the address is written",
         const answer = await call(env, path, { password: null });
         assert.deepEqual([answer.status, answer.body.error], [401, 'unauthorized'], path);
     }
-    for (const password of [VIEW, EXCLUSIVE, ACTION]) {
+    for (const password of [VIEW, ACTION, ADMIN]) {
         const answer = await call(env, '/duel/api/weeks.json', { password });
         assert.deepEqual([answer.status, answer.body], [200, 'asset']);
         assert.equal(answer.headers.get('Cache-Control'), 'private, no-store');
@@ -52,10 +52,10 @@ test("the Duel's tables need the view password, however the address is written",
     assert.equal((await call(env, '/duel/%E0%A4%A', { password: null })).status, 404);
 });
 
-test('each tool asks for its level: none for the public ones, exclusive for the published leadership, action for the rest', async () => {
+test('each tool asks for its level: none for the public ones, action for the thieves, admin for the rest', async () => {
     const env = makeEnv();
     for (const [path, method, expected] of [
-        ['/api/leadership/view', 'GET', [401, 403, 200, 200]],
+        ['/api/leadership/view', 'GET', [401, 403, 403, 200]],
         ['/api/leadership/draft', 'GET', [401, 403, 403, 200]],
         ['/api/leadership/publish', 'POST', [401, 403, 403, 200]],
         ['/api/plunder/list', 'GET', [401, 403, 403, 200]],
@@ -67,7 +67,7 @@ test('each tool asks for its level: none for the public ones, exclusive for the 
         ['/api/admin/status', 'GET', [401, 403, 403, 200]],
     ]) {
         const statuses = [];
-        for (const password of [null, VIEW, EXCLUSIVE, ACTION]) statuses.push((await call(env, path, { method, password })).status);
+        for (const password of [null, VIEW, ACTION, ADMIN]) statuses.push((await call(env, path, { method, password })).status);
         assert.deepEqual(statuses, expected, `${method} ${path}`);
     }
 });

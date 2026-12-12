@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { mapAt, mockRanks, mockServers, updateStatus } from '../../dev/mock-map.js';
+import { mapAt, mockRanks, mockScans, mockServers } from '../../dev/mock-map.js';
 import { getDoc } from '../../src/db.js';
 import { tick } from '../../src/tools/ranks/job.js';
-import { normalizeUpdate } from '../../src/tools/caravans/update.js';
 import { findCaravans } from '../../src/tools/caravans/caravans.js';
+import { findForeigners } from '../../src/tools/caravans/foreigners.js';
+import { afterStart } from '../../src/tools/caravans/update.js';
 import { findThieves } from '../../src/tools/thieves/thieves.js';
 import { isolate, makeEnv } from '../helpers.js';
 
@@ -21,19 +22,35 @@ test('the mock map is the fixture moved to now: the same thieves with the same t
     assert.equal(now.serverMs, NOW);
     assert.equal(now.thieves.length, before.thieves.length);
     assert.deepEqual(now.thieves.map((t) => t.goneAt - now.serverMs), before.thieves.map((t) => t.goneAt - before.serverMs));
-    assert.equal(now.scanAt - NOW, before.scanAt - FIXTURE.server_ms); // the scan is as old as it was
+    assert.equal(now.scanAt - NOW, before.scanAt - before.serverMs); // the scan is as old as it was
 });
 
-test('the mock map moves the caravans too, and leaves everything else as it is', () => {
+test('the mock map moves the caravans too, and answers only the layers asked for', () => {
     const moved = mapAt(FIXTURE, NOW);
     const [before, now] = [findCaravans(FIXTURE), findCaravans(moved)];
-    assert.deepEqual(now.caravans.map((c) => c.arrivesAt - NOW), before.caravans.map((c) => c.arrivesAt - FIXTURE.server_ms));
-    assert.deepEqual([moved.cities, moved.alliances, moved.kid], [FIXTURE.cities, FIXTURE.alliances, 88]);
-    assert.equal(FIXTURE.server_ms === NOW, false); // the fixture itself is not changed
+    assert.deepEqual(now.caravans.map((c) => c.arrivesAt - NOW), before.caravans.map((c) => c.arrivesAt - before.serverMs));
+    assert.deepEqual([moved.cities, moved.alliances, moved.server], [FIXTURE.cities, FIXTURE.alliances, 88]);
+    assert.equal(FIXTURE.scanned_at + FIXTURE.age_sec === NOW / 1000, false); // the fixture itself is not changed
+    assert.deepEqual(Object.keys(mapAt(FIXTURE, NOW, 'thieves')).filter((k) => ['cities', 'alliances', 'thieves', 'caravans'].includes(k)), ['thieves']);
+    assert.deepEqual(Object.keys(mapAt(FIXTURE, NOW, 'cities')).filter((k) => ['cities', 'alliances', 'thieves', 'caravans'].includes(k)), ['cities', 'alliances']);
+    assert.equal(findForeigners(mapAt(FIXTURE, NOW, 'cities')).players.length, 5);
 });
 
-test('the mock update status is one the page reads as ready', () => {
-    assert.deepEqual(normalizeUpdate(updateStatus()), { paused: false, outage: false, job: null, queuePosition: null, queueLength: 0, cooldownSec: 0, cooldownTotalSec: 1800 });
+test('a mock scan is a job of 30 seconds, ten minutes apart per server, and leaves the map a new scan', () => {
+    const scans = mockScans();
+    const started = scans.start(88, NOW);
+    assert.deepEqual([started.status, started.body.status, started.body.joined], [202, 'queued', false]);
+    assert.equal(afterStart(started.status, started.body, NOW).job.status, 'queued'); // the Worker reads it
+    const at = (seconds) => scans.job(started.body.job_id, NOW + seconds * 1000).body;
+    assert.deepEqual([at(1).status, at(6).status, at(17).status, at(28).status, at(31).status], ['queued', 'logging_in', 'scanning', 'saving', 'done']);
+    assert.equal(at(17).progress_pct, 50);
+    assert.equal(scans.job(1, NOW).status, 404);
+    const early = scans.start(88, NOW + 300_000);
+    assert.deepEqual([early.status, early.body.detail.error, early.body.detail.retry_after_sec], [429, 'update_cooldown', 300]);
+    assert.equal(scans.start(98, NOW + 1000).status, 202); // another server has its own
+    assert.equal(scans.start(88, NOW + 600_000).status, 202);
+    assert.equal(scans.scanAge(88, NOW + 20_000, 999), 999); // not finished yet
+    assert.equal(scans.scanAge(88, NOW + 40_000, 999), 10);
 });
 
 test('the mock servers and boards are what the world rank sweep reads: it finishes, and server 88 ranks below the stronger ones', async () => {

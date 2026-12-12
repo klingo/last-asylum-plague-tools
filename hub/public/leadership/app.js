@@ -1,7 +1,7 @@
 // The "SoIM 2.0" page: the leadership chart (one R5, the four named R4s, four further R4s) and who takes which
-// responsibility: a lead and a team per task. With the exclusive password it shows the published plan as a list of cards;
-// with the action password it edits the draft in a table (cards on a phone; a tap on a seat, a cell or a task; seats can
-// also be dragged), which "Publish" makes the published one. The rules are plan.js, the routes src/tools/leadership/index.js. Names go in as text, never as markup.
+// responsibility: a lead and a team per task. Only the admin password gets here: it edits the draft in a table (cards on a phone; a tap on a
+// seat, a cell or a task; seats can also be dragged), which "Publish" makes the published one. The list of cards for readers of the published
+// plan (`state.admin` false) is what the page showed to the exclusive password before that level went away; nobody reaches it now. The rules are plan.js, the routes src/tools/leadership/index.js. Names go in as text, never as markup.
 // Tasks and groups read in the reader's language where they are named like a preset or the admin has given a translation.
 import { api, authAnswer, h, siteConfig } from '../shell/dom.js';
 import { avatarSrc } from '../shell/format.js';
@@ -575,12 +575,12 @@ async function start() {
     document.documentElement.lang = texts.lang;
     document.title = t('title', site);
     el('title').textContent = t('title', site);
-    state.admin = auth.body.level === 'action';
+    state.admin = auth.body.level === 'admin';
     el('dialog').addEventListener('close', () => (state.dialog = null));
     el('dialog').addEventListener('click', (event) => {
         if (event.target === el('dialog')) closeDialog(); // a click beside it
     });
-    if (auth.body.level === 'action' || auth.body.level === 'exclusive') await load();
+    if (auth.body.level === 'admin') await load();
 }
 
 start();

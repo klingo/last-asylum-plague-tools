@@ -76,5 +76,23 @@
       "unreachable": "The tracker could not be asked."
     }
   },
+  "maps": {
+    "title": "Map calls today",
+    "budget": "Daily budget",
+    "views": "Looks at a map",
+    "scans": "Scans started",
+    "left": "Left today",
+    "when": "When",
+    "what": "What",
+    "server": "Server",
+    "kind": {
+      "list": "Caravans",
+      "foreigners": "Visitors",
+      "thieves": "Thieves",
+      "scan": "Scan started"
+    },
+    "none": "No map was read or scanned today.",
+    "note": "Every look at a map and every scan costs one request of the key. This budget keeps them from using up what the squad snapshot and the other tools need: when it is used up the pages show the last map that was kept and no scan is started. Looking at a scan's progress is free. The counts start again at 00:00 UTC."
+  },
   "error": "The status could not be loaded ({status})."
 }

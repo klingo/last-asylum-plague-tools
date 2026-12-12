@@ -2,32 +2,48 @@
  * `npm run dev:mock`: the hub's Worker with the tracker replaced by a mock, to try the map pages without the live game data (the thieves
  * are not on our own server most of the time). It is `src/index.js` unchanged, with three things around it:
  *
- *  - `fetch` answers the tracker's map (`/api/map`) with test/fixtures/map-88.json moved to the present (`mapAt`), its map update status
- *    (`/api/map/update/status`) with an idle one and the world ranks' two routes (`/api/servers` and
- *    `/api/servers/catalog/{sid}/ranks`: servers 88, 127 and 128 with made-up players, `mockServers` / `mockRanks`); every other call to the tracker (the key API: profiles, squads, arena) fails as if it
- *    were down; anything else goes out as it is;
+ *  - `fetch` answers the key API's map (`/v1/map/<server>`) with test/fixtures/map-88.json moved to the present (`mapAt`), its scans
+ *    (`POST /v1/map/<server>/update` and `GET /v1/map/jobs/<id>`: 30 seconds, ten minutes between two, `mockScans`) and the world ranks' two
+ *    routes (`/api/servers` and `/api/servers/catalog/{sid}/ranks`: servers 88, 127 and 128 with made-up players, `mockServers` / `mockRanks`);
+ *    every other call to the tracker (the key API: profiles, squads, arena) fails as if it were down; anything else goes out as it is;
  *  - the player's own profile is seeded once (the Plunder Watch's `me`: server 88, alliance AP3X, a place near the middle of the map),
  *    which is what makes server 88 the home server and AP3X "our alliance", as in the fixture, and the world rank sweep is run for the last
  *    three days (the real job, on the mock servers), so that the World ranks page has data and a history at once;
- *  - the command line starts it with `SERVER` = 88 and a database of its own (`.wrangler/mock`), so the normal `npm run dev` is not touched.
+ *  - the command line starts it with `SERVER` = 88, a made-up key (the map is a key API route) and a database of its own
+ *    (`.wrangler/mock`), so the normal `npm run dev` is not touched. The passwords are the ones of `.dev.vars`.
  *
  * Like the real entry it exports its handlers and nothing else (Cloudflare refuses to start a Worker otherwise).
  */
 import { getDoc, putDoc } from '../src/db.js';
 import worker from '../src/index.js';
 import { tick as ranksTick } from '../src/tools/ranks/job.js';
-import { SITE } from '../src/tracker/client.js';
+import { API, SITE } from '../src/tracker/client.js';
 import { entryFromProfile } from '../src/tools/plunder/watchlist.js';
 import fixture from '../test/fixtures/map-88.json';
-import { mapAt, mockRanks, mockServers, updateStatus } from './mock-map.js';
+import { mapAt, mockRanks, mockScans, mockServers } from './mock-map.js';
 
 const realFetch = globalThis.fetch;
 let daysAgo = 0; // the day the world rank sweep is being seeded for: this many days back
+const scans = mockScans();
+const respond = ({ status, body }) => Response.json(body, { status });
+/** The mock's answer of the key API's map routes, or null for any other path. */
+function keyApi(url, method) {
+    const now = Date.now();
+    const map = /^\/v1\/map\/(\d+)$/.exec(url.pathname);
+    if (map && method === 'GET') {
+        const kid = Number(map[1]); // every server shows the fixture's map, under its own number
+        return Response.json({ ...mapAt(fixture, now, url.searchParams.get('layers') ?? '', scans.scanAge(kid, now, fixture.age_sec)), server: kid });
+    }
+    const start = /^\/v1\/map\/(\d+)\/update$/.exec(url.pathname);
+    if (start && method === 'POST') return respond(scans.start(Number(start[1]), now));
+    const job = /^\/v1\/map\/jobs\/(\d+)$/.exec(url.pathname);
+    return job && method === 'GET' ? respond(scans.job(Number(job[1]), now)) : null;
+}
+
 globalThis.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : (input.url ?? String(input)));
+    if (url.origin === API) return keyApi(url, init?.method ?? 'GET') ?? Response.json({ error: 'mock' }, { status: 503 });
     if (url.origin !== SITE) return realFetch(input, init);
-    if (url.pathname === '/api/map') return Response.json(mapAt(fixture, Date.now()));
-    if (url.pathname === '/api/map/update/status') return Response.json(updateStatus());
     if (url.pathname === '/api/servers') return Response.json(mockServers());
     const ranks = /^\/api\/servers\/catalog\/(\d+)\/ranks$/.exec(url.pathname);
     if (ranks) return Response.json(mockRanks(Number(ranks[1]), daysAgo));

@@ -2,17 +2,17 @@
  * The alliance's new leadership ("SoIM 2.0"), shown by `public/leadership/`: one R5, up to eight R4s and who takes which
  * responsibility (the plan and its rules: public/leadership/plan.js).
  *
- * Two documents, `documents` 'leadership' / 'draft' and 'published'. The admin (action password) works on the draft and
- * publishes it; `GET /view` hands the published one to the exclusive password. The people come from the squad snapshot
+ * Two documents, `documents` 'leadership' / 'draft' and 'published'. The admin works on the draft and
+ * publishes it; `GET /view` hands the published one out (the same admin password: only the owner sees this page). The people come from the squad snapshot
  * (`squad_players`, read twice a day), so showing them costs no tracker request; `POST /player` looks one up by id, which
  * asks the tracker (one request of a key) only for someone who isn't in that list.
  *
- * Routes below `/api/leadership`: `GET /view` (exclusive); everything else the action password: `GET /draft`,
+ * Routes below `/api/leadership`: every route needs the admin password: `GET /view`, `GET /draft`,
  * `PUT /draft` (409 `stale` when the draft was saved elsewhere meanwhile), `POST /publish`, `DELETE /draft` (back to the
  * published one) and `POST /player { uid }`.
  */
 import { emptyPlan, seat, validPlan } from '../../../public/leadership/plan.js';
-import { ACTION, EXCLUSIVE } from '../../auth.js';
+import { ADMIN } from '../../auth.js';
 import { getDoc, getTexts, putDoc } from '../../db.js';
 import { fail, json } from '../../http.js';
 import { askApi } from '../../tracker/index.js';
@@ -90,7 +90,7 @@ async function findPlayer(request, env, now) {
 }
 
 /** The level a route needs. */
-export const levelFor = (method, path) => (method === 'GET' && path === '/view' ? EXCLUSIVE : ACTION);
+export const levelFor = () => ADMIN;
 
 /** `/api/leadership/<path>`. */
 export async function handle(request, env, path, now = new Date()) {

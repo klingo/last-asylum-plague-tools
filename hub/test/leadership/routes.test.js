@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { addList, SEATS, POSITIONS, PARTS, seat } from '../../public/leadership/plan.js';
 import { lookup } from '../../public/shell/i18n.js';
 import { putDoc } from '../../src/db.js';
-import { ACTION, EXCLUSIVE, call, isolate, makeEnv } from '../helpers.js';
+import { ACTION, ADMIN, call, isolate, makeEnv } from '../helpers.js';
 
 isolate();
 
@@ -23,7 +23,7 @@ async function env(extra) {
     return e;
 }
 
-const api = (e, method, path, body, password = ACTION) => call(e, `/api/leadership${path}`, { method, body, password });
+const api = (e, method, path, body, password = ADMIN) => call(e, `/api/leadership${path}`, { method, body, password });
 
 test('a new draft has the alliance’s R5 seated and the people of the squad snapshot', async () => {
     const { body } = await api(await env(), 'GET', '/draft');
@@ -34,16 +34,17 @@ test('a new draft has the alliance’s R5 seated and the people of the squad sna
     );
 });
 
-test('others see only what is published', async () => {
+test('the view route hands out what is published, to the admin only', async () => {
     const e = await env();
-    let { body } = await api(e, 'GET', '/view', undefined, EXCLUSIVE);
+    assert.equal((await api(e, 'GET', '/view', undefined, ACTION)).status, 403);
+    let { body } = await api(e, 'GET', '/view');
     assert.equal(body.published, null);
     const draft = seat((await api(e, 'GET', '/draft')).body.draft, 'recruiter', OFFICER);
     const saved = await api(e, 'PUT', '/draft', { plan: draft });
     assert.deepEqual([saved.status, saved.body.draft.version, saved.body.draft.seats.recruiter], [200, 1, OFFICER]);
-    assert.equal((await api(e, 'GET', '/view', undefined, EXCLUSIVE)).body.published, null);
+    assert.equal((await api(e, 'GET', '/view')).body.published, null);
     assert.equal((await api(e, 'POST', '/publish')).status, 200);
-    ({ body } = await api(e, 'GET', '/view', undefined, EXCLUSIVE));
+    ({ body } = await api(e, 'GET', '/view'));
     assert.equal(body.published.seats.recruiter, OFFICER);
 });
 

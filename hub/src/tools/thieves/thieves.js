@@ -1,23 +1,21 @@
 /**
- * The thieves of a server's map, from the tracker's map data (pure, no I/O: index.js does the calls).
+ * The thieves of a server's map, from the tracker's key API (pure, no I/O: index.js does the calls).
  *
- * `GET https://lastasylumtracker.com/api/map?kid=<server>` has a `thieves` list: the thief camps on the map. A row is
+ * `GET /v1/map/<server>?layers=thieves` (a Pro key, 1 request; the envelope and the clock are `../caravans/map.js`) has a `thieves`
+ * list: the Thief Leader camps on the map, each with `x`, `y`, `level`, `power`, `leaves_at` (when it is gone, Unix seconds),
+ * `protected_until` (not used: the rule below is the page's, from `leaves_at`) and `found_by` (the player who owns it). A thief lives about
+ * 3.9 hours. The rows were never seen with data (see map.js), so they are read leniently; `tracker_api/openapi.json` has `MapThief`.
+ * The level is the API's; where a row has none it is looked up by power (`LEVELS`, from the tracker's old `/static/thief_leaders.json`:
+ * one level has exactly one power).
  *
- *   [x, y, camp type id, gone at, spawned at, owner name, owner's alliance tag, power]
- *
- * with the two times in milliseconds (a thief lives about 3.9 hours: `gone at` less `spawned at` was 3.92 h on every row seen).
- * The layout is in `tracker_api/openapi.json` (`MapThiefRow`), whose names for [4] ("protection") and [7] ("ability") were
- * guesses: [4] is the spawn time and [7] the power, checked against the tracker's `/static/thief_leaders.json`. That file
- * (camp type id to `{ level, power, ... }`) gives the camp's level, and the power says it as well: one level has exactly one
- * power, so `LEVELS` below is the same lookup by power and nothing needs the file at run time.
- *
- * A thief is shown until it is gone (the map's own clock, `server_ms`), soonest to go first. The server's rule is the page's:
+ * A thief is shown until it is gone (the map's own clock, `serverMs`), soonest to go first. The server's rule is the page's:
  * a thief of another alliance is only fair game once less than `FAIR_GAME_MS` of its time are left. Which alliance is ours
  * is not known here: the page compares each thief's `tag` with the tag of the player's own refreshed profile. The answer
  * carries `fairGameMs`, so the page has the rule from one place.
  */
 
 import { mapBounds } from '../caravans/bounds.js';
+import { mapClock, namedPlayer, toMs } from '../caravans/map.js';
 
 /** A thief of another alliance is fair game when less than this is left of it (ms): it has gone unkilled for the hour before. */
 export const FAIR_GAME_MS = 3 * 3_600_000;
@@ -51,34 +49,25 @@ export const levelOfPower = (power) => LEVELS.get(power) ?? null;
 
 /** One row of `thieves` as a thief, or null where the row isn't what it should be. */
 function thiefOf(row) {
-    if (!Array.isArray(row) || row.length < 8) return null;
-    const [x, y, , goneAt, , owner, tag, power] = row;
-    if (![x, y, goneAt, power].every(Number.isFinite)) return null;
-    return { x, y, owner: String(owner ?? ''), tag: String(tag ?? ''), power, level: levelOfPower(power), goneAt };
+    if (!row || typeof row !== 'object') return null;
+    const goneAt = toMs(row.leaves_at);
+    if (![row.x, row.y, row.power].every(Number.isFinite) || goneAt === null) return null;
+    const finder = namedPlayer(row.found_by, row.found_by_tag ?? row.alliance_tag);
+    return { x: row.x, y: row.y, owner: finder.nick, tag: finder.tag, power: row.power, level: Number.isFinite(row.level) ? row.level : levelOfPower(row.power), goneAt };
 }
 
 /**
  * What the page gets for a map: the thieves that are not gone yet (`goneAt` after the map's own clock), the soonest to go
- * first, and what is needed to judge them: the server's clock, the time of the tracker's last scan of the map and how many
- * thieves there were in all. `known` is false for a server the tracker has no players of (it answers an empty map, not an
- * error). Null where the data isn't a map.
+ * first, and what is needed to judge them: that clock, the time of the tracker's last scan of the map and how many thieves there
+ * were in all. Null where the data isn't a map with a `thieves` list, or where its rows can't be read at all.
  */
 export function findThieves(map, nowMs = Date.now()) {
-    if (!map || typeof map !== 'object' || !Array.isArray(map.thieves) || !Array.isArray(map.cities)) return null;
-    const serverMs = Number.isFinite(map.server_ms) ? map.server_ms : nowMs;
-    const scanSeconds = map.stats?.last_updated_at;
-    const thieves = map.thieves
-        .map(thiefOf)
+    if (!map || typeof map !== 'object' || !Array.isArray(map.thieves)) return null;
+    const rows = map.thieves.map(thiefOf);
+    if (rows.length > 0 && rows.every((row) => row === null)) return null;
+    const { serverMs, scanAt } = mapClock(map, nowMs);
+    const thieves = rows
         .filter((thief) => thief && thief.goneAt > serverMs)
         .sort((a, b) => a.goneAt - b.goneAt || a.owner.localeCompare(b.owner));
-    return {
-        kid: Number(map.kid),
-        known: map.cities.length > 0,
-        serverMs,
-        fairGameMs: FAIR_GAME_MS,
-        scanAt: Number.isFinite(scanSeconds) ? Math.round(scanSeconds * 1000) : null,
-        total: map.thieves.length,
-        bounds: mapBounds(map),
-        thieves,
-    };
+    return { kid: Number(map.server), serverMs, fairGameMs: FAIR_GAME_MS, scanAt, total: rows.length, bounds: mapBounds(map), thieves };
 }

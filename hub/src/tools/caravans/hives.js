@@ -1,9 +1,9 @@
 /**
  * Alliance hives on a server's map: where an alliance lives together (pure, no I/O: index.js does the calls).
  *
- * The map's `cities` rows (see foreigners.js) hold each player's alliance id (index 4) and place (x index 5, y index 6); the
- * map's `alliances` give the id's tag and name. An alliance id of 0 means no alliance and never makes a hive. All players of the
- * alliance on the map count, whichever server they are from.
+ * The map's `cities` (see foreigners.js) hold each player's `alliance_id` and place (`x`, `y`); the map's `alliances` give the
+ * id's tag and name. No alliance id (`null`, or 0) never makes a hive. All players of the alliance on the map count, whichever
+ * server they are from.
  *
  * The rule was set from real maps, not guessed (five servers, 150 alliances with 10 or more players): the players of a base fill
  * a box of about 30 by 35 (half an alliance lies within 12 to 20 units of its base's middle), so a base is looked for in a square
@@ -75,11 +75,10 @@ function boxOf(points) {
  */
 export function findHives(map) {
     if (!map || !Array.isArray(map.cities)) return [];
-    const alliances = new Map((Array.isArray(map.alliances) ? map.alliances : []).map((a) => [a?.aid, a]));
+    const alliances = new Map((Array.isArray(map.alliances) ? map.alliances : []).map((a) => [a?.id, a]));
     const byAlliance = new Map();
-    for (const row of map.cities) {
-        if (!Array.isArray(row) || row.length < 7) continue;
-        const [, , , , aid, x, y] = row;
+    for (const city of map.cities) {
+        const { alliance_id: aid, x, y } = city ?? {};
         if (!aid || !Number.isFinite(x) || !Number.isFinite(y)) continue;
         if (!byAlliance.has(aid)) byAlliance.set(aid, []);
         byAlliance.get(aid).push({ x, y });
@@ -91,7 +90,7 @@ export function findHives(map) {
             const inside = bestSquare(rest);
             if (!isHive(inside.length, points.length, index)) break;
             const alliance = alliances.get(aid);
-            hives.push({ aid, tag: String(alliance?.abbr ?? ''), name: String(alliance?.name ?? ''), players: inside.length, ...boxOf(inside) });
+            hives.push({ aid, tag: String(alliance?.tag ?? ''), name: String(alliance?.name ?? ''), players: inside.length, ...boxOf(inside) });
             const taken = new Set(inside);
             rest = rest.filter((p) => !taken.has(p));
         }

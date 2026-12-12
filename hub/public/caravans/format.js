@@ -1,5 +1,5 @@
 // What the Pumpkin Caravans page writes in its own way (pure, no DOM); the rest is shell/format.js.
-export { PRO_COOLDOWN_SEC, TRACKER_SITE, ageParts, durationParts, fmtPower, mapUrl, updateKind } from '../shell/format.js';
+export { ageParts, durationParts, fmtPower } from '../shell/format.js';
 
 /** The game's server time is UTC−2 all year (its day resets at its 00:00, our 02:00 UTC). */
 export const SERVER_OFFSET_HOURS = -2;

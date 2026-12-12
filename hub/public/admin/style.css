@@ -20,7 +20,7 @@ th, td { padding: 8px 12px; text-align: left; vertical-align: top; border-bottom
 th { font-size: 12px; color: var(--text-2); font-weight: 600; background: var(--surface-3); }
 tr:last-child td { border-bottom: 0; }
 td.what { white-space: normal; min-width: 13em; }
-td.number { text-align: right; }
+td.number, th.number { text-align: right; }
 th:not(:first-child) { white-space: normal; }
 .muted { color: var(--text-2); }
 .warn, .notice { color: var(--warn); }

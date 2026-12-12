@@ -1,5 +1,6 @@
 // The admin page: the scheduled jobs (when they run, in the viewer's own time and in UTC, and what the last run came to)
-// and what is left of every API key today, from /api/admin/status. It needs the full-access password (shell/nav.js).
+// what is left of every API key today and the day's map calls (looks and scans) against their budget, from /api/admin/status. It needs the admin
+// password (shell/nav.js).
 // The Worker's side is src/tools/admin/index.js.
 import { api, h } from '../shell/dom.js';
 import { fmt } from '../shell/format.js';
@@ -12,10 +13,11 @@ const el = (id) => document.getElementById(id);
 
 const moment = (date) => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
 const localTime = (date) => new Intl.DateTimeFormat(lang, { timeStyle: 'short' }).format(date);
+const number = (value) => h('td', { className: 'number' }, value === null ? '—' : fmt(value));
 
-/** A table in a box that scrolls sideways on a narrow screen. */
+/** A table in a box that scrolls sideways on a narrow screen; the head of a column of numbers is aligned like its cells. */
 function table(columns, rows) {
-    const head = h('tr', {}, ...columns.map((key) => h('th', {}, t(key))));
+    const head = h('tr', {}, ...columns.map((key, i) => h('th', { className: rows[0]?.[i]?.className === 'number' ? 'number' : undefined }, t(key))));
     return h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, head), h('tbody', {}, ...rows.map((cells) => h('tr', {}, ...cells)))));
 }
 
@@ -42,7 +44,6 @@ function jobRow({ name, at, last }, now) {
 
 function keyRow(key, index) {
     const { quota } = key;
-    const number = (value) => h('td', { className: 'number' }, value === null ? '—' : fmt(value));
     return [
         h(
             'td',
@@ -60,7 +61,19 @@ function keyRow(key, index) {
     ];
 }
 
-function render({ jobs, keys }) {
+/** The day's map calls: the budget and what is used of it, then the last calls, the newest on top. */
+function mapsSection({ budget, views, scans, left, recent }) {
+    return [
+        h('h2', {}, t('maps.title')),
+        table(['maps.budget', 'maps.views', 'maps.scans', 'maps.left'], [[number(budget), number(views), number(scans), number(left)]]),
+        recent.length
+            ? table(['maps.when', 'maps.what', 'maps.server'], [...recent].reverse().map(({ at, what, kid }) => [h('td', {}, moment(at)), h('td', {}, t(`maps.kind.${what}`)), number(kid)]))
+            : h('p', { className: 'muted' }, t('maps.none')),
+        h('p', { className: 'muted' }, t('maps.note')),
+    ];
+}
+
+function render({ jobs, keys, maps }) {
     const now = new Date();
     el('jobs').replaceChildren(
         h('h2', {}, t('jobs.title')),
@@ -75,6 +88,7 @@ function render({ jobs, keys }) {
             : h('p', { className: 'warn' }, t('keys.none')),
         h('p', { className: 'muted' }, t('keys.note', { time: reset })),
     );
+    el('maps').replaceChildren(...mapsSection(maps));
 }
 
 async function start() {

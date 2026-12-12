@@ -11,11 +11,11 @@
  *
  * Stored as one document per player (`documents`, 'arena_players' / uid: 30 days of all of them in one would pass D1's
  * row limit) and 'arena' / 'meta'. The reads are made first and merged into the state as it is at the end, so a player
- * added or removed meanwhile isn't lost. Every route below `/api/arena` needs the action password, reading the list too:
+ * added or removed meanwhile isn't lost. Every route below `/api/arena` needs the admin password, reading the list too:
  * it is the user's own teams against others.
  */
 import { changeOf, dayAtLeast, metricsOf, series } from '../../../public/arena/compare.js';
-import { ACTION } from '../../auth.js';
+import { ADMIN } from '../../auth.js';
 import { deleteStatement, getTexts, putStatement } from '../../db.js';
 import { fail, json } from '../../http.js';
 import { askSite } from '../../tracker/index.js';
@@ -168,7 +168,7 @@ async function addPlayer(request, env, now) {
     return json(listOf(state));
 }
 
-export const levelFor = () => ACTION;
+export const levelFor = () => ADMIN;
 
 /** `/api/arena/<path>`. */
 export async function handle(request, env, path, now = new Date()) {

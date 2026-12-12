@@ -4,11 +4,21 @@ import { FAIR_GAME_MS, LEVELS, findThieves, levelOfPower } from '../../src/tools
 
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
-// [x, y, camp type, gone at, spawned at, owner, alliance tag, power]
-const row = (owner, goneInHours, power = 31_500_000, tag = 'AP3X') => [364, 376, 100215, NOW + goneInHours * HOUR, NOW + (goneInHours - 3.9) * HOUR, owner, tag, power];
-const mapOf = (thieves, extra = {}) => ({ kid: 88, cities: [[1, 'Anna']], thieves, server_ms: NOW, stats: { last_updated_at: NOW / 1000 - 300 }, ...extra });
+const seconds = (ms) => ms / 1000;
 
-test("the level comes from the power: the tracker's table, levels 5 to 100 in steps of 5", () => {
+/** A thief of the map's `thieves` list, in the shape the docs' field names suggest (not yet seen with data: see src/tools/caravans/map.js). */
+const row = (owner, goneInHours, power = 31_500_000, tag = 'AP3X', level = levelOfPower(power)) => ({
+    x: 364,
+    y: 376,
+    level,
+    power,
+    leaves_at: seconds(NOW + goneInHours * HOUR),
+    protected_until: seconds(NOW + (goneInHours - 3) * HOUR),
+    found_by: { name: owner, alliance_tag: tag },
+});
+const mapOf = (thieves, extra = {}) => ({ server: 88, scanned_at: seconds(NOW) - 300, age_sec: 300, bounds: { min: 1, max: 1000 }, thieves, ...extra });
+
+test("the level of a power is the tracker's table: levels 5 to 100 in steps of 5", () => {
     assert.equal(LEVELS.size, 20);
     assert.deepEqual([...LEVELS.values()], Array.from({ length: 20 }, (_, i) => 5 * (i + 1)));
     assert.deepEqual([22_000_000, 24_000_000, 31_500_000, 33_000_000, 36_000_000, 37_500_000].map(levelOfPower), [55, 60, 75, 80, 90, 95]);
@@ -25,27 +35,39 @@ test('the thieves that are not gone yet, the one that disappears first on top, e
     assert.deepEqual(found.thieves[0], { x: 364, y: 376, owner: 'A', tag: 'AP3X', power: 22_000_000, level: 55, goneAt: NOW + 0.5 * HOUR });
     assert.equal(found.total, 4);
     assert.equal(found.kid, 88);
-    assert.equal(found.known, true);
     assert.equal(found.serverMs, NOW);
     assert.equal(found.fairGameMs, FAIR_GAME_MS);
     assert.equal(found.scanAt, NOW - 300_000);
     assert.deepEqual(found.bounds, { min: 1, max: 1000 });
 });
 
+test("the API's own level is used, the table only where a row has none", () => {
+    const found = findThieves(mapOf([row('Own', 1, 31_500_000, 'T', 77), row('Table', 2, 31_500_000, 'T', undefined), row('None', 3, 12_345, 'T', null)]), NOW);
+    assert.deepEqual(found.thieves.map((t) => [t.owner, t.level]), [['Own', 77], ['Table', 75], ['None', null]]);
+});
+
+test('the finder is a plain name, or an object with the name and the alliance tag', () => {
+    const plain = { ...row('x', 1), found_by: 'Plain', found_by_tag: 'ABC' };
+    const bare = { ...row('x', 2), found_by: null };
+    assert.deepEqual(findThieves(mapOf([plain, bare]), NOW).thieves.map((t) => [t.owner, t.tag]), [['Plain', 'ABC'], ['', '']]);
+});
+
 test('thieves that go at the same moment are ordered by owner, and a row that is not a thief is left out', () => {
-    const found = findThieves(mapOf([row('Zed', 1), row('Abe', 1), null, [1, 2], [1, 2, 3, 'x', 5, 'Bad', 'T', 7], row('Odd', 2, 12_345)]), NOW);
+    const found = findThieves(mapOf([row('Zed', 1), row('Abe', 1), null, 'x', [], { x: 1 }, { ...row('Bad', 1), leaves_at: 'soon' }, row('Odd', 2, 12_345)]), NOW);
     assert.deepEqual(found.thieves.map((t) => t.owner), ['Abe', 'Zed', 'Odd']);
     assert.equal(found.thieves[2].level, null);
 });
 
-test('a server the tracker has no players of is not known; data that is no map is null', () => {
-    assert.equal(findThieves(mapOf([], { cities: [] }), NOW).known, false);
-    for (const bad of [null, 'x', {}, { cities: [] }, { thieves: [] }, { cities: [], thieves: 5 }]) assert.equal(findThieves(bad, NOW), null);
+test('a list with rows that none can be read from is a changed format, an empty list is not; data that is no map is null', () => {
+    assert.equal(findThieves(mapOf([{ camp: 1 }, { camp: 2 }]), NOW), null);
+    assert.deepEqual(findThieves(mapOf([]), NOW).thieves, []);
+    for (const bad of [null, 'x', {}, { cities: [] }, { thieves: 5 }]) assert.equal(findThieves(bad, NOW), null);
 });
 
-test("the map's own clock decides what is gone, ours only where it has none", () => {
-    const map = mapOf([row('A', 1)], { server_ms: undefined });
+test("the tracker's clock (scanned_at + age_sec) decides what is gone, ours only where it has none", () => {
+    const map = mapOf([row('A', 1)], { scanned_at: undefined, age_sec: undefined });
     assert.equal(findThieves(map, NOW).thieves.length, 1);
     assert.equal(findThieves(map, NOW + 2 * HOUR).thieves.length, 0);
-    assert.equal(findThieves(mapOf([row('A', 1)]), NOW + 2 * HOUR).thieves.length, 1);
+    assert.equal(findThieves(mapOf([row('A', 1)]), NOW + 2 * HOUR).thieves.length, 1); // the map has its own clock
+    assert.equal(findThieves(mapOf([row('A', 1)], { age_sec: 2 * 3600 + 300 }), NOW).thieves.length, 0); // older than it looks: gone by its clock
 });

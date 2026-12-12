@@ -1,8 +1,9 @@
-// The Pumpkin Caravans and Visitors pages: takes a server number (a bubble, the field, or `?server=` in the address), loads that server's caravans from
+// The Pumpkin Caravans and Visitors pages: takes a server number (a bubble, or `?server=` in the address; only the offered servers, servers.js:
+// any other is told so without asking the Worker), loads that server's caravans from
 // /api/caravans/list and draws them (soonest to arrive first, the order the Worker gives). The countdowns are worked out from
 // the Worker's server clock and redrawn every few seconds without asking again. Next to them is the status of the
-// server's map update (/api/caravans/update, polled; shell/map-update.js) with a link to the tracker's own "Update Map" button: this page never starts an
-// update, it notices when one has ended and loads the caravans again. Every text comes from i18n/<language>.json; names go
+// server's map update (/api/caravans/update, polled; shell/map-update.js), with a button that starts a scan for whoever has the action password;
+// when a scan has ended the caravans are loaded again. Every text comes from i18n/<language>.json; names go
 // in as text, never as markup. The language is the masthead's (shell/nav.js). The routes are in src/tools/caravans/index.js.
 // Our own server (the kingdom of the player's own profile, else `SERVER` in wrangler.toml; read from /api/config: `state.home`) has a page of its own, visitors.html (the same script, `VISITORS`): no server to pick, and its map shows the
 // players who are from another server (/api/caravans/foreigners) as dots (blue if shielded, red if not) and in the table, not the caravans, and on it the
@@ -12,10 +13,9 @@ import { loadTexts } from '../shell/i18n.js';
 import { DEFAULT_BOUNDS, createMap, s } from '../shell/map.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { ageParts, durationParts, fmtPower, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch } from './format.js';
+import { SHORTCUT_SERVERS, offered } from './servers.js';
 
 const KID_KEY = 'cf_kid';
-// The servers with a bubble of their own; any other number goes in the small field next to them.
-const SHORTCUT_SERVERS = [98, 100, 107, 110, 113, 118, 125];
 // The visitors page (the <body>'s data-page) is about our own server, whose map shows the players from other servers instead of the caravans.
 const VISITORS = document.body.dataset.page === 'visitors';
 // How often the countdowns are redrawn, and so how soon an arrived caravan leaves the list.
@@ -127,6 +127,12 @@ function applyHot() {
     for (const node of nodes) node.classList.toggle('hot', found && node.dataset.id === state.hot);
 }
 
+/** How long ago this site read the tracker for what is shown (the Worker keeps a view for a while), in words. */
+function readText(data) {
+    const ago = data.readAgoSec + (Date.now() - state.loadedAt) / 1000;
+    return ago < 60 ? t('summary.read_now') : t('summary.read', { age: age(ago) });
+}
+
 /**
  * The answer drawn: how many caravans (or, on the visitors page, players from another server), what is searched for, how old the scan is,
  * the map and the table (or that there is none).
@@ -146,7 +152,9 @@ function renderResult() {
         h('p', { className: 'summary' }, h('strong', {}, count)),
         h('p', { className: 'muted small' }, filter),
         h('p', { className: 'muted small', title: t('summary.scan_title') }, scan),
+        h('p', { className: 'muted small', title: t('summary.read_title') }, readText(data)),
     );
+    if (data.stale) box.append(h('p', { className: 'notice' }, t(`stale.${data.stale}`)));
     renderMap(rows, now, foreign);
     if (rows.length === 0) return box.append(h('p', { className: 'empty' }, t(foreign ? 'empty_foreign' : 'empty')));
     const columns = foreign ? ['number', 'player', 'home', 'position', 'power'] : ['number', 'arrives', 'owner', 'now', 'to'];
@@ -231,8 +239,6 @@ function render() {
     el('title').textContent = title;
     if (!VISITORS) {
         el('kid-label').textContent = t('find.label');
-        el('find-submit').textContent = state.busy ? t('find.loading') : t('find.submit');
-        el('kid').placeholder = t('find.placeholder');
         el('servers').title = t('find.shortcuts');
         markServer();
     }
@@ -252,52 +258,43 @@ function buildServers() {
     }
 }
 
-/** Shows which server is selected: its bubble filled, or the field outlined where it is another number. */
+/** Shows which server is selected: its bubble filled. */
 function markServer() {
     for (const bubble of el('servers').children) bubble.setAttribute('aria-pressed', String(Number(bubble.textContent) === state.server));
-    el('kid').classList.toggle('selected', state.server !== null && !SHORTCUT_SERVERS.includes(state.server));
 }
 
-/** Looks at the map of the server in the field. */
-async function find(event) {
-    event?.preventDefault();
-    const server = parseServer(el('kid').value);
-    if (server !== null) await select(server);
-}
-
-/** Selects a server, from a bubble or the field (the field shows only a number that has no bubble), and looks at its map. */
+/** Selects a server, from a bubble or the address, and looks at its map. */
 async function select(server) {
     if (state.busy) return false;
-    if (!VISITORS) el('kid').value = SHORTCUT_SERVERS.includes(server) ? '' : String(server);
     return search(String(server));
 }
 
-/** Locks the search button while a search runs (the visitors page has none). */
-function lockForm(locked) {
-    const submit = el('find-submit');
-    if (submit) submit.disabled = locked;
-}
-
 /**
- * Loads the caravans of a server, or on the visitors page the players from other servers (`nocache`: the Worker asks the tracker again, for the look after a map update). False where
- * a search is running already and nothing was done. Only the caravans page keeps the server in the address and as the last one looked up.
+ * Loads the caravans of a server, or on the visitors page the players from other servers. A server that is not offered (servers.js) is
+ * told so and nothing is asked: the Worker would refuse it too, but this way no request is made at all. False where a search is running
+ * already and nothing was done. Only the caravans page keeps the server in the address and as the last one looked up.
  */
-async function search(kid, { nocache = false } = {}) {
+async function search(kid) {
     if (state.busy) return false;
     state.server = parseServer(kid);
+    const view = VISITORS ? 'foreigners' : 'list';
+    if (!offered(view, state.server, state.home)) {
+        state.data = null;
+        state.error = { error: 'server_not_offered' };
+        mapUpdate.stop();
+        render();
+        return true;
+    }
     if (!VISITORS) {
         localStorage.setItem(KID_KEY, kid);
         // the address names the server, so a bookmark or a shared link opens it (no history entry per server)
         history.replaceState(null, '', `${location.pathname}${searchWithServer(location.search, kid)}${location.hash}`);
     }
     state.busy = true;
-    lockForm(true);
     state.error = null;
     render();
-    const view = VISITORS ? 'foreigners' : 'list';
-    const { status, body } = await api('GET', `/api/caravans/${view}?kid=${encodeURIComponent(kid)}${nocache ? '&nocache=1' : ''}`);
+    const { status, body } = await api('GET', `/api/caravans/${view}?kid=${encodeURIComponent(kid)}`);
     state.busy = false;
-    lockForm(false);
     if (status === 200) {
         if (state.data?.kid !== body.kid) mapUpdate.reset();
         state.data = body;
@@ -315,9 +312,10 @@ async function search(kid, { nocache = false } = {}) {
 
 async function enter() {
     // the visitors page is our own server (none while the config is unreadable: the notice says so); the caravans page: the address names the server (`?server=125`), else the last one looked up
-    // (our own server, which an earlier version remembered as the last one, is not a default of the caravans page: it has its own page)
-    const last = parseServer(localStorage.getItem(KID_KEY));
-    const server = VISITORS ? state.home : serverFromSearch(location.search) ?? (last === state.home ? null : last);
+    // (a server that is not offered, such as one an earlier version remembered, is not a default and is left out; one the address names is told so)
+    const remembered = parseServer(localStorage.getItem(KID_KEY));
+    const last = SHORTCUT_SERVERS.includes(remembered) ? remembered : null;
+    const server = VISITORS ? state.home : serverFromSearch(location.search) ?? last;
     if (server !== null) await select(server);
 }
 
@@ -326,14 +324,11 @@ async function start() {
     state.lang = texts.lang;
     t = texts.t;
     document.documentElement.lang = state.lang;
-    mapUpdate = createMapUpdate({ box: el('update'), t, duration, kid: () => state.data?.kid, reload: (kid) => search(String(kid), { nocache: true }) });
+    mapUpdate = createMapUpdate({ box: el('update'), t, duration, kid: () => state.data?.kid, reload: (kid) => search(String(kid)) });
     const config = await api('GET', '/api/config'); // our own server, from wrangler.toml
     if (config.status === 200) state.home = config.body.homeServer;
     else state.error = config.body;
-    if (!VISITORS) {
-        el('find').addEventListener('submit', find);
-        buildServers();
-    }
+    if (!VISITORS) buildServers();
     render();
     setInterval(() => {
         if (!state.data) return;

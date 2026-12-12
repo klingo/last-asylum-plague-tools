@@ -31,22 +31,25 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 
 - Tests: `npm test` in `hub/` (`node:test`; D1 is `test/d1.js` on `node:sqlite`). `npm run dev` runs it locally; `npm run dev:mock` runs it with the tracker mocked from `test/fixtures/map-88.json` (`dev/`, database in `.wrangler/mock`). The Worker's
   entry (`src/index.js`) may only export its handlers, or Cloudflare doesn't start it.
-- Four levels (`src/auth.js`), each opening those below: public, `VIEW_PASSWORD`, `EXCLUSIVE_PASSWORD`, `ACTION_PASSWORD`.
-  A tool's `levelFor(method, path)` says what a request needs; a page says it with `<body data-requires="view">` and marks what only the action password may use with
-  `needs-action`. The Duel's tables are static files that the Worker gates (`run_worker_first = true`: keep it).
+- Four levels (`src/auth.js`), each opening those below: public, `VIEW_PASSWORD` (the alliance: the Duel), `ACTION_PASSWORD` (close friends: also the
+  Thieves Watch without the base, and starting a map scan) and `ADMIN_PASSWORD` (the owner: everything else, i.e. the Plunder Watch, Arena Compare,
+  SoIM 2.0, the admin page and the base on the Thieves map). **Nothing that holds the owner's own data may be below `ADMIN`**, and a public request
+  must never make the key do more than the cache and the day's map budget allow. A tool's `levelFor(method, path)` says what a request needs; a handler
+  that shows more to a higher level asks `levelOfRequest`; a page says it with `<body data-requires="view">` and marks what only a level and the ones above it
+  may use with `needs-action` / `needs-admin`. The Duel's tables are static files that the Worker gates (`run_worker_first = true`: keep it).
 - A failure is `fail(code, status, detail)` (`src/http.js`): `{ error: code }` that the page translates (`error.<code>` in its i18n, a test checks
   every code has a text). A cause that is the tracker's answer says so in `upstream` (its status, 0 for no answer), and the code tells our own
   limit from the tracker's (`keys_used_up`: no key had a request left, nothing was sent; `tracker_limit`: the tracker answered 429). Every 5xx is
   logged by `src/index.js` as `METHOD path status code (upstream n)`, so Observability says why; a new 5xx code needs no logging of its own.
-- Every tracker call goes through `src/tracker/` (one client, one key pool, one cache with a `maxAge` per caller). Never a
-  second client or a raw `fetch` of the tracker in a tool; the one exception is the caravans' map and status, which keep
-  only their filtered answer.
+- Every tracker call goes through `src/tracker/` (one client, one key pool, one cache with a `maxAge` per caller; `askApi` for the lookups,
+  `sendApi` for a single request such as the map scan; `keep: false` where the raw answer is too big to cache, a map). Never a second client or a
+  raw `fetch` of the tracker in a tool.
 - Free plan: 50 outgoing requests, 50 database queries and 10 ms CPU per run, and 5 cron triggers across all of the account's
   Workers (not all of them from this repository), so the hub has one and `src/cron.js` picks the job by the time: a new scheduled
   job goes there, not into another trigger. Several rows are written in one `batch()`. The rules of each tool (limits, cooldowns,
   cache guards, what is read-only) are in its section below and in its module headers.
 - SoIM 2.0 (`/leadership/`): the plan's rules are `public/leadership/plan.js`, used by Worker and page. Draft and published
-  are two documents; only the action password writes. Its people come from the squad snapshot (no tracker call, except an
+  are two documents; only the admin password reads and writes them (the whole page is the admin's). Its people come from the squad snapshot (no tracker call, except an
   added id that isn't in it). Task names are the user's data, typed into the site: don't put them into the repository (it
   is public). The ready-made task names (`PRESETS`) and the position names are the game's (`UnionRankJob.txt`), the badges the game's `pic_lmcy_*` pictures, trimmed.
 - A page's texts are in its `i18n/{en,de,ru}.json` (same keys and order, plural forms as the language has them; a test fails
@@ -117,67 +120,73 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 
 ### Pumpkin Caravans and Visitors (`src/tools/caravans/`, `public/caravans/`)
 
-- Pipeline: `index.js` (`handle`: public; `GET /api/caravans/list?kid=` and `/foreigners?kid=` fetch the server's map, filter it
-  and cache the filtered answer for 60 seconds, `/update?kid=` reads the update status, `/api/config` hands out the home server)
-  on `caravans.js` (pure: `parseKid`, `findCaravans`, the `CARAVAN_QUALITY` / `CARAVAN_PLUNDERED` it looks for), `foreigners.js`,
-  `hives.js`, `bounds.js` and `update.js`; no key. Both views of a map go through `handleView`, so the cache and the `nocache` limit
-  are the same. The raw map (about 1 MB) is never stored: only the filtered answer.
-- The data is the tracker website's own `GET https://lastasylumtracker.com/api/map?kid=` (not the key API): about 1 MB per server,
-  undocumented, no key, **no CORS headers** (so only a Worker can read it for a page) and free to change or close. Its `escorts` are the
-  caravans, its `mechs` are not (they look like Mecha City war records); the rows, and what `quality` (1 to 6; 6 = the rarest,
-  taken as "UR+") and `plundered` (0 to 2) mean, are in `tracker_api/openapi.json` (inferred from the data, not documented:
-  say so where it matters). `?fresh=1` is not sent (it changed nothing that was seen): the data is as old as the tracker's last scan of the
-  map (`stats.last_updated_at`, shown on the page). A dedicated API refreshes a server's map data: not used yet, to be looked at.
-- Map updates: the tracker's "Update Map" button is `POST /api/map/update?kid=&token=` (`token` = a random text the site makes up per
-  browser, not a credential; `GET /api/map/update/status` shows the job and a 30-minute cooldown). **The POST answers 403 "Refresh only
-  from the site" to anyone else**: a deliberate block of the maintainer, so this tool never calls it and never fakes headers to get
-  past it (only with the maintainer's say-so). The page reads the status (`/api/caravans/update`, `update.js`; only the server's cooldown is
-  kept, the IP one is the Worker's) and links to the site's own button; when it has seen a job end it loads the caravans again
-  with `nocache=1`. That status line is one shared piece, `public/shell/map-update.js` (+ `map-update.css`, `updateKind` / `mapUrl` in
-  `shell/format.js`), used by the caravans, visitors and Thieves Watch pages; each page keeps its own `update.*` texts.
-  The user is a Pro member (Patreon: updates every 5 minutes instead of 30), so the link also shows from `PRO_COOLDOWN_SEC` (300 s) after
-  the last update (`updateKind`'s `pro` state), not only when the 30-minute cooldown is over.
-- Be easy on the tracker's site: the answer of a server is reused for `CACHE_SECONDS` (60) and the page never asks by itself, so
-  keep it that way (no polling of the map, nothing that skips the cache). There is **no password** (the user's decision: nothing is private and
-  no key is used), so the cache is the only guard: `nocache=1` only asks again when the cached answer is
-  `REFRESH_MIN_AGE_MS` (10 s) old, the update status is cached `STATUS_CACHE_SECONDS` (12 s, longer than the page's idle poll gap, so a routine poll is usually answered from the cache rather than the tracker). Don't add a way around these. A server it has no players of answers an empty map: `unknown_server`.
+- Pipeline: `index.js` (`handle`: `GET /api/caravans/list?kid=` and `/foreigners?kid=` read the server's map from the tracker's **key API**, filter it
+  and keep only the filtered answer; `GET` / `POST /update?kid=` are the map scan, below; `/api/config` hands out the home server) on `caravans.js`
+  (pure: `parseKid`, `findCaravans`, `CARAVAN_QUALITY` / `CARAVAN_PLUNDERED`, `CACHE_SECONDS`, `CARAVAN_CACHE_SECONDS`), `foreigners.js`, `hives.js`, `bounds.js`, `map.js` (the
+  envelope, the clock and the lenient row readers), `update.js` (the scan's state) and `usage.js` (the day's map budget). The views of a map all go
+  through `handleView` (the thieves too), so the cache, the lease and the budget are the same.
+- **The data is the key API's `GET /v1/map/<server>?layers=`** (a **Pro** key; the website's own `/api/map` answers 403 since 2026-12), in the shape of
+  `tracker_api/openapi.json` (`getMap`): named fields, times in Unix seconds, `scanned_at` and `age_sec` (their sum is the tracker's own "now", `serverMs`).
+  Each look is **one request of the key** whatever the layers (we ask for `caravans`, `cities` or `thieves`, never `resources` or `mechs`), and a map is
+  several MB (the visitors view parses about 3 MB of `cities`: the free plan's 10 ms CPU is thin there; watch Observability). **The `caravans` and `thieves`
+  lists were EMPTY on every server when this was written (their events were off), so the shape of their rows (`owner`, `found_by`, `from`, `to`) is read
+  leniently and not checked against real data**: say so where it matters, replace the fixture's rows with a real answer when an event runs, and run
+  `npm run probe`. Rows that cannot be read at all are `upstream_changed`, never "no caravans".
+- **Who may cause what** (the pages are public, the key is not): only the **offered servers** are ever looked at (`SHORTCUT_SERVERS` for the caravans, our own
+  server for the visitors, the thieves and scans; `public/caravans/servers.js`, shared by the Worker and the page): any other is `server_not_offered`
+  before a cache or the tracker is touched, and the page asks nothing for it (no free server field, none through `?server=`). A view is kept
+  `CACHE_SECONDS` (30 min; the caravans, on the road for ~14 min, `CARAVAN_CACHE_SECONDS`: 5 min) and ends early only when a scan of the server was seen to finish (`doneAt`); a kept view's clock runs on (`serverMs`);
+  of several looks at once one reads the map (`claimLease`, also held 30 s after a failed read, so the tracker is not asked over and over), the others get
+  the kept view marked `stale` (`busy`) or `map_busy`; looks and scans together have a daily budget of their own (`MAP_DAILY_BUDGET`, 600, `usage.js`,
+  `documents` 'map' / 'usage', shown on the admin page): used up, the kept view is shown (`stale: 'budget'`) or `map_budget_used`. A failed read also
+  shows the kept view (`stale: 'failed'`), except an unknown server. Don't add a way around any of these (no `nocache`, no polling of the map).
+- **Scans** (`update.js`, `handleUpdate`): `POST /api/caravans/update?kid=` (action password) is `POST /v1/map/<server>/update` (one request); it is not sent while
+  a scan goes, before the server's ten minutes are over (`nextAt`), or with the budget used up, and two at once send one (lease). The tracker lets a key start
+  one per server every 10 minutes and none while anybody scanned it in the last 10; joining somebody's scan, a `fresh` answer and a failed scan don't use the
+  cooldown; a 429 that is only a cooldown must not put the key out of the pool (`sendApi`). `GET /update` is public and answers only what is **stored**
+  (`tracker_cache` `view:update:<kid>`: `job`, `nextAt`, `doneAt`, `problem`); only a request with the action password moves the job on
+  (`GET /v1/map/jobs/<id>`, free, not more than once per `poll_after_ms`, `counted: false`), so a public request never calls the tracker; a job nobody follows is
+  given up after 3 minutes (`lost`; that also sets `doneAt`). The status line is one shared piece, `public/shell/map-update.js` (+ `map-update.css`, `updateKind` in
+  `shell/format.js`), used by the caravans, visitors and Thieves Watch pages with the button `needs-action`; each page keeps its own `update.*`, `stale.*` and
+  `error.*` texts.
 - The page draws a map of the world (0 to 1000 both ways, Y upwards: top left X 0 : Y 1000, bottom right X 1000 : Y 0; the user's
   definition). Its edges are the tracker's `bounds` (`bounds.js`, `{ min: 1, max: 1000 }`, sent on in every answer): the playable squares are `min` to
   `max - 1` (X and Y 1 to 999, checked in the game by the user), `max` and 0 are the border line, drawn darker around the green ground: per caravan a numbered dot, a line to the destination and a ring on it. The dot is `positionAt` (`public/caravans/format.js`): a
   point on the straight line from start to destination by the elapsed time, an assumption (the data has no position), not checked in the game.
   The map is as wide as the table (side by side from 1060 px), and the row the pointer is on lights up its caravan on the map (`setHot` in `app.js`).
   The table shows the same estimate as "Now ≈" (instead of the start, which is in the dot's hover text).
-- A caravan is on the way while it arrives after the map's own clock (`server_ms`, not ours); the page counts down from that clock and
+- A caravan is on the way while it arrives after the map's own clock (`serverMs`, not ours); the page counts down from that clock and
   drops what has arrived. Server time is UTC−2 all year (`serverClock` in `public/caravans/format.js`, written `23:15 ST`).
-- The server is chosen with bubbles (`SHORTCUT_SERVERS` in `public/caravans/app.js`: 98, 100, 107, 110, 113, 118, 125, the user's list) or a small field
-  for any number, and kept in the address as `?server=` (`history.replaceState`), else in `localStorage`.
+- The server is chosen with the bubbles (`SHORTCUT_SERVERS`: 98, 100, 107, 110, 113, 118, 125, the user's list) and kept in the address as `?server=`
+  (`history.replaceState`), else in `localStorage` (only a server that is still offered).
 - Our own server (`homeServer` in `src/base.js`: the `kid` of the Plunder Watch's stored profile `me`, so a server transfer follows the next refresh, else `SERVER` in `wrangler.toml`'s `[vars]`; `GET /api/config` hands it to the pages, which keep it in `state.home`), has a page of its own, `visitors.html` titled "Alliances & Visitors" (no server number in the title; the same `app.js`, `VISITORS` from the `<body>`'s `data-page`; no
-  server field, no `?server=`; header links between it and `index.html`; the caravans page has no bubble for 127): not the caravans but the players on its map
-  whose home server (the last value of a `cities` row; the rows are read as the tracker's own page script `/static/map.js` reads them, see
-  `foreigners.js`) is not 127, as dots (blue = shielded by the row's shield flag, red = not) and table rows (`foreigners.js`,
+  server picker, no `?server=`; header links between it and `index.html`; the caravans page has no bubble for it): not the caravans but the players on its map
+  whose `home_server` (above 0) is not the map's own, as dots (blue = `shielded`, red = not) and table rows (`foreigners.js`,
   `GET /api/caravans/foreigners`). Its map also shows the alliance hives (`hives.js`: at least 15 players of one alliance in a 40 × 40 square that are 40% of it
   (20% for a second base), or more than 30; the numbers were set from five real maps, see the file's header; a dashed box drawn around the
   players with the tag; `hiveRule` comes with the answer so the page's text follows the rule).
 
 ### Thieves Watch (`src/tools/thieves/`, `public/thieves/`)
 
-- `GET /api/thieves/list` (action password: it carries the user's base; **no `kid`**: the server is always `homeServer(env)` of `src/base.js`, the kingdom of
-  the stored profile) is the caravans' `handleView` over the tracker map's `thieves` list (same cache key scheme `view:thieves:<kid>`, same 60 s, only the filtered answer kept); `thieves.js` is pure (`findThieves`, `levelOfPower`,
-  `FAIR_GAME_MS`). A row is `[x, y, camp type, gone at, spawned at, owner, tag, power]` (the OpenAPI names "protection" / "ability" for [4] / [7]
-  were guesses: [4] is the spawn time, [7] the power, probed on server 88). The level is looked up by power (`LEVELS`, copied from the tracker's
-  `/static/thief_leaders.json`, levels 5 to 100): unknown power = level `null`, shown as `?`.
+- `GET /api/thieves/list` (**action password**; **no `kid`**: the server is always `homeServer(env)` of `src/base.js`, the kingdom of the stored profile) is the
+  caravans' `handleView` over the key API's `thieves` layer (same cache key scheme `view:thieves:<kid>`, same 30 min, budget and lease, only the filtered answer
+  kept); `thieves.js` is pure (`findThieves`, `levelOfPower`, `FAIR_GAME_MS`). A row has `x`, `y`, `level`, `power`, `leaves_at`, `protected_until` and `found_by` (see the
+  caravans' note: never seen with data, read leniently). The level is the API's; where a row has none it is looked up by power (`LEVELS`, copied from the
+  tracker's old `/static/thief_leaders.json`, levels 5 to 100): unknown power = level `null`, shown as `?`.
+- **The base is the owner's private data**: the answer carries `me.tag` (the alliance tag) for the action password and `me` with the place of the base
+  (`nick`, `kid`, `x`, `y`) only for the admin password (`levelOfRequest`); the page draws the base only when `me.x` is there. Keep it that way.
 - The server's rule: a thief of another alliance is fair game only when less than 3 h of it are left. **Our alliance is never hard-coded**
   (`ALLIANCE` in `wrangler.toml` is the squad ranking's, not this page's): it is the `abbr` of the Plunder Watch's stored `me`, i.e. of the user's own
   profile as last refreshed, added to every answer outside the shared cache as `me.tag` (`''` when there is none: nobody is "own"). The page's
   `thiefStatus` (`public/thieves/format.js`) turns it into `own` / `fair` / `reserved`. Keep it that way.
-- The page has **no server picker** (the user's decision: only the home server; so the test server 88 can't be looked at any more), shows the same map update
-  line (`shell/map-update.js`, `reload` = a quiet search with `nocache=1`) and the shared map (`shell/map.js`); the base is drawn like the Plunder Watch's.
+- The page has **no server picker** (the user's decision: only the home server; so the test server 88 can't be looked at any more), shows the same map scan
+  line (`shell/map-update.js`, `reload` = a quiet search) and the shared map (`shell/map.js`); the base is drawn like the Plunder Watch's.
 - The level filter ("Highest level to show": `LEVEL_STEPS` 40 to 90 in steps of 10, or all) is the user's choice of choices: keep it short. It lives in
   `localStorage` (`tw_maxlevel`); a saved level that isn't offered any more is no filter; a thief with an unknown level always shows.
 
 ### Plunder Watch (`src/tools/plunder/`, `public/plunder/`)
 
-- Pipeline: `index.js` (`handle`: the `/api/plunder/*` routes behind the action password, reading the list too; `refreshAll` for the
+- Pipeline: `index.js` (`handle`: the `/api/plunder/*` routes behind the admin password, reading the list too; `refreshAll` for the
   cron at 02:30 UTC and the manual refresh) on `watchlist.js` (pure: `entryFromProfile`, `distance`, `sortTargets`, `validRatio`).
   State: `documents` 'plunder' / 'state' = `{ me, meName, targets: { uid: entry }, refreshedAt, lastAttemptAt }`.
 - A refresh costs targets + 1 requests of the key pool; `MAX_TARGETS` (40) keeps it under a Worker's 50 subrequests, a manual
@@ -199,7 +208,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 
 ### Arena Compare (`src/tools/arena/`, `public/arena/`)
 
-- Pipeline: `index.js` (`handle`: the `/api/arena/*` routes behind the action password, reading the list too; `refreshAll` for the cron
+- Pipeline: `index.js` (`handle`: the `/api/arena/*` routes behind the admin password, reading the list too; `refreshAll` for the cron
   at 02:40 UTC; adding a player reads them at once; **there is no manual refresh**) on `state.js` (pure: the state, 30 days of history per
   player, one entry per game day, the limits) and `snapshot.js` (pure: what is kept of an arena answer); the comparison maths is
   `public/arena/compare.js`, which the Worker and the page both import. State: `documents` 'arena' / 'meta' and one 'arena_players' / uid per player.
@@ -236,7 +245,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 
 `hub/` (Node 22+, no dependencies): `npm test` (`node:test`, no network and no Cloudflare needed); `npm run dev` runs the Worker and the pages locally,
 `npm run heroes` / `npm run skills` regenerate the hero and skill names after a game update (see its README).
-`tracker_api/` (the same: `npm test`, 24 tests on the spec and the checks; `npm run probe` calls the live API, about 8 requests of the key, see its README).
+`tracker_api/` (the same: `npm test`, 27 tests on the spec and the checks; `npm run probe` calls the live API, about 9 requests of the key, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
@@ -250,11 +259,12 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   `x-meaning: inferred` / `unknown` what is a guess (say so where it matters), `x-used-by` which tool file calls a route.
 - **A newly found route or field goes into the spec in the same change as the code that uses it**: schema, anonymized
   example (the test checks it against the schema; made-up names, ids and tags, the repository is public), the markers, `x-used-by`.
-  Then `npm run probe` in `tracker_api/` must say "No drift" (it costs about 8 requests of the key; never run it in a loop or in CI).
+  Then `npm run probe` in `tracker_api/` must say "No drift" (it costs about 9 requests of the key; never run it in a loop or in CI).
 - The field meanings live there and in the code that reads them, not in a tool's CLAUDE.md section: keep a section to the
   tool's own rules and point at the spec.
-- `x-never-called` routes (the map update, the refresh buttons) are never called, by hand or by a script, and no header is faked
-  to get past a refusal (only with the maintainer's say-so).
+- `x-never-called` routes (the website's refresh buttons) are never called, by hand or by a script, and no header is faked
+  to get past a refusal (only with the maintainer's say-so). `x-starts-work` (the key API's map scan, `postMapUpdate`) is called only by the hub on
+  the click of someone with the action password, never by a script, the probe or a test against the live API, and never in a loop.
 
 ## Game Asset Extractor
 

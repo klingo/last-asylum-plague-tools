@@ -76,5 +76,23 @@
       "unreachable": "Der Tracker konnte nicht gefragt werden."
     }
   },
+  "maps": {
+    "title": "Kartenabrufe heute",
+    "budget": "Tagesbudget",
+    "views": "Ansichten einer Karte",
+    "scans": "Gestartete Scans",
+    "left": "Heute übrig",
+    "when": "Wann",
+    "what": "Was",
+    "server": "Server",
+    "kind": {
+      "list": "Karawanen",
+      "foreigners": "Besucher",
+      "thieves": "Diebe",
+      "scan": "Scan gestartet"
+    },
+    "none": "Heute wurde keine Karte gelesen oder gescannt.",
+    "note": "Jede Ansicht einer Karte und jeder Scan kostet eine Anfrage des Schlüssels. Dieses Budget verhindert, dass sie aufbrauchen, was der Squad-Snapshot und die anderen Werkzeuge brauchen: Ist es aufgebraucht, zeigen die Seiten die zuletzt gespeicherte Karte und es wird kein Scan gestartet. Der Blick auf den Fortschritt eines Scans ist kostenlos. Die Zählung beginnt um 00:00 UTC neu."
+  },
   "error": "Der Status konnte nicht geladen werden ({status})."
 }

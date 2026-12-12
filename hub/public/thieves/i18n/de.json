@@ -18,6 +18,9 @@
     "own_unknown": "Unsere Allianz ist noch nicht bekannt: sie kommt aus deinem Profil, sobald die Plünder-Wache es aktualisiert.",
     "scan": "Kartenscan vor {age}",
     "scan_title": "Wie alt der letzte Scan der Karte durch den Tracker ist: die Diebe sind nur so aktuell.",
+    "read": "Vom Tracker gelesen vor {age}",
+    "read_now": "Gerade eben vom Tracker gelesen",
+    "read_title": "Diese Seite verwendet das Gelesene eine Weile weiter, um das Anfragelimit des Trackers zu schonen (5 Minuten bei den Karawanen, 30 bei dem Rest); es kann also älter sein als der Scan selbst. Ein fertiger Scan erneuert es sofort.",
     "scan_unknown": "Scanzeit unbekannt"
   },
   "table": {
@@ -51,21 +54,29 @@
     "royal_city": "Königsstadt",
     "base": "Meine Basis",
     "thief": "{owner}{tag}: {place}, Stufe {level}, Stärke {power}, {status}",
-    "hint": "Die Zahl neben einem Dieb ist seine Stufe; ein blasser ist noch für seine eigene Allianz reserviert. Ring: deine Basis. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0. Begehbar sind die Felder X und Y {min} bis {last}; der dünne äußere Rand ist die Grenze."
+    "hint": "Die Zahl neben einem Dieb ist seine Stufe; ein blasser ist noch für seine eigene Allianz reserviert. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0. Begehbar sind die Felder X und Y {min} bis {last}; der dünne äußere Rand ist die Grenze."
   },
   "update": {
     "label": "Karten-Update",
     "ready": "bereit",
     "cooldown": "nächstes in {time} möglich",
-    "pro": "bereit für Pro-Mitglieder, für alle in {time}",
     "running": "läuft, {pct}%",
-    "queued": "wartet ({position} von {length})",
+    "queued": "wartet, Platz {position}",
     "queued_plain": "wartet",
+    "failed": "der letzte Scan wurde nicht fertig",
     "paused": "pausiert",
     "outage": "Spielausfall, später erneut versuchen",
+    "budget": "die Kartenabrufe von heute sind aufgebraucht",
+    "button": "Karte aktualisieren",
+    "button_title": "Fordert beim Tracker einen neuen Scan der Karte dieses Servers an (etwa 30 Sekunden). Ein Server kann alle 10 Minuten gescannt werden. Diese Seite lädt die neue Karte, wenn der Scan fertig ist.",
     "link": "Auf der Seite aktualisieren",
-    "link_title": "Öffnet die Karte des Trackers in einem neuen Tab: Drücke dort „Update Map“. Diese Seite merkt, wann das Update fertig ist, und lädt die Diebe neu.",
+    "link_title": "Öffnet die Karte des Trackers in einem neuen Tab, wo dessen eigener „Update Map“-Knopf für dich funktionieren kann. Diese Seite zeigt die neue Karte, sobald ihre gespeicherte Kopie (bis zu 30 Minuten) erneuert wird.",
     "unavailable": "Status nicht verfügbar"
+  },
+  "stale": {
+    "budget": "Die Kartenabrufe von heute sind aufgebraucht: Das ist die zuletzt gespeicherte Karte.",
+    "busy": "Ein anderer Besucher lädt gerade die neuere Karte: Das ist die zuletzt gespeicherte Karte.",
+    "failed": "Die Karte des Trackers konnte nicht geladen werden: Das ist die zuletzt gespeicherte Karte."
   },
   "empty": "Auf dieser Karte ist gerade kein Dieb.",
   "empty_filtered": "Auf dieser Karte ist gerade kein Dieb bis Stufe {max}.",
@@ -91,8 +102,13 @@
   "error": {
     "network": "Der Server war nicht erreichbar.",
     "unknown_server": "Der Tracker kennt diesen Server nicht.",
+    "pro_required": "Der Schlüssel des Trackers hat keine Pro-Mitgliedschaft: Karten sind nicht verfügbar.",
+    "keys_used_up": "Heute ist keine Anfrage des Tracker-Schlüssels mehr übrig.",
+    "tracker_limit": "Das Anfragelimit des Trackers ist erreicht. Versuche es später noch einmal.",
     "upstream_failed": "Die Karte des Trackers konnte nicht geladen werden. Versuche es später noch einmal.",
     "upstream_changed": "Die Karte des Trackers hat ein neues Format: diese Seite braucht ein Update.",
+    "map_budget_used": "Die Kartenabrufe dieser Seite sind für heute aufgebraucht. Versuche es morgen noch einmal.",
+    "map_busy": "Die Karte wird gerade geladen. Versuche es gleich noch einmal.",
     "not_configured": "Der Worker hat keine gültige SERVER-Einstellung (wrangler.toml).",
     "generic": "Etwas ist schiefgelaufen ({error})."
   }

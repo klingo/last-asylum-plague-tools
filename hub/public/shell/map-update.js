@@ -1,41 +1,56 @@
-// The status of a server's map update and the link to the tracker's own "Update Map" button, for the pages that show a server's map
-// (Pumpkin Caravans, Visitors, Thieves Watch). The status is polled from /api/caravans/update (public, read from the tracker, see
-// src/tools/caravans/index.js); this never starts an update: it notices when one that it saw has ended and has the page load its
-// map again. The texts are the page's own (`update.*` in its i18n/<language>.json); the look is map-update.css.
+// The state of a server's map scan and the button that starts one, for the pages that show a server's map (Pumpkin Caravans, Visitors, Thieves
+// Watch). The state is read from /api/caravans/update (public, only what the Worker has stored, see src/tools/caravans/index.js); the button
+// (`needs-action`: only the action password and the admin password see it) is `POST /api/caravans/update`, and while that password is in
+// the browser the same polling also moves the scan's job on. Everybody else gets a link to the tracker's own map page instead (`tracker-link`,
+// hidden by map-update.css for the two levels that have the button), where its own "Update Map" button may be tried; it is not our key's scan. When a scan that was seen going has ended the page loads its map again (the
+// Worker has the new one by then). The texts are the page's own (`update.*`, `error.*` in its i18n/<language>.json); the look is map-update.css.
 import { api, h } from './dom.js';
 import { mapUrl, updateKind } from './format.js';
 
-// How often the status is read: while a job runs or waits, otherwise, and after a failure.
-const BUSY_MS = 3_000;
+// How often the state is read: while a scan goes, otherwise, and after a failure.
+const BUSY_MS = 2_000;
 const IDLE_MS = 30_000;
 const FAILED_MS = 30_000;
-// After the "Update on the site" link is clicked, poll at BUSY_MS for this long (the user is expected to press the real button about
-// now), then back off to IDLE_MS.
-const LINK_GRACE_MS = 2 * 60_000;
-// The texts of the update's states (the same as the tracker's own page tells).
+// The texts of the update's states.
 const TEXT = {
     ready: 'update.ready',
     cooldown: 'update.cooldown',
-    pro: 'update.pro',
     running: 'update.running',
     queued: 'update.queued',
+    failed: 'update.failed',
     paused: 'update.paused',
     outage: 'update.outage',
+    budget: 'update.budget',
 };
+// The states in which a new scan may be asked for (once the server's cooldown is over).
+const STARTABLE = new Set(['ready', 'failed']);
 
 /**
  * The page's update status line in `box`. `t(key, vars)`: its texts; `duration(seconds)`: a time in words; `kid()`: the displayed
- * server (nothing while no map is shown: the line is hidden then); `reload(kid)`: loads that server's map again, skipping the Worker's
- * reuse, and says whether it did (false where a search was running). Returns `{ render, load, reset, stop }`: `render` draws the line
- * (also to count down its cooldown), `load` reads the status and looks again soon (call it after every map shown and when the tab is
- * back), `reset` forgets what is known (another server is shown), `stop` ends the polling (the map could not be loaded).
+ * server (nothing while no map is shown: the line is hidden then); `reload(kid)`: loads that server's map again and says whether it did
+ * (false where a search was running). Returns `{ render, load, reset, stop }`: `render` draws the line (also to count down its cooldown),
+ * `load` reads the state and looks again soon (call it after every map shown and when the tab is back), `reset` forgets what is known
+ * (another server is shown), `stop` ends the polling (the map could not be loaded).
  */
 export function createMapUpdate({ box, t, duration, kid, reload }) {
-    // update: the last status (with `fetchedAt`), null where it could not be read, undefined while not read yet; sawJob: an update was
-    // running or waiting at the last look; timer: the next look; linkClickedAt: when "Update on the site" was last clicked
-    const state = { update: undefined, sawJob: false, timer: 0, linkClickedAt: 0 };
+    // update: the last state (with `fetchedAt`), null where it could not be read, undefined while not read yet; sawJob: a scan was going at
+    // the last look; timer: the next look; starting: the start request is on its way; startError: why the last start was refused
+    const state = { update: undefined, sawJob: false, timer: 0, starting: false, startError: null };
 
-    /** The status line, and, while an update can be started, the link to the tracker's own button (opened in a new tab). */
+    /** Asks for a scan of the displayed server and shows what the Worker says. */
+    async function start(server) {
+        state.starting = true;
+        state.startError = null;
+        render();
+        const { status, body } = await api('POST', `/api/caravans/update?kid=${server}`);
+        state.starting = false;
+        if (kid() !== server) return;
+        if (status === 200) state.update = { ...body, fetchedAt: Date.now() };
+        else state.startError = body?.error ?? 'network';
+        await load(); // the scan is followed from here: quickly while it goes
+    }
+
+    /** The status line, and, while a scan may be asked for, the button (only the action password sees it). */
     function render() {
         box.replaceChildren();
         const server = kid();
@@ -47,23 +62,26 @@ export function createMapUpdate({ box, t, duration, kid, reload }) {
         if (!update) return box.append(label, h('span', { className: 'muted' }, t('update.unavailable')));
         const left = Math.max(0, update.cooldownSec - (Date.now() - update.fetchedAt) / 1000);
         const kind = updateKind(update, left);
-        const key = kind === 'queued' && update.queuePosition === null ? 'update.queued_plain' : TEXT[kind];
-        const vars = { pct: update.job?.progressPct ?? 0, position: update.queuePosition, length: update.queueLength, time: duration(left) };
+        const key = kind === 'queued' && update.job.queuePosition === null ? 'update.queued_plain' : TEXT[kind];
+        const vars = { pct: update.job?.progressPct ?? 0, position: update.job?.queuePosition, time: duration(left) };
         box.append(label, h('strong', { className: `state-${kind}` }, t(key, vars)));
+        if (STARTABLE.has(kind) && left <= 0) {
+            const button = h('button', { type: 'button', className: 'needs-action', title: t('update.button_title') }, t('update.button'));
+            button.disabled = state.starting;
+            button.addEventListener('click', () => start(server));
+            box.append(button);
+        }
         const url = mapUrl(server);
-        if ((kind === 'ready' || kind === 'pro') && url) {
-            const link = h('a', { className: 'button-link', href: url, target: '_blank', rel: 'noopener noreferrer', title: t('update.link_title') }, t('update.link'));
-            link.addEventListener('click', () => {
-                state.linkClickedAt = Date.now();
-                load(); // polls faster right away instead of waiting out the current idle gap
-            });
+        if (url && kind !== 'running' && kind !== 'queued') {
+            const link = h('a', { className: 'tracker-link', href: url, target: '_blank', rel: 'noopener noreferrer', title: t('update.link_title') }, t('update.link'));
             box.append(link);
         }
+        if (state.startError) box.append(h('span', { className: 'state-outage' }, t(`error.${state.startError}`)));
     }
 
     /**
-     * Reads the status of the displayed server's map update and looks again soon (quicker while a job runs or waits; not while the tab
-     * is hidden). When a job that was seen has ended, the map is new: the page loads it again. Nothing here starts an update.
+     * Reads the state of the displayed server's scan and looks again soon (quickly while a scan goes; not while the tab is hidden). When a
+     * scan that was seen has ended, the map is new: the page loads it again.
      */
     async function load() {
         clearTimeout(state.timer);
@@ -88,18 +106,18 @@ export function createMapUpdate({ box, t, duration, kid, reload }) {
         if (active) state.sawJob = true;
         else if (state.sawJob) {
             state.sawJob = false;
-            if (await reload(server)) return; // its own look at the status follows
+            if (await reload(server)) return; // its own look at the state follows
         }
-        const inGrace = Date.now() - state.linkClickedAt < LINK_GRACE_MS;
-        later(active || inGrace ? BUSY_MS : IDLE_MS);
+        later(active ? BUSY_MS : IDLE_MS);
     }
 
     return {
         render,
         load,
         reset() {
-            state.update = undefined; // another server: its update status is read anew
+            state.update = undefined; // another server: its state is read anew
             state.sawJob = false;
+            state.startError = null;
         },
         stop() {
             clearTimeout(state.timer);

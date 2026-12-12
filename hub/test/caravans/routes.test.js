@@ -1,313 +1,317 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import worker from '../../src/index.js';
-import { CACHE_SECONDS, REFRESH_MIN_AGE_MS } from '../../src/tools/caravans/caravans.js';
-import { STATUS_CACHE_SECONDS } from '../../src/tools/caravans/update.js';
-import { isolate, makeEnv } from '../helpers.js';
+import { claimLease } from '../../src/tracker/cache.js';
+import { handle } from '../../src/tools/caravans/index.js';
+import { putDoc } from '../../src/db.js';
+import { ACTION, ADMIN, VIEW, call, isolate, makeEnv, mapApi } from '../helpers.js';
 
 isolate();
 
-const NOW = Date.now();
-const row = (name, quality, plundered, arrivesInMinutes) => [
-    `id-${name}`, 1, quality, plundered, `uid-${name}`, name, 'STBF', 104, 576, 855, 296, NOW - 360_000, NOW + arrivesInMinutes * 60_000, NOW,
-];
+const T0 = Date.parse('2026-12-12T12:00:00Z');
+const MINUTE = 60_000;
+const at = (minutes) => new Date(T0 + minutes * MINUTE);
+const seconds = (ms) => ms / 1000;
 
-/**
- * A tracker that answers `/api/map` from `maps` and `/api/map/update/status` from `statuses` (kid > a body, `'down'` for
- * no answer, or `{ status, text }` to send as it is). `calls` records every request (url, headers, method).
- */
-function tracker(maps, statuses = {}) {
-    const w = { calls: [] };
-    globalThis.fetch = async (url, init = {}) => {
-        w.calls.push({ url: String(url), headers: init.headers, method: init.method ?? 'GET' });
-        const { pathname, searchParams } = new URL(url);
-        const kid = searchParams.get('kid');
-        const answer = (pathname === '/api/map/update/status' ? statuses : maps)[kid];
-        if (answer === 'down') throw new Error('network down');
-        if (answer?.text !== undefined) return new Response(answer.text, { status: answer.status ?? 200 });
-        return new Response(JSON.stringify(answer ?? emptyMap(Number(kid))), { status: 200 });
-    };
-    return w;
-}
-
-const emptyMap = (kid) => ({ kid, cities: [], escorts: [], server_ms: Date.now(), stats: { last_updated_at: 0 } });
-const mapOf = (kid, escorts) => ({
-    kid,
-    cities: [[1, 'Anna', 5, 30, 0, 100, 100, 0, 1, 0, 0, kid]],
-    escorts,
-    server_ms: NOW,
-    stats: { last_updated_at: NOW / 1000 - 360 },
+/** A caravan of the map's `caravans` list (the shape the docs' field names suggest). */
+const caravan = (name, { quality = 'UR+', plundered = 0, arrives = 17 } = {}) => ({
+    id: `id-${name}`,
+    quality_name: quality,
+    times_plundered: plundered,
+    owner: { player_id: `uid-${name}`, name, alliance_tag: 'STBF' },
+    from: { x: 104, y: 576 },
+    to: { x: 855, y: 296 },
+    departed_at: seconds(T0) - 360,
+    arrives_at: seconds(T0 + arrives * MINUTE),
 });
+const mapOf = (server, caravans) => ({ server, scanned_at: seconds(T0) - 360, age_sec: 360, bounds: { min: 1, max: 1000 }, layers: ['caravans'], caravans });
+/** A city of the map's `cities`. */
+const city = (id, name, home) => ({ player_id: id, name, x: 500, y: 500, level: 30, power: id * 1000, kills: 0, alliance_id: null, alliance_tag: '', home_server: home, shielded: false, permanent_shield: false, skin_id: null });
+const citiesOf = (server, cities) => ({ server, scanned_at: seconds(T0) - 360, age_sec: 360, bounds: { min: 1, max: 1000 }, layers: ['cities'], cities, alliances: [] });
+
+/** One request straight to the tool (the router's password check is not part of it), at a moment of our own. */
+async function look(env, method, path, now = at(0), password = null) {
+    const request = new Request(`https://hub.test/api/caravans${path}`, { method, headers: password ? { Authorization: `Bearer ${password}` } : {} });
+    const route = path.split('?')[0];
+    const response = await handle(request, env, route, now);
+    return { status: response.status, body: await response.json() };
+}
+const list = (env, kid, now) => look(env, 'GET', `/list?kid=${kid}`, now);
 
 let env;
 beforeEach(() => {
     env = makeEnv();
 });
 
-/** One request of the finder's routes, without a password. */
-const call = (path, { method = 'GET' } = {}) => worker.fetch(new Request(`https://hub.test${path}`, { method }), env);
-
-/** How many answers are kept. */
-const kept = () => env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM tracker_cache').get().n;
-
-/** Makes the kept answers `ms` older: what the time does to them. */
-const ageCache = (ms) => env.DB.sqlite.exec(`UPDATE tracker_cache SET fetched_at = fetched_at - ${ms}`);
-
-test('an unknown route is not found, and only GET reads the caravans', async () => {
-    assert.equal((await call('/api/caravans/other')).status, 404);
-    assert.equal((await call('/api/caravans/list?kid=127', { method: 'POST' })).status, 404);
+test('an unknown route is not found, and only GET reads the views, only POST starts a scan', async () => {
+    mapApi({ maps: { 98: mapOf(98, []) } });
+    assert.equal((await look(env, 'GET', '/nothing?kid=98')).status, 404);
+    assert.equal((await look(env, 'POST', '/list?kid=98')).status, 404);
+    assert.equal((await look(env, 'DELETE', '/update?kid=98')).status, 404);
+    assert.equal((await call(env, '/api/caravans/list?kid=98', { password: null, method: 'PUT' })).status, 404);
 });
 
-test('a bad server number is refused before the tracker is asked', async () => {
-    const w = tracker({});
-    for (const query of ['', '?kid=', '?kid=abc', '?kid=0', '?kid=99999', '?kid=1.5', '?kid=127%26x']) {
-        const response = await call(`/api/caravans/list${query}`);
-        assert.equal(response.status, 400, query);
-        assert.deepEqual(await response.json(), { error: 'bad_kid' });
+test('only the offered servers are looked at, and any other is refused with no cache read and no request to the tracker', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, []), 127: citiesOf(127, []) } });
+    for (const query of ['?kid=127', '?kid=99', '?kid=9999', '?kid=0', '?kid=abc', '?kid=1e2', '?kid=', '']) {
+        const answer = await look(env, 'GET', `/list${query}`);
+        assert.deepEqual([answer.status, answer.body], [400, { error: 'server_not_offered' }], query);
     }
-    assert.equal(w.calls.length, 0);
+    for (const [route, kid] of [['foreigners', 98], ['foreigners', 99], ['foreigners', 'x'], ['update', 99], ['update', 'x']]) {
+        assert.equal((await look(env, 'GET', `/${route}?kid=${kid}`)).body.error, 'server_not_offered', `${route} ${kid}`);
+    }
+    assert.equal((await look(env, 'POST', '/update?kid=99')).body.error, 'server_not_offered');
+    assert.equal((await look(env, 'POST', '/update?kid=127&x=1')).status, 200); // our own server may be scanned
+    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/127/update']); // the only call that was allowed
+    assert.equal(env.DB.queries < 20, true);
 });
 
 test('the caravans of a server: top quality, not plundered, still on the way, soonest first', async () => {
-    const w = tracker({
-        127: mapOf(127, [row('B', 6, 0, 20), row('A', 6, 0, 5), row('Hit', 6, 1, 3), row('Gold', 5, 0, 4), row('Gone', 6, 0, -3)]),
+    const api = mapApi({
+        maps: { 98: mapOf(98, [caravan('Late', { arrives: 30 }), caravan('Soon', { arrives: 3 }), caravan('Plundered', { plundered: 1 }), caravan('Gold', { quality: 'UR' }), caravan('Arrived', { arrives: -2 })]) },
     });
-    const response = await call('/api/caravans/list?kid=127');
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get('Cache-Control'), 'no-store');
-    const body = await response.json();
-    assert.deepEqual(body.caravans.map((c) => c.nick), ['A', 'B']);
-    assert.equal(body.total, 5);
-    assert.equal(body.kid, 127);
-    assert.equal(body.known, true);
-    assert.equal(body.serverMs, NOW);
-    assert.equal(body.scanAt, Math.round(NOW - 360_000));
-    // one request, to the tracker's map (no fresh=1) with a client name of our own
-    assert.equal(w.calls.length, 1);
-    assert.equal(w.calls[0].url, 'https://lastasylumtracker.com/api/map?kid=127');
-    assert.equal(w.calls[0].headers['User-Agent'], 'last-asylum-hub/1.0');
-    assert.equal(w.calls[0].headers['X-API-Key'], undefined);
+    const answer = await list(env, 98);
+    assert.equal(answer.status, 200);
+    assert.deepEqual(answer.body.caravans.map((c) => c.nick), ['Soon', 'Late']);
+    assert.deepEqual([answer.body.kid, answer.body.total, answer.body.serverMs, answer.body.scanAt], [98, 5, T0, T0 - 360_000]);
+    assert.deepEqual(api.calls.map((c) => [c.method, c.path, c.key]), [['GET', '/v1/map/98?layers=caravans', 'lap_test']]);
+    assert.equal((await call(env, '/api/caravans/list?kid=98', { password: null })).headers.get('Cache-Control'), 'no-store');
 });
 
-test('a server the tracker does not know is told so, not as an empty list', async () => {
-    tracker({});
-    const response = await call('/api/caravans/list?kid=4242');
-    assert.equal(response.status, 404);
-    assert.deepEqual(await response.json(), { error: 'unknown_server' });
+test('the caravans are reused for five minutes, the visitors for half an hour: the tracker is asked once, and its clock runs on', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]), 127: citiesOf(127, []) } });
+    assert.equal((await list(env, 98, at(0))).body.readAgoSec, 0);
+    const later = await list(env, 98, at(4));
+    assert.equal(api.calls.length, 1);
+    assert.equal(later.body.readAgoSec, 240); // the page says how old what it shows is
+    assert.equal(later.body.serverMs, T0 + 4 * MINUTE); // not the clock of four minutes ago
+    assert.equal(later.body.stale, undefined);
+    await list(env, 98, at(6));
+    assert.equal(api.calls.length, 2); // a caravan is on the road for 14 minutes: read again
+    await look(env, 'GET', '/foreigners?kid=127', at(10));
+    await look(env, 'GET', '/foreigners?kid=127', at(39));
+    assert.equal(api.calls.length, 3); // 29 minutes later it is still the kept one
+    await look(env, 'GET', '/foreigners?kid=127', at(41));
+    assert.equal(api.calls.length, 4);
 });
 
-test('a tracker that fails, answers with text or changed its format is a 502 with its own reason', async () => {
-    tracker({ 1: 'down', 2: { text: 'error code: 502', status: 502 }, 3: { text: '{"detail":"x"}', status: 422 }, 4: { text: '{"kid":4}' } });
-    const reasons = [];
-    for (const kid of [1, 2, 3, 4]) {
-        const response = await call(`/api/caravans/list?kid=${kid}`);
-        reasons.push([response.status, (await response.json()).error]);
-    }
-    assert.deepEqual(reasons, [
-        [502, 'upstream_failed'],
-        [502, 'upstream_failed'],
-        [502, 'upstream_failed'],
-        [502, 'upstream_changed'],
+test('the views of a server are kept apart: the caravans, and the visitors of our own server', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]), 127: citiesOf(127, [city(1, 'Own', 127), city(2, 'Guest', 108), city(3, 'Other', 99)]) } });
+    const visitors = await look(env, 'GET', '/foreigners?kid=127');
+    assert.deepEqual(visitors.body.players.map((p) => [p.nick, p.home]), [['Other', 99], ['Guest', 108]]); // the stronger first
+    assert.deepEqual([visitors.body.kid, visitors.body.total], [127, 3]);
+    assert.equal((await list(env, 98)).body.caravans.length, 1);
+    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/127?layers=cities', '/v1/map/98?layers=caravans']);
+});
+
+test('the visitors are the home server of the profile, so a move to another server follows it', async () => {
+    const api = mapApi({ maps: { 88: citiesOf(88, [city(1, 'Guest', 87)]) } });
+    await putDoc(env.DB, 'plunder', 'state', { me: { nick: 'Klingo', abbr: 'SoIM', kid: 88, x: 5, y: 6 }, targets: {} });
+    assert.equal((await look(env, 'GET', '/foreigners?kid=127')).body.error, 'server_not_offered');
+    assert.equal((await look(env, 'GET', '/foreigners?kid=88')).body.players.length, 1);
+    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/88?layers=cities']);
+});
+
+test('what the tracker says is told with its own reason: no Pro key, a limit, no answer, text, a new format, no key left', async () => {
+    const reasons = async (answers) => {
+        const out = [];
+        for (const answer of answers) {
+            mapApi({ maps: { 98: answer } });
+            const result = await list(makeEnv(), 98);
+            out.push([result.status, result.body.error, result.body.upstream]);
+        }
+        return out;
+    };
+    assert.deepEqual(await reasons([{ status: 403, body: { detail: { error: 'pro_required' } } }, { status: 429, body: { detail: { error: 'rate_limited' } } }, 'down', { status: 502, body: { error: 'x' } }]), [
+        [502, 'pro_required', 403],
+        [502, 'tracker_limit', 429],
+        [502, 'upstream_failed', 0],
+        [502, 'upstream_failed', 502],
     ]);
+    assert.deepEqual(await reasons([{ server: 98, scanned_at: 1, age_sec: 0 }, mapOf(98, [{ odd: true }])]), [[502, 'upstream_changed', undefined], [502, 'upstream_changed', undefined]]);
+    const none = await list(makeEnv({ LAT_API_KEYS: '' }), 98);
+    assert.deepEqual([none.status, none.body.error], [502, 'keys_used_up']);
+    const unknown = (mapApi({}), await list(makeEnv(), 98));
+    assert.deepEqual([unknown.status, unknown.body], [404, { error: 'unknown_server' }]);
 });
 
-test('a server\'s answer is reused for a minute: the tracker is asked once', async () => {
-    const w = tracker({ 127: mapOf(127, [row('A', 6, 0, 5)]), 128: mapOf(128, [row('B', 6, 0, 5)]) });
-    const first = await (await call('/api/caravans/list?kid=127')).json();
-    const second = await (await call('/api/caravans/list?kid=127')).json();
-    const other = await (await call('/api/caravans/list?kid=128')).json();
-    assert.deepEqual(second, first);
-    assert.equal(other.caravans[0].nick, 'B');
-    assert.equal(w.calls.length, 2); // 127 once, 128 once
-    assert.equal(kept(), 2);
-    ageCache(CACHE_SECONDS * 1000);
-    await call('/api/caravans/list?kid=127');
-    assert.equal(w.calls.length, 3); // a minute later the tracker is asked again
+test('when the tracker fails the last kept view is shown, marked old; an unknown server is never covered up', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]) } });
+    await list(env, 98, at(0));
+    api.maps[98] = { status: 502, body: { error: 'x' } };
+    const old = await list(env, 98, at(40));
+    assert.deepEqual([old.status, old.body.stale, old.body.caravans.length, old.body.serverMs], [200, 'failed', 1, T0 + 40 * MINUTE]);
+    api.maps[98] = undefined; // the tracker no longer knows the server
+    delete api.maps[98];
+    assert.equal((await list(env, 98, at(80))).status, 404);
 });
 
-test('a failure is not cached, so the next try asks the tracker again', async () => {
-    const w = tracker({ 1: 'down' });
-    await call('/api/caravans/list?kid=1');
-    await call('/api/caravans/list?kid=1');
-    assert.equal(w.calls.length, 2);
-    assert.equal(kept(), 0);
+test('a failed read holds the lease for a short while, so the tracker is not asked over and over', async () => {
+    const api = mapApi({ maps: { 98: { status: 502, body: {} } } });
+    assert.equal((await list(env, 98, at(0))).body.error, 'upstream_failed');
+    assert.equal((await list(env, 98, at(0.2))).body.error, 'map_busy');
+    assert.equal(api.calls.length, 1);
+    api.maps[98] = mapOf(98, []);
+    assert.equal((await list(env, 98, at(1))).status, 200); // the lease has run out
 });
 
-/** The tracker's answer for the status of a map update (what its own page reads). */
-const statusOf = (extra = {}) => ({
-    sid: 99,
-    kid: 99,
-    updates_paused: false,
-    game_outage: false,
-    crawl_running: false,
-    update_available: true,
-    cooldown_remaining_sec: 0,
-    cooldown_total_sec: 1800,
-    ip_cooldown_remaining_sec: 114,
-    ip_cooldown_total_sec: 1800,
-    job: null,
-    queue_position: null,
-    queue_length: 2,
-    request_token: 't_caravanfinder',
-    ok: true,
-    ...extra,
+test("looks have a budget of the day: used up, the last kept view is shown marked old, or an error where there is none; a new day starts again", async () => {
+    const small = makeEnv({ MAP_DAILY_BUDGET: 2 });
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]), 100: mapOf(100, []), 107: mapOf(107, []) } });
+    await list(small, 98, at(0));
+    await list(small, 100, at(1));
+    assert.equal(api.calls.length, 2);
+    const old = await list(small, 98, at(40)); // old enough to be read again, but the budget is used
+    assert.deepEqual([old.status, old.body.stale, old.body.caravans.length], [200, 'budget', 1]);
+    const none = await list(small, 107, at(41));
+    assert.deepEqual([none.status, none.body], [503, { error: 'map_budget_used' }]);
+    assert.equal(api.calls.length, 2); // nothing was sent
+    assert.equal((await list(small, 107, at(24 * 60 + 5))).status, 200); // the next day
 });
 
-test('the update status of a server is read from the tracker and trimmed to what the page needs', async () => {
-    const w = tracker({}, { 99: statusOf({ cooldown_remaining_sec: 316, ip_cooldown_remaining_sec: 282 }) });
-    const response = await call('/api/caravans/update?kid=99');
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get('Cache-Control'), 'no-store');
-    // the IP cooldown is the Worker's, not the user's: only the server's cooldown is passed on
-    assert.deepEqual(await response.json(), {
-        kid: 99,
-        paused: false,
-        outage: false,
-        job: null,
-        queuePosition: null,
-        queueLength: 2,
-        cooldownSec: 316,
-        cooldownTotalSec: 1800,
-    });
-    assert.equal(w.calls.length, 1);
-    assert.equal(w.calls[0].url, 'https://lastasylumtracker.com/api/map/update/status?kid=99&token=t_caravanfinder');
+test('of several looks at once one reads the map and the others get what is kept (marked busy) or are asked to wait', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]) } });
+    const [first, second] = await Promise.all([list(env, 98, at(0)), list(env, 98, at(0))]);
+    assert.equal(api.calls.length, 1);
+    assert.deepEqual([first.status, second.status].sort(), [200, 503]);
+    assert.equal([first, second].find((a) => a.status === 503).body.error, 'map_busy');
+    // with an old view in the cache the other run gets that
+    assert.equal(await claimLease(env.DB, 'lease:view:list:98', 30_000, at(40)), true);
+    const waiting = await list(env, 98, at(40.1));
+    assert.deepEqual([waiting.status, waiting.body.stale, waiting.body.caravans.length], [200, 'busy', 1]);
+    assert.equal(api.calls.length, 1);
 });
 
-test('a running or waiting job comes through with its progress and place in the queue', async () => {
-    tracker(
-        {},
-        {
-            1: statusOf({ job: { status: 'running', progress_pct: 41.6, job_id: 7 } }),
-            2: statusOf({ job: { status: 'queued', progress_pct: null }, queue_position: 2, queue_length: 3 }),
-        },
-    );
-    const running = await (await call('/api/caravans/update?kid=1')).json();
-    assert.deepEqual(running.job, { status: 'running', progressPct: 42 });
-    const queued = await (await call('/api/caravans/update?kid=2')).json();
-    assert.deepEqual([queued.job, queued.queuePosition, queued.queueLength], [{ status: 'queued', progressPct: 0 }, 2, 3]);
+test('a scan that was seen to finish makes the kept view old at once, for everybody', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]) }, jobs: { 7: { status: 'done', progress_pct: 100 } } });
+    await list(env, 98, at(0));
+    await look(env, 'POST', '/update?kid=98', at(1), ACTION);
+    assert.equal(api.calls.length, 2); // the view and the POST
+    await list(env, 98, at(2));
+    assert.equal(api.calls.length, 2); // a scan going on changes nothing yet
+    await look(env, 'GET', '/update?kid=98', at(3), ACTION); // followed: done
+    await list(env, 98, at(4));
+    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/98?layers=caravans', '/v1/map/98/update', '/v1/map/jobs/7', '/v1/map/98?layers=caravans']);
+    await list(env, 98, at(5));
+    assert.equal(api.calls.length, 4); // and the new view is kept again
 });
 
-test('the update status needs a valid server number and answers failures like the caravans do', async () => {
-    const w = tracker({}, { 1: 'down', 2: { text: 'error code: 502', status: 502 }, 3: { text: '{"kid":3}' } });
-    assert.equal((await call('/api/caravans/update?kid=abc')).status, 400);
-    assert.equal((await call('/api/caravans/update')).status, 400);
-    assert.equal(w.calls.length, 0);
-    const reasons = [];
-    for (const kid of [1, 2, 3]) {
-        const response = await call(`/api/caravans/update?kid=${kid}`);
-        reasons.push([response.status, (await response.json()).error]);
+test('the status of a server is public and is only what is stored: it asks the tracker nothing, not even while a job goes', async () => {
+    const api = mapApi({});
+    const idle = await look(env, 'GET', '/update?kid=98');
+    assert.deepEqual(idle.body, { kid: 98, job: null, cooldownSec: 0, problem: null, budgetUsed: false });
+    await look(env, 'POST', '/update?kid=98', at(0), ACTION);
+    api.calls.length = 0;
+    for (const password of [null, VIEW]) {
+        const going = await look(env, 'GET', '/update?kid=98', at(0.5), password);
+        assert.deepEqual([going.body.job.status, going.body.cooldownSec], ['queued', 570]);
     }
-    assert.deepEqual(reasons, [
-        [502, 'upstream_failed'],
-        [502, 'upstream_failed'],
-        [502, 'upstream_changed'],
-    ]);
+    assert.deepEqual(api.calls, []);
 });
 
-test('the Worker only ever reads from the tracker: no POST, whatever the page asks', async () => {
-    const w = tracker({ 127: mapOf(127, [row('A', 6, 0, 5)]) }, { 127: statusOf() });
-    await call('/api/caravans/list?kid=127');
-    await call('/api/caravans/list?kid=127&nocache=1');
-    await call('/api/caravans/update?kid=127');
-    // a POST of the page to our own routes is not passed on either
-    assert.equal((await call('/api/caravans/update?kid=127', { method: 'POST' })).status, 404);
-    assert.equal((await call('/api/caravans/map/update?kid=127', { method: 'POST' })).status, 404);
-    assert.equal(w.calls.length, 2); // the map and the status; the look right after comes from the cache
-    assert.ok(w.calls.every((c) => c.method === 'GET'), 'every request to the tracker is a GET');
-    assert.ok(w.calls.every((c) => !c.url.includes('/api/map/update?')), 'the update itself is never asked for');
+test('starting a scan: only the action password, one request of the key, the job comes back, and no second start while it goes', async () => {
+    const api = mapApi({});
+    for (const [password, status] of [[null, 401], [VIEW, 403]]) assert.equal((await call(env, '/api/caravans/update?kid=98', { method: 'POST', password })).status, status);
+    assert.deepEqual(api.calls, []);
+    const started = await call(env, '/api/caravans/update?kid=98', { method: 'POST', password: ACTION });
+    assert.equal(started.status, 200);
+    assert.deepEqual(started.body.job, { status: 'queued', progressPct: 0, queuePosition: 1, etaSec: 30 });
+    assert.equal(started.body.cooldownSec, 600);
+    const again = await call(env, '/api/caravans/update?kid=98', { method: 'POST', password: ADMIN });
+    assert.equal(again.body.job.status, 'queued');
+    assert.deepEqual(api.calls.map((c) => [c.method, c.path, c.key]), [['POST', '/v1/map/98/update', 'lap_test']]);
 });
 
-test('nocache=1 asks the tracker again and replaces the cache, but only when the cached answer is old enough', async () => {
-    const maps = { 127: mapOf(127, [row('Old', 6, 0, 5)]) };
-    const w = tracker(maps);
-    const first = await (await call('/api/caravans/list?kid=127')).json();
-    maps[127] = mapOf(127, [row('New', 6, 0, 7)]); // the tracker's map was updated meanwhile
-    const cached = await (await call('/api/caravans/list?kid=127')).json();
-    const tooSoon = await (await call('/api/caravans/list?kid=127&nocache=1')).json(); // the answer is seconds old: it stays
-    assert.equal(w.calls.length, 1);
-    ageCache(REFRESH_MIN_AGE_MS + 1000);
-    const fresh = await (await call('/api/caravans/list?kid=127&nocache=1')).json();
-    const after = await (await call('/api/caravans/list?kid=127')).json();
-    assert.equal(first.caravans[0].nick, 'Old');
-    assert.equal(cached.caravans[0].nick, 'Old'); // reused within the minute
-    assert.equal(tooSoon.caravans[0].nick, 'Old'); // nobody can make the Worker ask more often than REFRESH_MIN_AGE_MS
-    assert.equal(fresh.caravans[0].nick, 'New');
-    assert.equal(after.caravans[0].nick, 'New'); // and the new answer is what the cache holds now
-    assert.equal(w.calls.length, 2);
-    assert.equal(kept(), 1);
-    assert.equal(REFRESH_MIN_AGE_MS, 10_000);
+test("a scan is not started before the server's ten minutes are over, even once its job is done", async () => {
+    const api = mapApi({ jobs: { 7: { status: 'done', progress_pct: 100 } } });
+    await look(env, 'POST', '/update?kid=98', at(0), ACTION);
+    await look(env, 'GET', '/update?kid=98', at(1), ACTION); // followed: done
+    const early = await look(env, 'POST', '/update?kid=98', at(5), ACTION);
+    assert.deepEqual([early.body.job.status, early.body.cooldownSec], ['done', 300]);
+    assert.deepEqual(api.calls.map((c) => c.method), ['POST', 'GET']);
+    api.update[98] = { status: 202, body: { job_id: 8, status: 'queued' } };
+    const later = await look(env, 'POST', '/update?kid=98', at(10.5), ACTION);
+    assert.deepEqual([later.body.job.status, api.calls.length], ['queued', 3]);
 });
 
-test('the status of a map update is reused for a few seconds, and a failure is not kept', async () => {
-    const w = tracker({}, { 99: statusOf({ cooldown_remaining_sec: 316 }), 98: 'down' });
-    const first = await (await call('/api/caravans/update?kid=99')).json();
-    const second = await (await call('/api/caravans/update?kid=99')).json();
-    assert.deepEqual(second, first);
-    assert.equal(w.calls.length, 1); // the tracker was asked once
-    ageCache(STATUS_CACHE_SECONDS * 1000);
-    await call('/api/caravans/update?kid=99');
-    assert.equal(w.calls.length, 2);
-    await call('/api/caravans/update?kid=98');
-    await call('/api/caravans/update?kid=98');
-    assert.equal(w.calls.length, 4); // a failure is asked for again
-    assert.equal(kept(), 1);
+test('what the tracker answers to a start: a fresh map, its cooldown, an outage, no Pro key, a limit', async () => {
+    const startWith = async (answer) => {
+        mapApi({ update: { 98: answer } });
+        const result = await look(makeEnv(), 'POST', '/update?kid=98', at(0), ACTION);
+        return [result.status, result.body.error ?? result.body.cooldownSec, result.body.problem];
+    };
+    assert.deepEqual(await startWith({ status: 200, body: { fresh: true, next_update_after_sec: 240 } }), [200, 240, null]);
+    assert.deepEqual(await startWith({ status: 429, body: { detail: { error: 'update_cooldown', retry_after_sec: 300 } } }), [200, 300, null]);
+    assert.deepEqual(await startWith({ status: 503, body: { detail: { error: 'game_outage' } } }), [200, 0, 'game_outage']);
+    assert.deepEqual(await startWith({ status: 403, body: { detail: { error: 'pro_required' } } }), [502, 'pro_required', undefined]);
+    assert.deepEqual(await startWith({ status: 429, body: { detail: { error: 'rate_limited' } } }), [502, 'tracker_limit', undefined]);
+    assert.deepEqual(await startWith({ status: 202, body: { status: 'queued' } }), [502, 'upstream_changed', undefined]); // a job without an id
+    assert.deepEqual(await startWith('down'), [502, 'upstream_failed', undefined]);
 });
 
-test('the status and the caravans of a server are cached apart and never answer for each other', async () => {
-    const w = tracker({ 127: mapOf(127, [row('A', 6, 0, 5)]) }, { 127: statusOf({ kid: 127 }) });
-    const status = await (await call('/api/caravans/update?kid=127')).json();
-    const caravans = await (await call('/api/caravans/list?kid=127')).json();
-    assert.equal(status.caravans, undefined);
-    assert.equal(caravans.cooldownSec, undefined);
-    assert.equal(w.calls.length, 2);
+test('a start that is only a cooldown does not use the key up for the day', async () => {
+    const api = mapApi({ update: { 98: { status: 429, body: { detail: { error: 'update_cooldown', retry_after_sec: 300 } } } }, maps: { 100: mapOf(100, []) } });
+    await look(env, 'POST', '/update?kid=98', at(0), ACTION);
+    assert.equal((await list(env, 100, at(1))).status, 200);
+    assert.equal(api.calls.length, 2);
 });
 
-/** A row of the map's `cities`: id, name, power, level, alliance id, x, y, skin, ?, ?, ?, home server. */
-const cityRow = (uid, nick, home, power = 1_000_000, x = 500, y = 500) => [uid, nick, power, 30, 0, x, y, 0, 0, 0, 0, home];
-const citiesMap = (kid, cities) => ({ kid, cities, alliances: [], escorts: [], server_ms: NOW, stats: { last_updated_at: NOW / 1000 - 360 } });
-
-test('the foreigners of a server: the players on its map who are from another server', async () => {
-    const w = tracker({ 127: citiesMap(127, [cityRow(1, 'Own', 127), cityRow(2, 'Visitor', 108, 70_000_000, 543, 201)]) });
-    const response = await call('/api/caravans/foreigners?kid=127');
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get('Cache-Control'), 'no-store');
-    const body = await response.json();
-    assert.deepEqual(body.players, [{ id: '2', nick: 'Visitor', tag: '', home: 108, power: 70_000_000, x: 543, y: 201, shielded: false }]);
-    assert.equal(body.kid, 127);
-    assert.equal(body.total, 2);
-    assert.deepEqual([body.hives, body.hiveRule], [[], { size: 40, min: 15, share: 40, nextShare: 20, big: 30 }]); // two players are no hive
-    assert.equal(w.calls.length, 1);
-    assert.equal(w.calls[0].url, 'https://lastasylumtracker.com/api/map?kid=127');
+test('the job is followed only by a request with the action password, and not faster than once a second, and costs nothing of the key', async () => {
+    const api = mapApi({ jobs: { 7: { status: 'scanning', progress_pct: 40 } } });
+    await look(env, 'POST', '/update?kid=98', at(0), ACTION);
+    const quota = async () => (await env.DB.prepare('SELECT used FROM key_usage').all()).results.map((r) => r.used);
+    assert.deepEqual(await quota(), [1]); // the start
+    const sixSeconds = (n) => new Date(T0 + 6_000 * n);
+    const first = await look(env, 'GET', '/update?kid=98', sixSeconds(1), ACTION);
+    assert.deepEqual([first.body.job.status, first.body.job.progressPct], ['scanning', 40]);
+    await look(env, 'GET', '/update?kid=98', new Date(sixSeconds(1).getTime() + 300), ACTION); // 0.3 s later: too soon
+    await look(env, 'GET', '/update?kid=98', sixSeconds(2), ACTION);
+    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/98/update', '/v1/map/jobs/7', '/v1/map/jobs/7']);
+    assert.deepEqual(await quota(), [1]); // the job looks were free
 });
 
-test('the foreigners need a valid server, and an unknown server or a broken tracker is told as for the caravans', async () => {
-    const w = tracker({ 1: 'down', 2: { text: '{"kid":2}' } });
-    assert.equal((await call('/api/caravans/foreigners?kid=abc')).status, 400);
-    assert.equal(w.calls.length, 0);
-    const unknown = await call('/api/caravans/foreigners?kid=4242');
-    assert.deepEqual([unknown.status, (await unknown.json()).error], [404, 'unknown_server']);
-    const down = await call('/api/caravans/foreigners?kid=1');
-    assert.deepEqual([down.status, (await down.json()).error], [502, 'upstream_failed']);
-    const changed = await call('/api/caravans/foreigners?kid=2');
-    assert.deepEqual([changed.status, (await changed.json()).error], [502, 'upstream_changed']);
+test('a job nobody follows is given up after three minutes, and the map may be newer then', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]) } });
+    await list(env, 98, at(0));
+    await look(env, 'POST', '/update?kid=98', at(1), ACTION);
+    assert.equal((await look(env, 'GET', '/update?kid=98', at(2))).body.job.status, 'queued');
+    assert.equal((await look(env, 'GET', '/update?kid=98', at(4.1))).body.job.status, 'lost');
+    await list(env, 98, at(4.2));
+    assert.equal(api.calls.filter((c) => c.path.startsWith('/v1/map/98?')).length, 2); // read again though it is young
 });
 
-test('the two views of a server are cached apart, and the foreigners keep to the same limits', async () => {
-    const maps = { 127: { ...citiesMap(127, [cityRow(1, 'Own', 127), cityRow(2, 'Old', 108)]), escorts: [row('A', 6, 0, 5)] } };
-    const w = tracker(maps);
-    const caravans = await (await call('/api/caravans/list?kid=127')).json();
-    const first = await (await call('/api/caravans/foreigners?kid=127')).json();
-    assert.equal(caravans.players, undefined);
-    assert.equal(first.caravans, undefined);
-    assert.equal(w.calls.length, 2); // one look at the tracker for each view
-    assert.equal(kept(), 2);
-    await call('/api/caravans/foreigners?kid=127');
-    assert.equal(w.calls.length, 2); // reused within the minute
-    maps[127] = { ...citiesMap(127, [cityRow(1, 'Own', 127), cityRow(3, 'New', 121)]), escorts: [] };
-    const tooSoon = await (await call('/api/caravans/foreigners?kid=127&nocache=1')).json();
-    assert.equal(tooSoon.players[0].nick, 'Old'); // the answer is seconds old: it stays
-    ageCache(REFRESH_MIN_AGE_MS + 1000);
-    const fresh = await (await call('/api/caravans/foreigners?kid=127&nocache=1')).json();
-    assert.equal(fresh.players[0].nick, 'New');
-    assert.equal(w.calls.length, 3);
+test('a scan is not started when the day\'s map budget is used up, and the page is told', async () => {
+    const small = makeEnv({ MAP_DAILY_BUDGET: 1 });
+    const api = mapApi({ maps: { 98: mapOf(98, []) } });
+    await list(small, 98, at(0));
+    const refused = await look(small, 'POST', '/update?kid=98', at(1), ACTION);
+    assert.deepEqual([refused.status, refused.body], [503, { error: 'map_budget_used' }]);
+    assert.equal((await look(small, 'GET', '/update?kid=98', at(1))).body.budgetUsed, true);
+    assert.equal(api.calls.length, 1);
+});
+
+test('two starts at once send one POST', async () => {
+    const api = mapApi({});
+    const [a, b] = await Promise.all([look(env, 'POST', '/update?kid=98', at(0), ACTION), look(env, 'POST', '/update?kid=98', at(0), ACTION)]);
+    assert.deepEqual([a.status, b.status], [200, 200]);
+    assert.equal(api.calls.filter((c) => c.method === 'POST').length, 1);
+});
+
+test('the map calls of the day are counted for the Admin page: looks and scans, with the last ones', async () => {
+    mapApi({ maps: { 98: mapOf(98, []), 127: citiesOf(127, []) } });
+    await list(env, 98, at(0));
+    await look(env, 'GET', '/foreigners?kid=127', at(1));
+    await look(env, 'POST', '/update?kid=98', at(2), ACTION);
+    const { views, scans, recent, day } = JSON.parse((await env.DB.prepare("SELECT json FROM documents WHERE tool = 'map' AND id = 'usage'").first()).json);
+    assert.deepEqual([views, scans, day], [2, 1, '2026-12-12']);
+    assert.deepEqual(recent.map((r) => [r.what, r.kid]), [['list', 98], ['foreigners', 127], ['scan', 98]]);
+});
+
+test('every public route asks the tracker for nothing but one map of an offered server whose kept view has run out', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, []), 100: mapOf(100, []), 127: citiesOf(127, []) } });
+    const paths = ['/list?kid=98', '/list?kid=127', '/list?kid=99', '/foreigners?kid=127', '/foreigners?kid=98', '/update?kid=98', '/update?kid=127', '/update?kid=99'];
+    for (const round of [0, 1]) {
+        for (const path of paths) await look(env, 'GET', path, at(round * 2));
+        for (const path of ['/api/squads/data', '/api/ranks/latest', '/api/config']) await call(env, path, { password: null });
+    }
+    assert.deepEqual(api.calls.map((c) => c.path).sort(), ['/v1/map/127?layers=cities', '/v1/map/98?layers=caravans']); // once each, the second round was kept
 });

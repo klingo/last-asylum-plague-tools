@@ -57,12 +57,12 @@
     "forget": "Wieder sperren",
     "level": {
       "view": "Ansicht",
-      "exclusive": "Exklusiv",
-      "action": "Voller Zugriff"
+      "action": "Aktion",
+      "admin": "Admin"
     },
     "private": "Diese Seite ist privat.",
-    "private_exclusive": "Diese Seite braucht das Exklusiv-Passwort.",
-    "private_action": "Diese Seite braucht das Passwort für vollen Zugriff.",
+    "private_action": "Diese Seite braucht das Aktions-Passwort.",
+    "private_admin": "Diese Seite braucht das Admin-Passwort.",
     "wrong": "Das Passwort wurde nicht akzeptiert.",
     "too_many": "Zu viele falsche Passwörter. Versuche es in ein paar Minuten noch einmal.",
     "offline": "Der Server ist nicht erreichbar."

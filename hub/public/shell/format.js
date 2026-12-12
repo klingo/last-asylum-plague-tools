@@ -41,6 +41,12 @@ export function isHttpsUrl(value) {
 }
 
 export const TRACKER_SITE = 'https://lastasylumtracker.com';
+
+/** The tracker's page of a server's map, where its own "Update Map" button is; null for anything but a whole server number. */
+export function mapUrl(kid) {
+    return Number.isInteger(kid) && kid > 0 ? `${TRACKER_SITE}/map?kid=${kid}` : null;
+}
+
 /** The picture of a player without an avatar link or a default head of their own. */
 export const DEFAULT_AVATAR = `${TRACKER_SITE}/static/avatars/head_90001.png`;
 
@@ -57,25 +63,19 @@ export function avatarSrc(avatarUrl, iconId) {
     return DEFAULT_AVATAR;
 }
 
-/** The tracker's page of a server's map, where its own "Update Map" button is; null for anything but a whole server number. */
-export function mapUrl(kid) {
-    return Number.isInteger(kid) && kid > 0 ? `${TRACKER_SITE}/map?kid=${kid}` : null;
-}
-
-/** A Pro member (Patreon) may update a map every 5 minutes instead of every 30: the seconds after the last update. */
-export const PRO_COOLDOWN_SEC = 300;
-
 /**
- * The state of a server's map update (the Worker's `update`: paused, outage, job, cooldownSec), sorted the way the tracker's
- * own page does: paused, a job running, a game outage, a job waiting, a cooldown still left, else ready. `cooldownSec` is
- * what is left now (the answer's, less the time since it came). A cooldown that has run for `PRO_COOLDOWN_SEC` already is
- * `pro`: over for a Pro member, who may update now, not yet for everybody else.
+ * The state of a server's map scan (the Worker's `update`: job, cooldownSec, problem, budgetUsed) as one word: `queued` or `running` while a
+ * scan goes, `outage` (the game is down) or `paused` (the tracker's map updates are off) while that lasts, `failed` after a scan that did not
+ * finish, `budget` when the day's map calls are used up, `cooldown` while the server's ten minutes are not over, else `ready`.
+ * `cooldownSec` is what is left now (the answer's, less the time since it came).
  */
 export function updateKind(update, cooldownSec = update.cooldownSec) {
-    if (update.paused) return 'paused';
-    if (update.job?.status === 'running') return 'running';
-    if (update.outage) return 'outage';
-    if (update.job?.status === 'queued') return 'queued';
-    if (cooldownSec <= 0) return 'ready';
-    return update.cooldownTotalSec - cooldownSec >= PRO_COOLDOWN_SEC ? 'pro' : 'cooldown';
+    const status = update.job?.status;
+    if (status === 'queued') return 'queued';
+    if (status === 'logging_in' || status === 'scanning' || status === 'saving') return 'running';
+    if (update.problem === 'game_outage') return 'outage';
+    if (update.problem === 'map_updates_unavailable') return 'paused';
+    if (status === 'failed' || status === 'lost') return 'failed';
+    if (update.budgetUsed) return 'budget';
+    return cooldownSec > 0 ? 'cooldown' : 'ready';
 }

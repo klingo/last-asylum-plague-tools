@@ -4,9 +4,9 @@
 #   npx wrangler d1 create last-asylum                 # then put the printed id below (database_id)
 #   npx wrangler d1 migrations apply last-asylum --remote
 #   npx wrangler secret put LAT_API_KEYS               # the Last Asylum Tracker API key(s) (lap_...), several: lap_a,lap_b
-#   npx wrangler secret put VIEW_PASSWORD              # opens the Alliance Duel
-#   npx wrangler secret put EXCLUSIVE_PASSWORD         # opens the Duel and the published SoIM 2.0 page
-#   npx wrangler secret put ACTION_PASSWORD            # opens everything, and may add, remove and refresh
+#   npx wrangler secret put VIEW_PASSWORD              # the alliance: opens the Alliance Duel
+#   npx wrangler secret put ACTION_PASSWORD            # close friends: also the Thieves Watch (without the base) and starting a map scan
+#   npx wrangler secret put ADMIN_PASSWORD             # the owner: everything (Plunder Watch, Arena Compare, SoIM 2.0, admin page, the base)
 #   npm run deploy                                     # prints the site's address, https://last-asylum.<you>.workers.dev
 name = "last-asylum"
 main = "src/index.js"
@@ -26,6 +26,9 @@ ME = "Klingo"
 # Requests per UTC day the hub may use of each API key's limit (2000 with a paid Patreon membership, 1000 free; the rest
 # stays for manual calls). One number per key, in the order of LAT_API_KEYS, or one number for every key.
 DAILY_BUDGETS = [1900]
+# Of those, how many the map pages (every look at a map and every scan started, `src/tools/caravans/usage.js`) may use per UTC day: everybody can
+# cause looks, so they must not use up what the squad snapshot and the Plunder Watch need. Used up: the pages show the last map kept, no scan starts.
+MAP_DAILY_BUDGET = 600
 
 # The site. `run_worker_first = true`: every request passes the Worker, which is what keeps the Duel's tables (static files
 # under /duel/api/) behind the password.

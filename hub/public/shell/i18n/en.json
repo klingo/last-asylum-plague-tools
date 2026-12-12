@@ -57,12 +57,12 @@
     "forget": "Lock again",
     "level": {
       "view": "View",
-      "exclusive": "Exclusive",
-      "action": "Full access"
+      "action": "Action",
+      "admin": "Admin"
     },
     "private": "This page is private.",
-    "private_exclusive": "This page needs the exclusive password.",
-    "private_action": "This page needs the full-access password.",
+    "private_action": "This page needs the action password.",
+    "private_admin": "This page needs the admin password.",
     "wrong": "That password was not accepted.",
     "too_many": "Too many wrong passwords. Try again in a few minutes.",
     "offline": "The server could not be reached."

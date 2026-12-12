@@ -1,30 +1,68 @@
-// The pieces of `npm run dev:mock` that are plain functions (dev/mock-worker.js is the Worker that uses them): the tracker's map and
-// map-update status as the mock answers them. The map is test/fixtures/map-88.json moved to the present: every time in it is shifted by
-// the same amount, so it looks as it did when it was taken (its thieves have the same time left) however old the file gets.
+// The pieces of `npm run dev:mock` that are plain functions (dev/mock-worker.js is the Worker that uses them): the key API's map and map
+// scans as the mock answers them. The map is test/fixtures/map-88.json moved to the present: every time in it is shifted by the same amount,
+// so it looks as it did when it was taken (its thieves have the same time left) however old the file gets.
 
-/** The fixture as the tracker would answer it at `nowMs`: the map's clock, the scan and every thief's and caravan's times moved by the age of the fixture. */
-export function mapAt(fixture, nowMs) {
-    const delta = nowMs - fixture.server_ms;
-    const move = (row, indexes) => row.map((value, i) => (indexes.includes(i) ? value + delta : value));
-    return {
-        ...fixture,
-        server_ms: nowMs,
-        stats: { ...fixture.stats, last_updated_at: fixture.stats.last_updated_at + delta / 1000 },
-        thieves: fixture.thieves.map((row) => move(row, [3, 4])), // gone at, spawned at
-        escorts: fixture.escorts.map((row) => move(row, [11, 12, 13])), // left, arrives, updated
+const SCAN_COOLDOWN_MS = 600_000;
+// A mock scan's phases, in seconds after it was asked: queued, logging in, scanning, saving, done.
+const SCAN_PHASES = [4, 8, 26, 30];
+
+/**
+ * The fixture as `GET /v1/map/88?layers=` answers it at `nowMs`: only the layers asked for (a comma list; none means all, `alliances` comes with
+ * `cities`), the tracker's own clock at `nowMs` and every thief's and caravan's time moved by the age of the fixture. `scanAgeSec` is how old
+ * the scan is (the fixture's own where not given).
+ */
+export function mapAt(fixture, nowMs, layers = '', scanAgeSec = fixture.age_sec) {
+    const delta = nowMs / 1000 - (fixture.scanned_at + fixture.age_sec);
+    const asked = layers ? layers.split(',') : ['cities', 'thieves', 'caravans'];
+    const map = {
+        quota: { limit: 2000, used: 1, remaining: 1999, patron: true, pro: true, resets: '00:00 UTC' },
+        server: fixture.server,
+        server_name: fixture.server_name,
+        scanned_at: nowMs / 1000 - scanAgeSec,
+        age_sec: scanAgeSec,
+        bounds: fixture.bounds,
+        layers: asked,
     };
+    if (asked.includes('cities')) Object.assign(map, { cities: fixture.cities, alliances: fixture.alliances });
+    if (asked.includes('thieves')) map.thieves = fixture.thieves.map((t) => ({ ...t, leaves_at: t.leaves_at + delta, protected_until: t.protected_until + delta }));
+    if (asked.includes('caravans')) map.caravans = fixture.caravans.map((c) => ({ ...c, departed_at: c.departed_at + delta, arrives_at: c.arrives_at + delta }));
+    return map;
 }
 
-/** The status of a server's map update: nothing running, no cooldown (the page shows its link to the tracker's own button). */
-export const updateStatus = () => ({
-    updates_paused: false,
-    game_outage: false,
-    job: null,
-    queue_position: null,
-    queue_length: 0,
-    cooldown_remaining_sec: 0,
-    cooldown_total_sec: 1800,
-});
+/**
+ * The mock's map scans: `start` answers like `POST /v1/map/<kid>/update` (a job, or the cooldown of ten minutes per server), `job` like
+ * `GET /v1/map/jobs/<id>` (a scan takes 30 seconds: queued, logging in, scanning with a percentage, saving, done), `scanAge` how old the
+ * map of a server is after the scans that finished (the `fallback` where none has).
+ */
+export function mockScans() {
+    const jobs = new Map();
+    const lastStart = new Map();
+    let next = 36_500;
+    return {
+        start(kid, nowMs) {
+            const since = nowMs - (lastStart.get(kid) ?? -Infinity);
+            if (since < SCAN_COOLDOWN_MS) return { status: 429, body: { detail: { error: 'update_cooldown', retry_after_sec: Math.ceil((SCAN_COOLDOWN_MS - since) / 1000) } } };
+            const id = next++;
+            jobs.set(id, { kid, startedAt: nowMs });
+            lastStart.set(kid, nowMs);
+            return { status: 202, body: { job_id: id, status: 'queued', queue_position: 1, eta_sec: 30, joined: false } };
+        },
+        job(id, nowMs) {
+            const job = jobs.get(id);
+            if (!job) return { status: 404, body: { detail: { error: 'job_not_found' } } };
+            const seconds = (nowMs - job.startedAt) / 1000;
+            const phase = SCAN_PHASES.findIndex((end) => seconds < end);
+            const status = ['queued', 'logging_in', 'scanning', 'saving', 'done'][phase < 0 ? 4 : phase];
+            const scanned = ((seconds - SCAN_PHASES[1]) / (SCAN_PHASES[2] - SCAN_PHASES[1])) * 100;
+            const pct = status === 'scanning' ? Math.round(scanned) : status === 'queued' || status === 'logging_in' ? 0 : 100;
+            return { status: 200, body: { status, progress_pct: pct, queue_position: status === 'queued' ? 1 : null, eta_sec: Math.max(0, Math.round(30 - seconds)), poll_after_ms: 1000 } };
+        },
+        scanAge(kid, nowMs, fallback) {
+            const done = [...jobs.values()].filter((job) => job.kid === kid && nowMs - job.startedAt >= SCAN_PHASES[3] * 1000);
+            return done.length ? (nowMs - (Math.max(...done.map((job) => job.startedAt)) + SCAN_PHASES[3] * 1000)) / 1000 : fallback;
+        },
+    };
+}
 
 /** The mock's servers for the world ranks: the home server (88, the map fixture's) and two stronger / weaker ones, with the power of their best player. */
 const MOCK_TOPS = { 88: 1_000_000_000, 127: 1_600_000_000, 128: 1_300_000_000 };

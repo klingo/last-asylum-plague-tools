@@ -168,9 +168,21 @@ test('the next run is the first of the times still to come, tomorrow once today 
 test('the page has a text for everything it can show', () => {
     const read = (file) => readFileSync(new URL(`../public/admin/${file}`, import.meta.url), 'utf8');
     const english = JSON.parse(read('i18n/en.json'));
-    const used = new Set([...read('app.js').matchAll(/'((?:jobs|job|result|keys)\.[\w.]+|title|error)'/g)].map((m) => m[1]));
+    const used = new Set([...read('app.js').matchAll(/'((?:jobs|job|result|keys|maps)\.[\w.]+|title|error)'/g)].map((m) => m[1]));
     for (const name of Object.keys(SCHEDULE)) for (const part of ['name', 'text']) used.add(`job.${name}.${part}`);
     for (const state of ['never', 'ok', 'failed', 'running', 'unfinished']) used.add(`result.${state}`);
     for (const error of ['rejected', 'used_up', 'unreachable']) used.add(`keys.error.${error}`);
+    for (const kind of ['list', 'foreigners', 'thieves', 'scan']) used.add(`maps.kind.${kind}`);
     for (const key of used) assert.notEqual(lookup(english, key), undefined, key);
+});
+
+test('the map calls of the day come with their budget and the last ones, and start again on a new day', async () => {
+    const env = makeEnv({ MAP_DAILY_BUDGET: 50 });
+    tracker();
+    assert.deepEqual((await status(env)).maps, { budget: 50, views: 0, scans: 0, left: 50, recent: [] });
+    await putDoc(env.DB, 'map', 'usage', { day: '2026-12-08', views: 3, scans: 1, recent: [{ at: '2026-12-08T10:00:00.000Z', what: 'scan', kid: 98 }] });
+    const { maps } = await status(env);
+    assert.deepEqual([maps.views, maps.scans, maps.left, maps.recent], [3, 1, 46, [{ at: '2026-12-08T10:00:00.000Z', what: 'scan', kid: 98 }]]);
+    assert.deepEqual((await status(env, later(86_400_000))).maps, { budget: 50, views: 0, scans: 0, left: 50, recent: [] });
+    assert.equal((await status(makeEnv())).maps.budget, 600); // the default
 });

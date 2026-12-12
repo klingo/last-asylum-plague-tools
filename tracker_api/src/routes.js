@@ -2,7 +2,7 @@
  * Finds routes the spec doesn't cover yet (pure, no I/O: probe.js does the fetching).
  *
  * Two sources: the tracker's own spec (`/openapi.json`: every path and method it lists) and the website's scripts, which call
- * routes the documentation never mentions (`/api/map`, `/api/players/{uid}/trend` ...). A script builds its URLs from pieces
+ * routes the documentation never mentions (`/api/players/{uid}/trend` ...). A script builds its URLs from pieces
  * (`"/api/players/" + id + "/trend"`, a template with `${...}`), so what is read from it is the pieces: a path that starts a
  * route (`/api/players/`) and a tail that follows an id (`/trend`). A piece counts as covered when a route of the spec starts
  * with it (path) or ends with it (tail); that is a heuristic, so a new tail on a known prefix can slip through, and a route

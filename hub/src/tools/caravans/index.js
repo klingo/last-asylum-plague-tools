@@ -1,107 +1,154 @@
 /**
- * Pumpkin Caravans and Visitors, shown by `public/caravans/`: for a server number, the Pumpkin Caravans (the
- * top tier) nobody has plundered yet and that are still on the way (`GET /api/caravans/list?kid=`), and the players on a
- * server's map who are from another server (`GET /api/caravans/foreigners?kid=`, the visitors page, about our own server:
- * the player's own profile's kingdom, else `SERVER`, handed to the pages by `/api/config`). `GET /api/caravans/update?kid=` answers the status of the server's map
- * update, read from the tracker: the page shows it and links to the site's own "Update Map" button. This Worker never
- * starts an update (the tracker refuses that from anywhere but its own site).
+ * Pumpkin Caravans and Visitors, shown by `public/caravans/`: for a bubble server (`SHORTCUT_SERVERS`), the Pumpkin Caravans (the
+ * top tier) nobody has plundered yet and that are still on the way (`GET /api/caravans/list?kid=`), and the players on our own
+ * server's map who are from another server (`GET /api/caravans/foreigners?kid=`, the visitors page; our own server is the player's
+ * own profile's kingdom, else `SERVER`, handed to the pages by `/api/config`). The scan of a server's map is started with
+ * `POST /api/caravans/update?kid=` and followed with `GET /api/caravans/update?kid=` (update.js).
  *
- * Both views come from the tracker website's map (`GET /api/map?kid=`: about 1 MB, no key, undocumented), of which only
- * the filtered answer is kept: the raw map would cost more CPU to store than a free Worker has.
- *
- * There is no password: nothing here is private. So that the Worker is no free way to hammer the tracker's site, every
- * answer goes through the cache: a server's view is reused for `CACHE_SECONDS`, the status of its update for
- * `STATUS_CACHE_SECONDS`, and `nocache=1` (the page's look right after a map update) only asks the tracker again when the
- * kept answer is at least `REFRESH_MIN_AGE_MS` old. Don't add a way around these.
+ * The maps come from the tracker's key API (`GET /v1/map/<server>?layers=...`, a Pro key, one request of the key each time,
+ * a few MB for the cities), of which only the filtered answer is kept: the raw map would cost more CPU to store than a free
+ * Worker has. The pages are public, so they must not decide what the key is spent on:
+ *  - only the offered servers (`public/caravans/servers.js`) are looked at, anything else is `server_not_offered` before a cache or
+ *    the tracker is touched; nothing is asked of the tracker for a request that can be answered from what is kept;
+ *  - a view is kept `CACHE_SECONDS` (half an hour; the caravans, which are on the road for 14 minutes, `CARAVAN_CACHE_SECONDS`: 5), and ends
+ *    early only when a scan of the server was seen to finish (`doneAt`);
+ *  - of several looks at once one reads the map (a lease), the others get the kept view, marked `stale`;
+ *  - looks and scans have a daily budget of their own (usage.js); used up, the kept view is shown, marked `stale`.
+ * Only the action password starts a scan or follows its job (the tracker lets a key start one per server every 10 minutes); a public
+ * request only reads what is stored. Don't add a way around any of this.
  */
-import { PUBLIC } from '../../auth.js';
+import { ACTION, PUBLIC, levelOfRequest } from '../../auth.js';
+import { homeServer } from '../../base.js';
 import { fail, json } from '../../http.js';
-import { readCache, writeCache } from '../../tracker/cache.js';
-import { SITE, get } from '../../tracker/client.js';
-import { CACHE_SECONDS, REFRESH_MIN_AGE_MS, findCaravans, parseKid } from './caravans.js';
+import { KEEP_MS, claimLease, readCache, writeCache } from '../../tracker/cache.js';
+import { errorCodeOf } from '../../tracker/client.js';
+import { askApi, sendApi } from '../../tracker/index.js';
+import { offered } from '../../../public/caravans/servers.js';
+import { CACHE_SECONDS, CARAVAN_CACHE_SECONDS, findCaravans, parseKid } from './caravans.js';
 import { findForeigners } from './foreigners.js';
-import { STATUS_CACHE_SECONDS, normalizeUpdate } from './update.js';
+import { afterJob, afterStart, emptyState, isActive, pollDelayMs, publicState, settle } from './update.js';
+import { callsLeft, countCall, readUsage } from './usage.js';
 
-// The status's `token` is not a credential: the website makes up a random one per browser; one text of our own does.
-const UPDATE_TOKEN = 't_caravanfinder';
+/** How long one run holds the right to read a view's map, and one the right to start a scan (ms). */
+const VIEW_LEASE_MS = 30_000;
+const SCAN_LEASE_MS = 15_000;
 
-const warn = (what, kid, result) =>
-    console.warn(`${what} of server ${kid} failed: ${result.status || 'no response'}${result.error ? ` (${result.error})` : ''}`);
-
-// The views of a server's map: how each is built from the tracker's map, and how a look at it is logged.
+// The views of a map: which layers it asks for, how each is built from the tracker's map, and how a look at it is logged.
 const VIEWS = {
-    list: { build: findCaravans, log: (found) => `${found.caravans.length} caravans of ${found.total} on the map` },
-    foreigners: { build: findForeigners, log: (found) => `${found.players.length} players from another server of ${found.total}` },
+    list: { layers: 'caravans', cacheSeconds: CARAVAN_CACHE_SECONDS, build: findCaravans, log: (found) => `${found.caravans.length} caravans of ${found.total} on the map` },
+    foreigners: { layers: 'cities', build: findForeigners, log: (found) => `${found.players.length} players from another server of ${found.total}` },
 };
 
-/** The kept answer of a key, if it is newer than `maxAge`. */
-const kept = async (env, key, maxAge, now) => (await readCache(env.DB, [key], maxAge, now)).get(key)?.body;
+const stateKey = (kid) => `view:update:${kid}`;
+
+const warn = (what, kid, result) =>
+    console.warn(`${what} of server ${kid} failed: ${result?.status || 'no response'}${result?.error ? ` (${result.error})` : ''}`);
+
+/** The answer for a call of the tracker that gave no usable result (`null`: no key had a request left, nothing was sent). */
+function trackerFailure(what, kid, result) {
+    if (!result) return fail('keys_used_up', 502);
+    if (result.status === 404 && errorCodeOf(result.body) === 'unknown_server') return fail('unknown_server', 404);
+    warn(what, kid, result);
+    if (result.status === 403) return fail('pro_required', 502, { upstream: 403 }); // the key has no Pro membership
+    if (result.status === 429) return fail('tracker_limit', 502, { upstream: 429 });
+    return fail('upstream_failed', 502, { upstream: result.status });
+}
+
+/** A kept view as it is now: its clock has run on since it was made, and `readAgoSec` says how long ago the tracker was asked for it. */
+const aged = (kept, now) => ({ ...kept.body, serverMs: kept.body.serverMs + (now.getTime() - kept.fetchedAt), readAgoSec: Math.round((now.getTime() - kept.fetchedAt) / 1000) });
+
+/** The server's scan state from what `readCache` found, with a job nobody has followed given up (and that kept). */
+async function settledState(env, found, kid, now) {
+    const stored = found.get(stateKey(kid))?.body ?? emptyState();
+    const state = settle(stored, now.getTime());
+    if (state !== stored) await writeCache(env.DB, [[stateKey(kid), state]], now);
+    return state;
+}
 
 /**
- * Server `kid` in one view of its map, from the cache while it is fresh enough (also the thieves' page: `src/tools/thieves/`).
- * `view` is `{ build, log }` as in `VIEWS`, `name` the key it is kept under; the request's `nocache=1` is the look after a map update.
+ * Server `kid` in one view of its map (also the thieves' page: `src/tools/thieves/`). `view` is `{ layers, cacheSeconds?, build, log }` as in `VIEWS`,
+ * `name` what it is kept under. The order of a look: a kept view that is young enough and newer than the last scan seen to finish is
+ * answered; else, unless the day's budget is used up or another run is reading, the map is read (one request of the key) and the
+ * filtered view kept; a failure, the budget or a busy lease answer the last kept view (up to a day old), `stale` saying why, if there is one.
  */
-export async function handleView(name, view, kid, request, env, now) {
-    const { build, log } = view;
-    const params = new URL(request.url).searchParams;
-
+export async function handleView(name, view, kid, env, now) {
     const key = `view:${name}:${kid}`;
-    const cached = await kept(env, key, params.get('nocache') === '1' ? REFRESH_MIN_AGE_MS : CACHE_SECONDS * 1000, now);
-    if (cached) return json(cached);
+    const found = await readCache(env.DB, [key, stateKey(kid)], KEEP_MS, now);
+    const kept = found.get(key);
+    const state = await settledState(env, found, kid, now);
+    const young = kept && now.getTime() - kept.fetchedAt < (view.cacheSeconds ?? CACHE_SECONDS) * 1000;
+    if (young && !(state.doneAt !== null && state.doneAt > kept.fetchedAt)) return json(aged(kept, now));
 
-    const result = await get(`${SITE}/api/map?kid=${kid}`);
-    if (!result.ok) {
-        warn('map', kid, result);
-        return fail('upstream_failed', 502, { upstream: result.status });
-    }
-    const found = build(result.body, now.getTime());
-    if (!found) {
+    /** The kept view, marked why it is old. */
+    const stale = (reason) => json({ ...aged(kept, now), stale: reason });
+    const usage = await readUsage(env, now);
+    if (callsLeft(env, usage) <= 0) return kept ? stale('budget') : fail('map_budget_used', 503);
+    if (!(await claimLease(env.DB, `lease:${key}`, VIEW_LEASE_MS, now))) return kept ? stale('busy') : fail('map_busy', 503);
+    await countCall(env, usage, name, kid, now);
+
+    const [result] = await askApi(env, [`/v1/map/${kid}?layers=${view.layers}`], { fresh: false, keep: false, now });
+    let failure;
+    if (result?.ok) {
+        const built = view.build(result.body, now.getTime());
+        if (built) {
+            await writeCache(env.DB, [[key, built]], now);
+            console.log(`server ${kid}: ${view.log(built)}`);
+            return json({ ...built, readAgoSec: 0 });
+        }
         console.error(`map of server ${kid} has an unknown format for the ${name} view`);
-        return fail('upstream_changed', 502);
+        failure = fail('upstream_changed', 502);
+    } else {
+        failure = trackerFailure('map', kid, result);
     }
-    if (!found.known) return fail('unknown_server', 404);
-
-    const answer = { ...found, fetchedAt: now.getTime() };
-    await writeCache(env.DB, [[key, answer]], now);
-    console.log(`server ${kid}: ${log(found)}`);
-    return json(answer);
+    return kept && failure.status !== 404 ? stale('failed') : failure; // an unknown server is not a failure to cover up
 }
 
-/** The status of the server's map update, as the page needs it (see update.js), kept for a few seconds. */
-async function handleUpdate(request, env, now) {
-    const kid = parseKid(new URL(request.url).searchParams.get('kid'));
-    if (kid === null) return fail('bad_kid', 400);
+/**
+ * `GET /update`: the scan state of the server as stored (a request that may follow the job, the action password, also looks the job up
+ * once the tracker's pause between looks has passed). `POST /update` (the action password): starts a scan unless one is going, the
+ * server's ten minutes are not over, or the day's budget is used up.
+ */
+async function handleUpdate(request, env, kid, now) {
+    const nowMs = now.getTime();
+    const [found, usage] = await Promise.all([readCache(env.DB, [stateKey(kid)], KEEP_MS, now), readUsage(env, now)]);
+    const stored = found.get(stateKey(kid))?.body ?? emptyState();
+    let state = settle(stored, nowMs);
+    const answer = () => json(publicState(kid, state, nowMs, callsLeft(env, usage) <= 0));
+    const save = () => (state === stored ? undefined : writeCache(env.DB, [[stateKey(kid), state]], now));
 
-    const key = `view:update:${kid}`;
-    const cached = await kept(env, key, STATUS_CACHE_SECONDS * 1000, now);
-    if (cached) return json(cached);
+    if (request.method === 'GET') {
+        if (isActive(state) && (await levelOfRequest(request, env)) >= ACTION && (await claimLease(env.DB, `lease:job:${kid}`, pollDelayMs(state.job), now))) {
+            const result = await sendApi(env, 'GET', `/v1/map/jobs/${state.job.id}`, { counted: false, now });
+            if (result) state = afterJob(state, result.status, result.body, nowMs);
+        }
+        await save();
+        return answer();
+    }
 
-    const result = await get(`${SITE}/api/map/update/status?kid=${kid}&token=${UPDATE_TOKEN}`);
-    if (!result.ok) {
-        warn('update status', kid, result);
-        return fail('upstream_failed', 502, { upstream: result.status });
+    if (isActive(state) || (state.nextAt !== null && nowMs < state.nextAt)) {
+        await save();
+        return answer();
     }
-    const update = normalizeUpdate(result.body);
-    if (!update) {
-        console.error(`update status of server ${kid} has an unknown format`);
-        return fail('upstream_changed', 502);
-    }
-    const answer = { kid, ...update };
-    await writeCache(env.DB, [[key, answer]], now);
-    return json(answer);
+    if (callsLeft(env, usage) <= 0) return fail('map_budget_used', 503);
+    if (!(await claimLease(env.DB, `lease:scan:${kid}`, SCAN_LEASE_MS, now))) return answer(); // somebody is asking right now
+    await countCall(env, usage, 'scan', kid, now);
+    const result = await sendApi(env, 'POST', `/v1/map/${kid}/update`, { now });
+    const next = result && afterStart(result.status, result.body, nowMs, state);
+    if (!next) return result?.ok ? fail('upstream_changed', 502) : trackerFailure('update', kid, result);
+    state = next;
+    await save();
+    return answer();
 }
 
-export const levelFor = () => PUBLIC;
+/** Starting a scan is the action password's; every look is public. */
+export const levelFor = (method, path) => (method === 'POST' && path === '/update' ? ACTION : PUBLIC);
 
 /** `/api/caravans/<path>`. */
 export async function handle(request, env, path, now = new Date()) {
-    if (request.method !== 'GET') return fail('not_found', 404);
-    if (path === '/list' || path === '/foreigners') {
-        const kid = parseKid(new URL(request.url).searchParams.get('kid'));
-        if (kid === null) return fail('bad_kid', 400);
-        const name = path.slice(1);
-        return handleView(name, VIEWS[name], kid, request, env, now);
-    }
-    if (path === '/update') return handleUpdate(request, env, now);
-    return fail('not_found', 404);
+    const view = { '/list': 'list', '/foreigners': 'foreigners', '/update': 'update' }[path];
+    if (!view || (request.method !== 'GET' && !(view === 'update' && request.method === 'POST'))) return fail('not_found', 404);
+    const kid = parseKid(new URL(request.url).searchParams.get('kid'));
+    const home = view === 'list' ? null : await homeServer(env);
+    if (kid === null || !offered(view, kid, home)) return fail('server_not_offered', 400);
+    return view === 'update' ? handleUpdate(request, env, kid, now) : handleView(view, VIEWS[view], kid, env, now);
 }

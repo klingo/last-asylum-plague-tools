@@ -2,18 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HIVE_BIG, HIVE_MIN, HIVE_NEXT_SHARE, HIVE_RULE, HIVE_SHARE, HIVE_SIZE, findHives } from '../../src/tools/caravans/hives.js';
 
-/** A row of the map's `cities`: only the alliance id and the place matter here. */
-const city = (uid, aid, x, y) => [uid, `P${uid}`, 1_000_000, 30, aid, x, y, 0, 0, 0, 0, 127];
+/** A city of the map's `cities`: only the alliance id (null for none) and the place matter here. */
+const city = (uid, aid, x, y) => ({ player_id: uid, name: `P${uid}`, x, y, alliance_id: aid || null, home_server: 127 });
 let next = 1;
 /** `count` players of an alliance on a grid of 10 columns that is `span` wide (and as tall as its rows need), starting at x0, y0. */
 const crowd = (aid, count, x0, y0, span = HIVE_SIZE) => Array.from({ length: count }, (_, i) => city(next++, aid, x0 + (i % 10) * Math.floor(span / 10), y0 + Math.floor(i / 10) * Math.floor(span / 10)));
 /** `count` players of an alliance far from each other (a grid of 100): no square of 40 holds two. */
 const scatter = (aid, count) => Array.from({ length: count }, (_, i) => city(next++, aid, 50 + (i % 9) * 100, 50 + Math.floor(i / 9) * 100));
 const mapOf = (cities) => ({
-    kid: 127,
+    server: 127,
     alliances: [
-        { aid: 1, abbr: 'STBF', name: 'SailTheBlackFlag', n: 99 },
-        { aid: 2, abbr: 'psy', name: 'psyteam', n: 99 },
+        { id: 1, tag: 'STBF', name: 'SailTheBlackFlag', cities: 99 },
+        { id: 2, tag: 'psy', name: 'psyteam', cities: 99 },
     ],
     cities,
 });
@@ -74,7 +74,7 @@ test('the biggest hive comes first, and the players of a hive are not counted ag
 });
 
 test('an alliance the map does not list has a hive without a tag, and bad rows are skipped', () => {
-    const cities = [...crowd(9, 31, 500, 400), null, 'x', [], [1, 2], city(900, 1, 'far', 5), city(901, 1, 5, undefined)];
+    const cities = [...crowd(9, 31, 500, 400), null, 'x', [], {}, city(900, 1, 'far', 5), city(901, 1, 5, undefined)];
     const [hive] = hivesOf(cities);
     assert.deepEqual([hive.tag, hive.name, hive.players], ['', '', 31]);
 });

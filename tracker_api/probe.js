@@ -6,16 +6,16 @@
  * 1. New routes (free, no key): the tracker's own `/openapi.json` against ours, and the `/api/...` strings of the website's
  *    pages and scripts against ours (`src/routes.js`; `x-ignored-routes` in the spec lists what is left out on purpose).
  * 2. Every answer against its schema (`src/validate.js`): a field that is new, missing or of another type is a problem.
- *    The key API's routes cost about 8 requests of the key's quota in all; the website's routes are free and are asked
- *    half a second apart (be easy on the site). `--no-map` skips the map (about 2 MB). The raw answers are saved in the
+ *    The key API's routes cost about 9 requests of the key's quota in all; the website's routes are free and are asked
+ *    half a second apart (be easy on the site). `--no-map` skips the map (a Pro key's `/v1/map`, about 3 MB: one request). The raw answers are saved in the
  *    git-ignored `samples/<operationId>.json`.
  *
  * `--offline` checks the saved samples instead of calling anything (no key, no network; for after an edit of the spec).
  * It reports only: the spec is changed by hand, deliberately. Exit code 1 when there is any drift.
  *
  * The key is `LAT_API_KEY` from the environment or from `.dev.vars` here (git-ignored; the first of a comma-separated list).
- * Never called, on purpose: `POST /api/map/update` (refused to everybody but the website), the `refresh` POSTs, and the error
- * answers (they cost quota).
+ * Never called, on purpose: `POST /v1/map/<server>/update` (it starts a scan at the tracker: `x-starts-work`), `GET /v1/map/jobs/<id>`
+ * (it needs a scan), the website's `refresh` POSTs, and the error answers (they cost quota).
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -65,10 +65,9 @@ export function probes(args) {
         { operationId: 'getAllianceByName', host: API, key: true, path: (ctx) => `/v1/alliances/name/${encodeURIComponent(ctx.allianceName)}` },
         { operationId: 'getAlliance', host: API, key: true, path: (ctx) => `/v1/alliances/${ctx.aid}` },
         { operationId: 'getQuota', host: API, key: true, path: () => '/v1/quota' },
+        ...(args.map ? [{ operationId: 'getMap', host: API, key: true, path: () => `/v1/map/${args.server}?layers=cities,thieves,caravans` }] : []),
         { operationId: 'getStatus', host: API, key: false, path: () => '/v1/status' },
         site('getGameStatus', () => '/api/game-status'),
-        site('getMapUpdateStatus', () => `/api/map/update/status?kid=${args.server}&token=t_trackerapi_probe`),
-        ...(args.map ? [site('getMap', () => `/api/map?kid=${args.server}`)] : []),
         site('getSitePlayer', (ctx) => `/api/players/${ctx.uid}`),
         site('getSitePlayerTrend', (ctx) => `/api/players/${ctx.uid}/trend`),
         site('getSitePlayerArena', (ctx) => `/api/players/${ctx.uid}/arena`),

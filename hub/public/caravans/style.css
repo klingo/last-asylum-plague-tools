@@ -24,18 +24,15 @@ main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 .muted { color: var(--text-2); }
 .small { font-size: 12px; }
 .notice { margin: 10px 0 0; color: var(--warn); }
-#find label { display: block; margin-bottom: 6px; color: var(--text-2); }
+.find-label { display: block; margin-bottom: 6px; color: var(--text-2); }
 #find { max-width: 760px; }
-/* the server: shortcut bubbles (the selected one filled), then a small field for any other number and the button */
+/* the server: shortcut bubbles, the selected one filled (no other server is offered: every look at a map costs a request of the tracker's key) */
 .pickers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .servers { display: flex; flex-wrap: wrap; gap: 8px; }
-/* every bubble has the same width whatever its digits or state (a bolder text or another number would move the ones after it), and the
-   button keeps the width of its longest text ("Looking …"), so switching the server moves and resizes nothing */
+/* every bubble has the same width whatever its digits or state (a bolder text or another number would move the ones after it), so
+   switching the server moves and resizes nothing */
 .server-pick { border-radius: 999px; padding: 5px 0; width: 3.8em; text-align: center; font-variant-numeric: tabular-nums; }
 .server-pick[aria-pressed='true'] { background: var(--pumpkin); border-color: var(--pumpkin); color: #1b1d22; }
-.pickers #kid { width: 7.5em; flex: none; }
-#find-submit { min-width: 7em; }
-.pickers #kid.selected { border-color: var(--pumpkin); }
 
 /* the list and the map: one column (the map under the table) in a narrow window, side by side (table left, map right) from 1060 px */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; margin-top: 18px; }

@@ -14,14 +14,12 @@
 </header>
 <main>
   <div id="app">
-    <form id="find">
-      <label id="kid-label" for="kid"></label>
+    <div id="find">
+      <span id="kid-label" class="find-label"></span>
       <div class="pickers">
-        <span id="servers" class="servers" role="group"></span>
-        <input id="kid" type="number" min="1" max="9999" step="1" inputmode="numeric" autocomplete="off" required>
-        <button id="find-submit" type="submit"></button>
+        <span id="servers" class="servers" role="group" aria-labelledby="kid-label"></span>
       </div>
-    </form>
+    </div>
     <p id="message" class="notice" hidden></p>
     <section id="update" class="update" hidden></section>
     <div class="layout">

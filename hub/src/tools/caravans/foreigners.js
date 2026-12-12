@@ -1,52 +1,38 @@
 /**
  * The players on a server's map who are from another server (pure, no I/O: index.js does the calls).
  *
- * The tracker's map data (see caravans.js) lists every player in `cities`, one row of 12 values each. The tracker's own page
- * script (`/static/map.js`, `unpackCities`) reads a row as:
- *
- *   [player id, name, power, Sanctuary level, alliance id, x, y, HQ skin id, shielding, shield type, kills, home server]
- *
- * The position is where the tracker last saw the player. `shielding` is truthy while the player has a shield (`shield type` 1: a
- * permanent one). The alliance id is looked up in the map's `alliances` (`{ aid, abbr, name, n }`); 0 means none. The page script
- * calls a player whose home server (above 0) is another one than the map's a "visitor": on server 127's map a handful of players.
- * That is how the page script reads the data, not a documented API. The rows of the whole map: `tracker_api/openapi.json`.
+ * `GET /v1/map/<server>?layers=cities` (a Pro key; the envelope and the clock are map.js) lists every player in `cities`, one object
+ * each: `player_id`, `name`, `x`, `y`, `level` (Sanctuary), `power`, `kills`, `alliance_id`, `alliance_tag` (`null` for none),
+ * `home_server`, `shielded`, `permanent_shield`, `skin_id`; `alliances` (`{ id, tag, name, cities }`) comes with it. The position is
+ * where the tracker last saw the player. A "visitor" is a player whose home server (above 0) is another one than the map's: on server
+ * 127's map a handful of players. Every field: `tracker_api/openapi.json` (`getMap`).
  */
 
 import { mapBounds } from './bounds.js';
 import { HIVE_RULE, findHives } from './hives.js';
+import { mapClock } from './map.js';
 
-/** One row of `cities` as a player, or null where the row isn't what it should be. */
-function playerOf(row, tags) {
-    if (!Array.isArray(row) || row.length < 12) return null;
-    const [uid, nick, power, , aid, x, y, , shielding, , , home] = row;
+/** One city as a player, or null where it isn't what it should be. */
+function playerOf(city) {
+    if (!city || typeof city !== 'object') return null;
+    const { player_id: uid, name, power, x, y, home_server: home, shielded, alliance_tag: tag } = city;
     if (uid === undefined || ![power, x, y, home].every(Number.isFinite)) return null;
-    return { id: String(uid), nick: String(nick ?? ''), tag: tags.get(aid) ?? '', home, power, x, y, shielded: Boolean(shielding) };
+    return { id: String(uid), nick: String(name ?? ''), tag: String(tag ?? ''), home, power, x, y, shielded: Boolean(shielded) };
 }
 
 /**
- * What the page gets for a map: the players whose home server is not the map's own, strongest first (then by name), and
- * what is needed to judge them: the server's clock, the time of the tracker's last scan of the map and how many players
- * there are in all. The alliance hives of the map come with it (`hives`, hives.js, and the rule they follow), as the page draws
- * them on the same map. `known` is false for a server the tracker has no players of. Null where the data isn't a map.
+ * What the page gets for a map: the players whose home server is not the map's own, strongest first (then by name), and what is
+ * needed to judge them: the map's clock, the time of the tracker's last scan and how many players there are in all. The alliance
+ * hives of the map come with it (`hives`, hives.js, and the rule they follow), as the page draws them on the same map. Null where the
+ * data isn't a map with `cities`.
  */
 export function findForeigners(map, nowMs = Date.now()) {
     if (!map || typeof map !== 'object' || !Array.isArray(map.cities)) return null;
-    const kid = Number(map.kid);
-    const tags = new Map((Array.isArray(map.alliances) ? map.alliances : []).map((alliance) => [alliance?.aid, String(alliance?.abbr ?? '')]));
-    const scanSeconds = map.stats?.last_updated_at;
+    const kid = Number(map.server);
+    const { serverMs, scanAt } = mapClock(map, nowMs);
     const players = map.cities
-        .map((row) => playerOf(row, tags))
-        .filter((player) => player && player.home > 0 && player.home !== kid) // the page script's rule: a known home server, another one
+        .map(playerOf)
+        .filter((player) => player && player.home > 0 && player.home !== kid) // a known home server, another one
         .sort((a, b) => b.power - a.power || a.nick.localeCompare(b.nick));
-    return {
-        kid,
-        known: map.cities.length > 0,
-        serverMs: Number.isFinite(map.server_ms) ? map.server_ms : nowMs,
-        scanAt: Number.isFinite(scanSeconds) ? Math.round(scanSeconds * 1000) : null,
-        total: map.cities.length,
-        bounds: mapBounds(map),
-        players,
-        hives: findHives(map),
-        hiveRule: HIVE_RULE,
-    };
+    return { kid, serverMs, scanAt, total: map.cities.length, bounds: mapBounds(map), players, hives: findHives(map), hiveRule: HIVE_RULE };
 }

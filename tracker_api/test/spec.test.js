@@ -76,15 +76,37 @@ test('the known undocumented parts are marked', () => {
     const properties = spec.components.schemas.PlayerCore.properties;
     assert.equal(properties.shielding['x-undocumented'], true);
     assert.equal(spec.components.schemas.PlayerDetail.properties.squads['x-undocumented'], true);
-    const getMap = spec.paths['/api/map'].get;
-    assert.equal(getMap['x-undocumented'], true);
-    assert.equal(spec.paths['/api/map/update'].post.operationId, 'postMapUpdate');
-    assert.match(spec.paths['/api/map/update'].post.description, /never call/);
+    const getMap = spec.paths['/v1/map/{server}'].get;
+    assert.equal(getMap.operationId, 'getMap');
+    assert.match(getMap.description, /EMPTY on every server/); // the rows of thieves and caravans were never seen: the spec says so
+    for (const layer of ['thieves', 'caravans']) assert.equal(spec.components.schemas.MapResponse.properties[layer]['x-meaning'], 'inferred', layer);
+    assert.equal(spec.components.schemas.Quota.properties.pro['x-seen-values'][0], true);
+});
+
+test("the website's map routes are gone from the spec and left out of the drift check", () => {
+    for (const path of ['/api/map', '/api/map/update', '/api/map/update/status']) assert.equal(spec.paths[path], undefined, path);
+    assert.ok(spec['x-ignored-routes'].includes('/api/map'));
+    for (const name of ['MapCityRow', 'MapThiefRow', 'MapMechRow', 'MapEscortRow', 'MapUpdateStatus']) assert.equal(spec.components.schemas[name], undefined, name);
+});
+
+test('a route that starts work is a POST that says who may call it and when, and the tools call it from one place', () => {
+    const starts = operations.filter(({ operation }) => operation['x-starts-work']);
+    assert.deepEqual(starts.map(({ operation }) => operation.operationId), ['postMapUpdate']);
+    for (const { method, operation } of starts) {
+        assert.equal(method, 'post');
+        assert.match(operation.description, /action password/);
+        assert.match(operation.description, /never by itself/);
+        assert.ok(operation['x-used-by'].length > 0);
+    }
+});
+
+test('the map job is free, and the map and its scan cost one request each', () => {
+    assert.deepEqual(['/v1/map/{server}', '/v1/map/{server}/update', '/v1/map/jobs/{job_id}'].map((path) => Object.values(spec.paths[path])[0]['x-cost']), [1, 1, 0]);
 });
 
 test('a route marked never-called is a POST (nothing we only read) and says so', () => {
     const never = operations.filter(({ operation }) => operation['x-never-called']);
-    assert.ok(never.length >= 3);
+    assert.ok(never.length >= 2);
     for (const { path, method, operation } of never) {
         assert.equal(method, 'post', path);
         assert.match(operation.description, /never call/i, path);

@@ -4,7 +4,7 @@
  * lists short enough (`MAX_TARGETS`, `MAX_PLAYERS`, the squad job's batch).
  */
 import { readCache, writeCache } from './cache.js';
-import { API, SITE, get } from './client.js';
+import { API, SITE, errorCodeOf, get, send } from './client.js';
 import { keysOf, openPool } from './keys.js';
 
 // Requests sent at the same time: the tracker is a small service.
@@ -18,10 +18,11 @@ async function inBatches(items, task) {
 
 /**
  * Key API paths (`/v1/...`). An answer newer than `maxAge` comes from the cache and costs nothing. `fresh` asks the
- * tracker for a live lookup (`?fresh=1`: slower, same cost; it shares the cache with the plain path). The answer of a path
- * is `null` when it was not sent: no key has requests left.
+ * tracker for a live lookup (`?fresh=1`: slower, same cost; it shares the cache with the plain path). `keep: false` doesn't
+ * write the answers to the cache (a map is several MB: its caller keeps what it needs of it). The answer of a path is `null`
+ * when it was not sent: no key has requests left.
  */
-export async function askApi(env, paths, { maxAge = 0, fresh = true, now = new Date() } = {}) {
+export async function askApi(env, paths, { maxAge = 0, fresh = true, keep = true, now = new Date() } = {}) {
     const urls = paths.map((path) => `${API}${path}`);
     const cached = await readCache(env.DB, urls, maxAge, now);
     const results = urls.map((url) => (cached.has(url) ? fromCache(cached.get(url)) : null));
@@ -39,13 +40,38 @@ export async function askApi(env, paths, { maxAge = 0, fresh = true, now = new D
         const { url, index } = item;
         const key = pool.isRefused(item.key.index) ? pool.take() : item.key;
         if (!key) return; // not sent: the answer stays null
-        const result = await get(`${url}${fresh ? '?fresh=1' : ''}`, { 'X-API-Key': key.key });
+        const result = await get(fresh ? `${url}${url.includes('?') ? '&' : '?'}fresh=1` : url, { 'X-API-Key': key.key });
         pool.report(key.index, result);
         results[index] = result;
     });
     await pool.save();
-    await writeCache(env.DB, sendable.filter(({ index }) => results[index]?.ok).map(({ url, index }) => [url, results[index].body]), now);
+    if (keep) await writeCache(env.DB, sendable.filter(({ index }) => results[index]?.ok).map(({ url, index }) => [url, results[index].body]), now);
     return results;
+}
+
+// A 429 of these says something other than "the key's day is used up".
+const NOT_THE_DAILY_LIMIT = new Set(['update_cooldown', 'poll_too_fast']);
+
+/**
+ * One request of any method to the key API that is not a lookup to keep (a map update, a job's status): the answer, or `null`
+ * when it was not sent (no key has requests left). It takes a request of the pool like every call; `counted: false` is for what
+ * the tracker does not charge (a job's status): the first key, nothing counted, and no answer of it puts a key out of the pool.
+ * A 429 that is only a cooldown doesn't use the key up either.
+ */
+export async function sendApi(env, method, path, { counted = true, now = new Date() } = {}) {
+    const url = `${API}${path}`;
+    if (!counted) {
+        const [key] = keysOf(env);
+        return key ? send(method, url, { 'X-API-Key': key }) : null;
+    }
+    const pool = await openPool(env, now);
+    const key = pool.take();
+    if (!key) return null;
+    await pool.save(); // counted before it is sent
+    const result = await send(method, url, { 'X-API-Key': key.key });
+    pool.report(key.index, result.status === 429 && NOT_THE_DAILY_LIMIT.has(errorCodeOf(result.body)) ? { ...result, status: 200 } : result);
+    await pool.save();
+    return result;
 }
 
 const quotaError = { 401: 'rejected', 429: 'used_up' };

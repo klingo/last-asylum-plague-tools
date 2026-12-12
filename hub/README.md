@@ -4,20 +4,23 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 
 | Page | Needs | What it is |
 | --- | --- | --- |
-| `/` | nothing | A card per tool; those that need the action password only show once it is entered. |
+| `/` | nothing | A card per tool; those that need a password only show once it is entered. |
 | `/squads/` | nothing | The alliance's squad ranking, read twice a day. |
 | `/ranks/` | nothing | Where the top 100 of our server stand in the world (power, kills, hero power, sanctuary level), counted daily from every server's top 100. |
-| `/caravans/`, `/caravans/visitors` | nothing | Pumpkin Caravans nobody has plundered, and "Alliances & Visitors": the alliance hives and the players from other servers on our own server. |
-| `/leadership/` ("SoIM 2.0") | exclusive password | The new leadership (one R5, up to eight R4s) and who takes which responsibility (a lead and a team per task). The admin edits a draft and publishes it; this password sees what is published. Ready-made tasks (alliance events and affairs) are named in the reader's language; other tasks and groups take optional translations. |
+| `/caravans/`, `/caravans/visitors` | nothing (a scan: action password) | Pumpkin Caravans nobody has plundered (on the offered servers), and "Alliances & Visitors": the alliance hives and the players from other servers on our own server. |
+| `/leadership/` ("SoIM 2.0") | admin password | The new leadership (one R5, up to eight R4s) and who takes which responsibility (a lead and a team per task). The admin edits a draft and publishes it. Ready-made tasks (alliance events and affairs) are named in the reader's language; other tasks and groups take optional translations. |
 | `/duel/` | view password | The Alliance Duel rankings the local capture (`../game_ad_ranking_capture`) commits. |
-| `/thieves/` | action password | The thieves on a server's map, the one that disappears first on top, with level, owner and who may hit them. |
-| `/plunder/` | action password | Plunder targets, nearest first. |
-| `/arena/` | action password | My arena teams and Raven against others, read daily. |
-| `/admin/` | action password | When each scheduled job runs and how its last run went, and the API calls left today per key. |
+| `/thieves/` | action password | The thieves on our own server's map, the one that disappears first on top, with level, owner and who may hit them (your base on the map only with the admin password). |
+| `/plunder/` | admin password | Plunder targets, nearest first. |
+| `/arena/` | admin password | My arena teams and Raven against others, read daily. |
+| `/admin/` | admin password | When each scheduled job runs and how its last run went, the API calls left today per key and the day's map calls. |
 
-The **view password** opens the Alliance Duel. The **exclusive password** opens that too, plus the published SoIM 2.0
-page. The **action password** opens everything (the Plunder Watch, the Arena Compare and the admin page as well), and
-may change lists and plans and ask the tracker on demand. Enter either with the lock button in the top bar; the browser keeps it in a cookie until "Lock again".
+Four levels, each opening what is below it. Nobody needs a password for the squad ranking, the world ranks, the Pumpkin Caravans and
+the Alliances & Visitors page; none of them can make the tracker's key do anything the cache and the day's map budget don't allow.
+The **view password** (the alliance) opens the Alliance Duel. The **action password** (close friends) opens that too, plus the
+Thieves Watch (without your base) and starting a map scan. The **admin password** (you) opens everything: the Plunder Watch, the
+Arena Compare, SoIM 2.0, the admin page and your base on the Thieves map; it may also change lists and plans and ask the tracker on
+demand. Enter one with the lock button in the top bar; the browser keeps it in a cookie until "Lock again".
 
 ## Set up (once)
 
@@ -29,13 +32,13 @@ npx wrangler d1 create last-asylum               # put the printed database_id i
 npx wrangler d1 migrations apply last-asylum --remote
 npx wrangler secret put LAT_API_KEYS             # the tracker API key(s), several separated by commas
 npx wrangler secret put VIEW_PASSWORD
-npx wrangler secret put EXCLUSIVE_PASSWORD
 npx wrangler secret put ACTION_PASSWORD
+npx wrangler secret put ADMIN_PASSWORD
 npm run deploy
 ```
 
-`wrangler.toml` holds the server, the alliance, `ME`, and `DAILY_BUDGETS` (requests per UTC day of each key, in the keys'
-order). Pushing to `main` deploys by itself once the repository has the secrets `CLOUDFLARE_API_TOKEN` and
+`wrangler.toml` holds the server, the alliance, `ME`, `DAILY_BUDGETS` (requests per UTC day of each key, in the keys'
+order) and `MAP_DAILY_BUDGET` (how many of those the map pages may use: every look at a map and every scan, 600). Pushing to `main` deploys by itself once the repository has the secrets `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID` (`.github/workflows/deploy.yml`).
 
 ## Develop
@@ -47,13 +50,13 @@ npm run dev:mock                                 # the same with a mocked tracke
 ```
 
 `dev:mock` is for the map pages when the live data has nothing to show (the thieves are rarely on our own server): `dev/mock-worker.js` is
-the Worker unchanged with the tracker mocked, `fetch` answers `/api/map` with `test/fixtures/map-88.json` moved to the present (its thieves keep
-the time left they had; `dev/mock-map.js`), an idle map update status and made-up players for the world ranks (servers 88, 127 and 128; the sweep is run for the last three days when it
+the Worker unchanged with the tracker mocked, `fetch` answers the key API's `/v1/map/<server>` with `test/fixtures/map-88.json` moved to the present (its thieves keep
+the time left they had; `dev/mock-map.js`), the map scans (`POST /v1/map/<server>/update` and `GET /v1/map/jobs/<id>`: a job of 30 seconds, ten minutes apart per server) and made-up players for the world ranks (servers 88, 127 and 128; the sweep is run for the last three days when it
 starts, so `/ranks/` has data and a history at once), and every other tracker call fails (503). It runs with `SERVER` 88 and
-a player profile seeded once (server 88, alliance `AP3X`, so the Thieves Watch and Alliances & Visitors show server 88), in a database of its own
+a player profile seeded once (server 88, alliance `AP3X`, so the Thieves Watch and Alliances & Visitors show server 88), a made-up key (`LAT_API_KEYS`) in a database of its own
 (`.wrangler/mock`), so `npm run dev` keeps its data. The passwords are the same `.dev.vars`.
 
-For `dev`, put `VIEW_PASSWORD=...`, `EXCLUSIVE_PASSWORD=...`, `ACTION_PASSWORD=...` and, to ask the key API, `LAT_API_KEYS=...` into `.dev.vars`
+For `dev`, put `VIEW_PASSWORD=...`, `ACTION_PASSWORD=...`, `ADMIN_PASSWORD=...` and, to ask the key API, `LAT_API_KEYS=...` into `.dev.vars`
 (git-ignored). A job is fired by the time it runs at, here the Arena Compare's 02:40 UTC:
 `curl "http://localhost:8787/cdn-cgi/handler/scheduled?time=$(node -p 'new Date().setUTCHours(2,40,0,0)')"`.
 The local database starts empty. To work on the live site's data, copy it over (all tools; the local data is replaced;
@@ -84,7 +87,7 @@ npx wrangler d1 execute last-asylum --local --file .wrangler/live.sql
 | --- | --- |
 | 50 outgoing requests per run | `MAX_TARGETS` (40), `MAX_PLAYERS` (20), the squad job's batch of 35, the world rank sweep's 5 servers |
 | 50 database queries per run | several rows are written in one `batch()`, which counts as one |
-| 10 ms CPU per run | the squad job merges 20 players per run; the world rank sweep counts 5 servers (about 110 KB each) per run; the ranking table is built by the page; of a server's map only the filtered answer is kept |
+| 10 ms CPU per run | the squad job merges 20 players per run; the world rank sweep counts 5 servers (about 110 KB each) per run; the ranking table is built by the page; of a server's map only the filtered answer is kept. The visitors view parses a whole kingdom's `cities` (about 3 MB, 8 to 10 ms of `JSON.parse` alone in Node): the margin is thin, see the Visitors section |
 | 5 cron triggers per account (all its Workers together) | the hub takes one, and the time of a firing picks the job (`src/cron.js`) |
 
 ## What the pages show
@@ -153,11 +156,21 @@ The rules: `src/tools/ranks/count.js` (how a place is counted and when it is exa
 ### Pumpkin Caravans and Visitors (`/caravans/`, `/caravans/visitors`)
 
 The rules: `src/tools/caravans/` (`caravans.js`: the quality looked for and the row format; `hives.js`: the hive rule and where its
-numbers come from; `foreigners.js`; `update.js`).
+numbers come from; `foreigners.js`; `map.js`: the map's envelope and clock; `update.js`: the scan's state; `usage.js`: the day's map budget) and
+`public/caravans/servers.js` (the offered servers, shared by the Worker and the page).
 
-- **The server**: bubbles for `SHORTCUT_SERVERS` and a field for any server from 1 to 9999. It is in the address (`?server=118`);
-  without it the last server used is searched again.
-- **Two pages.** The caravans (any server), and "Alliances & Visitors", which is about our own server (the kingdom of your own profile as the Plunder Watch
+**Where the maps come from.** The tracker's key API: `GET /v1/map/<server>?layers=` with a **Pro** key (the website's own `/api/map` answers 403
+since 2026-12). One request of the key per look, whatever the layers, so the public pages are built to ask as little as possible: only the offered
+servers are ever looked at, a view is kept half an hour, the caravans five minutes as they are on the road for only about 14 (and ends early only when a scan of the server was seen to finish), of several looks
+at once one reads the map, and looks and scans together have a budget of their own per day (`MAP_DAILY_BUDGET`, 600), so that nobody can use up
+the key's day. Used up, or if the tracker fails, the pages show the last map that was kept with a note. The admin page shows the day's count.
+
+The visitors view has to parse a whole kingdom's `cities` (about 3 MB; `JSON.parse` alone takes 8 to 10 ms in Node, and the free plan allows 10 ms of CPU
+per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/foreigners`, that is why.
+
+- **The server**: bubbles for `SHORTCUT_SERVERS`, and no other (there is no field: a look at a map costs a request of the key). It is in
+  the address (`?server=118`); without it the last server used is searched again. Any other server in the address is told so and nothing is asked.
+- **Two pages.** The caravans (the bubble servers), and "Alliances & Visitors", which is about our own server (the kingdom of your own profile as the Plunder Watch
   last read it, else `SERVER` in `wrangler.toml`; given to the pages by `/api/config`, `src/base.js`): it has no server to pick and shows on its map the players who are from another server,
   as dots, blue when shielded and red when not, and as table rows (player with alliance, home server, position, power),
   strongest first. Pointing at a row lights up its dot.
@@ -172,11 +185,13 @@ numbers come from; `foreigners.js`; `update.js`).
   yellow box with the alliance tag around the players of a base.
 - **The summary**: how many caravans match (still on the way and not plundered), how many are on the map in all, and how old the
   tracker's last scan of the map is. Positions and times are only as fresh as that scan.
-- **The map update line** is read from the tracker (every 30 seconds while idle, every 3 while a job runs or for two minutes
-  after the link was clicked, not while the tab is hidden). While an update is possible, **"Update on the site"** opens the
-  tracker's map in a new tab, where its own button starts it. Everybody waits 30 minutes between updates, Pro members only
-  5 (`PRO_COOLDOWN_SEC`; the site's button stays disabled for everybody else: its decision, the link only opens its page). The
-  page **never starts an update itself**; it notices when one it saw has ended and loads the caravans again at once.
+- **The map update line** shows the state of the server's scan, read from what the Worker has stored (every 30 seconds while idle, every 2
+  while a scan goes, not while the tab is hidden; a public look asks the tracker nothing). With the action password (or the admin's) there is
+  an **"Update map"** button while no scan goes, the server's 10 minutes are over and the day's map budget is not used up: it asks the
+  tracker for a fresh scan of that server (`POST /v1/map/<server>/update`, one request; 20 to 40 seconds), and that browser then follows
+  the job (`GET /v1/map/jobs/<id>`, free, at most once a second) and moves the stored state on; when it is done the page loads the new map.
+  A server can be scanned every 10 minutes (the tracker's rule, per key and server); a scan somebody else started is joined; a job nobody
+  follows is given up after 3 minutes. The page never starts a scan by itself.
 - **The table**, soonest first: the number on the map, **Arrives** (a countdown, below it the arrival as server time and in the
   viewer's time zone), **Owner** with `[alliance]`, **Now ≈** (where the caravan probably is, the same estimate as its cart) and **To**.
   A caravan that has arrived leaves the list by itself. Server time is UTC−2 all year: the game's 00:00 is our 02:00 UTC.
@@ -184,21 +199,24 @@ numbers come from; `foreigners.js`; `update.js`).
 ### Thieves Watch (`/thieves/`)
 
 The rules: `src/tools/thieves/` (`thieves.js`: the row format, the power-to-level table, the three-hour rule; `index.js`: the route).
-Needs the action password, because it shows your base.
+Needs the action password. Your base (the white ring) is drawn only for the admin password: the answer carries the alliance tag for everybody
+who may open the page, and the place of the base for the admin only.
 
-- **The thieves** come from the same tracker map as the caravans (`thieves` in `GET /api/map?kid=`, the same 60-second cache, no key).
-  A row is `[x, y, camp type, gone at, spawned at, owner, alliance tag, power]`; a thief lives about 3.9 hours. The page lists the
-  ones that are not gone yet, **the one that disappears first on top**, and drops each at its time. It asks again every two minutes.
-- **The level** is worked out from the power (`LEVELS`: 5 to 100 in steps of 5, the tracker's own `thief_leaders.json`: for instance
+- **The thieves** come from the key API's map (`GET /v1/map/<server>?layers=thieves`, the same half-hour cache, budget and rules as the
+  caravans). A row has `x`, `y`, `level`, `power`, `leaves_at`, `protected_until` and `found_by`; **the thieves list was empty on every server
+  when this was written, so the shape of a row is not yet checked against real data** (the readers accept the plausible ones; rows that cannot
+  be read at all make the page say the tracker's format changed, never "no thieves"). A thief lives about 3.9 hours. The page lists the ones
+  that are not gone yet, **the one that disappears first on top**, and drops each at its time. It asks the Worker again every two minutes.
+- **The level** is the API's own, or where a row has none worked out from the power (`LEVELS`: 5 to 100 in steps of 5, the tracker's own `thief_leaders.json`: for instance
   22M power is level 55, 33M is level 80). A power that isn't in the table shows `Lvl ?` and its power.
 - **The level filter** ("Highest level to show": all levels, or up to level 40, 50, 60, 70, 80 or 90) leaves out the thieves above the chosen level, in
   the table and on the map; the summary then says "n of m". The choice is kept in the browser. A thief whose level isn't known is never hidden.
-- **The map update line** is the caravans page's (`public/shell/map-update.js`): the status of the tracker's map update for this server, with the
-  link to the tracker's own "Update Map" button. The page never starts an update; when it has seen one end it loads the thieves again.
+- **The map update line** is the caravans page's (`public/shell/map-update.js`): the state of the scan of this server, with the "Update map"
+  button for the action password. When it has seen a scan end it loads the thieves again.
 - **The server's rule**: a thief of another alliance is fair game only once less than 3 hours are left of it (it has gone unkilled
   for an hour). Each thief says so: **Fair game**, **Reserved for …** (the time until it is fair game) or **Our alliance**; on the map the reserved ones are faded.
 - **Our alliance** is not a setting: it is the alliance tag of your own profile, as the Plunder Watch last refreshed it (its daily run or
-  its refresh button). The answer carries that base (`me`: place and tag) outside the shared cache, so a move to another alliance
+  its refresh button). The answer carries the tag (`me.tag`; the admin password also gets the place of the base) outside the shared cache, so a move to another alliance
   follows at the next refresh. Without a refreshed profile nobody is "our own".
 - **The map** is the shared one with the Royal City; a thief is `assets/icons/map/thief-leader.png` with its level beside it, and your
   base is the white ring. Pointing at a table row lights up its thief. There is **no server to pick**: it is always the home server, the

@@ -29,6 +29,21 @@ export async function writeCache(db, entries, now = new Date()) {
     await db.batch(entries.map(([key, body]) => put.bind(key, JSON.stringify(body), now.getTime())));
 }
 
+/**
+ * Takes the lease `key` for `ttlMs` unless one that is still running is held: true for the run that got it. One conditional
+ * upsert, so of several runs at once only one gets it. It lives in this table (`prune` drops it later) and has no body.
+ */
+export async function claimLease(db, key, ttlMs, now = new Date()) {
+    const { meta } = await db
+        .prepare(
+            `INSERT INTO tracker_cache (url, body, fetched_at) VALUES (?1, 'null', ?2)
+             ON CONFLICT (url) DO UPDATE SET fetched_at = excluded.fetched_at WHERE tracker_cache.fetched_at <= ?3`,
+        )
+        .bind(key, now.getTime(), now.getTime() - ttlMs)
+        .run();
+    return meta.changes > 0;
+}
+
 /** Drops them; returns how many there were. */
 export async function prune(db, now = new Date()) {
     const { meta } = await db.prepare('DELETE FROM tracker_cache WHERE fetched_at < ?1').bind(now.getTime() - KEEP_MS).run();

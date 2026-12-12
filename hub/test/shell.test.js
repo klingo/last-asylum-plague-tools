@@ -107,8 +107,8 @@ test('the masthead uses only texts that exist', () => {
     for (const [, key] of read('shell/nav.js').matchAll(/'((?:lock|brand|language|menu)[\w.]*)'/g)) {
         assert.notEqual(lookup(english, key), undefined, key);
     }
-    for (const level of ['view', 'exclusive', 'action']) assert.equal(typeof lookup(english, `lock.level.${level}`), 'string');
-    for (const level of ['exclusive', 'action']) assert.equal(typeof lookup(english, `lock.private_${level}`), 'string');
+    for (const level of ['view', 'action', 'admin']) assert.equal(typeof lookup(english, `lock.level.${level}`), 'string');
+    for (const level of ['action', 'admin']) assert.equal(typeof lookup(english, `lock.private_${level}`), 'string');
 });
 
 test('the current page is found by its address', () => {
@@ -119,15 +119,15 @@ test('the current page is found by its address', () => {
     );
 });
 
-test('only the pages the view password cannot open are kept off the lists until the action password is there', () => {
+test('only the pages the view password cannot open are kept off the lists until the level they need is there', () => {
     const kept = (name) => PAGES.filter((page) => listClass(page) === name).map((page) => page.key);
-    assert.deepEqual([kept('needs-exclusive'), kept('needs-action')], [['leadership'], ['thieves', 'plunder', 'arena', 'admin']]);
+    assert.deepEqual([kept('needs-action'), kept('needs-admin')], [['thieves'], ['leadership', 'plunder', 'arena', 'admin']]);
 });
 
 test('a level allows its own pages and those below', () => {
     assert.ok(allows('public') && allows('view', 'view') && allows('action', 'view') && allows('action', 'action'));
-    assert.ok(allows('exclusive', 'view') && allows('exclusive', 'exclusive') && allows('action', 'exclusive'));
-    assert.ok(!allows('public', 'view') && !allows('view', 'exclusive') && !allows('exclusive', 'action'));
+    assert.ok(allows('admin', 'view') && allows('admin', 'action') && allows('admin', 'admin') && allows('action', 'action'));
+    assert.ok(!allows('public', 'view') && !allows('view', 'action') && !allows('action', 'admin'));
 });
 
 test('translate: the language, then English, then the key; plural forms; placeholders', () => {
