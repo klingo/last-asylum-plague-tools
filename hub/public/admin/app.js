@@ -25,7 +25,7 @@ function table(columns, rows) {
 function result(name, last) {
     if (!last) return h('span', { className: 'muted' }, t('result.never'));
     const parts = [t(`result.${last.state}`)];
-    if (last.read !== undefined) parts.push(t({ plunder: 'result.targets', ranks: 'result.servers' }[name] ?? 'result.players', { n: last.read }));
+    if (last.read !== undefined) parts.push(t(name === 'plunder' ? 'result.targets' : 'result.players', { n: last.read }));
     if (last.failed) parts.push(t('result.failed_reads', { n: last.failed }));
     if (last.removed !== undefined) parts.push(t('result.removed', { n: last.removed }));
     if (last.error) parts.push(last.error);
@@ -38,7 +38,13 @@ function jobRow({ name, at, last }, now) {
         h('td', { className: 'what' }, h('strong', {}, t(`job.${name}.name`)), h('div', { className: 'muted' }, t(`job.${name}.text`))),
         h('td', {}, moments.map(localTime).join(', '), h('div', { className: 'muted' }, `${at.join(', ')} UTC`)),
         h('td', {}, moment(nextRun(at, now))),
-        h('td', { className: 'what' }, last ? h('div', {}, moment(last.at)) : null, result(name, last)),
+        h(
+            'td',
+            { className: 'what' },
+            last ? h('div', {}, moment(last.at)) : null,
+            result(name, last),
+            ...(last?.failures ?? []).map(({ uid, nick, status, answer }) => h('div', { className: 'muted' }, `${nick ?? uid} (${uid}): ${status || '—'} ${answer}`)),
+        ),
     ];
 }
 

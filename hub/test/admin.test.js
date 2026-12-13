@@ -85,13 +85,11 @@ test('a daily run is kept with what came of it', async () => {
     const env = makeEnv();
     tracker();
     await runCron(new Date('2026-12-08T02:30:00Z'), env);
-    await runCron(new Date('2026-12-08T02:40:00Z'), env);
-    const [plunder, arena] = (await status(env)).jobs;
+    const [plunder] = (await status(env)).jobs;
     assert.deepEqual([plunder.last.at, plunder.last.state, plunder.last.read, plunder.last.failed], ['2026-12-08T02:30:00.000Z', 'ok', 0, 0]);
-    assert.deepEqual([arena.last.state, arena.last.error], ['failed', 'no_players']); // the stub's search finds nobody
 });
 
-test('the cache clean-up runs after the arena, even a crashed one, and says how many old answers it removed', async () => {
+test('the cache clean-up says how many old answers it removed', async () => {
     const env = makeEnv();
     tracker();
     const night = new Date('2026-12-08T02:40:00Z');
@@ -100,11 +98,6 @@ test('the cache clean-up runs after the arena, even a crashed one, and says how 
     await runCron(night, env);
     const cleanup = (await status(env, night)).jobs.find((job) => job.name === 'cleanup');
     assert.deepEqual([cleanup.at, cleanup.last.state, cleanup.last.removed], [['02:40'], 'ok', 2]);
-    const broken = makeEnv();
-    await putDoc(broken.DB, 'arena', 'meta', '{broken');
-    await assert.rejects(runCron(night, broken));
-    assert.equal((await getDoc(broken.DB, 'runs', 'arena')).ok, false);
-    assert.equal((await getDoc(broken.DB, 'runs', 'cleanup')).ok, true);
 });
 
 test('a run stopped by the tracker, and one that crashed, count as failed', async () => {
@@ -134,21 +127,6 @@ test('the squad job shows as running in its hour, unfinished after it, then done
     assert.equal((await squads(running)).state, 'unfinished');
     assert.deepEqual(await squads({ slot: '2026-12-08T09', phase: 'done', read: 93, failed: 1 }), { at: '2026-12-08T09:00:00.000Z', state: 'ok', read: 93, failed: 1 });
     assert.equal((await squads({ slot: '2026-12-08T09', phase: 'failed', error: 'no roster' })).error, 'no roster');
-});
-
-test('the world rank sweep shows as running in its window, unfinished after it, then done or failed with its numbers', async () => {
-    const env = makeEnv();
-    tracker();
-    const ranks = async (job, now) => {
-        await putDoc(env.DB, 'ranks', 'job', job);
-        return (await status(env, now)).jobs.find((one) => one.name === 'ranks').last;
-    };
-    const running = { slot: '2026-12-08', phase: 'fetch' };
-    assert.deepEqual(await ranks(running, new Date('2026-12-08T05:10:00Z')), { at: '2026-12-08T03:00:00.000Z', state: 'running' });
-    assert.equal((await ranks(running, new Date('2026-12-08T08:00:00Z'))).state, 'unfinished'); // the window is over
-    assert.equal((await ranks(running, new Date('2026-12-09T04:00:00Z'))).state, 'unfinished'); // a day old
-    assert.deepEqual(await ranks({ slot: '2026-12-08', phase: 'done', read: 450, failed: 2 }, NOW), { at: '2026-12-08T03:00:00.000Z', state: 'ok', read: 450, failed: 2 });
-    assert.equal((await ranks({ slot: '2026-12-08', phase: 'failed', error: 'no home server' }, NOW)).error, 'no home server');
 });
 
 test('only GET /status exists', async () => {

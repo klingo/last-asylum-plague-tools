@@ -165,7 +165,7 @@ test('a refresh reads the base and every target, sorts by distance and keeps the
     w.pos[3] = [505, 405];
     w.calls.length = 0;
     const result = await fresh(env, NOON);
-    assert.deepEqual(result, { ok: true, stopped: null, read: 2, failed: 0 });
+    assert.deepEqual(result, { ok: true, stopped: null, read: 2, failed: 0, failures: [] });
     assert.deepEqual(w.calls.sort(), ['/v1/players/127/Me', '/v1/players/2', '/v1/players/3']);
     const saved = await state(env);
     assert.deepEqual([saved.me.uid, saved.me.x, saved.meName], ['1', 501, 'Me']);
@@ -198,7 +198,8 @@ test('a failed profile keeps its old entry and is marked; the others are refresh
     await api(env, 'POST', '/api/plunder/targets', { body: { query: 'Bob' } });
     w.status[2] = 502;
     w.pos[3] = [700, 700];
-    await fresh(env, NOON);
+    const run = await fresh(env, NOON);
+    assert.deepEqual(run.failures, [{ uid: '2', nick: 'Anna', status: 502, answer: 'error code: 502' }]); // what the tracker said, for the admin page
     const saved = await state(env);
     assert.deepEqual([saved.targets['2'].x, saved.targets['2'].failed_at], [502, NOON.toISOString()]);
     assert.deepEqual([saved.targets['3'].x, saved.targets['3'].failed_at], [700, null]);

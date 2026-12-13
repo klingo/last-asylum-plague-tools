@@ -1,7 +1,8 @@
 /**
  * Arena Compare: the player's own arena teams and Raven against chosen players, shown by `public/arena/`.
  *
- * Once a day (cron, 40 minutes after the game's reset) it reads every listed player's arena teams
+ * The daily refresh (`refreshAll`, 40 minutes after the game's reset) is paused since 2026-12-13, so cron.js doesn't call it:
+ * the tracker's website routes answer a Cloudflare challenge (403). When it runs it reads every listed player's arena teams
  * (`/api/players/{uid}/arena`) and profile from the tracker website, keeps one snapshot per game day for 30 days
  * (state.js, snapshot.js) and keeps the own player (`ME`, by name on `SERVER`, then by id) in the list. Adding a player
  * reads them right away; there is no manual refresh. The comparison itself is `public/arena/compare.js`, which the page

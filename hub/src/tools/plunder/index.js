@@ -40,6 +40,9 @@ const saveState = (env, state) => putDoc(env.DB, 'plunder', 'state', state);
 const byName = (server, name) => `/v1/players/${server}/${encodeURIComponent(name)}`;
 const byUid = (uid) => `/v1/players/${encodeURIComponent(uid)}`;
 
+/** What the tracker answered to a failed read, as text for the log and the admin page: its JSON, or what came back that wasn't JSON (a proxy's page, a network error). */
+const answerText = (result) => (result.body !== null ? JSON.stringify(result.body) : (result.error ?? '')).slice(0, 300);
+
 /** What the page gets: the player's base, the targets by distance, when they were refreshed and when a refresh may be asked again. */
 function listOf(state) {
     return {
@@ -53,8 +56,9 @@ function listOf(state) {
 /**
  * Reads the base and every target and writes what came of it. A failed profile keeps its old entry (and gets
  * `failed_at`); one that wasn't sent (no key left) stays as it was. `maxAge`: how old a cached profile still counts.
- * Returns `{ ok: false, error }` when nothing could be tried, else `{ ok: true, stopped, read, failed }` (`stopped`: 401 /
- * 429 when the keys were rejected or ran out, else null; the targets read and failed).
+ * Returns `{ ok: false, error }` when nothing could be tried, else `{ ok: true, stopped, read, failed, failures }` (`stopped`: 401 /
+ * 429 when the keys were rejected or ran out, else null; the targets read and failed; `failures`: for each failed target its
+ * `uid`, `nick`, the answer's `status` and `answer` text, which the cron keeps in its run record).
  */
 export async function refreshAll(env, now = new Date(), maxAge = DAILY_MAX_AGE) {
     if (!keysOf(env).length) {
@@ -74,12 +78,15 @@ export async function refreshAll(env, now = new Date(), maxAge = DAILY_MAX_AGE) 
     const mine = minePath ? answers.shift() : null;
     const profiles = new Map(); // uid > profile
     const failed = new Set(); // uids whose read failed
-    if (mine && !mine.ok) console.warn(`own base lookup failed: ${mine.status || 'no response'}`);
+    const failures = []; // what the tracker answered to each: the admin page shows them
+    if (mine && !mine.ok) console.warn(`own base lookup failed: ${mine.status || 'no response'} ${answerText(mine)}`);
     answers.forEach((result, i) => {
         if (!result) return;
         if (result.ok) return profiles.set(uids[i], result.body);
         failed.add(uids[i]);
-        console.warn(`profile ${before.targets[uids[i]].nick ?? uids[i]} (${uids[i]}) failed: ${result.status || 'no response'}`);
+        const nick = before.targets[uids[i]].nick ?? null;
+        failures.push({ uid: uids[i], nick, status: result.status, answer: answerText(result) });
+        console.warn(`profile ${nick ?? uids[i]} (${uids[i]}) failed: ${result.status || 'no response'} ${answerText(result)}`);
     });
 
     // Merge into the state as it is now: an addition or a removal during the run stays.
@@ -105,7 +112,7 @@ export async function refreshAll(env, now = new Date(), maxAge = DAILY_MAX_AGE) 
             .filter(Boolean)
             .join(' · '),
     );
-    return { ok: true, stopped, read: profiles.size, failed: failed.size };
+    return { ok: true, stopped, read: profiles.size, failed: failed.size, failures };
 }
 
 /**

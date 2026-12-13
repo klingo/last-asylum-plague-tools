@@ -101,6 +101,9 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 
 ### World ranks (`src/tools/ranks/`, `public/ranks/`)
 
+- **Paused since 2026-12-13:** the tracker's website host (`lastasylumtracker.com`, every `/api/...` route) answers the Worker a Cloudflare
+  managed challenge (403, `Cf-Mitigated: challenge`, an HTML "Just a moment..." page), so the sweep can't read anything. `cron.js` no longer fires it
+  (the steps to bring it back are in its header); the code, the page and the last saved ranks stay. The Arena Compare reads the same host and is paused the same way.
 - Pipeline: `job.js` (`tick`: the cron's firings every 2 minutes from 03:00 to 07:59 UTC, each doing the next part of the day's sweep: the server
   list and the home server's boards, then 5 servers a run, then the finish; its state is `documents` 'ranks' / 'job') > `snapshot.js` (what is
   kept of a ranks answer) > `count.js` (pure: the world place, counted against the home server's top 100 without merging the world's players;
@@ -213,8 +216,8 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 
 ### Arena Compare (`src/tools/arena/`, `public/arena/`)
 
-- Pipeline: `index.js` (`handle`: the `/api/arena/*` routes behind the admin password, reading the list too; `refreshAll` for the cron
-  at 02:40 UTC; adding a player reads them at once; **there is no manual refresh**) on `state.js` (pure: the state, 30 days of history per
+- Pipeline: `index.js` (`handle`: the `/api/arena/*` routes behind the admin password, reading the list too; `refreshAll`, the daily cron run at 02:40 UTC, **paused
+  since 2026-12-13** like the world rank sweep: the website routes it reads answer a Cloudflare challenge (403), so adding a player fails too; adding a player reads them at once; **there is no manual refresh**) on `state.js` (pure: the state, 30 days of history per
   player, one entry per game day, the limits) and `snapshot.js` (pure: what is kept of an arena answer); the comparison maths is
   `public/arena/compare.js`, which the Worker and the page both import. State: `documents` 'arena' / 'meta' and one 'arena_players' / uid per player.
 - **It uses the website's routes, not the key API** (no key): `GET /api/players/{uid}/arena`, `/api/players/{uid}`,

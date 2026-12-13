@@ -57,8 +57,8 @@ a player profile seeded once (server 88, alliance `AP3X`, so the Thieves Watch a
 (`.wrangler/mock`), so `npm run dev` keeps its data. The passwords are the same `.dev.vars`.
 
 For `dev`, put `VIEW_PASSWORD=...`, `ACTION_PASSWORD=...`, `ADMIN_PASSWORD=...` and, to ask the key API, `LAT_API_KEYS=...` into `.dev.vars`
-(git-ignored). A job is fired by the time it runs at, here the Arena Compare's 02:40 UTC:
-`curl "http://localhost:8787/cdn-cgi/handler/scheduled?time=$(node -p 'new Date().setUTCHours(2,40,0,0)')"`.
+(git-ignored). A job is fired by the time it runs at, here the Plunder Watch's 02:30 UTC:
+`curl "http://localhost:8787/cdn-cgi/handler/scheduled?time=$(node -p 'new Date().setUTCHours(2,30,0,0)')"`.
 The local database starts empty. To work on the live site's data, copy it over (all tools; the local data is replaced;
 `.wrangler/` is git-ignored, and the file holds other players' names):
 
@@ -134,7 +134,7 @@ The rules: `public/squads/table.js` (which reading counts, the places, the compa
 
 The rules: `src/tools/ranks/count.js` (how a place is counted and when it is exact), `job.js` (the sweep), `snapshot.js` (what is kept).
 
-- **The sweep.** Once a day the cron (every 2 minutes from 03:00 to 07:59 UTC) reads the server list (`GET /api/servers`) and every
+- **The sweep (paused since 2026-12-13, see `src/cron.js`: the tracker's website routes answer a Cloudflare challenge, 403).** Once a day the cron (every 2 minutes from 03:00 to 07:59 UTC) read the server list (`GET /api/servers`) and every
   server's boards (`GET /api/servers/catalog/{sid}/ranks`, about 110 KB: the top 100 players by power, kills, hero power and
   sanctuary level, and the alliances). Both are the tracker website's routes: no key, so nothing of the key budget, and about 460
   requests a day. Five servers a run, so it takes about 3 hours; a server that fails is tried once more, and a server without
