@@ -2634,6 +2634,9 @@
  "pack_data:packages.research_pack.name": {
   "source": "tables/GiftBase:900901011.giftName"
  },
+ "pack_data:packages.research_pass.name": {
+  "source": "tables/ActivityDisplay:3100700.name"
+ },
  "pack_data:packages.research_special_pack.name": {
   "source": "tables/GiftBase:800002006.giftName"
  },
