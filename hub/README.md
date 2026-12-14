@@ -49,10 +49,10 @@ npm run dev                                      # build, migrate the local data
 npm run dev:mock                                 # the same with a mocked tracker (server 88's thieves), see below
 ```
 
-`dev:mock` is for the map pages when the live data has nothing to show (the thieves are rarely on our own server): `dev/mock-worker.js` is
+`dev:mock` is for the map, ranks and squad pages when the live data has nothing to show (the thieves are rarely on our own server): `dev/mock-worker.js` is
 the Worker unchanged with the tracker mocked, `fetch` answers the key API's `/v1/map/<server>` with `test/fixtures/map-88.json` moved to the present (its thieves keep
 the time left they had; `dev/mock-map.js`), the map scans (`POST /v1/map/<server>/update` and `GET /v1/map/jobs/<id>`: a job of 30 seconds, ten minutes apart per server) and made-up players for the world ranks (servers 88, 127 and 128; the sweep is run for the last three days when it
-starts, so `/ranks/` has data and a history at once), and every other tracker call fails (503). It runs with `SERVER` 88 and
+starts, so `/ranks/` has data and a history at once) and for the squad ranking (`dev/mock-squads.js`: 40 players with 30 days of squads written into the database as the job would have, renewed each day, with a new member, a former one, a rename, a failed read, a player without squads, a faint row and a row with outdated squads, so `/squads/` has everything to show), and every other tracker call fails (503). It runs with `SERVER` 88 and
 a player profile seeded once (server 88, alliance `AP3X`, so the Thieves Watch and Alliances & Visitors show server 88), a made-up key (`LAT_API_KEYS`) in a database of its own
 (`.wrangler/mock`), so `npm run dev` keeps its data. The passwords are the same `.dev.vars`.
 

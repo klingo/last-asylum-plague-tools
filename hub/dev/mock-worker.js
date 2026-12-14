@@ -8,19 +8,22 @@
  *    every other call to the tracker (the key API: profiles, squads, arena) fails as if it were down; anything else goes out as it is;
  *  - the player's own profile is seeded once (the Plunder Watch's `me`: server 88, alliance AP3X, a place near the middle of the map),
  *    which is what makes server 88 the home server and AP3X "our alliance", as in the fixture, and the world rank sweep is run for the last
- *    three days (the real job, on the mock servers), so that the World ranks page has data and a history at once;
+ *    three days (the real job, on the mock servers), so that the World ranks page has data and a history at once, and the Squad ranking gets
+ *    40 made-up players with 30 days of squads (`mockSquads`, written straight into the database as the job would have: the tracker's player
+ *    routes stay down, so the job itself finds nothing to read);
  *  - the command line starts it with `SERVER` = 88, a made-up key (the map is a key API route) and a database of its own
  *    (`.wrangler/mock`), so the normal `npm run dev` is not touched. The passwords are the ones of `.dev.vars`.
  *
  * Like the real entry it exports its handlers and nothing else (Cloudflare refuses to start a Worker otherwise).
  */
-import { getDoc, putDoc } from '../src/db.js';
+import { getDoc, putDoc, putStatement } from '../src/db.js';
 import worker from '../src/index.js';
 import { tick as ranksTick } from '../src/tools/ranks/job.js';
 import { API, SITE } from '../src/tracker/client.js';
 import { entryFromProfile } from '../src/tools/plunder/watchlist.js';
 import fixture from '../test/fixtures/map-88.json';
 import { mapAt, mockRanks, mockScans, mockServers } from './mock-map.js';
+import { mockSquads } from './mock-squads.js';
 
 const realFetch = globalThis.fetch;
 let daysAgo = 0; // the day the world rank sweep is being seeded for: this many days back
@@ -52,13 +55,17 @@ globalThis.fetch = async (input, init) => {
 };
 
 let seeded = false;
-/** Gives the Plunder Watch a profile to read the home server and alliance from, and the World ranks page its sweeps, once, unless they are there. */
+/** Gives the Plunder Watch a profile to read the home server and alliance from, the Squad ranking its players (again each day, so they stay current) and the World ranks page its sweeps, once, unless they are there. */
 async function seed(env) {
     if (seeded) return;
     seeded = true;
     if (!(await getDoc(env.DB, 'plunder', 'state'))?.me) {
         const me = entryFromProfile({ uid: 'mock', nick: 'Mock Player', union_abbr: 'AP3X', sid: 88, x: 480, y: 440, power: 100_000_000 }, null, new Date());
         await putDoc(env.DB, 'plunder', 'state', { me, meName: 'Mock Player', targets: {}, refreshedAt: new Date().toISOString(), lastAttemptAt: null });
+    }
+    if ((await getDoc(env.DB, 'squads', 'meta'))?.date !== new Date().toISOString().slice(0, 10)) {
+        const { players, meta } = mockSquads(new Date(), { server: Number(env.SERVER), alliance: env.ALLIANCE });
+        await env.DB.batch([...players.map(({ uid, text }) => putStatement(env.DB, 'squad_players', uid, text)), putStatement(env.DB, 'squads', 'meta', meta)]);
     }
     if (await getDoc(env.DB, 'world_ranks', 'latest')) return;
     const today = new Date();
