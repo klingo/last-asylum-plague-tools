@@ -29,20 +29,23 @@ tr.mine td.name { color: #6cc070; }
 #legend { display: flex; gap: 12px; align-items: center; color: #9aa; font-size: 12px; }
 #legend span { padding: 1px 8px; border-radius: 3px; color: #e6e6e6; }
 #compare { margin: 0 14px; }
-/* phones: the header scrolls away, the table scrolls on its own (the column heads stick to its top), the week panel is one column */
+/* phones: the header scrolls away, the table scrolls sideways only (no scroll box of its own that a swipe gets trapped in, so the page scrolls; the column heads follow the screen through `sticky-head.js`), the week panel is one column */
 @media (max-width: 640px) {
   #legend { flex-wrap: wrap; gap: 6px; }
   #legend span { padding: 1px 6px; }
-  #tablebox { max-height: 100dvh; overflow: auto; }   /* the table scrolls on its own, both ways, its heads stick to its top */
-  th { top: 0; }
+  #tablebox { overflow-x: auto; }   /* sideways only: the box has its full height, the page scrolls up and down */
+  th { position: static; top: auto; }   /* the heads are moved by sticky-head.js (a sticky head can't leave a scroll box); the # and name columns below stick to the left only */
+  thead { position: relative; z-index: 3; }   /* over the sticky # and name cells of the rows */
   th, td { padding: 6px 16px; }
   td.num { position: relative; padding-left: 38px; }   /* room for the status icon in every cell, so the numbers line up with or without it */
   td.tagged .aname { display: none; }
   img.status { position: absolute; left: 12px; top: 50%; float: none; margin: -8px 0 0; }
-  th:nth-child(1), td:nth-child(1), th:nth-child(3), td:nth-child(3) { display: none; }   /* the # and the alliance rank */
-  th:nth-child(2), td:nth-child(2) { position: sticky; left: 0; }   /* the player's name stays in view while the table scrolls sideways */
-  th:nth-child(2) { z-index: 2; }
-  td:nth-child(2) { background: #1b1d22; z-index: 1; }
+  th:nth-child(3), td:nth-child(3) { display: none; }   /* the alliance rank */
+  th:nth-child(1), td:nth-child(1) { box-sizing: border-box; width: 44px; min-width: 44px; padding: 6px 8px; }   /* a fixed width: the name column sticks right after it */
+  th:nth-child(1), td:nth-child(1), th:nth-child(2), td:nth-child(2) { position: sticky; left: 0; }   /* the # and the player's name stay in view while the table scrolls sideways */
+  th:nth-child(2), td:nth-child(2) { left: 44px; }
+  th:nth-child(1), th:nth-child(2) { z-index: 2; }
+  td:nth-child(1), td:nth-child(2) { background: #1b1d22; z-index: 1; }
   #compare { margin: 0 10px; }
 }
 </style></head>
@@ -63,6 +66,7 @@ tr.mine td.name { color: #6cc070; }
 </div>
 <div id="message" hidden></div>
 <div id="tablebox"><table id="table" hidden><thead></thead><tbody></tbody></table></div>
+<script src="sticky-head.js"></script>
 <script src="i18n.js"></script>
 <script src="compare.js"></script>
 <script src="week-panel.js"></script>

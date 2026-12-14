@@ -1,7 +1,7 @@
 """The viewer as a static site: `python export.py [--out DIR] [--hub]`, default `site/`. The hub's build (`../hub/build.js`,
 with `--hub`) puts it at `/duel/` of the site, where the pages carry the hub's masthead and ask for the view password.
 
-Writes `index.html` (the overview), `details.html` and `bottom.html` (the viewer's pages), `i18n.js`, `compare.js`, `i18n/<language>.json` (its languages), `assets/*.png` (its icons), and the files the page
+Writes `index.html` (the overview), `details.html` and `bottom.html` (the viewer's pages), `i18n.js`, `compare.js`, `sticky-head.js`, `i18n/<language>.json` (its languages), `assets/*.png` (its icons), and the files the page
 fetches: `api/weeks.json` (newest first), `api/week/<year>-W<week>.json` (one table per week, from
 `aggregate.week_table`, with `corrections.json` and the member lists applied) and `api/bottom.json` (the Bottom lists, from
 `bottom.bottom_table`). These are the same routes the local server answers, so the page is the same in both places,

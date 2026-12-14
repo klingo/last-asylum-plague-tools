@@ -19,8 +19,9 @@ td.miss { font-weight: 600; }
 tr:hover td { background: #262a32; }
 #info { padding: 0 14px 10px; color: #9aa; }
 @media (max-width: 640px) {
-  #tablebox { max-height: 100dvh; overflow: auto; }
-  th { top: 0; }
+  #tablebox { overflow-x: auto; }   /* sideways only: the box has its full height, the page scrolls up and down */
+  th { position: static; top: auto; }   /* the heads are moved by sticky-head.js (a sticky head can't leave a scroll box); the name column below sticks to the left only */
+  thead { position: relative; z-index: 3; }   /* over the sticky name cells of the rows */
   th, td { padding: 6px 12px; }
   th:nth-child(4), td:nth-child(4) { display: none; }   /* the days (the "below phase" column shows them too) */
   th:nth-child(2), td:nth-child(2) { position: sticky; left: 0; }   /* the name stays in view while the table scrolls sideways */
@@ -38,6 +39,7 @@ tr:hover td { background: #262a32; }
 <div id="info"></div>
 <div id="message" hidden></div>
 <div id="tablebox"><table id="table" hidden><thead></thead><tbody></tbody></table></div>
+<script src="sticky-head.js"></script>
 <script src="i18n.js"></script>
 <script>
 // One page for all Bottom lists: the Bottom 10, and with ?list=p7 / p8 / p9 everyone whose daily average was below the

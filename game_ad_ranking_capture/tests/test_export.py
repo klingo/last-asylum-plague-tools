@@ -50,6 +50,7 @@ def test_the_site_has_the_page_the_week_list_and_a_table_per_week(tmp_path):
         "i18n/en.json",
         "i18n/ru.json",
         "index.html",
+        "sticky-head.js",
         "week-panel.css",
         "week-panel.js",
     ]
