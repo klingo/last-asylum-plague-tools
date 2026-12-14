@@ -126,7 +126,7 @@ The rules: `public/squads/table.js` (which reading counts, the places, the compa
   strongest squads, the place; hovering one marks the same day in all three; days away are gaps) and the day table. Only one
   player is open at a time, and the address holds it (`?player=<uid>`), so a reload or a shared link opens the same one.
   A second row of chips shows the player's world place on each board they are in the server's top 100 of (a link to `/ranks/`), or
-  says they are on none.
+  says they are on none. It is off while the world rank sweep is paused (`SHOW_WORLD_RANKS` in `public/squads/config.js`).
 - **Former members** (folded): everyone in the data who isn't on the roster, with their last values and history. They go 90
   days after their last day; if they come back, their history continues. A player is their `uid`, so a rename keeps it.
 

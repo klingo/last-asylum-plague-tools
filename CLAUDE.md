@@ -103,7 +103,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 
 - **Paused since 2026-12-13:** the tracker's website host (`lastasylumtracker.com`, every `/api/...` route) answers the Worker a Cloudflare
   managed challenge (403, `Cf-Mitigated: challenge`, an HTML "Just a moment..." page), so the sweep can't read anything. `cron.js` no longer fires it
-  (the steps to bring it back are in its header); the code, the page and the last saved ranks stay. The Arena Compare reads the same host and is paused the same way.
+  (the steps to bring it back are in its header); the code, the page and the last saved ranks stay. The Arena Compare reads the same host and is paused the same way. The squad ranking's world-place chips are off with it (`SHOW_WORLD_RANKS` in `hub/public/squads/config.js`: set it to `true` when the sweep is back).
 - Pipeline: `job.js` (`tick`: the cron's firings every 2 minutes from 03:00 to 07:59 UTC, each doing the next part of the day's sweep: the server
   list and the home server's boards, then 5 servers a run, then the finish; its state is `documents` 'ranks' / 'job') > `snapshot.js` (what is
   kept of a ranks answer) > `count.js` (pure: the world place, counted against the home server's top 100 without merging the world's players;

@@ -20,5 +20,12 @@ export const TOP_SQUADS = 3;
  */
 export const OUTDATED_HOURS = 24;
 
+/**
+ * Whether a player's details show their world place (the chips that open /ranks/). Off while the world rank sweep is paused (the
+ * tracker's website routes it reads are blocked, see cron.js): the page then asks for no ranks and shows no chips. Set it back to
+ * true together with the sweep.
+ */
+export const SHOW_WORLD_RANKS = false;
+
 /** A squad the tracker last saw on the map longer ago than this many days is shown faint. */
 export const STALE_SQUAD_DAYS = 14;

@@ -7,6 +7,7 @@ import { PLACE_CHART_HEIGHT, chartBox } from '../shell/chart-box.js';
 import { h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
 import { BOARDS, playerRanks, rankText } from '../shell/ranks.js';
+import { SHOW_WORLD_RANKS } from './config.js';
 import { rankingFrom } from './ranking.js';
 import { openPlayer, withOpenPlayer } from '../shell/url.js';
 
@@ -483,10 +484,12 @@ async function start() {
   } catch {
     // without the names a hero is "Hero <id>"
   }
-  // the world ranks are not needed for the table: the details wait for them, the page does not
-  state.world = fetch('/api/ranks/latest')
-    .then((response) => (response.ok ? response.json() : null))
-    .catch(() => null);
+  // the world ranks are not needed for the table: the details wait for them, the page does not (none while they are off)
+  if (SHOW_WORLD_RANKS) {
+    state.world = fetch('/api/ranks/latest')
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null);
+  }
   try {
     const response = await fetch('/api/squads/data');
     if (!response.ok) throw new Error(String(response.status));
