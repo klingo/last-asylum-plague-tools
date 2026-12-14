@@ -2649,6 +2649,27 @@
  "pack_data:packages.return_to_glory.name": {
   "source": "tables/GiftBase:900902801.giftName"
  },
+ "pack_data:packages.special_weekly_pass.name": {
+  "source": "tables/ActivityDisplay:8500201.name"
+ },
+ "pack_data:packages.special_weekly_pass.tiers.1.choice.names[0]": {
+  "source": "tables/GiftBase:850020111.giftName"
+ },
+ "pack_data:packages.special_weekly_pass.tiers.1.choice.names[1]": {
+  "source": "tables/GiftBase:850020112.giftName"
+ },
+ "pack_data:packages.special_weekly_pass.tiers.1.choice.names[2]": {
+  "source": "tables/GiftBase:850020113.giftName"
+ },
+ "pack_data:packages.special_weekly_pass.tiers.2.choice.names[0]": {
+  "source": "tables/GiftBase:850020121.giftName"
+ },
+ "pack_data:packages.special_weekly_pass.tiers.2.choice.names[1]": {
+  "source": "tables/GiftBase:850020122.giftName"
+ },
+ "pack_data:packages.special_weekly_pass.tiers.2.choice.names[2]": {
+  "source": "tables/GiftBase:850020123.giftName"
+ },
  "pack_data:packages.speedup_special_pack.name": {
   "source": "tables/GiftBase:800004006.giftName"
  },
