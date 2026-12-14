@@ -153,7 +153,7 @@ export function settle(state, nowMs) {
  * the kingdom's wait and the key's, `keyReadyAt`), a game outage or paused updates (`game_outage`, `map_updates_unavailable`) while it
  * lasts, whether the day's map calls are used up and when a scan was last seen to end (`doneAt`: the page loads the map again when it changes). `plan` (auto.js, `planFor`) adds what the countdown shows: `nextAutoSec`, the seconds
  * until the Worker starts this server's next scan by itself (null while none is to come: a scan is going, the budget is used up, no key may
- * scan), `intervalSec`, the time between two scans the arc of the ring is drawn against, and `behindHome`, that the home server goes first.
+ * scan), `behindHome`, that the home server goes first, and `manual`, that this page waits for a first manual scan (auto.js, `ARM_MS`).
  */
 export function publicState(kid, state, nowMs, budgetUsed, plan = {}) {
     const { job, nextAt, problem } = state;
@@ -168,7 +168,7 @@ export function publicState(kid, state, nowMs, budgetUsed, plan = {}) {
         budgetUsed,
         doneAt: state.doneAt ?? null,
         nextAutoSec: secondsTo(plan.nextAutoAt),
-        intervalSec: plan.intervalMs ? Math.round(plan.intervalMs / 1000) : null,
         behindHome: Boolean(plan.behindHome),
+        manual: Boolean(plan.manual),
     };
 }

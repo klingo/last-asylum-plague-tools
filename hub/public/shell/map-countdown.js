@@ -1,13 +1,14 @@
 // The countdown ring of the pages that show a server's map (Pumpkin Caravans, Visitors, Thieves Watch): a circle that fills up to the next automatic
 // update of the map, with the time left in the middle (the look is map-update.css, the state it shows is the Worker's, see `publicState` in
 // src/tools/caravans/update.js). `countdownOf` works out what to show (pure); `ringOf` draws it; map-update.js keeps it running.
+import { KEY_GAP_MS } from '../caravans/servers.js';
 import { updateKind } from './format.js';
 import { s } from './map.js';
 
 const RADIUS = 44;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-/** The span the arc is drawn against where the Worker does not say (the key's ten minutes). */
-const DEFAULT_INTERVAL_SEC = 600;
+/** The ring is full at this many seconds, whatever the interval of the scans is (the key's ten minutes): a page opened with 5:00 left shows it half full, and with more keys it never shows more than the time left. */
+const FULL_RING_SEC = KEY_GAP_MS / 1000;
 
 // The texts of the states in which nothing can happen.
 const FROZEN = { outage: 'update.outage', paused: 'update.paused', budget: 'update.budget' };
@@ -26,7 +27,7 @@ export function waitSec(update, left, elapsedSec) {
 
 /**
  * What the ring shows for the Worker's `update` state: `{ state, fraction, main, caption, vars }`. `state` is a word for the colour (`counting`,
- * `behind` while the home server goes first, `starting`, `running`, `queued`, or `outage`, `paused`, `budget` while nothing can happen), `fraction`
+ * `behind` while the home server goes first, `manual` while it waits for a first scan by hand, `starting`, `running`, `queued`, or `outage`, `paused`, `budget` while nothing can happen), `fraction`
  * how much of the circle is filled (0 to 1), `main` the text in the middle, `caption` the key of the text beside it (with `vars`). `left` is the
  * seconds the button is still locked (the page knows the map's own scan time), `elapsedSec` the time since the state was read.
  */
@@ -38,9 +39,13 @@ export function countdownOf(update, left, elapsedSec) {
         return { state: 'queued', fraction: 0, main: '…', caption: position === null ? 'update.queued_plain' : 'update.queued', vars: { position } };
     }
     if (FROZEN[kind]) return { state: kind, fraction: 0, main: '–', caption: FROZEN[kind] };
+    if (update.manual) {
+        const locked = Math.ceil(left);
+        return { state: 'manual', fraction: Math.min(1, locked / FULL_RING_SEC), main: locked > 0 ? clock(locked) : '▶', caption: locked > 0 ? 'update.ring_manual_wait' : 'update.ring_manual' };
+    }
     const wait = waitSec(update, left, elapsedSec);
-    if (wait <= 0) return { state: 'starting', fraction: 1, main: '…', caption: 'update.ring_starting' };
-    const fraction = Math.min(1, Math.max(0, 1 - wait / (update.intervalSec || DEFAULT_INTERVAL_SEC)));
+    if (wait <= 0) return { state: 'starting', fraction: 0, main: '…', caption: 'update.ring_starting' };
+    const fraction = Math.min(1, wait / FULL_RING_SEC);
     return { state: update.behindHome ? 'behind' : 'counting', fraction, main: clock(wait), caption: update.behindHome ? 'update.ring_behind_home' : 'update.ring_next' };
 }
 
@@ -55,6 +60,7 @@ export function ringOf(h) {
         set({ state, fraction, main: text }) {
             element.className = `ring state-${state}`;
             arc.setAttribute('stroke-dasharray', `${(fraction * CIRCUMFERENCE).toFixed(1)} ${CIRCUMFERENCE.toFixed(1)}`);
+            arc.setAttribute('visibility', fraction > 0 ? 'visible' : 'hidden'); // an empty arc would still draw the dot of its round cap
             main.textContent = text;
         },
     };

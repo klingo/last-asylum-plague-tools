@@ -7,6 +7,7 @@
  *    times and the server's own state);
  *  - the key: one scan every `KEY_GAP_MS` (10 minutes) across all servers, per Pro key (`slots`: when each key may start its next). With several
  *    keys the scans can follow each other `KEY_GAP_MS / keys` apart, never closer than the kingdom's 5 minutes (`intervalMs`).
+ * Our own server (the home pages) is scanned from the first visit; a caravan server (the Pumpkin Caravans page) waits for a first manual scan (`ARM_MS`).
  * Among the servers that can be scanned now the home server goes first (it is what Thieves, Visitors and the Plunder Watch show), but a server whose
  * map is older than home's goes before it, so a watcher of a caravan server isn't starved while home is watched too (`pickScan`).
  */
@@ -16,6 +17,11 @@ import { KEY_GAP_MS, KINGDOM_GAP_MS } from '../../../public/caravans/servers.js'
 export const WATCH_MS = 90_000;
 /** The presence is written at most this often per server. */
 export const WATCH_WRITE_MS = 20_000;
+/**
+ * A caravan server is only scanned by itself after somebody with the action password has started a scan of it by hand (`armed`); that lasts as long as the page
+ * keeps polling with `auto=1` (a tab that was hidden for a while may come back to it), at most this long after its last poll. Our own server needs no arming.
+ */
+export const ARM_MS = 1_800_000;
 
 /** The keys that may start scans: those of `MAP_KEYS` (`"0,1"`, the keys with a Pro membership; all keys where unset) that haven't answered `pro_required` today. */
 export function usableKeys(count, mapKeys, notPro, day) {
@@ -74,14 +80,14 @@ export function pickScan({ servers, home, slotAt, nowMs }) {
 
 /**
  * What the countdown of server `kid` shows (assuming it stays watched): `nextAutoAt` (ms) when the Worker starts its next scan, `keyReadyAt` when a key
- * may start one, `intervalMs`, and `behindHome` where home, due no later, goes first so this server is one slot later. `nextAutoAt` is null while a
- * scan of it is going or no key may scan.
+ * may start one, `intervalMs`, `behindHome` where home, due no later, goes first so this server is one slot later, and `manual` (as the caller says) where it
+ * waits for a first manual scan. `nextAutoAt` is null while a scan of it is going, no key may scan, or it is manual.
  */
-export function planFor({ kid, servers, home, slot, keys, nowMs }) {
+export function planFor({ kid, servers, home, slot, keys, nowMs, manual = false }) {
     const slotAt = slot ? slot.at : null;
     const info = servers[kid];
-    const plan = { nextAutoAt: null, keyReadyAt: slotAt, intervalMs: intervalMs(keys), behindHome: false };
-    if (slotAt === null || !info || info.busy) return plan;
+    const plan = { nextAutoAt: null, keyReadyAt: slotAt, intervalMs: intervalMs(keys), behindHome: false, manual };
+    if (manual || slotAt === null || !info || info.busy) return plan;
     let at = Math.max(info.readyAt, slotAt, nowMs);
     const other = servers[home];
     if (kid !== home && other?.watched && !other.busy && Math.max(other.readyAt, slotAt, nowMs) <= at && other.lastScan <= info.lastScan) {

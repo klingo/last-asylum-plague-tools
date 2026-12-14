@@ -34,7 +34,7 @@ import { errorCodeOf } from '../../tracker/client.js';
 import { keysOf } from '../../tracker/keys.js';
 import { askApi, sendApi } from '../../tracker/index.js';
 import { offered } from '../../../public/caravans/servers.js';
-import { WATCH_MS, WATCH_WRITE_MS, firstSlot, kingdomLeftMs, lastScanOf, pickScan, planFor, usableKeys } from './auto.js';
+import { ARM_MS, WATCH_MS, WATCH_WRITE_MS, firstSlot, kingdomLeftMs, lastScanOf, pickScan, planFor, usableKeys } from './auto.js';
 import { findCaravans, parseKid, viewDueAt } from './caravans.js';
 import { findForeigners } from './foreigners.js';
 import { findThieves } from '../thieves/thieves.js';
@@ -162,7 +162,7 @@ async function overview(env, kid, home, watching, slots, usage, now) {
         const left = kingdomLeftMs(views, nowMs);
         const problemUntil = state.problem?.until ?? 0;
         servers[other] = {
-            watched: true,
+            watched: watched.includes(other),
             busy: isActive(state),
             readyAt: Math.max(state.nextAt ?? 0, problemUntil, left > 0 ? nowMs + left : 0),
             lastScan: lastScanOf(views),
@@ -206,16 +206,31 @@ async function startScan(env, kid, { state, slots, slot, usage, now }) {
  */
 async function handleUpdate(request, env, kid, home, now) {
     const nowMs = now.getTime();
-    const [usage, storedSlots, storedWatch] = await Promise.all([readUsage(env, now), getDoc(env.DB, 'map', 'slots'), getDoc(env.DB, 'map', 'watch')]);
+    const [usage, storedSlots, storedWatch, storedArmed] = await Promise.all([
+        readUsage(env, now),
+        getDoc(env.DB, 'map', 'slots'),
+        getDoc(env.DB, 'map', 'watch'),
+        getDoc(env.DB, 'map', 'armed'),
+    ]);
     let slots = { nextAt: {}, notPro: null, ...storedSlots };
     const get = request.method === 'GET';
     const watching = { ...storedWatch };
-    if (get && nowMs - (watching[kid] ?? 0) >= WATCH_WRITE_MS) {
+    const armed = { ...storedArmed };
+    // Our own server is watched by every poll. A caravan server only by the polls of a page that asks for it (`auto=1`) after somebody started a scan of it by hand
+    // (the button arms it, and the page then polls with `auto=1`, which keeps it armed): a page that has just opened it, or changed to it, is manual.
+    const wantsAuto = new URL(request.url).searchParams.get('auto') === '1';
+    const automatic = kid === home || !get || (wantsAuto && nowMs - (armed[kid] ?? 0) < ARM_MS);
+    if (automatic && (!get || nowMs - (watching[kid] ?? 0) >= WATCH_WRITE_MS)) {
         watching[kid] = nowMs;
         for (const other of Object.keys(watching)) if (nowMs - watching[other] >= WATCH_MS * 10) delete watching[other];
         await putDoc(env.DB, 'map', 'watch', watching);
+        if (kid !== home) {
+            armed[kid] = nowMs;
+            for (const other of Object.keys(armed)) if (nowMs - armed[other] >= ARM_MS) delete armed[other];
+            await putDoc(env.DB, 'map', 'armed', armed);
+        }
     }
-    watching[kid] = nowMs; // the server asked about is watched in what follows, a poll or the button
+    if (automatic) watching[kid] = nowMs; // the server asked about is watched in what follows
     const looked = await overview(env, kid, home, watching, slots, usage, now);
     const { servers, keys, found } = looked;
     let { slot } = looked;
@@ -225,7 +240,7 @@ async function handleUpdate(request, env, kid, home, now) {
         if (state !== stored) await writeCache(env.DB, [[stateKey(kid), state]], now);
     };
     const answer = () => {
-        const plan = planFor({ kid, servers, home, slot, keys: keys.length, nowMs });
+        const plan = planFor({ kid, servers, home, slot, keys: keys.length, nowMs, manual: !automatic });
         return json(publicState(kid, state, nowMs, callsLeft(env, usage) <= 0, plan));
     };
 

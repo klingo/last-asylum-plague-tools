@@ -357,7 +357,7 @@ async function start() {
     state.lang = texts.lang;
     t = texts.t;
     document.documentElement.lang = state.lang;
-    mapUpdate = createMapUpdate({ box: el('update'), t, kid: () => state.data?.kid, freshLeft: scanGapLeft, reload: (kid) => search(String(kid)) });
+    mapUpdate = createMapUpdate({ box: el('update'), t, kid: () => state.data?.kid, freshLeft: scanGapLeft, reload: (kid) => search(String(kid)), manualStart: !VISITORS });
     const config = await api('GET', '/api/config'); // our own server, from wrangler.toml
     if (config.status === 200) state.home = config.body.homeServer;
     else state.error = config.body;

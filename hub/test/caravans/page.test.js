@@ -158,15 +158,19 @@ test('every error the Worker answers with has a text', () => {
 });
 
 test('the countdown ring: the time to the next update fills the circle, a scan shows its progress, and what stops it says so', () => {
-    const idle = { job: null, cooldownSec: 0, problem: null, budgetUsed: false, nextAutoSec: 150, intervalSec: 600, behindHome: false };
+    const idle = { job: null, cooldownSec: 0, problem: null, budgetUsed: false, nextAutoSec: 150, behindHome: false };
     assert.deepEqual([0, 65, 600, 3599].map(clock), ['0:00', '1:05', '10:00', '59:59']);
-    assert.deepEqual(countdownOf(idle, 0, 0), { state: 'counting', fraction: 0.75, main: '2:30', caption: 'update.ring_next' });
+    assert.deepEqual(countdownOf(idle, 0, 0), { state: 'counting', fraction: 0.25, main: '2:30', caption: 'update.ring_next' }); // a quarter of ten minutes left
     assert.equal(countdownOf(idle, 0, 30.4).main, '2:00'); // it counts on from the moment the state was read: whole seconds, rounded up
     assert.equal(countdownOf({ ...idle, behindHome: true }, 0, 0).caption, 'update.ring_behind_home');
-    assert.deepEqual(countdownOf({ ...idle, nextAutoSec: 0 }, 0, 0), { state: 'starting', fraction: 1, main: '…', caption: 'update.ring_starting' }); // at the end: the next poll starts it
+    assert.deepEqual(countdownOf({ ...idle, nextAutoSec: 0 }, 0, 0), { state: 'starting', fraction: 0, main: '…', caption: 'update.ring_starting' }); // at the end: the next poll starts it
     assert.equal(countdownOf({ ...idle, nextAutoSec: null }, 42, 0).main, '0:42'); // without the Worker's word the wait of the button is what is left
     assert.equal(waitSec({ nextAutoSec: 10 }, 40, 0), 40);
-    assert.equal(countdownOf({ ...idle, nextAutoSec: 9999 }, 0, 0).fraction, 0); // never beyond the circle
+    assert.equal(countdownOf({ ...idle, nextAutoSec: 9999 }, 0, 0).fraction, 1); // never beyond the circle
+    assert.equal(countdownOf({ ...idle, nextAutoSec: 300 }, 0, 0).fraction, 0.5); // opened with five minutes left: half full, whatever the interval of the scans
+    const manual = { ...idle, nextAutoSec: null, manual: true };
+    assert.deepEqual(countdownOf(manual, 0, 0), { state: 'manual', fraction: 0, main: '▶', caption: 'update.ring_manual' }); // a caravan server before its first scan by hand
+    assert.deepEqual([countdownOf(manual, 150, 0).main, countdownOf(manual, 150, 0).fraction, countdownOf(manual, 150, 0).caption], ['2:30', 0.25, 'update.ring_manual_wait']); // the wait fills the ring like any other
     const running = { ...idle, nextAutoSec: null, job: { status: 'scanning', progressPct: 40, queuePosition: null, etaSec: 10 } };
     assert.deepEqual(countdownOf(running, 600, 0), { state: 'running', fraction: 0.4, main: '40%', caption: 'update.ring_running' });
     const queued = { ...running, job: { status: 'queued', progressPct: 0, queuePosition: 2, etaSec: 30 } };

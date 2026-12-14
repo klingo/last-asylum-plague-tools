@@ -104,8 +104,8 @@ test('what the page gets: the job while it goes and a little after, the seconds 
         budgetUsed: false,
         doneAt: null,
         nextAutoSec: null,
-        intervalSec: null,
         behindHome: false,
+        manual: false,
     });
     const done = afterJob(state, 200, { status: 'done' }, NOW + 30_000);
     assert.equal(publicState(88, done, NOW + 31_000, true).job.status, 'done');
@@ -114,9 +114,9 @@ test('what the page gets: the job while it goes and a little after, the seconds 
     assert.equal(publicState(88, done, NOW + KINGDOM_GAP_MS + 1, false, { keyReadyAt }).cooldownSec, 300);
     const outage = afterStart(503, { detail: { error: 'game_outage' } }, NOW);
     assert.deepEqual([publicState(88, outage, NOW + 1, false).problem, publicState(88, outage, NOW + PROBLEM_MS + 1, false).problem], ['game_outage', null]);
-    assert.deepEqual(publicState(88, emptyState(), NOW, true), { kid: 88, job: null, cooldownSec: 0, problem: null, budgetUsed: true, doneAt: null, nextAutoSec: null, intervalSec: null, behindHome: false });
+    assert.deepEqual(publicState(88, emptyState(), NOW, true), { kid: 88, job: null, cooldownSec: 0, problem: null, budgetUsed: true, doneAt: null, nextAutoSec: null, behindHome: false, manual: false });
     const plan = publicState(88, emptyState(), NOW, false, { nextAutoAt: NOW + 90_500, intervalMs: KEY_GAP_MS, behindHome: true });
-    assert.deepEqual([plan.nextAutoSec, plan.intervalSec, plan.behindHome], [91, 600, true]); // seconds are rounded up
+    assert.deepEqual([plan.nextAutoSec, plan.behindHome], [91, true]); // seconds are rounded up
 });
 
 test("the finished job's map_url is read only where it is an address of the key API's own map, with the layers asked for", () => {

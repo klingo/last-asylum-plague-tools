@@ -187,11 +187,12 @@ per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/
   yellow box with the alliance tag around the players of a base.
 - **The summary**: how many caravans match (still on the way and not plundered; the Golden Trains are counted apart), how many are on the map in all, and how old the
   tracker's last scan of the map is. Positions and times are only as fresh as that scan.
-- **The map update** is a **countdown ring** at the top of the page: a circle that fills up to the next automatic update of the map, the time left in the middle
+- **The map update** is a **countdown ring** at the top of the page: a circle that is full at 10 minutes and empties as the next automatic update of the map comes (a page opened with 5 minutes left shows it half full), the time left in the middle
   (`m:ss`) and, beside it, what it is waiting for. While a scan goes the ring shows its progress (queued, then the percentage), and where nothing can happen it is grey with the
   reason (the day's map budget used up, a game outage, the tracker's updates paused). **The Worker scans by itself while somebody has one of the map pages open**: every page polls the
   state of its server (every 30 seconds while idle, every 2 while a scan goes, not while the tab is hidden; the countdown is read at its end), the poll tells the Worker that the server is
-  watched, and the same request starts the next scan when one is due and follows its job. So the first visit updates the map at once when it can, and nothing is scanned while nobody looks.
+  watched, and the same request starts the next scan when one is due and follows its job. So the first visit of Alliances & Visitors or Thieves Watch updates the map at once when it can, and nothing is scanned while nobody looks.
+  **The Pumpkin Caravans page is manual first**: until the first scan of the server has been started by hand (the button, action password) the ring says "automatic updates start after the first manual update"; from then on the timer runs and the page updates itself, for as long as the same server stays selected (choosing another server, or opening the page afresh, is manual again; half an hour without a poll ends it too).
   A scan is due when **the kingdom's 5 minutes are over** (a map can be refreshed every 5 minutes at most, by anybody; the map's own scan time says when) and **a Pro key's slot is free**
   (each key starts one scan per 10 minutes across all servers, so one key means one scan per 10 minutes for everything, and each added Pro key shortens that, down to the kingdom's 5 minutes).
   The home server (Thieves Watch, Visitors, Plunder Watch) goes first, but of two watched servers the one with the older map goes first, so a caravan server is not starved (the ring then says

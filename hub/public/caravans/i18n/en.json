@@ -70,6 +70,8 @@
     "label": "Map update",
     "ring_next": "until the next update",
     "ring_behind_home": "until the next update (the home server goes first)",
+    "ring_manual": "automatic updates start after the first manual update",
+    "ring_manual_wait": "until a manual update is possible",
     "ring_starting": "starting the update…",
     "ring_running": "updating the map…",
     "queued": "waiting, place {position}",

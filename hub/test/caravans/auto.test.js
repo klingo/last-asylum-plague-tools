@@ -63,7 +63,7 @@ test('home goes first, but a server whose map is older than home\'s goes before 
 test('the plan of a server: when its next scan starts, the keys\' slot, and that home goes first', () => {
     const slot = { key: 0, at: NOW + 120_000 };
     const alone = planFor({ kid: HOME, servers: { [HOME]: server(NOW + 30_000) }, home: HOME, slot, keys: 1, nowMs: NOW });
-    assert.deepEqual(alone, { nextAutoAt: NOW + 120_000, keyReadyAt: NOW + 120_000, intervalMs: KEY_GAP_MS, behindHome: false }); // the later of the kingdom and the slot
+    assert.deepEqual(alone, { nextAutoAt: NOW + 120_000, keyReadyAt: NOW + 120_000, intervalMs: KEY_GAP_MS, behindHome: false, manual: false }); // the later of the kingdom and the slot
     const kingdom = planFor({ kid: HOME, servers: { [HOME]: server(NOW + 200_000) }, home: HOME, slot, keys: 2, nowMs: NOW });
     assert.deepEqual([kingdom.nextAutoAt, kingdom.intervalMs], [NOW + 200_000, KINGDOM_GAP_MS]);
     const ready = planFor({ kid: HOME, servers: { [HOME]: server() }, home: HOME, slot: { key: 0, at: 0 }, keys: 1, nowMs: NOW });
@@ -74,6 +74,8 @@ test('the plan of a server: when its next scan starts, the keys\' slot, and that
     assert.deepEqual([none.nextAutoAt, none.keyReadyAt], [null, null]); // no key may scan, or the budget is used up
     const unknown = planFor({ kid: 99, servers: {}, home: HOME, slot, keys: 1, nowMs: NOW });
     assert.equal(unknown.nextAutoAt, null);
+    const manual = planFor({ kid: 98, servers: { 98: server() }, home: HOME, slot: { key: 0, at: 0 }, keys: 1, nowMs: NOW, manual: true });
+    assert.deepEqual([manual.nextAutoAt, manual.manual], [null, true]); // a caravan server waits for its first manual scan
 });
 
 test('a caravan server behind a watched home server waits one slot more, unless its map is the older one', () => {

@@ -24,13 +24,14 @@ const STARTABLE = new Set(['ready', 'failed']);
  * The page's update box. `t(key, vars)`: its texts; `kid()`: the displayed server (nothing while no map is shown: the box is hidden then);
  * `freshLeft()`: the seconds the tracker still refuses a scan of it because the map was scanned less than five minutes ago, by anybody (the map's own scan time
  * tells, nothing to ask); `reload(kid)`: loads that server's map again and says whether it did (false where a search was running). Returns `{ render, load,
- * reset, stop }`: `render` draws the box, `load` reads the state and looks again soon (call it after every map shown and when the tab is back), `reset` forgets what is
+ * reset, stop }`: `manualStart` is for the Pumpkin Caravans page, whose server is only updated by itself after a first scan by hand (the button): until then (and again
+ * once another server is shown, `reset`) the polls do not ask for automatic updates and the ring says so; the home pages are automatic from the first visit. `render` draws the box, `load` reads the state and looks again soon (call it after every map shown and when the tab is back), `reset` forgets what is
  * known (another server is shown), `stop` ends the polling (the map could not be loaded). The ring counts down on its own, every second.
  */
-export function createMapUpdate({ box, t, kid, freshLeft, reload }) {
+export function createMapUpdate({ box, t, kid, freshLeft, reload, manualStart = false }) {
     // update: the last state (with `fetchedAt`), null where it could not be read, undefined while not read yet; doneAt: the scan end the page has loaded the
     // map for (null: none seen yet); timer: the next look; starting: the start request is on its way; startError: why the last start was refused
-    const state = { update: undefined, doneAt: null, timer: 0, starting: false, startError: null };
+    const state = { update: undefined, doneAt: null, timer: 0, starting: false, startError: null, armed: false };
     const ring = ringOf(h);
     const caption = h('strong');
     let lastFrame = null;
@@ -60,8 +61,10 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload }) {
         const { status, body } = await api('POST', `/api/caravans/update?kid=${server}`);
         state.starting = false;
         if (kid() !== server) return;
-        if (status === 200) state.update = { ...body, fetchedAt: Date.now() };
-        else state.startError = body?.error ?? 'network';
+        if (status === 200) {
+            state.update = { ...body, fetchedAt: Date.now() };
+            state.armed = manualStart; // the first scan was started by hand: from here on the page asks for the automatic ones
+        } else state.startError = body?.error ?? 'network';
         await load(); // the scan is followed from here: quickly while it goes
     }
 
@@ -109,7 +112,7 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload }) {
             state.timer = setTimeout(load, ms);
         };
         if (document.hidden) return later(IDLE_MS);
-        const { status, body } = await api('GET', `/api/caravans/update?kid=${server}`);
+        const { status, body } = await api('GET', `/api/caravans/update?kid=${server}${!manualStart || state.armed ? '&auto=1' : ''}`);
         if (kid() !== server) return; // another server was looked up meanwhile: its own look follows
         if (status !== 200) {
             state.update = null;
@@ -117,6 +120,7 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload }) {
             return later(FAILED_MS);
         }
         state.update = { ...body, fetchedAt: Date.now() };
+        if (body.manual) state.armed = false; // the Worker has let go of it (half an hour without a poll)
         const kind = updateKind(state.update);
         const active = kind === 'running' || kind === 'queued';
         render();
@@ -136,6 +140,7 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload }) {
             state.update = undefined; // another server: its state is read anew
             state.doneAt = null;
             state.startError = null;
+            state.armed = false; // another server: manual again until a scan of it is started
         },
         stop() {
             clearTimeout(state.timer);

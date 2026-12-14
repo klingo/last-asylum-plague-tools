@@ -60,6 +60,8 @@
     "label": "Karten-Update",
     "ring_next": "bis zum nächsten Update",
     "ring_behind_home": "bis zum nächsten Update (der Heimatserver kommt zuerst)",
+    "ring_manual": "automatische Updates starten nach dem ersten manuellen Update",
+    "ring_manual_wait": "bis ein manuelles Update möglich ist",
     "ring_starting": "Update startet…",
     "ring_running": "Karte wird aktualisiert…",
     "queued": "wartet, Platz {position}",
