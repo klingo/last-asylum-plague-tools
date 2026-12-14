@@ -38,7 +38,7 @@ npm run deploy
 ```
 
 `wrangler.toml` holds the server, the alliance, `ME`, `DAILY_BUDGETS` (requests per UTC day of each key, in the keys'
-order) and `MAP_DAILY_BUDGET` (how many of those the map pages may use: every look at a map and every scan, 600). Pushing to `main` deploys by itself once the repository has the secrets `CLOUDFLARE_API_TOKEN` and
+order) and `MAP_DAILY_BUDGET` (how many of those the map pages may use: every look at a map and every scan, 1000), and optionally `MAP_KEYS` (which keys have Pro). Pushing to `main` deploys by itself once the repository has the secrets `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID` (`.github/workflows/deploy.yml`).
 
 ## Develop
@@ -156,14 +156,14 @@ The rules: `src/tools/ranks/count.js` (how a place is counted and when it is exa
 ### Pumpkin Caravans and Visitors (`/caravans/`, `/caravans/visitors`)
 
 The rules: `src/tools/caravans/` (`caravans.js`: the quality looked for and the row format; `hives.js`: the hive rule and where its
-numbers come from; `foreigners.js`; `map.js`: the map's envelope and clock; `update.js`: the scan's state; `usage.js`: the day's map budget) and
+numbers come from; `foreigners.js`; `map.js`: the map's envelope and clock; `update.js`: the scan's state; `auto.js`: when the Worker scans by itself; `usage.js`: the day's map budget) and
 `public/caravans/servers.js` (the offered servers, shared by the Worker and the page).
 
 **Where the maps come from.** The tracker's key API: `GET /v1/map/<server>?layers=` with a **Pro** key (the website's own `/api/map` answers 403
 since 2026-12). One request of the key per look, whatever the layers, so the public pages are built to ask as little as possible: only the offered
 servers are ever looked at, a view is kept until a newer map can exist (the map's own scan plus five minutes, never under 30 seconds after a read; a map already older than that is read again after a minute while somebody looks; a caravan is on the road for only about 14; and it ends early when a scan of the server was seen to finish), of several looks
-at once one reads the map, and looks and scans together have a budget of their own per day (`MAP_DAILY_BUDGET`, 600), so that nobody can use up
-the key's day. Used up, or if the tracker fails, the pages show the last map that was kept with a note. The admin page shows the day's count.
+at once one reads the map, and looks and scans together have a budget of their own per day (`MAP_DAILY_BUDGET`, 1000), so that nobody can use up
+the key's day. Our own server is read once for everything its pages show (`layers=cities,thieves`: Visitors and Thieves Watch are always the same scan, one request); a caravan server for its caravans. Used up, or if the tracker fails, the pages show the last map that was kept with a note. The admin page shows the day's count.
 
 The visitors view has to parse a whole kingdom's `cities` (about 3 MB; `JSON.parse` alone takes 8 to 10 ms in Node, and the free plan allows 10 ms of CPU
 per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/foreigners`, that is why.
@@ -187,14 +187,18 @@ per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/
   yellow box with the alliance tag around the players of a base.
 - **The summary**: how many caravans match (still on the way and not plundered; the Golden Trains are counted apart), how many are on the map in all, and how old the
   tracker's last scan of the map is. Positions and times are only as fresh as that scan.
-- **The map update line** shows the state of the server's scan, read from what the Worker has stored (every 30 seconds while idle, every 2
-  while a scan goes, not while the tab is hidden; a public look asks the tracker nothing). With the action password (or the admin's) there is
-  an **"Update map"** button while no scan goes, the server's 10 minutes are over (also the map's own: the tracker refuses a scan while the kingdom was scanned
-  less than ten minutes ago by anybody, and every map answer says when that was, so the button waits for it) and the day's map budget is not used up: it asks the
-  tracker for a fresh scan of that server (`POST /v1/map/<server>/update`, one request; 20 to 40 seconds), and that browser then follows
-  the job (`GET /v1/map/jobs/<id>`, free, at most once a second) and moves the stored state on; when it is done the page loads the new map. The tracker reuses its map answers for about 30 seconds, so the first read after a scan can still be the old map: then the page says so (the scan is waited for up to 10 minutes) and asks again every 35 seconds until the map shows it.
-  A server can be scanned every 10 minutes (the tracker's rule, per key and server); a scan somebody else started is joined; a job nobody
-  follows is given up after 3 minutes. The page never starts a scan by itself. **Everybody always has "Update on the site"** next to it: a link to the
+- **The map update** is a **countdown ring** at the top of the page: a circle that fills up to the next automatic update of the map, the time left in the middle
+  (`m:ss`) and, beside it, what it is waiting for. While a scan goes the ring shows its progress (queued, then the percentage), and where nothing can happen it is grey with the
+  reason (the day's map budget used up, a game outage, the tracker's updates paused). **The Worker scans by itself while somebody has one of the map pages open**: every page polls the
+  state of its server (every 30 seconds while idle, every 2 while a scan goes, not while the tab is hidden; the countdown is read at its end), the poll tells the Worker that the server is
+  watched, and the same request starts the next scan when one is due and follows its job. So the first visit updates the map at once when it can, and nothing is scanned while nobody looks.
+  A scan is due when **the kingdom's 5 minutes are over** (a map can be refreshed every 5 minutes at most, by anybody; the map's own scan time says when) and **a Pro key's slot is free**
+  (each key starts one scan per 10 minutes across all servers, so one key means one scan per 10 minutes for everything, and each added Pro key shortens that, down to the kingdom's 5 minutes).
+  The home server (Thieves Watch, Visitors, Plunder Watch) goes first, but of two watched servers the one with the older map goes first, so a caravan server is not starved (the ring then says
+  "after the home server"). With the action password (or the admin's) there is also an **"Update map"** button once the wait is over: the same scan a little early, never against the kingdom's wait or the
+  keys' slots. The tracker seems to reuse its map answers for about 30 seconds (not documented, seen once), so the first read after a scan can still be the old map (it is read from the job's `map_url` first, whose shape the logs will show): then the page waits (up to 10 minutes) and asks again every 35 seconds
+  until the map shows it. A scan somebody else started (the tracker's own site, other API users) shows within a minute of a page being open (a map older than 5 minutes is read again every minute);
+  a job nobody follows is given up after 3 minutes. **Everybody always has "Update on the site"** next to it: a link to the
   tracker's own map page, whose "Update Map" button has a cooldown of its own, apart from the key's, so both can be used (a scan started there is not followed
   here; the new map shows once the kept view is renewed).
 - **The table**, soonest first: the number on the map, **Arrives** (a countdown, below it the arrival as server time and in the
@@ -207,7 +211,7 @@ The rules: `src/tools/thieves/` (`thieves.js`: the row format, the power-to-leve
 Needs the action password. Your base (the white ring) is drawn only for the admin password: the answer carries the alliance tag for everybody
 who may open the page, and the place of the base for the admin only.
 
-- **The thieves** come from the key API's map (`GET /v1/map/<server>?layers=thieves`, the same half-hour cache, budget and rules as the
+- **The thieves** come from the key API's map (`GET /v1/map/<server>?layers=cities,thieves`, read together with the visitors, the same cache, budget and rules as the
   caravans). A row has `x`, `y`, `level`, `power`, `leaves_at`, `protected_until` and `found_by`; **the thieves list was empty on every server
   when this was written, so the shape of a row is not yet checked against real data** (the readers accept the plausible ones; rows that cannot
   be read at all make the page say the tracker's format changed, never "no thieves"). A thief lives about 3.9 hours. The page lists the ones
@@ -216,8 +220,9 @@ who may open the page, and the place of the base for the admin only.
   22M power is level 55, 33M is level 80). A power that isn't in the table shows `Lvl ?` and its power.
 - **The level filter** ("Highest level to show": all levels, or up to level 40, 50, 60, 70, 80 or 90) leaves out the thieves above the chosen level, in
   the table and on the map; the summary then says "n of m". The choice is kept in the browser. A thief whose level isn't known is never hidden.
-- **The map update line** is the caravans page's (`public/shell/map-update.js`): the state of the scan of this server, with the "Update map"
-  button for the action password. When it has seen a scan end it loads the thieves again.
+- **The map update** is the caravans page's countdown ring (`public/shell/map-update.js`), with the "Update map" button for the action password.
+  The home server is the one the Worker scans first, and its map is read once for the thieves and the visitors together (`layers=cities,thieves`), so this page and Alliances & Visitors always show the same
+  scan. When it has seen a scan end it loads the thieves again.
 - **The server's rule**: a thief of another alliance is fair game only once less than 3 hours are left of it (it has gone unkilled
   for an hour). Each thief says so: **Fair game**, **Reserved for …** (the time until it is fair game) or **Our alliance**; on the map the reserved ones are faded.
 - **Our alliance** is not a setting: it is the alliance tag of your own profile, as the Plunder Watch last refreshed it (its daily run or

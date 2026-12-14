@@ -6,13 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { SERVER_OFFSET_HOURS, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch } from '../../public/caravans/format.js';
 import { SHORTCUT_SERVERS, offered } from '../../public/caravans/servers.js';
 import { updateKind } from '../../public/shell/format.js';
+import { clock, countdownOf, waitSec } from '../../public/shell/map-countdown.js';
 import { lookup, translate } from '../../public/shell/i18n.js';
 import { PAGES } from '../../public/shell/pages.js';
 import { DEFAULT_BOUNDS } from '../../public/shell/map.js';
 
 const PUBLIC = fileURLToPath(new URL('../../public/caravans/', import.meta.url));
 const read = (file) => readFileSync(join(PUBLIC, file), 'utf8');
-const pageScripts = () => read('app.js') + read('../shell/map-update.js'); // the page and the update line it shares with the thieves page
+const pageScripts = () => read('app.js') + read('../shell/map-update.js') + read('../shell/map-countdown.js'); // the page and the update line it shares with the thieves page
 const dictionary = (code) => JSON.parse(read(`i18n/${code}.json`));
 
 /** Every leaf of a dictionary as `[path, text]`. */
@@ -97,7 +98,7 @@ test('the counts of the players from other servers read right in every language'
 
 test('the shortcut servers are the ones asked for, in order, and the page takes them from the module the Worker uses', () => {
     assert.deepEqual(SHORTCUT_SERVERS, [98, 100, 107, 110, 113, 118, 125]);
-    assert.match(read('app.js'), /import \{ SCAN_GAP_MS, SHORTCUT_SERVERS, offered \} from '\.\/servers\.js';/);
+    assert.match(read('app.js'), /import \{ KINGDOM_GAP_MS, SHORTCUT_SERVERS, offered \} from '\.\/servers\.js';/);
 });
 
 test('only the bubble servers have caravans, only our own server has visitors, and either may be scanned', () => {
@@ -153,5 +154,26 @@ test('every error the Worker answers with has a text', () => {
     for (const name of names) {
         if (name === 'not_found' && 'caravans' === 'caravans') continue; // an unknown route: no page asks one
         assert.notEqual(lookup(dictionary('en'), `error.${name}`), undefined, `error.${name}`);
+    }
+});
+
+test('the countdown ring: the time to the next update fills the circle, a scan shows its progress, and what stops it says so', () => {
+    const idle = { job: null, cooldownSec: 0, problem: null, budgetUsed: false, nextAutoSec: 150, intervalSec: 600, behindHome: false };
+    assert.deepEqual([0, 65, 600, 3599].map(clock), ['0:00', '1:05', '10:00', '59:59']);
+    assert.deepEqual(countdownOf(idle, 0, 0), { state: 'counting', fraction: 0.75, main: '2:30', caption: 'update.ring_next' });
+    assert.equal(countdownOf(idle, 0, 30.4).main, '2:00'); // it counts on from the moment the state was read: whole seconds, rounded up
+    assert.equal(countdownOf({ ...idle, behindHome: true }, 0, 0).caption, 'update.ring_behind_home');
+    assert.deepEqual(countdownOf({ ...idle, nextAutoSec: 0 }, 0, 0), { state: 'starting', fraction: 1, main: '…', caption: 'update.ring_starting' }); // at the end: the next poll starts it
+    assert.equal(countdownOf({ ...idle, nextAutoSec: null }, 42, 0).main, '0:42'); // without the Worker's word the wait of the button is what is left
+    assert.equal(waitSec({ nextAutoSec: 10 }, 40, 0), 40);
+    assert.equal(countdownOf({ ...idle, nextAutoSec: 9999 }, 0, 0).fraction, 0); // never beyond the circle
+    const running = { ...idle, nextAutoSec: null, job: { status: 'scanning', progressPct: 40, queuePosition: null, etaSec: 10 } };
+    assert.deepEqual(countdownOf(running, 600, 0), { state: 'running', fraction: 0.4, main: '40%', caption: 'update.ring_running' });
+    const queued = { ...running, job: { status: 'queued', progressPct: 0, queuePosition: 2, etaSec: 30 } };
+    assert.deepEqual([countdownOf(queued, 600, 0).caption, countdownOf(queued, 600, 0).vars], ['update.queued', { position: 2 }]);
+    assert.equal(countdownOf({ ...queued, job: { ...queued.job, queuePosition: null } }, 600, 0).caption, 'update.queued_plain');
+    for (const [patch, state] of [[{ problem: 'game_outage' }, 'outage'], [{ problem: 'map_updates_unavailable' }, 'paused'], [{ budgetUsed: true }, 'budget']]) {
+        const frozen = countdownOf({ ...idle, ...patch }, 0, 0);
+        assert.deepEqual([frozen.state, frozen.fraction, frozen.caption], [state, 0, `update.${state === 'paused' ? 'paused' : state}`]);
     }
 });

@@ -1,14 +1,14 @@
 /**
  * The map calls of the day: every look at a map (`list`, `foreigners`, `thieves`) and every scan started (`scan`) costs a request of
- * the key, and everybody can cause looks, so they have a budget of their own (`MAP_DAILY_BUDGET` in wrangler.toml), well under the
- * key's, which the squad snapshot and the Plunder Watch need as well. When it is used up a page shows the last map kept, marked
+ * the key, and everybody can cause looks, so they have a budget of their own (`MAP_DAILY_BUDGET` in wrangler.toml), under the
+ * key's, which the squad snapshot and the Plunder Watch need as well; a scan the Worker starts itself for a watched page counts too (auto.js). When it is used up a page shows the last map kept, marked
  * old, and no scan is started. The counts are `documents` 'map' / 'usage' = `{ day, views, scans, recent }` (`recent`: the last
  * `RECENT` calls, newest last, `{ at, what, kid }`), counted before the call is sent. Concurrent runs may miss each other's count
  * by a call; it is a guard, not an account (the key's own count is `key_usage`). The Admin page shows it (`GET /api/admin/status`).
  */
 import { getDoc, putDoc } from '../../db.js';
 
-export const DEFAULT_MAP_BUDGET = 600;
+export const DEFAULT_MAP_BUDGET = 1000;
 export const RECENT = 20;
 
 /** The day's budget: `MAP_DAILY_BUDGET`, else `DEFAULT_MAP_BUDGET`. */

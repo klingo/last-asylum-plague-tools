@@ -56,22 +56,23 @@ const NOT_THE_DAILY_LIMIT = new Set(['update_cooldown', 'poll_too_fast']);
  * One request of any method to the key API that is not a lookup to keep (a map update, a job's status): the answer, or `null`
  * when it was not sent (no key has requests left). It takes a request of the pool like every call; `counted: false` is for what
  * the tracker does not charge (a job's status): the first key, nothing counted, and no answer of it puts a key out of the pool.
- * A 429 that is only a cooldown doesn't use the key up either.
+ * A 429 that is only a cooldown doesn't use the key up either. `only` is the index of the key to use (null where it has no request left);
+ * the answer says which key sent it (`keyIndex`).
  */
-export async function sendApi(env, method, path, { counted = true, now = new Date() } = {}) {
+export async function sendApi(env, method, path, { counted = true, now = new Date(), only } = {}) {
     const url = `${API}${path}`;
     if (!counted) {
         const [key] = keysOf(env);
         return key ? send(method, url, { 'X-API-Key': key }) : null;
     }
     const pool = await openPool(env, now);
-    const key = pool.take();
+    const key = pool.take(only);
     if (!key) return null;
     await pool.save(); // counted before it is sent
     const result = await send(method, url, { 'X-API-Key': key.key });
     pool.report(key.index, result.status === 429 && NOT_THE_DAILY_LIMIT.has(errorCodeOf(result.body)) ? { ...result, status: 200 } : result);
     await pool.save();
-    return result;
+    return { ...result, keyIndex: key.index };
 }
 
 const quotaError = { 401: 'rejected', 429: 'used_up' };

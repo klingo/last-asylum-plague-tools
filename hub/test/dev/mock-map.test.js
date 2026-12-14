@@ -36,7 +36,7 @@ test('the mock map moves the caravans too, and answers only the layers asked for
     assert.equal(findForeigners(mapAt(FIXTURE, NOW, 'cities')).players.length, 5);
 });
 
-test('a mock scan is a job of 30 seconds, ten minutes apart per server, and leaves the map a new scan', () => {
+test('a mock scan is a job of 30 seconds, a kingdom every five minutes and the key every ten across servers, and leaves the map a new scan', () => {
     const scans = mockScans();
     const started = scans.start(88, NOW);
     assert.deepEqual([started.status, started.body.status, started.body.joined], [202, 'queued', false]);
@@ -45,10 +45,14 @@ test('a mock scan is a job of 30 seconds, ten minutes apart per server, and leav
     assert.deepEqual([at(1).status, at(6).status, at(17).status, at(28).status, at(31).status], ['queued', 'logging_in', 'scanning', 'saving', 'done']);
     assert.equal(at(17).progress_pct, 50);
     assert.equal(scans.job(1, NOW).status, 404);
-    const early = scans.start(88, NOW + 300_000);
-    assert.deepEqual([early.status, early.body.detail.error, early.body.detail.retry_after_sec], [429, 'update_cooldown', 300]);
-    assert.equal(scans.start(98, NOW + 1000).status, 202); // another server has its own
-    assert.equal(scans.start(88, NOW + 600_000).status, 202);
+    const fresh = scans.start(88, NOW + 100_000);
+    assert.deepEqual([fresh.status, fresh.body.fresh, fresh.body.next_update_after_sec], [200, true, 200]); // scanned 100 s ago: the kingdom is fresh
+    const early = scans.start(88, NOW + 400_000);
+    assert.deepEqual([early.status, early.body.detail.error, early.body.detail.retry_after_sec], [429, 'update_cooldown', 200]); // the kingdom is free, the key is not
+    assert.equal(scans.start(98, NOW + 1000).status, 429); // another server shares the key's ten minutes
+    assert.equal(scans.start(98, NOW + 600_000).status, 202);
+    assert.equal(scans.start(88, NOW + 700_000).status, 429);
+    assert.equal(scans.start(88, NOW + 1_200_000).status, 202);
     assert.equal(scans.scanAge(88, NOW + 20_000, 999), 999); // not finished yet
     assert.equal(scans.scanAge(88, NOW + 40_000, 999), 10);
 });

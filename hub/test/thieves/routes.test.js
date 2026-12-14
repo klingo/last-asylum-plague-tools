@@ -39,14 +39,14 @@ test('the server is the home server of the profile, never one the request names:
     await profile(env, { kid: 88 });
     const answer = await call(env, '/api/thieves/list?kid=99');
     assert.equal(answer.body.kid, 88);
-    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/88?layers=thieves']);
+    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/88?layers=cities,thieves']);
 });
 
 test('before the profile has been read the home server is SERVER, and none at all is a configuration error', async () => {
     const api = mapApi({ maps: { 127: mapOf(127, [row('A', 1)]) } });
     const answer = await call(env, '/api/thieves/list');
     assert.deepEqual([answer.status, answer.body.kid, answer.body.me], [200, 127, null]);
-    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/127?layers=thieves']);
+    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/127?layers=cities,thieves']);
     const none = await call(makeEnv({ SERVER: undefined }), '/api/thieves/list');
     assert.deepEqual([none.status, none.body], [500, { error: 'not_configured' }]);
 });
@@ -59,7 +59,7 @@ test("the thieves of the home server, the one that disappears first on top, from
     assert.deepEqual(answer.body.thieves.map((t) => t.owner), ['A', 'B']);
     assert.equal(answer.body.total, 3);
     assert.equal(answer.body.me, null); // the Plunder Watch has no base yet
-    assert.deepEqual(api.calls.map((c) => [c.method, c.path, c.key]), [['GET', '/v1/map/127?layers=thieves', 'lap_test']]);
+    assert.deepEqual(api.calls.map((c) => [c.method, c.path, c.key]), [['GET', '/v1/map/127?layers=cities,thieves', 'lap_test']]);
 });
 
 test("the answer is kept like the caravans': a second look reuses it, and the alliance is always the latest", async () => {
@@ -95,4 +95,14 @@ test('a map without a thieves list, or with rows that cannot be read, is a chang
     assert.deepEqual([missing.status, missing.body], [502, { error: 'upstream_changed' }]);
     mapApi({ maps: { 127: mapOf(127, [{ camp: 1 }]) } });
     assert.equal((await call(makeEnv(), '/api/thieves/list')).status, 502);
+});
+
+test("our own server's map is read once for the thieves and the visitors together: both pages show the same scan, whichever asks first", async () => {
+    const both = { ...mapOf(127, [row('A', 1)]), layers: ['cities', 'thieves'], cities: [{ player_id: 5, name: 'Guest', x: 500, y: 500, power: 5000, alliance_tag: '', home_server: 108, shielded: false }], alliances: [] };
+    const api = mapApi({ maps: { 127: both } });
+    const thieves = await call(env, '/api/thieves/list', { password: ACTION });
+    const visitors = await call(env, '/api/caravans/foreigners?kid=127', { password: null });
+    assert.deepEqual([thieves.body.thieves.length, visitors.body.players.length], [1, 1]);
+    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/127?layers=cities,thieves']);
+    assert.equal(visitors.body.scanAt, thieves.body.scanAt);
 });

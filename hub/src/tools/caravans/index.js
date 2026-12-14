@@ -3,12 +3,14 @@
  * top tier) nobody has plundered yet and the top tier Golden Trains (alliance caravans) plundered fewer than twice that are still on the way
  * (`GET /api/caravans/list?kid=`), and the players on our own
  * server's map who are from another server (`GET /api/caravans/foreigners?kid=`, the visitors page; our own server is the player's
- * own profile's kingdom, else `SERVER`, handed to the pages by `/api/config`). The scan of a server's map is started with
- * `POST /api/caravans/update?kid=` and followed with `GET /api/caravans/update?kid=` (update.js).
+ * own profile's kingdom, else `SERVER`, handed to the pages by `/api/config`). The scan of a server's map is followed with
+ * `GET /api/caravans/update?kid=` (update.js) and started by `POST` of the same (the action password) or by the Worker itself (below).
  *
  * The maps come from the tracker's key API (`GET /v1/map/<server>?layers=...`, a Pro key, one request of the key each time,
  * a few MB for the cities), of which only the filtered answer is kept: the raw map would cost more CPU to store than a free
- * Worker has. The pages are public, so they must not decide what the key is spent on:
+ * Worker has. Our own server is read in one request for everything its pages show (`HOME_VIEW`: the visitors and the thieves, `layers=cities,thieves`),
+ * so Visitors and Thieves Watch are always the same map; a bubble server is read for its caravans (`LIST_VIEW`). The pages are public, so they must
+ * not decide what the key is spent on:
  *  - only the offered servers (`public/caravans/servers.js`) are looked at, anything else is `server_not_offered` before a cache or
  *    the tracker is touched; nothing is asked of the tracker for a request that can be answered from what is kept;
  *  - a view is kept until a newer map can exist by the map's own clock (`viewDueAt`: its scan plus five minutes), and ends early when a scan
@@ -16,29 +18,51 @@
  *  - of several looks at once one reads the map (a lease, let go when the view is kept; after a failed read it runs out by itself, so the
  *    tracker is not asked over and over), the others get the kept view, marked `stale`;
  *  - looks and scans have a daily budget of their own (usage.js); used up, the kept view is shown, marked `stale`.
- * Only the action password starts a scan or follows its job (the tracker lets a key start one per server every 10 minutes); a public
- * request only reads what is stored. Don't add a way around any of this.
+ *
+ * Scans: while somebody has a map page open its poll of `GET /update` marks the server as watched (auto.js), and that same request starts the
+ * next scan when one is due: the kingdom's 5 minutes are over, a key's 10 minutes (the slots) are over, the budget has room. Nothing is scanned while nobody
+ * watches, and a public request starts no more than that, so don't add a way around it. The button (`POST /update`, the action password) starts the same
+ * scan a little early, never against the kingdom's wait or the key's slot. Anybody's poll follows the job (`GET /v1/map/jobs/<id>` is free) and moves
+ * the stored state on.
  */
-import { ACTION, PUBLIC, levelOfRequest } from '../../auth.js';
+import { ACTION, PUBLIC } from '../../auth.js';
 import { homeServer } from '../../base.js';
+import { getDoc, putDoc } from '../../db.js';
 import { fail, json } from '../../http.js';
 import { KEEP_MS, claimLease, readCache, releaseLease, writeCache } from '../../tracker/cache.js';
 import { errorCodeOf } from '../../tracker/client.js';
+import { keysOf } from '../../tracker/keys.js';
 import { askApi, sendApi } from '../../tracker/index.js';
-import { SCAN_GAP_MS, offered } from '../../../public/caravans/servers.js';
+import { offered } from '../../../public/caravans/servers.js';
+import { WATCH_MS, WATCH_WRITE_MS, firstSlot, kingdomLeftMs, lastScanOf, pickScan, planFor, usableKeys } from './auto.js';
 import { findCaravans, parseKid, viewDueAt } from './caravans.js';
 import { findForeigners } from './foreigners.js';
-import { API_REUSE_MS, afterJob, afterStart, emptyState, isActive, pollDelayMs, publicState, scanMissing, settle } from './update.js';
+import { findThieves } from '../thieves/thieves.js';
+import { API_REUSE_MS, afterJob, afterStart, emptyState, isActive, keyWait, pollDelayMs, publicState, scanMapPath, scanMissing, settle } from './update.js';
 import { callsLeft, countCall, readUsage } from './usage.js';
 
 /** How long one run holds the right to read a view's map, and one the right to start a scan (ms). */
 const VIEW_LEASE_MS = 30_000;
 const SCAN_LEASE_MS = 15_000;
+/** After a scan could not be started (the tracker failed), the server is left alone this long. */
+const FAILED_RETRY_MS = 60_000;
 
-// The views of a map: which layers it asks for, how each is built from the tracker's map, and how a look at it is logged.
-const VIEWS = {
-    list: { layers: 'caravans', build: findCaravans, log: (found) => `${found.caravans.length} caravans and ${found.trains.length} trains of ${found.total} on the map` },
-    foreigners: { layers: 'cities', build: findForeigners, log: (found) => `${found.players.length} players from another server of ${found.total}` },
+// What a read of a map is: `layers` it asks for, `builds` (view name > how the view is built from the tracker's map; all are kept from the one read)
+// and `log` (how a look at each is logged). Our own server's map is read once for the visitors and the thieves.
+const LIST_VIEW = {
+    group: 'list',
+    layers: 'caravans',
+    builds: { list: findCaravans },
+    log: { list: (found) => `${found.caravans.length} caravans and ${found.trains.length} trains of ${found.total} on the map` },
+};
+export const HOME_VIEW = {
+    group: 'home',
+    layers: 'cities,thieves',
+    builds: { foreigners: findForeigners, thieves: findThieves },
+    log: {
+        foreigners: (found) => `${found.players.length} players from another server of ${found.total}`,
+        thieves: (found) => `${found.thieves.length} thieves of ${found.total} on the map`,
+    },
 };
 
 const stateKey = (kid) => `view:update:${kid}`;
@@ -68,12 +92,12 @@ async function settledState(env, found, kid, now) {
 }
 
 /**
- * Server `kid` in one view of its map (also the thieves' page: `src/tools/thieves/`). `view` is `{ layers, build, log }` as in `VIEWS`,
- * `name` what it is kept under. The order of a look: a kept view that is young enough and newer than the last scan seen to finish is
- * answered; else, unless the day's budget is used up or another run is reading, the map is read (one request of the key) and the
- * filtered view kept; a failure, the budget or a busy lease answer the last kept view (up to a day old), `stale` saying why, if there is one.
+ * Server `kid` in one view of its map (also the thieves' page: `src/tools/thieves/`). `group` is `LIST_VIEW` or `HOME_VIEW`, `name` the view asked for
+ * (kept as `view:<name>:<kid>`; a group's other views are kept by the same read). The order of a look: a kept view that is young enough and newer
+ * than the last scan seen to finish is answered; else, unless the day's budget is used up or another run is reading, the map is read (one request
+ * of the key) and the filtered views kept; a failure, the budget or a busy lease answer the last kept view (up to a day old), `stale` saying why, if there is one.
  */
-export async function handleView(name, view, kid, env, now) {
+export async function handleView(name, group, kid, env, now) {
     const key = `view:${name}:${kid}`;
     const found = await readCache(env.DB, [key, stateKey(kid)], KEEP_MS, now);
     const kept = found.get(key);
@@ -90,18 +114,23 @@ export async function handleView(name, view, kid, env, now) {
     const stale = (reason) => json({ ...aged(kept, now), stale: reason });
     const usage = await readUsage(env, now);
     if (callsLeft(env, usage) <= 0) return kept ? stale('budget') : fail('map_budget_used', 503);
-    if (!(await claimLease(env.DB, `lease:${key}`, VIEW_LEASE_MS, now))) return kept ? stale('busy') : fail('map_busy', 503);
+    const lease = `lease:view:${group.group}:${kid}`;
+    if (!(await claimLease(env.DB, lease, VIEW_LEASE_MS, now))) return kept ? stale('busy') : fail('map_busy', 503);
     await countCall(env, usage, name, kid, now);
 
-    const [result] = await askApi(env, [`/v1/map/${kid}?layers=${view.layers}`], { fresh: false, keep: false, now });
+    // a scan that was seen to finish and is not in the kept map yet is read from the address its job gave (`map_url`), else from the usual one
+    const scanPath = pending || (state.job?.status === 'done' && state.doneAt !== null && kept && state.doneAt > kept.fetchedAt) ? scanMapPath(state.job?.mapUrl, group.layers) : null;
+    if (scanPath) console.log(`server ${kid}: the map after the scan is read from the job's map_url: ${scanPath}`);
+    const [result] = await askApi(env, [scanPath ?? `/v1/map/${kid}?layers=${group.layers}`], { fresh: false, keep: false, now });
     let failure;
     if (result?.ok) {
-        const built = view.build(result.body, now.getTime());
-        if (built) {
-            await writeCache(env.DB, [[key, built]], now);
-            await releaseLease(env.DB, `lease:${key}`); // done: a scan that ends soon after must not find the map "being read"
-            console.log(`server ${kid}: ${view.log(built)}`);
-            return json({ ...built, readAgoSec: 0, ...(scanMissing(state, built.scanAt, nowMs) ? { stale: 'pending' } : {}) });
+        const built = Object.fromEntries(Object.entries(group.builds).map(([view, build]) => [view, build(result.body, nowMs)]));
+        if (built[name]) {
+            const views = Object.entries(built).filter(([, body]) => body);
+            await writeCache(env.DB, views.map(([view, body]) => [`view:${view}:${kid}`, body]), now);
+            await releaseLease(env.DB, lease); // done: a scan that ends soon after must not find the map "being read"
+            for (const [view, body] of views) console.log(`server ${kid}: ${group.log[view](body)}`);
+            return json({ ...built[name], readAgoSec: 0, ...(scanMissing(state, built[name].scanAt, nowMs) ? { stale: 'pending' } : {}) });
         }
         console.error(`map of server ${kid} has an unknown format for the ${name} view`);
         failure = fail('upstream_changed', 502);
@@ -111,38 +140,113 @@ export async function handleView(name, view, kid, env, now) {
     return kept && failure.status !== 404 ? stale('failed') : failure; // an unknown server is not a failure to cover up
 }
 
+// ---- scans ------------------------------------------------------------------------------------------------------
+
+const today = (now) => now.toISOString().slice(0, 10);
+
 /**
- * How long (ms) the tracker will still refuse a scan of the server because the kingdom was scanned less than ten minutes ago (by anybody), as far as the
- * kept views know: their `scanAt` on the tracker's clock. 0 where they say nothing. Asking would cost a request to be told the same.
+ * What decides the scans, read for the servers somebody watches (and `kid`, which is the one asking): per server whether it is watched, a scan of
+ * it is going, when its kingdom may be scanned and when it was last (auto.js), and the key slot that is first free. `watching` is the stored
+ * presence (`kid` is marked as seen now).
  */
-async function freshLeftMs(env, kid, nowMs, now) {
-    const views = await readCache(env.DB, ['list', 'foreigners', 'thieves'].map((name) => `view:${name}:${kid}`), KEEP_MS, now);
-    let left = 0;
-    for (const { body, fetchedAt } of views.values()) {
-        if (body.scanAt == null) continue;
-        left = Math.max(left, body.scanAt + SCAN_GAP_MS - (body.serverMs + (nowMs - fetchedAt)));
+async function overview(env, kid, home, watching, slots, usage, now) {
+    const nowMs = now.getTime();
+    const watched = Object.keys(watching).map(Number).filter((other) => nowMs - watching[other] < WATCH_MS && offered('update', other, home));
+    const kids = [...new Set([...watched, kid])];
+    const names = ['list', 'foreigners', 'thieves'];
+    const found = await readCache(env.DB, kids.flatMap((other) => [stateKey(other), ...names.map((name) => `view:${name}:${other}`)]), KEEP_MS, now);
+    const servers = {};
+    for (const other of kids) {
+        const state = settle(found.get(stateKey(other))?.body ?? emptyState(), nowMs);
+        const views = names.flatMap((name) => found.get(`view:${name}:${other}`) ?? []);
+        const left = kingdomLeftMs(views, nowMs);
+        const problemUntil = state.problem?.until ?? 0;
+        servers[other] = {
+            watched: true,
+            busy: isActive(state),
+            readyAt: Math.max(state.nextAt ?? 0, problemUntil, left > 0 ? nowMs + left : 0),
+            lastScan: lastScanOf(views),
+        };
     }
-    return left;
+    const keys = usableKeys(keysOf(env).length, env.MAP_KEYS, slots.notPro, today(now));
+    const slot = callsLeft(env, usage) > 0 ? firstSlot(keys, slots.nextAt) : null;
+    return { servers, keys, slot, found };
 }
 
 /**
- * `GET /update`: the scan state of the server as stored (a request that may follow the job, the action password, also looks the job up
- * once the tracker's pause between looks has passed). `POST /update` (the action password): starts a scan unless one is going, the
- * server's ten minutes are not over (the key's own, or the kingdom's from its last scan by anybody, as the kept views know it), or the day's budget
- * is used up.
+ * Starts a scan of server `kid` with the key of `slot` (the caller has checked the budget, the kingdom's wait and the slot, and holds the scan lease), and
+ * keeps what came of it: the server's state, the key's next slot, a key without Pro taken out for the day. `{ state, slots }`, or `{ failure }` with the answer
+ * for a request that wants one (the server is left alone for `FAILED_RETRY_MS` then).
  */
-async function handleUpdate(request, env, kid, now) {
+async function startScan(env, kid, { state, slots, slot, usage, now }) {
     const nowMs = now.getTime();
-    const [found, usage] = await Promise.all([readCache(env.DB, [stateKey(kid)], KEEP_MS, now), readUsage(env, now)]);
+    await countCall(env, usage, 'scan', kid, now);
+    const result = await sendApi(env, 'POST', `/v1/map/${kid}/update`, { now, only: slot.key });
+    const next = result && afterStart(result.status, result.body, nowMs, state);
+    const nextSlots = { ...slots, nextAt: { ...slots.nextAt } };
+    if (result?.status === 403) {
+        const before = nextSlots.notPro?.day === today(now) ? nextSlots.notPro.keys : [];
+        nextSlots.notPro = { day: today(now), keys: [...new Set([...before, result.keyIndex])] };
+    }
+    const wait = result ? keyWait(result.status, result.body, nowMs) : null;
+    if (wait !== null) nextSlots.nextAt[result.keyIndex] = wait;
+    if (!next) {
+        const retry = { ...state, nextAt: Math.max(state.nextAt ?? 0, nowMs + FAILED_RETRY_MS) };
+        await Promise.all([writeCache(env.DB, [[stateKey(kid), retry]], now), putDoc(env.DB, 'map', 'slots', nextSlots)]);
+        return { failure: result?.ok ? fail('upstream_changed', 502) : trackerFailure('update', kid, result) };
+    }
+    await Promise.all([writeCache(env.DB, [[stateKey(kid), next]], now), putDoc(env.DB, 'map', 'slots', nextSlots)]);
+    return { state: next, slots: nextSlots };
+}
+
+/**
+ * `GET /update`: marks the server as watched, follows its job (anybody's request may, once the tracker's pause between looks has passed) and, when a
+ * scan is due for any watched server, starts it (`pickScan`); answers the state with what the countdown shows. `POST /update` (the action password): starts a
+ * scan of this server unless one is going, the kingdom's 5 minutes or the keys' slots are not over, or the day's budget is used up.
+ */
+async function handleUpdate(request, env, kid, home, now) {
+    const nowMs = now.getTime();
+    const [usage, storedSlots, storedWatch] = await Promise.all([readUsage(env, now), getDoc(env.DB, 'map', 'slots'), getDoc(env.DB, 'map', 'watch')]);
+    let slots = { nextAt: {}, notPro: null, ...storedSlots };
+    const get = request.method === 'GET';
+    const watching = { ...storedWatch };
+    if (get && nowMs - (watching[kid] ?? 0) >= WATCH_WRITE_MS) {
+        watching[kid] = nowMs;
+        for (const other of Object.keys(watching)) if (nowMs - watching[other] >= WATCH_MS * 10) delete watching[other];
+        await putDoc(env.DB, 'map', 'watch', watching);
+    }
+    watching[kid] = nowMs; // the server asked about is watched in what follows, a poll or the button
+    const looked = await overview(env, kid, home, watching, slots, usage, now);
+    const { servers, keys, found } = looked;
+    let { slot } = looked;
     const stored = found.get(stateKey(kid))?.body ?? emptyState();
     let state = settle(stored, nowMs);
-    const answer = () => json(publicState(kid, state, nowMs, callsLeft(env, usage) <= 0));
-    const save = () => (state === stored ? undefined : writeCache(env.DB, [[stateKey(kid), state]], now));
+    const save = async () => {
+        if (state !== stored) await writeCache(env.DB, [[stateKey(kid), state]], now);
+    };
+    const answer = () => {
+        const plan = planFor({ kid, servers, home, slot, keys: keys.length, nowMs });
+        return json(publicState(kid, state, nowMs, callsLeft(env, usage) <= 0, plan));
+    };
 
-    if (request.method === 'GET') {
-        if (isActive(state) && (await levelOfRequest(request, env)) >= ACTION && (await claimLease(env.DB, `lease:job:${kid}`, pollDelayMs(state.job), now))) {
+    if (get) {
+        if (isActive(state) && (await claimLease(env.DB, `lease:job:${kid}`, pollDelayMs(state.job), now))) {
             const result = await sendApi(env, 'GET', `/v1/map/jobs/${state.job.id}`, { counted: false, now });
             if (result) state = afterJob(state, result.status, result.body, nowMs);
+            if (state.job?.status === 'done' && isActive(stored)) console.log(`scan job ${state.job.id} of server ${kid} is done, map_url: ${state.job.mapUrl ?? 'none'}`); // what the tracker calls it, for the next one who reads the logs
+            servers[kid].busy = isActive(state);
+        }
+        const pick = slot ? pickScan({ servers, home, slotAt: slot.at, nowMs }) : null;
+        if (pick !== null && (await claimLease(env.DB, 'lease:scan', SCAN_LEASE_MS, now))) {
+            const target = pick === kid ? state : settle(found.get(stateKey(pick))?.body ?? emptyState(), nowMs);
+            const started = await startScan(env, pick, { state: target, slots, slot, usage, now });
+            if (started.state) {
+                if (pick === kid) state = started.state;
+                slots = started.slots;
+                servers[pick].busy = true;
+                slot = firstSlot(keys, slots.nextAt);
+            }
+            await releaseLease(env.DB, 'lease:scan');
         }
         await save();
         return answer();
@@ -152,21 +256,27 @@ async function handleUpdate(request, env, kid, now) {
         await save();
         return answer();
     }
-    const fresh = await freshLeftMs(env, kid, nowMs, now);
-    if (fresh > 0) {
-        state = { ...state, nextAt: nowMs + fresh }; // scanned a short while ago, by somebody: no request to be told so
+    const left = kingdomLeftMs(['list', 'foreigners', 'thieves'].flatMap((name) => found.get(`view:${name}:${kid}`) ?? []), nowMs);
+    if (left > 0) {
+        state = { ...state, nextAt: nowMs + left }; // scanned a short while ago, by somebody: no request to be told so
+        servers[kid].readyAt = state.nextAt;
         await save();
         return answer();
     }
     if (callsLeft(env, usage) <= 0) return fail('map_budget_used', 503);
-    if (!(await claimLease(env.DB, `lease:scan:${kid}`, SCAN_LEASE_MS, now))) return answer(); // somebody is asking right now
-    await countCall(env, usage, 'scan', kid, now);
-    const result = await sendApi(env, 'POST', `/v1/map/${kid}/update`, { now });
-    const next = result && afterStart(result.status, result.body, nowMs, state);
-    if (!next) return result?.ok ? fail('upstream_changed', 502) : trackerFailure('update', kid, result);
-    state = next;
-    await save();
-    await releaseLease(env.DB, `lease:scan:${kid}`);
+    if (!slot) return fail(keys.length ? 'keys_used_up' : 'pro_required', 502);
+    if (slot.at > nowMs) {
+        await save();
+        return answer(); // no key may start a scan yet: the countdown says when
+    }
+    if (!(await claimLease(env.DB, 'lease:scan', SCAN_LEASE_MS, now))) return answer(); // somebody is asking right now
+    const started = await startScan(env, kid, { state, slots, slot, usage, now });
+    await releaseLease(env.DB, 'lease:scan');
+    if (started.failure) return started.failure;
+    state = started.state;
+    slots = started.slots;
+    servers[kid].busy = true;
+    slot = firstSlot(keys, slots.nextAt);
     return answer();
 }
 
@@ -180,5 +290,6 @@ export async function handle(request, env, path, now = new Date()) {
     const kid = parseKid(new URL(request.url).searchParams.get('kid'));
     const home = view === 'list' ? null : await homeServer(env);
     if (kid === null || !offered(view, kid, home)) return fail('server_not_offered', 400);
-    return view === 'update' ? handleUpdate(request, env, kid, now) : handleView(view, VIEWS[view], kid, env, now);
+    if (view === 'update') return handleUpdate(request, env, kid, home, now);
+    return handleView(view, view === 'list' ? LIST_VIEW : HOME_VIEW, kid, env, now);
 }

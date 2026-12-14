@@ -32,7 +32,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 - Tests: `npm test` in `hub/` (`node:test`; D1 is `test/d1.js` on `node:sqlite`). `npm run dev` runs it locally; `npm run dev:mock` runs it with the tracker mocked from `test/fixtures/map-88.json` (`dev/`, database in `.wrangler/mock`). The Worker's
   entry (`src/index.js`) may only export its handlers, or Cloudflare doesn't start it.
 - Four levels (`src/auth.js`), each opening those below: public, `VIEW_PASSWORD` (the alliance: the Duel), `ACTION_PASSWORD` (close friends: also the
-  Thieves Watch without the base, and starting a map scan) and `ADMIN_PASSWORD` (the owner: everything else, i.e. the Plunder Watch, Arena Compare,
+  Thieves Watch without the base, and the button that starts a map scan at once) and `ADMIN_PASSWORD` (the owner: everything else, i.e. the Plunder Watch, Arena Compare,
   SoIM 2.0, the admin page and the base on the Thieves map). **Nothing that holds the owner's own data may be below `ADMIN`**, and a public request
   must never make the key do more than the cache and the day's map budget allow. A tool's `levelFor(method, path)` says what a request needs; a handler
   that shows more to a higher level asks `levelOfRequest`; a page says it with `<body data-requires="view">` and marks what only a level and the ones above it
@@ -126,11 +126,13 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 - Pipeline: `index.js` (`handle`: `GET /api/caravans/list?kid=` and `/foreigners?kid=` read the server's map from the tracker's **key API**, filter it
   and keep only the filtered answer; `GET` / `POST /update?kid=` are the map scan, below; `/api/config` hands out the home server) on `caravans.js`
   (pure: `parseKid`, `findCaravans`, `CARAVAN_QUALITY` / `CARAVAN_PLUNDERED`, `TRAIN_KIND` / `TRAIN_PLUNDERED_LIMIT`, `viewDueAt`), `foreigners.js`, `hives.js`, `bounds.js`, `map.js` (the
-  envelope, the clock and the lenient row readers), `update.js` (the scan's state) and `usage.js` (the day's map budget). The views of a map all go
-  through `handleView` (the thieves too), so the cache, the lease and the budget are the same.
+  envelope, the clock and the lenient row readers), `update.js` (the scan's state), `auto.js` (pure: when the Worker scans by itself) and `usage.js` (the day's map budget). The views of a map all go
+  through `handleView` (the thieves too), so the cache, the lease and the budget are the same. **Our own server's map is read once for everything its pages show**
+  (`HOME_VIEW`: `layers=cities,thieves`, parsed once, kept as `view:foreigners:<kid>` and `view:thieves:<kid>` with the same time, so Visitors and Thieves Watch are always one scan
+  and one request; a Thieves request can now be the one that pays the ~3 MB parse: watch Observability for CPU exceeded on `/api/thieves/list`, and if it happens let only the request that sees a scan `done` read it); a bubble server is read for `caravans` (`LIST_VIEW`).
 - **The data is the key API's `GET /v1/map/<server>?layers=`** (a **Pro** key; the website's own `/api/map` answers 403 since 2026-12), in the shape of
   `tracker_api/openapi.json` (`getMap`): named fields, times in Unix seconds, `scanned_at` and `age_sec` (their sum is the tracker's own "now", `serverMs`).
-  Each look is **one request of the key** whatever the layers (we ask for `caravans`, `cities` or `thieves`, never `resources` or `mechs`), and a map is
+  Each look is **one request of the key** whatever the layers (we ask for `caravans` or `cities,thieves`, never `resources` or `mechs`), and a map is
   several MB (the visitors view parses about 3 MB of `cities`: the free plan's 10 ms CPU is thin there; watch Observability). **The `caravans` and `thieves`
   lists were EMPTY on every server when this was written (their events were off), so the shape of their rows (`owner`, `found_by`, `from`, `to`) is read
   leniently and not checked against real data**: say so where it matters, replace the fixture's rows with a real answer when an event runs, and run
@@ -138,22 +140,28 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 - **Who may cause what** (the pages are public, the key is not): only the **offered servers** are ever looked at (`SHORTCUT_SERVERS` for the caravans, our own
   server for the visitors, the thieves and scans; `public/caravans/servers.js`, shared by the Worker and the page): any other is `server_not_offered`
   before a cache or the tracker is touched, and the page asks nothing for it (no free server field, none through `?server=`). A view is kept
-  until a newer map can exist **by the map's own clock** (`viewDueAt`: its `scanAt` + `MAP_SCAN_GAP_MS`, 5 min, the least time between two scans of a kingdom through the tracker's website; a caravan is on the road for ~14, and a longer reuse once hid five of them), so a map read when it was 4:55 old is read again 30 s later, not 5 min; never sooner than `REREAD_MIN_MS` (30 s) after a read, and a map already older than 5 min is read again every `OVERDUE_REREAD_MS` (60 s) while somebody looks; it ends early when a scan of the server was seen to finish (`doneAt`); a kept view's clock runs on (`serverMs`); **the tracker reuses its map answers for ~30 s** (`cache-control: max-age=30`), so a read right after a scan can still be the old map: a scan seen `done` (`scanSeenAt`) is waited for in the map's `scanAt` (`scanMissing`: asked again, not faster than every 30 s, for 10 minutes; meanwhile `stale: 'pending'` and the pages ask again after 35 s);
+  until a newer map can exist **by the map's own clock** (`viewDueAt`: its `scanAt` + `KINGDOM_GAP_MS`, 5 min, the least time between two scans of a kingdom, by anybody; a caravan is on the road for ~14, and a longer reuse once hid five of them), so a map read when it was 4:55 old is read again 30 s later, not 5 min; never sooner than `REREAD_MIN_MS` (30 s) after a read, and a map already older than 5 min is read again every `OVERDUE_REREAD_MS` (60 s) while somebody looks; it ends early when a scan of the server was seen to finish (`doneAt`); a kept view's clock runs on (`serverMs`); **the tracker seems to reuse its map answers for ~30 s** (not in its docs, seen once: `cache-control: max-age=30`; the docs only say to read the finished job's `map_url`, which `scanMapPath` does when it is an address of the key API's own map, and the Worker logs it as `scan job <id> of server <kid> is done, map_url: ...` so its shape can be read from Observability), so a read right after a scan can still be the old map: a scan seen `done` (`scanSeenAt`) is waited for in the map's `scanAt` (`scanMissing`: asked again, not faster than every 30 s, for 10 minutes; meanwhile `stale: 'pending'` and the pages ask again after 35 s);
   of several looks at once one reads the map (`claimLease`, let go when the view is kept, but held 30 s after a failed read so that the tracker is not asked over and over), the others get
-  the kept view marked `stale` (`busy`) or `map_busy`; looks and scans together have a daily budget of their own (`MAP_DAILY_BUDGET`, 600, `usage.js`,
+  the kept view marked `stale` (`busy`) or `map_busy`; looks and scans together have a daily budget of their own (`MAP_DAILY_BUDGET`, 1000, `usage.js`,
   `documents` 'map' / 'usage', shown on the admin page): used up, the kept view is shown (`stale: 'budget'`) or `map_budget_used`. A failed read also
   shows the kept view (`stale: 'failed'`), except an unknown server. Don't add a way around any of these (no `nocache`, no polling of the map).
-- **Scans** (`update.js`, `handleUpdate`): `POST /api/caravans/update?kid=` (action password) is `POST /v1/map/<server>/update` (one request); it is not sent while
-  a scan goes, before the server's ten minutes are over (`nextAt`), while the kingdom was scanned less than ten minutes ago **by anybody** (the kept views' `scanAt`
-  tells: `freshLeftMs`; the pages know it too, `scanGapLeft` / `SCAN_GAP_MS`, so the button is only there when a scan can be taken; a refused POST costs a request all the same), or with the budget used up, and two at once send one (lease). The tracker lets a key start
-  one per server every 10 minutes and none while anybody scanned it in the last 10; joining somebody's scan, a `fresh` answer and a failed scan don't use the
-  cooldown; a 429 that is only a cooldown must not put the key out of the pool (`sendApi`). `GET /update` is public and answers only what is **stored**
-  (`tracker_cache` `view:update:<kid>`: `job`, `nextAt`, `doneAt`, `problem`); only a request with the action password moves the job on
-  (`GET /v1/map/jobs/<id>`, free, not more than once per `poll_after_ms`, `counted: false`), so a public request never calls the tracker; a job nobody follows is
-  given up after 3 minutes (`lost`; that also sets `doneAt`). The status line is one shared piece, `public/shell/map-update.js` (+ `map-update.css`, `updateKind` in
-  `shell/format.js`), used by the caravans, visitors and Thieves Watch pages with the button `needs-action`; each page keeps its own `update.*`, `stale.*` and
-  `error.*` texts. **The status line always also has a link to the tracker's own map page** (`mapUrl`, for every level, also while a scan goes): the site's
-  own "Update Map" button has a cooldown apart from the API key's, so both are to be offered; a scan started there is not ours and isn't followed.
+- **Scans** (`update.js`, `auto.js`, `handleUpdate`). The tracker's rules, as the maintainer gave them: **a kingdom can be scanned every 5 minutes at most, by anybody**
+  (`KINGDOM_GAP_MS`; a `fresh: true` answer carries `next_update_after_sec` and the Worker takes its word), and **a Pro key starts one scan per 10 minutes across all servers**
+  (`KEY_GAP_MS`; a 429 `update_cooldown`). **The Worker scans by itself, but only for servers somebody has a page open on**: every page polls `GET /api/caravans/update?kid=`
+  (30 s while idle, 2 s while a scan goes, not while the tab is hidden), the poll marks the server watched for 90 s (`documents` 'map' / 'watch', `WATCH_MS`) and the same
+  request starts the next scan when `pickScan` says one is due: a key's slot is free (`documents` 'map' / 'slots', per key: `{ nextAt }`), the kingdom's 5 minutes are over, no scan of it
+  goes, the budget has room. No cron, nothing is scanned while nobody watches, and **a public request starts no more than that: don't add a way around it**. The home server goes first (Thieves, Visitors,
+  Plunder Watch), but of two due servers the one whose map is older goes first, so a caravan server is not starved. **More Pro keys shorten the interval by themselves**:
+  `usableKeys` (every key of `LAT_API_KEYS`, or the indexes of the optional `MAP_KEYS`, less a key that answered 403 `pro_required` today) share the 10 minutes (`intervalMs`: never under the kingdom's 5).
+  `POST /api/caravans/update?kid=` (action password) is the same start a little early, with the same checks, and is answered with the countdown where a slot isn't free; it is `POST /v1/map/<server>/update`
+  sent with the key whose slot is first (`sendApi(..., { only })`); two at once send one (lease `scan`). A refused or failed start leaves the server alone for a minute (`FAILED_RETRY_MS`; an outage for its
+  5 minutes); joining somebody's scan, a `fresh` answer and a failed scan don't use a key's slot; a 429 that is only a cooldown must not put the key out of the pool (`sendApi`).
+  `GET /update` also follows the job **for anybody** (`GET /v1/map/jobs/<id>`, free, not more than once per `poll_after_ms`, `counted: false`), moves the stored state on (`tracker_cache`
+  `view:update:<kid>`: `job`, `nextAt`, `doneAt`, `scanSeenAt`, `problem`) and answers it with what the countdown needs (`publicState`: `nextAutoSec`, `intervalSec`, `behindHome`, `doneAt`);
+  a job nobody follows is given up after 3 minutes (`lost`; that also sets `doneAt`). The pages load the map again when `doneAt` moves. The box is one shared piece:
+  `public/shell/map-update.js` (the polling, the button `needs-action`), `map-countdown.js` (the ring: pure `countdownOf`, `waitSec`) and `map-update.css`, `updateKind` in `shell/format.js`, used by the
+  caravans, visitors and Thieves Watch pages; each page keeps its own `update.*`, `stale.*` and `error.*` texts. **The box always also has a link to the tracker's own map page** (`mapUrl`, for every level, also
+  while a scan goes): the site's own "Update Map" button has a cooldown apart from the API key's, so both are to be offered; a scan started there is not ours and isn't followed (the next read shows it).
 - The page draws a map of the world (0 to 1000 both ways, Y upwards: top left X 0 : Y 1000, bottom right X 1000 : Y 0; the user's
   definition). Its edges are the tracker's `bounds` (`bounds.js`, `{ min: 1, max: 1000 }`, sent on in every answer): the playable squares are `min` to
   `max - 1` (X and Y 1 to 999, checked in the game by the user), `max` and 0 are the border line, drawn darker around the green ground: per caravan a numbered dot, a line to the destination and a ring on it. The dot is `positionAt` (`public/caravans/format.js`): a
@@ -271,8 +279,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 - The field meanings live there and in the code that reads them, not in a tool's CLAUDE.md section: keep a section to the
   tool's own rules and point at the spec.
 - `x-never-called` routes (the website's refresh buttons) are never called, by hand or by a script, and no header is faked
-  to get past a refusal (only with the maintainer's say-so). `x-starts-work` (the key API's map scan, `postMapUpdate`) is called only by the hub on
-  the click of someone with the action password, never by a script, the probe or a test against the live API, and never in a loop.
+  to get past a refusal (only with the maintainer's say-so). `x-starts-work` (the key API's map scan, `postMapUpdate`) is called only by the hub, on the click of someone with the action password or by the Worker itself for a watched
+  page within the key slots and the map budget (`auto.js`), never by a script, the probe or a test against the live API, and never in a loop.
 
 ## Game Asset Extractor
 

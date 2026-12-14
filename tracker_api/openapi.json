@@ -257,7 +257,7 @@
           "Map"
         ],
         "summary": "A server's map, by layer (Pro)",
-        "description": "One kingdom's map as the tracker last scanned it (`scanned_at`, Unix seconds; `age_sec` is how old that is as it answers), by layer. **Needs a Pro key** (an active Patreon membership of the tracker): any other key gets `403 pro_required` and is not charged. Every call is one request of the key's day, whatever `layers` is. `layers` is a comma list of `cities` (which brings `alliances`), `resources`, `thieves`, `caravans`, `mechs`, `royal_city`; the default is all of them, and a full kingdom is several MB (about 15'000 cities: 3 MB for `cities` alone, 0.5 MB gzipped), so ask for what is needed. The tools use `cities`, `thieves` and `caravans`. `x0`, `y0`, `x1`, `y1` keep only what lies in that box. A kingdom is scanned every 6 hours and whenever somebody runs `postMapUpdate`. An unknown server answers `404 unknown_server`. **The answer is reused by the tracker for about 30 seconds** (`cache-control: private, max-age=30`; two reads 21 s apart had the same `age_sec`): a map read right after a scan finished can still be the old one, so check `scanned_at` against the scan and ask again later (the hub does, `scanMissing`).\n\nWhat was seen and what was not: the envelope, `cities`, `alliances` and `bounds` are real answers (server 88, 2026-12-12). The `thieves` and `caravans` lists were EMPTY on every server asked (98, 100, 107, 110, 127, 88: their events were off), so the rows of those two are written from the docs' field names only (`x-meaning: inferred`: the shape of `owner`, `found_by`, `from` and `to` is a guess, which the hub's readers `src/tools/caravans/map.js` accept leniently). `resources`, `mechs` and `royal_city` were never asked for. This replaces the website's `/api/map`, which answers 403 to everybody but the website since 2026-12.",
+        "description": "One kingdom's map as the tracker last scanned it (`scanned_at`, Unix seconds; `age_sec` is how old that is as it answers), by layer. **Needs a Pro key** (an active Patreon membership of the tracker): any other key gets `403 pro_required` and is not charged. Every call is one request of the key's day, whatever `layers` is. `layers` is a comma list of `cities` (which brings `alliances`), `resources`, `thieves`, `caravans`, `mechs`, `royal_city`; the default is all of them, and a full kingdom is several MB (about 15'000 cities: 3 MB for `cities` alone, 0.5 MB gzipped), so ask for what is needed. The tools use `cities`, `thieves` and `caravans`. `x0`, `y0`, `x1`, `y1` keep only what lies in that box. A kingdom is scanned every 6 hours and whenever somebody runs `postMapUpdate`. An unknown server answers `404 unknown_server`. **Not documented, observed once (2026-12-12): the answer seemed to be reused for about 30 seconds** (the response said `cache-control: private, max-age=30`, which only addresses clients; two reads 21 s apart had the same `age_sec`). The tracker's docs say nothing of caching on the map routes and nothing of how soon a finished scan shows in the map (they say only: when the job is `done`, read its `map_url`). So a map read right after a scan finished may still be the old one: check `scanned_at` against the scan and ask again later (the hub does, `scanMissing`), and read the job's `map_url` once (the hub does, if it is an address of this API's own map: `scanMapPath`).\n\nWhat was seen and what was not: the envelope, `cities`, `alliances` and `bounds` are real answers (server 88, 2026-12-12). The `thieves` and `caravans` lists were EMPTY on every server asked (98, 100, 107, 110, 127, 88: their events were off), so the rows of those two are written from the docs' field names only (`x-meaning: inferred`: the shape of `owner`, `found_by`, `from` and `to` is a guess, which the hub's readers `src/tools/caravans/map.js` accept leniently). `resources`, `mechs` and `royal_city` were never asked for. This replaces the website's `/api/map`, which answers 403 to everybody but the website since 2026-12.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Server"
@@ -492,7 +492,7 @@
           "Map"
         ],
         "summary": "Ask for a fresh scan of a server's map (Pro)",
-        "description": "Starts a scan of the kingdom (20 to 40 seconds); follow it with `getMapJob`, then read the map with `getMap`. One request of the key. **It does work at the tracker: the hub calls it only when somebody with the action password presses \"Update map\", and never by itself, by a script or in a loop; the probe skips it.** Per kingdom a key may start a scan every 10 minutes, and none while the kingdom was scanned in the last 10 minutes by anybody. Answers: `202` with a job (`joined: true` where somebody else had started it: you follow their scan, and it does not use your cooldown), `200` with `fresh: true` (scanned less than 10 minutes ago; `next_update_after_sec` says when a new scan is allowed), `429 update_cooldown` (this key started one less than 10 minutes ago; `retry_after_sec`, also a `Retry-After` header; joining a scan, a fresh answer and a failed scan do not use the cooldown), `503 game_outage` or `map_updates_unavailable`. Only the 202 and 200 bodies are in the docs, the rest of their fields are not (`additionalProperties`); the 429 and 503 bodies are written from the docs' words.",
+        "description": "Starts a scan of the kingdom (20 to 40 seconds); follow it with `getMapJob`, then read the map with `getMap`. One request of the key. **It does work at the tracker: the hub calls it only when somebody with the action password presses \"Update map\", or by itself while somebody has a map page open (within the key's slots and the hub's daily map budget), and never by a script, the probe or in a loop; the probe skips it.** The limits as the maintainer gave them (2026-12-14; the tracker's docs say 10 minutes per server): a key may start one scan every 10 minutes across all servers, and a kingdom can be scanned every 5 minutes at most, by anybody (the tracker's website too). Answers: `202` with a job (`joined: true` where somebody else had started it: you follow their scan, and it does not use your cooldown), `200` with `fresh: true` (scanned a short while ago, 5 minutes by the maintainer's word; `next_update_after_sec` says when a new scan is allowed), `429 update_cooldown` (this key started a scan of any server less than 10 minutes ago; `retry_after_sec`, also a `Retry-After` header; joining a scan, a fresh answer and a failed scan do not use the cooldown), `503 game_outage` or `map_updates_unavailable`. Only the 202 and 200 bodies are in the docs, the rest of their fields are not (`additionalProperties`); the 429 and 503 bodies are written from the docs' words.",
         "x-starts-work": true,
         "parameters": [
           {
@@ -501,7 +501,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Scanned less than 10 minutes ago: read the map.",
+            "description": "Scanned a short while ago (5 minutes): read the map.",
             "headers": {
               "x-ratelimit-limit": {
                 "$ref": "#/components/headers/RateLimitLimit"
@@ -572,7 +572,7 @@
             }
           },
           "429": {
-            "description": "`update_cooldown`: this key started a scan of the server less than 10 minutes ago. (Written from the docs; the place of `retry_after_sec` is a guess.)",
+            "description": "`update_cooldown`: this key started a scan (of any server) less than 10 minutes ago. (Written from the docs; the place of `retry_after_sec` is a guess.)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2263,7 +2263,7 @@
           },
           "fresh": {
             "type": "boolean",
-            "description": "True where the map was scanned less than 10 minutes ago: no scan was started."
+            "description": "True where the map was scanned a short while ago (5 minutes): no scan was started."
           },
           "next_update_after_sec": {
             "type": "integer",
@@ -2334,7 +2334,7 @@
           },
           "map_url": {
             "type": "string",
-            "description": "When done: where to read the map."
+            "description": "When done: where to read the map (the docs: \"when it is `done`, read `map_url`\"). Its shape was not seen yet: the hub logs it (`scan job <id> of server <kid> is done, map_url: ...`) and reads it only when it is a path or URL of this API's `/v1/map/<server>`; whether it avoids the ~30 s reuse is not known yet."
           }
         }
       },

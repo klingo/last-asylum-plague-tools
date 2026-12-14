@@ -162,5 +162,5 @@ test('the map calls of the day come with their budget and the last ones, and sta
     const { maps } = await status(env);
     assert.deepEqual([maps.views, maps.scans, maps.left, maps.recent], [3, 1, 46, [{ at: '2026-12-08T10:00:00.000Z', what: 'scan', kid: 98 }]]);
     assert.deepEqual((await status(env, later(86_400_000))).maps, { budget: 50, views: 0, scans: 0, left: 50, recent: [] });
-    assert.equal((await status(makeEnv())).maps.budget, 600); // the default
+    assert.equal((await status(makeEnv())).maps.budget, 1000); // the default
 });

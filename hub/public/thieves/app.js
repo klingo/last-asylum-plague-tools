@@ -9,7 +9,7 @@
 // masthead's (shell/nav.js). The routes are in src/tools/thieves/index.js.
 import { api, h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
-import { SCAN_GAP_MS } from '../caravans/servers.js';
+import { KINGDOM_GAP_MS } from '../caravans/servers.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { DEFAULT_BOUNDS, createMap, s } from '../shell/map.js';
 import { LEVEL_STEPS, durationParts, fmtPower, parseMaxLevel, serverClock, thiefId, thiefStatus, withinLevel } from './format.js';
@@ -54,8 +54,8 @@ const localTime = (ms) => new Intl.DateTimeFormat(state.lang, { timeStyle: 'shor
 /** The server's clock now: its clock when the answer came, plus the time that has passed here since. */
 const serverNow = () => state.data.serverMs + (Date.now() - state.loadedAt);
 
-/** Seconds until the tracker takes a new scan of the displayed server: it refuses one while the map was scanned less than ten minutes ago, by anybody. */
-const scanGapLeft = () => (state.data?.scanAt == null ? 0 : Math.max(0, (state.data.scanAt + SCAN_GAP_MS - serverNow()) / 1000));
+/** Seconds until the tracker takes a new scan of the displayed server: it refuses one while the map was scanned less than five minutes ago, by anybody. */
+const scanGapLeft = () => (state.data?.scanAt == null ? 0 : Math.max(0, (state.data.scanAt + KINGDOM_GAP_MS - serverNow()) / 1000));
 
 const place = ({ x, y }) => t('thief.place', { x, y });
 
@@ -292,7 +292,7 @@ async function start() {
     state.lang = texts.lang;
     t = texts.t;
     document.documentElement.lang = state.lang;
-    mapUpdate = createMapUpdate({ box: el('update'), t, duration, kid: () => state.data?.kid, freshLeft: scanGapLeft, reload: () => search({ quiet: true }) });
+    mapUpdate = createMapUpdate({ box: el('update'), t, kid: () => state.data?.kid, freshLeft: scanGapLeft, reload: () => search({ quiet: true }) });
     el('max-level').addEventListener('change', chooseLevel);
     render();
     setInterval(() => {

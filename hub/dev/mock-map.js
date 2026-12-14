@@ -2,7 +2,9 @@
 // scans as the mock answers them. The map is test/fixtures/map-88.json moved to the present: every time in it is shifted by the same amount,
 // so it looks as it did when it was taken (its thieves have the same time left) however old the file gets.
 
-const SCAN_COOLDOWN_MS = 600_000;
+// The tracker's two rules, as the real ones: a key starts one scan per ten minutes across all servers, and a kingdom is scanned at most every five.
+const KEY_COOLDOWN_MS = 600_000;
+const KINGDOM_GAP_MS = 300_000;
 // A mock scan's phases, in seconds after it was asked: queued, logging in, scanning, saving, done.
 const SCAN_PHASES = [4, 8, 26, 30];
 
@@ -36,15 +38,19 @@ export function mapAt(fixture, nowMs, layers = '', scanAgeSec = fixture.age_sec)
  */
 export function mockScans() {
     const jobs = new Map();
-    const lastStart = new Map();
+    const lastStart = new Map(); // a kingdom's last scan
+    let lastKeyStart = -Infinity; // the key's last scan, of any server
     let next = 36_500;
     return {
         start(kid, nowMs) {
-            const since = nowMs - (lastStart.get(kid) ?? -Infinity);
-            if (since < SCAN_COOLDOWN_MS) return { status: 429, body: { detail: { error: 'update_cooldown', retry_after_sec: Math.ceil((SCAN_COOLDOWN_MS - since) / 1000) } } };
+            const sinceKingdom = nowMs - (lastStart.get(kid) ?? -Infinity);
+            if (sinceKingdom < KINGDOM_GAP_MS) return { status: 200, body: { fresh: true, next_update_after_sec: Math.ceil((KINGDOM_GAP_MS - sinceKingdom) / 1000) } };
+            const since = nowMs - lastKeyStart;
+            if (since < KEY_COOLDOWN_MS) return { status: 429, body: { detail: { error: 'update_cooldown', retry_after_sec: Math.ceil((KEY_COOLDOWN_MS - since) / 1000) } } };
             const id = next++;
             jobs.set(id, { kid, startedAt: nowMs });
             lastStart.set(kid, nowMs);
+            lastKeyStart = nowMs;
             return { status: 202, body: { job_id: id, status: 'queued', queue_position: 1, eta_sec: 30, joined: false } };
         },
         job(id, nowMs) {

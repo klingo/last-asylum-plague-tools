@@ -95,7 +95,8 @@ test('a route that starts work is a POST that says who may call it and when, and
     for (const { method, operation } of starts) {
         assert.equal(method, 'post');
         assert.match(operation.description, /action password/);
-        assert.match(operation.description, /never by itself/);
+        assert.match(operation.description, /only when somebody with the action password presses/);
+        assert.match(operation.description, /never by a script/); // by itself only for a watched page, within the key's slots (hub/src/tools/caravans/auto.js)
         assert.ok(operation['x-used-by'].length > 0);
     }
 });

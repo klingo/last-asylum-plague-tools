@@ -66,7 +66,7 @@ export function avatarSrc(avatarUrl, iconId) {
 /**
  * The state of a server's map scan (the Worker's `update`: job, cooldownSec, problem, budgetUsed) as one word: `queued` or `running` while a
  * scan goes, `outage` (the game is down) or `paused` (the tracker's map updates are off) while that lasts, `failed` after a scan that did not
- * finish, `budget` when the day's map calls are used up, `cooldown` while the server's ten minutes are not over, else `ready`.
+ * finish, `budget` when the day's map calls are used up, `cooldown` while the kingdom's or the keys' wait is not over, else `ready`.
  * `cooldownSec` is what is left now (the answer's, less the time since it came).
  */
 export function updateKind(update, cooldownSec = update.cooldownSec) {

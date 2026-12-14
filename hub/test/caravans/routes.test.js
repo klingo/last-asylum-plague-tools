@@ -28,7 +28,7 @@ const mapOf = (server, caravans, scannedAgo = 3600) => ({ server, scanned_at: se
 const scannedAt = (server, caravans, minutes) => ({ ...mapOf(server, caravans), scanned_at: seconds(T0) + minutes * 60 - 20, age_sec: 20 });
 /** A city of the map's `cities`. */
 const city = (id, name, home) => ({ player_id: id, name, x: 500, y: 500, level: 30, power: id * 1000, kills: 0, alliance_id: null, alliance_tag: '', home_server: home, shielded: false, permanent_shield: false, skin_id: null });
-const citiesOf = (server, cities) => ({ server, scanned_at: seconds(T0) - 360, age_sec: 360, bounds: { min: 1, max: 1000 }, layers: ['cities'], cities, alliances: [] });
+const citiesOf = (server, cities, thieves = []) => ({ server, scanned_at: seconds(T0) - 360, age_sec: 360, bounds: { min: 1, max: 1000 }, layers: ['cities', 'thieves'], cities, alliances: [], thieves });
 
 /** One request straight to the tool (the router's password check is not part of it), at a moment of our own. */
 async function look(env, method, path, now = at(0), password = null) {
@@ -125,7 +125,7 @@ test('the views of a server are kept apart: the caravans, and the visitors of ou
     assert.deepEqual(visitors.body.players.map((p) => [p.nick, p.home]), [['Other', 99], ['Guest', 108]]); // the stronger first
     assert.deepEqual([visitors.body.kid, visitors.body.total], [127, 3]);
     assert.equal((await list(env, 98)).body.caravans.length, 1);
-    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/127?layers=cities', '/v1/map/98?layers=caravans']);
+    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/127?layers=cities,thieves', '/v1/map/98?layers=caravans']);
 });
 
 test('the visitors are the home server of the profile, so a move to another server follows it', async () => {
@@ -133,7 +133,7 @@ test('the visitors are the home server of the profile, so a move to another serv
     await putDoc(env.DB, 'plunder', 'state', { me: { nick: 'Klingo', abbr: 'SoIM', kid: 88, x: 5, y: 6 }, targets: {} });
     assert.equal((await look(env, 'GET', '/foreigners?kid=127')).body.error, 'server_not_offered');
     assert.equal((await look(env, 'GET', '/foreigners?kid=88')).body.players.length, 1);
-    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/88?layers=cities']);
+    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/88?layers=cities,thieves']);
 });
 
 test('what the tracker says is told with its own reason: no Pro key, a limit, no answer, text, a new format, no key left', async () => {
@@ -221,17 +221,15 @@ test('a scan that was seen to finish makes the kept view old at once, for everyb
     assert.equal(api.calls.length, 4); // and the new view is kept again
 });
 
-test('the status of a server is public and is only what is stored: it asks the tracker nothing, not even while a job goes', async () => {
-    const api = mapApi({});
-    const idle = await look(env, 'GET', '/update?kid=98');
-    assert.deepEqual(idle.body, { kid: 98, job: null, cooldownSec: 0, problem: null, budgetUsed: false });
-    await look(env, 'POST', '/update?kid=98', at(0), ACTION);
-    api.calls.length = 0;
+test('the status of a server is public: a poll starts the scan that is due and follows its job for anybody, and asks the tracker for nothing else', async () => {
+    const api = mapApi({ jobs: { 7: { status: 'scanning', progress_pct: 40 } } });
+    const first = await look(env, 'GET', '/update?kid=98'); // somebody opens the page: the first scan is due at once
+    assert.deepEqual([first.body.job.status, first.body.cooldownSec, first.body.nextAutoSec], ['queued', 600, null]); // a scan going has no next one to count down to
     for (const password of [null, VIEW]) {
         const going = await look(env, 'GET', '/update?kid=98', at(0.5), password);
-        assert.deepEqual([going.body.job.status, going.body.cooldownSec], ['queued', 570]);
+        assert.deepEqual([going.body.job.status, going.body.cooldownSec], ['scanning', 570]);
     }
-    assert.deepEqual(api.calls, []);
+    assert.deepEqual(api.calls.map((c) => [c.method, c.path]), [['POST', '/v1/map/98/update'], ['GET', '/v1/map/jobs/7']]); // no second start, one look at the job (the other came too soon)
 });
 
 test('starting a scan: only the action password, one request of the key, the job comes back, and no second start while it goes', async () => {
@@ -281,27 +279,27 @@ test('a start that is only a cooldown does not use the key up for the day', asyn
     assert.equal(api.calls.length, 2);
 });
 
-test('the job is followed only by a request with the action password, and not faster than once a second, and costs nothing of the key', async () => {
+test('the job is followed by any request, not faster than once a second, and costs nothing of the key', async () => {
     const api = mapApi({ jobs: { 7: { status: 'scanning', progress_pct: 40 } } });
     await look(env, 'POST', '/update?kid=98', at(0), ACTION);
     const quota = async () => (await env.DB.prepare('SELECT used FROM key_usage').all()).results.map((r) => r.used);
     assert.deepEqual(await quota(), [1]); // the start
     const sixSeconds = (n) => new Date(T0 + 6_000 * n);
-    const first = await look(env, 'GET', '/update?kid=98', sixSeconds(1), ACTION);
+    const first = await look(env, 'GET', '/update?kid=98', sixSeconds(1));
     assert.deepEqual([first.body.job.status, first.body.job.progressPct], ['scanning', 40]);
-    await look(env, 'GET', '/update?kid=98', new Date(sixSeconds(1).getTime() + 300), ACTION); // 0.3 s later: too soon
+    await look(env, 'GET', '/update?kid=98', new Date(sixSeconds(1).getTime() + 300), VIEW); // 0.3 s later: too soon
     await look(env, 'GET', '/update?kid=98', sixSeconds(2), ACTION);
     assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/98/update', '/v1/map/jobs/7', '/v1/map/jobs/7']);
     assert.deepEqual(await quota(), [1]); // the job looks were free
 });
 
 test('a job nobody follows is given up after three minutes, and the map may be newer then', async () => {
-    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]) } });
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]) }, jobs: { 7: { status: 'scanning', progress_pct: 10 } } });
     await list(env, 98, at(0));
     await look(env, 'POST', '/update?kid=98', at(1), ACTION);
-    assert.equal((await look(env, 'GET', '/update?kid=98', at(2))).body.job.status, 'queued');
-    assert.equal((await look(env, 'GET', '/update?kid=98', at(4.1))).body.job.status, 'lost');
-    await list(env, 98, at(4.2));
+    assert.equal((await look(env, 'GET', '/update?kid=98', at(2))).body.job.status, 'scanning'); // followed
+    assert.equal((await look(env, 'GET', '/update?kid=98', at(5.2))).body.job.status, 'lost'); // nobody asked for 3 minutes
+    await list(env, 98, at(5.3));
     assert.equal(api.calls.filter((c) => c.path.startsWith('/v1/map/98?')).length, 2); // read again though it is young
 });
 
@@ -334,12 +332,12 @@ test('the map calls of the day are counted for the Admin page: looks and scans, 
 
 test('every public route asks the tracker for nothing but one map of an offered server whose kept view has run out', async () => {
     const api = mapApi({ maps: { 98: mapOf(98, []), 100: mapOf(100, []), 127: citiesOf(127, []) } });
-    const paths = ['/list?kid=98', '/list?kid=127', '/list?kid=99', '/foreigners?kid=127', '/foreigners?kid=98', '/update?kid=98', '/update?kid=127', '/update?kid=99'];
+    const paths = ['/list?kid=98', '/list?kid=127', '/list?kid=99', '/foreigners?kid=127', '/foreigners?kid=98', '/update?kid=99'];
     for (const round of [0, 1]) {
         for (const path of paths) await look(env, 'GET', path, at(round * 0.5));
         for (const path of ['/api/squads/data', '/api/ranks/latest', '/api/config']) await call(env, path, { password: null });
     }
-    assert.deepEqual(api.calls.map((c) => c.path).sort(), ['/v1/map/127?layers=cities', '/v1/map/98?layers=caravans']); // once each, the second round was kept
+    assert.deepEqual(api.calls.map((c) => c.path).sort(), ['/v1/map/127?layers=cities,thieves', '/v1/map/98?layers=caravans']); // once each, the second round was kept
 });
 
 test('a scan that finishes soon after the page was loaded still gets its new map: the lease of a finished read is let go', async () => {
@@ -353,17 +351,16 @@ test('a scan that finishes soon after the page was loaded still gets its new map
     assert.equal(api.calls.filter((c) => c.path.startsWith('/v1/map/98?')).length, 2);
 });
 
-test('no scan is asked for while the map was scanned less than ten minutes ago, by anybody: the kept view says so, and nothing is sent', async () => {
+test('no scan is asked for while the map was scanned less than five minutes ago, by anybody: the kept view says so, and nothing is sent', async () => {
     const api = mapApi({ maps: { 98: mapOf(98, [], 120) } }); // scanned two minutes before the look
     await list(env, 98, at(0));
     const refused = await look(env, 'POST', '/update?kid=98', at(1), ACTION);
-    assert.deepEqual([refused.status, refused.body.job, refused.body.cooldownSec], [200, null, 420]); // 10 min from the scan, which was 3 min ago by now
+    assert.deepEqual([refused.status, refused.body.job, refused.body.cooldownSec], [200, null, 120]); // 5 min from the scan, which was 3 min ago by now
     assert.equal(api.calls.filter((c) => c.method === 'POST').length, 0);
-    assert.equal((await look(env, 'GET', '/update?kid=98', at(2))).body.cooldownSec, 360); // and it stays: the next one waits
-    await look(env, 'POST', '/update?kid=98', at(7), ACTION);
-    assert.equal(api.calls.filter((c) => c.method === 'POST').length, 0); // still within ten minutes of that scan (it was at minute -2)
-    await look(env, 'POST', '/update?kid=98', at(9), ACTION);
-    assert.equal(api.calls.filter((c) => c.method === 'POST').length, 1); // ten minutes after the scan it may be asked for
+    assert.equal((await look(env, 'GET', '/update?kid=98', at(2))).body.cooldownSec, 60); // and it stays: the next one waits, and no scan is started by the poll
+    assert.equal(api.calls.filter((c) => c.method === 'POST').length, 0);
+    await look(env, 'POST', '/update?kid=98', at(3.1), ACTION);
+    assert.equal(api.calls.filter((c) => c.method === 'POST').length, 1); // five minutes after the scan it may be asked for
 });
 
 test('a kept view that is old says nothing against a scan: it is asked, and the tracker has the say', async () => {
@@ -404,4 +401,154 @@ test('a scan that never shows in the map is waited for ten minutes, not for ever
     const before = reads();
     await list(env, 98, at(11.5));
     assert.equal(reads(), before); // an ordinary kept view again
+});
+
+// ---- the scans the Worker starts by itself, for the servers somebody has a page open on -----------------------------------------------
+
+const posts = (api) => api.calls.filter((c) => c.method === 'POST').map((c) => [c.path, c.key]);
+const poll = (env, kid, minutes, password = null) => look(env, 'GET', `/update?kid=${kid}`, at(minutes), password);
+
+test('nobody is scanned for unless somebody polls: the looks at a map start no scan, however stale it is', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, []), 127: citiesOf(127, []) } });
+    for (const minutes of [0, 30, 60]) {
+        await list(env, 98, at(minutes));
+        await look(env, 'GET', '/foreigners?kid=127', at(minutes));
+    }
+    assert.deepEqual(posts(api), []);
+});
+
+test('the first poll of a page starts the scan at once, whoever it is: the job is followed by every poll after, and no second scan starts while it goes', async () => {
+    const api = mapApi({ jobs: { 7: { status: 'scanning', progress_pct: 30 } } });
+    const first = await poll(env, 127, 0);
+    assert.deepEqual([first.body.job.status, first.body.nextAutoSec], ['queued', null]);
+    assert.deepEqual(posts(api), [['/v1/map/127/update', 'lap_test']]);
+    const second = await poll(env, 127, 0.5, VIEW);
+    assert.deepEqual([second.body.job.status, second.body.job.progressPct], ['scanning', 30]);
+    assert.equal(posts(api).length, 1);
+});
+
+test('once the scan is done the next one comes five minutes after it with two keys, ten with one, and the countdown says when', async () => {
+    const one = mapApi({ jobs: { 7: { status: 'done', progress_pct: 100 } } });
+    await poll(env, 127, 0);
+    const done = await poll(env, 127, 1);
+    assert.deepEqual([done.body.job.status, done.body.nextAutoSec, done.body.intervalSec], ['done', 540, 600]); // the key's ten minutes from the start
+    await poll(env, 127, 9.9);
+    assert.equal(posts(one).length, 1);
+    await poll(env, 127, 10.1);
+    assert.equal(posts(one).length, 2);
+
+    const two = mapApi({ jobs: { 7: { status: 'done', progress_pct: 100 } } });
+    const both = makeEnv({ LAT_API_KEYS: 'k1,k2', DAILY_BUDGETS: [900, 900] });
+    await poll(both, 127, 0);
+    const wait = await poll(both, 127, 1);
+    assert.deepEqual([wait.body.nextAutoSec, wait.body.intervalSec], [240, 300]); // the kingdom's five minutes from the start, a second key being free
+    await poll(both, 127, 5.1);
+    assert.deepEqual(posts(two), [['/v1/map/127/update', 'k1'], ['/v1/map/127/update', 'k2']]);
+});
+
+test('the button is refused with a countdown while no key may scan, though the kingdom is free again', async () => {
+    const api = mapApi({ jobs: { 7: { status: 'done', progress_pct: 100 } } });
+    await poll(env, 127, 0);
+    await poll(env, 127, 1);
+    const early = await look(env, 'POST', '/update?kid=127', at(5.5), ACTION);
+    assert.deepEqual([early.status, early.body.cooldownSec, early.body.job.status], [200, 270, 'done']);
+    assert.equal(posts(api).length, 1);
+    await look(env, 'POST', '/update?kid=127', at(10.1), ACTION);
+    assert.equal(posts(api).length, 2);
+});
+
+/**
+ * Home and server 98 are both watched while the key's slot is taken by the first scan (home's, the only server watched then); `homeAge` and
+ * `otherAge` are how old their maps are. Returns what the slot after went to, and what the countdown of 98 said while waiting for it.
+ */
+async function secondSlot({ homeAge, otherAge }) {
+    const own = makeEnv();
+    const api = mapApi({
+        maps: { 98: mapOf(98, [], otherAge), 127: { ...citiesOf(127, [], []), scanned_at: seconds(T0) - homeAge, age_sec: homeAge } },
+        jobs: { 7: { status: 'done', progress_pct: 100 } },
+    });
+    await list(own, 98, at(0));
+    await look(own, 'GET', '/foreigners?kid=127', at(0));
+    await poll(own, 127, 0.1);
+    let waiting;
+    for (let minutes = 0.6; minutes < 10; minutes += 0.5) {
+        const seen = await poll(own, 98, minutes);
+        await poll(own, 127, minutes);
+        if (Math.abs(minutes - 5.1) < 0.01) waiting = seen; // five minutes in
+    }
+    await poll(own, 98, 10.1);
+    await poll(own, 127, 10.1);
+    return { scans: posts(api).map(([path]) => path), waiting };
+}
+
+test('of two watched servers the one whose map is older gets the slot, home on a tie, and the other one waits one slot more behind home', async () => {
+    const homeOlder = await secondSlot({ homeAge: 3600, otherAge: 300 });
+    assert.deepEqual(homeOlder.scans, ['/v1/map/127/update', '/v1/map/127/update']);
+    assert.equal(homeOlder.waiting.body.behindHome, true); // 98 comes after home's second scan: the slot at 10.1 minutes and one more
+    assert.equal(homeOlder.waiting.body.nextAutoSec, 900);
+    const otherOlder = await secondSlot({ homeAge: 300, otherAge: 3600 });
+    assert.deepEqual(otherOlder.scans, ['/v1/map/127/update', '/v1/map/98/update']);
+    assert.deepEqual([otherOlder.waiting.body.behindHome, otherOlder.waiting.body.nextAutoSec], [false, 300]);
+    const tie = await secondSlot({ homeAge: 600, otherAge: 600 });
+    assert.deepEqual(tie.scans, ['/v1/map/127/update', '/v1/map/127/update']);
+});
+
+test('a key without a Pro membership is taken out for the day, and the other one scans', async () => {
+    const api = mapApi({ update: { 127: (call) => (call.key === 'k1' ? { status: 403, body: { detail: { error: 'pro_required' } } } : { status: 202, body: { job_id: 7, status: 'queued' } }) } });
+    const both = makeEnv({ LAT_API_KEYS: 'k1,k2', DAILY_BUDGETS: [900, 900] });
+    const failed = await poll(both, 127, 0); // k1 has the first slot
+    assert.deepEqual([failed.status, failed.body.job], [200, null]);
+    assert.deepEqual(posts(api), [['/v1/map/127/update', 'k1']]);
+    await poll(both, 127, 0.5); // the server is left alone for a minute
+    assert.equal(posts(api).length, 1);
+    await poll(both, 127, 1.1);
+    assert.deepEqual(posts(api), [['/v1/map/127/update', 'k1'], ['/v1/map/127/update', 'k2']]);
+});
+
+test('MAP_KEYS names the keys that have Pro: only those start scans', async () => {
+    const api = mapApi({});
+    const some = makeEnv({ LAT_API_KEYS: 'k1,k2', DAILY_BUDGETS: [900, 900], MAP_KEYS: '1' });
+    await poll(some, 127, 0);
+    assert.deepEqual(posts(api), [['/v1/map/127/update', 'k2']]);
+});
+
+test('no scan starts by itself when the budget of the day is used up, and the poll says so', async () => {
+    const api = mapApi({});
+    const none = makeEnv({ MAP_DAILY_BUDGET: 0 });
+    const answer = await poll(none, 127, 0);
+    assert.deepEqual([answer.body.budgetUsed, answer.body.nextAutoSec], [true, null]);
+    assert.deepEqual(posts(api), []);
+});
+
+test('a failed start is not asked again for a minute, and an outage is waited out', async () => {
+    const api = mapApi({ update: { 127: { status: 502, body: { error: 'x' } } } });
+    await poll(env, 127, 0);
+    await poll(env, 127, 0.5);
+    assert.equal(posts(api).length, 1);
+    api.update[127] = { status: 503, body: { detail: { error: 'game_outage' } } };
+    await poll(env, 127, 1.1);
+    const outage = await poll(env, 127, 2);
+    assert.deepEqual([outage.body.problem, posts(api).length], ['game_outage', 2]); // asked once more, then the outage is waited out
+    await poll(env, 127, 4);
+    assert.equal(posts(api).length, 2);
+});
+
+test("after a scan the map is read from the address the job names (map_url) while the usual read still gives the old map; an address elsewhere is never used", async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]) }, jobs: { 7: { status: 'done', progress_pct: 100, map_url: '/v1/map/98?v=new' } } });
+    const reads = () => api.calls.filter((c) => c.path.startsWith('/v1/map/98?')).map((c) => c.path);
+    await list(env, 98, at(0));
+    await look(env, 'POST', '/update?kid=98', at(0.1), ACTION);
+    await look(env, 'GET', '/update?kid=98', at(0.5)); // the job is done
+    const first = await list(env, 98, at(0.6));
+    assert.deepEqual(reads(), ['/v1/map/98?layers=caravans', '/v1/map/98?v=new&layers=caravans']); // the second read was from map_url
+    assert.equal(first.body.stale, 'pending'); // (the mock gives the same old map from both)
+
+    const other = makeEnv();
+    const api2 = mapApi({ maps: { 98: mapOf(98, []) }, jobs: { 7: { status: 'done', progress_pct: 100, map_url: 'https://evil.example/v1/map/98' } } });
+    await list(other, 98, at(0));
+    await look(other, 'POST', '/update?kid=98', at(0.1), ACTION);
+    await look(other, 'GET', '/update?kid=98', at(0.5));
+    await list(other, 98, at(0.6));
+    assert.deepEqual(api2.calls.filter((c) => c.path.startsWith('/v1/map/98?')).map((c) => c.path), ['/v1/map/98?layers=caravans', '/v1/map/98?layers=caravans']);
+    assert.equal(api2.calls.some((c) => c.path.includes('evil')), false);
 });

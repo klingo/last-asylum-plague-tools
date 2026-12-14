@@ -27,8 +27,13 @@ ME = "Klingo"
 # stays for manual calls). One number per key, in the order of LAT_API_KEYS, or one number for every key.
 DAILY_BUDGETS = [1900]
 # Of those, how many the map pages (every look at a map and every scan started, `src/tools/caravans/usage.js`) may use per UTC day: everybody can
-# cause looks, so they must not use up what the squad snapshot and the Plunder Watch need. Used up: the pages show the last map kept, no scan starts.
-MAP_DAILY_BUDGET = 600
+# cause looks and, with a page open, scans, so they must not use up what the squad snapshot and the Plunder Watch need. Used up: the pages show the
+# last map kept, no scan starts.
+MAP_DAILY_BUDGET = 1000
+# Which of the keys of LAT_API_KEYS have a Pro membership and so may start map scans, as indexes in their order ("0,1"). Without it every key does; a key
+# that answers 403 `pro_required` to a scan is left out for the day by itself. Each Pro key can start one scan per 10 minutes, so with two the scans of a
+# watched map follow each other 5 minutes apart (never closer: a kingdom can be scanned every 5 minutes at most).
+# MAP_KEYS = "0,1"
 
 # The site. `run_worker_first = true`: every request passes the Worker, which is what keeps the Duel's tables (static files
 # under /duel/api/) behind the password.

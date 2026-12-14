@@ -11,7 +11,7 @@ import { PAGES } from '../../public/shell/pages.js';
 const PUBLIC = fileURLToPath(new URL('../../public/thieves/', import.meta.url));
 const read = (file) => readFileSync(join(PUBLIC, file), 'utf8');
 const dictionary = (code) => JSON.parse(read(`i18n/${code}.json`));
-const pageScripts = () => read('app.js') + read('../shell/map-update.js'); // the page and the update line it shares with the caravans page
+const pageScripts = () => read('app.js') + read('../shell/map-update.js') + read('../shell/map-countdown.js'); // the page and the update line it shares with the caravans page
 
 /** Every leaf of a dictionary as `[path, text]`. */
 function leaves(node, path = []) {
