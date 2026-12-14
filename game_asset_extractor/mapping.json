@@ -1899,6 +1899,10 @@
   "source": "pictures/LordJobSkillIcon/icon_lzzc_30",
   "synced": "7f0860635f75779de6d07b9a04285cea"
  },
+ "lord/builders_inspiration_i.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_3202",
+  "synced": "1c916b325bb22b4647e3bc927d7e8e5c"
+ },
  "lord/chargin_war_flag.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_37",
   "synced": "5895a9b1cbbad55013905b89ca711dc0"
@@ -2038,6 +2042,10 @@
  "lord/outstanding_contribution.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_02",
   "synced": "6de90505a18c5a31b093352e72ed336a"
+ },
+ "lord/precision_training.png": {
+  "source": "pictures/LordJobSkillIcon/icon_lzzc_2026",
+  "synced": "7723ac8d13815dd52b85812350e13791"
  },
  "lord/rally_guardian.png": {
   "source": "pictures/LordJobSkillIcon/icon_lzzc_39",
