@@ -2787,18 +2787,6 @@
    ")"
   ]
  },
- "pack_data:spend_reward_tracks.artisans_request_gearstone_v2.name": {
-  "parts": [
-   {
-    "source": "tables/ActivityDisplay:900205.name"
-   },
-   " (",
-   {
-    "source": "tables/Item:item_equipment_enhanceStone.name"
-   },
-   " V2)"
-  ]
- },
  "pack_data:spend_reward_tracks.artisans_request_tempered_steel.name": {
   "parts": [
    {
