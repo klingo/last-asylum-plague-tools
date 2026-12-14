@@ -45,7 +45,7 @@ a.week:hover { background: #262a32; border-color: #444; text-decoration: none; }
   .week .duel .text { flex: 1 1 0; width: auto; min-width: 0; }   /* the phone shares the room equally instead */
   .week .duel .server { font-size: 18px; }
   .week.detailed .duel .server { font-size: 12px; }
-  .week .duel .name { white-space: normal; overflow-wrap: anywhere; }
+  .week .duel .name { display: none; }   /* the tag and the server name the alliance; the long name only squeezes the score */
   .week .duel img { height: 20px; }
   .week .duel .score { font-size: 34px; }
   .week .stats { flex-basis: 100%; max-width: none; gap: 3px 12px; }
