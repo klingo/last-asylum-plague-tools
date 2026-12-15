@@ -6,8 +6,8 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | --- | --- | --- |
 | `/` | nothing | A card per tool; those that need a password only show once it is entered. |
 | `/squads/` | nothing | The alliance's squad ranking, read twice a day. |
-| `/ranks/` | nothing | Where the top 100 of our server stand in the world (power, kills, hero power, sanctuary level), counted daily from every server's top 100. |
-| `/caravans/`, `/caravans/visitors` | nothing (a scan: action password) | Pumpkin Caravans nobody has plundered and Golden Trains (alliance caravans) plundered fewer than twice (on the offered servers), and "Alliances & Visitors": the alliance hives and the players from other servers on our own server. |
+| `/ranks/` | nothing (hidden: not in the masthead or on `/`, since the sweep is paused) | Where the top 100 of our server stand in the world (power, kills, hero power, sanctuary level), counted daily from every server's top 100. |
+| `/caravans/`, `/caravans/visitors` | nothing (the automatic scans: view password; the "Update map" button: action password) | Pumpkin Caravans nobody has plundered and Golden Trains (alliance caravans) plundered fewer than twice (on the offered servers), and "Alliances & Visitors": the alliance hives and the players from other servers on our own server. |
 | `/leadership/` ("SoIM 2.0") | admin password | The new leadership (one R5, up to eight R4s) and who takes which responsibility (a lead and a team per task). The admin edits a draft and publishes it. Ready-made tasks (alliance events and affairs) are named in the reader's language; other tasks and groups take optional translations. |
 | `/duel/` | view password | The Alliance Duel rankings the local capture (`../game_ad_ranking_capture`) commits. |
 | `/thieves/` | action password | The thieves on our own server's map, the one that disappears first on top, with level, owner and who may hit them (your base on the map only with the admin password). |
@@ -15,9 +15,8 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | `/arena/` | admin password | My arena teams and Raven against others, read daily. |
 | `/admin/` | admin password | When each scheduled job runs and how its last run went, the API calls left today per key and the day's map calls. |
 
-Four levels, each opening what is below it. Nobody needs a password for the squad ranking, the world ranks, the Pumpkin Caravans and
-the Alliances & Visitors page; none of them can make the tracker's key do anything the cache and the day's map budget don't allow.
-The **view password** (the alliance) opens the Alliance Duel. The **action password** (close friends) opens that too, plus the
+Four levels, each opening what is below it. Nobody needs a password for the squad ranking, the hidden world ranks, the Pumpkin Caravans and the Alliances & Visitors page; none of them can make the tracker's key do anything the cache and the day's map budget don't allow.
+The **view password** (the alliance) opens the Alliance Duel and makes the map pages update themselves: the Worker only starts a scan, and the page only shows the countdown ring and re-reads the map, for a browser that has it (without it the page shows the map as it was kept and a link to the tracker's own site). The **action password** (close friends) opens that too, plus the
 Thieves Watch (without your base) and starting a map scan. The **admin password** (you) opens everything: the Plunder Watch, the
 Arena Compare, SoIM 2.0, the admin page and your base on the Thieves map; it may also change lists and plans and ask the tracker on
 demand. Enter one with the lock button in the top bar; the browser keeps it in a cookie until "Lock again".
@@ -185,8 +184,10 @@ per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/
   ends, as far as the time passed says (`positionAt` in `public/caravans/format.js`; a steady march on a straight line is an
   **assumption**, not checked against the game). Pointing at a table row lights up its caravan. **Alliance hives** are a dashed
   yellow box with the alliance tag around the players of a base.
+- **How old the map is** comes first in the result, in large type with a bar: the tracker's last scan ("Map scan 4 h ago"), green under 10 minutes, amber up to an hour, red after that or where the scan time is unknown (`public/shell/map-age.js`); below it when this site read it and, where the kept map is not the newest, why. Where no map could be shown at all, the reason stands in a red-barred notice at the top. The Thieves Watch has the same box.
 - **The summary**: how many caravans match (still on the way and not plundered; the Golden Trains are counted apart), how many are on the map in all, and how old the
   tracker's last scan of the map is. Positions and times are only as fresh as that scan.
+- **Only with the view password** does a page update itself: a browser without it gets no ring, no automatic scans and no re-reading of the map while the page is open, only the map as the cache has it when the page loads and the "Update on the site" link below (the Worker answers its poll with `auto: false`). The rest of this entry is what a browser with the view password (or above) sees.
 - **The map update** is a **countdown ring** at the top of the page: a circle that is full at 10 minutes and empties as the next automatic update of the map comes (a page opened with 5 minutes left shows it half full), the time left in the middle
   (`m:ss`) and, beside it, what it is waiting for. While a scan goes the ring shows its progress (queued, then the percentage), and where nothing can happen it is grey with the
   reason (the day's map budget used up, a game outage, the tracker's updates paused). **The Worker scans by itself while somebody has one of the map pages open**: every page polls the

@@ -2,7 +2,7 @@
 // browser doesn't have it yet, open where it does. Which cards show follows the masthead (`listClass`).
 import { authAnswer, h, siteConfig } from './shell/dom.js';
 import { loadTexts } from './shell/i18n.js';
-import { PAGES, allows, listClass } from './shell/pages.js';
+import { LISTED, allows, listClass } from './shell/pages.js';
 
 const { lang, t } = await loadTexts('/shell/');
 const [site, auth] = await Promise.all([siteConfig(), authAnswer()]);
@@ -17,7 +17,7 @@ function lockOf(page) {
 
 document.documentElement.lang = lang;
 document.getElementById('cards').replaceChildren(
-    ...PAGES.map((page) =>
+    ...LISTED.map((page) =>
         h(
             'a',
             { className: ['card', listClass(page)].filter(Boolean).join(' '), href: page.href },

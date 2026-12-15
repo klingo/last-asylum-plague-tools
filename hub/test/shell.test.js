@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { DEFAULT_AVATAR, ageParts, avatarSrc, durationParts, fmt, fmtPower, isHttpsUrl } from '../public/shell/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../public/shell/i18n.js';
 import { openPlayer, withOpenPlayer } from '../public/shell/url.js';
-import { NAV, PAGES, allows, currentPage, listClass } from '../public/shell/pages.js';
+import { ageTier, mapAgeBox } from '../public/shell/map-age.js';
+import { LISTED, MENU, NAV, PAGES, allows, currentPage, listClass } from '../public/shell/pages.js';
 import { textOutsideTags } from './helpers.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
@@ -122,6 +123,23 @@ test('the current page is found by its address', () => {
 test('only the pages the view password cannot open are kept off the lists until the level they need is there', () => {
     const kept = (name) => PAGES.filter((page) => listClass(page) === name).map((page) => page.key);
     assert.deepEqual([kept('needs-action'), kept('needs-admin')], [['thieves'], ['leadership', 'plunder', 'arena', 'admin']]);
+});
+
+test('a hidden page is off the masthead and the home page, but still found by its address', () => {
+    assert.deepEqual(PAGES.filter((page) => page.hidden).map((page) => page.key), ['ranks']);
+    assert.ok(!LISTED.some((page) => page.key === 'ranks') && LISTED.length === PAGES.length - 1);
+    assert.deepEqual(MENU.find((entry) => entry.group === 'alliance').pages.map((page) => page.key), ['duel', 'squads', 'leadership']);
+    assert.equal(currentPage('/ranks/')?.key, 'ranks');
+});
+
+test('the age of the map is fresh under ten minutes, aging under an hour, old after, and unknown without a scan time', () => {
+    assert.deepEqual([0, 599, 600, 3599, 3600, 14_400].map(ageTier), ['fresh', 'fresh', 'aging', 'aging', 'old', 'old']);
+    assert.deepEqual([null, undefined].map(ageTier), ['unknown', 'unknown']);
+    const h = (tag, props, ...kids) => ({ tag, props, kids: kids.filter(Boolean) });
+    const box = mapAgeBox(h, { scan: 'Map scan 4 h ago', scanTitle: 'a', read: 'Read just now', readTitle: 'b', tier: 'old', notice: 'kept' });
+    assert.equal(box.props.className, 'map-age tier-old');
+    assert.deepEqual(box.kids.map((kid) => kid.props.className), ['map-age-scan', 'map-age-read muted small', 'map-age-notice']);
+    assert.equal(mapAgeBox(h, { scan: 's', read: 'r', tier: 'fresh' }).kids.length, 2); // no notice, no third line
 });
 
 test('a level allows its own pages and those below', () => {

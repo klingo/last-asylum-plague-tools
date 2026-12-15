@@ -12,6 +12,7 @@
 import { api, h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
 import { DEFAULT_BOUNDS, createMap, s } from '../shell/map.js';
+import { ageTier, mapAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { ageParts, durationParts, fmtPower, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch } from './format.js';
 import { KINGDOM_GAP_MS, SHORTCUT_SERVERS, offered } from './servers.js';
@@ -166,12 +167,17 @@ function renderResult() {
     const count = foreign ? t('summary.foreign_count', { n: rows.length }) : t('summary.count', { n: rows.length });
     const filter = foreign ? t('summary.foreign_filter', { server: data.kid, total: data.total }) : t('summary.filter', { total: data.total });
     box.append(
+        mapAgeBox(h, {
+            scan,
+            scanTitle: t('summary.scan_title'),
+            read: readText(data),
+            readTitle: t('summary.read_title'),
+            tier: ageTier(data.scanAt === null ? null : (now - data.scanAt) / 1000),
+            notice: data.stale ? t(`stale.${data.stale}`) : null,
+        }),
         h('p', { className: 'summary' }, h('strong', {}, count)),
         h('p', { className: 'muted small' }, filter),
-        h('p', { className: 'muted small', title: t('summary.scan_title') }, scan),
-        h('p', { className: 'muted small', title: t('summary.read_title') }, readText(data)),
     );
-    if (data.stale) box.append(h('p', { className: 'notice' }, t(`stale.${data.stale}`)));
     renderMap(rows, trains, now, foreign);
     if (rows.length === 0) box.append(h('p', { className: 'empty' }, t(foreign ? 'empty_foreign' : 'empty')));
     else {

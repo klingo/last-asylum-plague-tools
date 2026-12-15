@@ -1,6 +1,6 @@
 /**
  * Who may do what. Four levels, each opening what is below it too: `public` (no password), `view` (`VIEW_PASSWORD`: the alliance
- * sees the Alliance Duel), `action` (`ACTION_PASSWORD`: close friends, also the Thieves Watch and starting a map scan) and `admin`
+ * sees the Alliance Duel, and the map pages scan by themselves while they are open), `action` (`ACTION_PASSWORD`: close friends, also the Thieves Watch and starting a map scan) and `admin`
  * (`ADMIN_PASSWORD`: the owner, everything else: their own base, the Plunder Watch, the Arena Compare, SoIM 2.0, the admin
  * page). All three are Worker secrets; one that isn't set opens nothing.
  *

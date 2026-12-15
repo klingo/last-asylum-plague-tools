@@ -10,6 +10,7 @@
 import { api, h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
 import { KINGDOM_GAP_MS } from '../caravans/servers.js';
+import { ageTier, mapAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { DEFAULT_BOUNDS, createMap, s } from '../shell/map.js';
 import { LEVEL_STEPS, durationParts, fmtPower, parseMaxLevel, serverClock, thiefId, thiefStatus, withinLevel } from './format.js';
@@ -148,13 +149,18 @@ function renderResult() {
     const rows = present.filter((thief) => withinLevel(thief, state.maxLevel));
     const scan = data.scanAt === null ? t('summary.scan_unknown') : t('summary.scan', { age: age((now - data.scanAt) / 1000) });
     box.append(
+        mapAgeBox(h, {
+            scan,
+            scanTitle: t('summary.scan_title'),
+            read: readText(data),
+            readTitle: t('summary.read_title'),
+            tier: ageTier(data.scanAt === null ? null : (now - data.scanAt) / 1000),
+            notice: data.stale ? t(`stale.${data.stale}`) : null,
+        }),
         h('p', { className: 'summary' }, h('strong', {}, state.maxLevel === null ? t('summary.count', { n: rows.length }) : t('summary.count_filtered', { n: rows.length, all: present.length, max: state.maxLevel }))),
         h('p', { className: 'muted small' }, t('summary.rule', { hours: data.fairGameMs / 3_600_000 })),
         h('p', { className: 'muted small' }, ownLine()),
-        h('p', { className: 'muted small', title: t('summary.scan_title') }, scan),
-        h('p', { className: 'muted small', title: t('summary.read_title') }, readText(data)),
     );
-    if (data.stale) box.append(h('p', { className: 'notice' }, t(`stale.${data.stale}`)));
     const listed = rows.map((thief) => ({ thief, status: thiefStatus(thief, now, ownTag(), data.fairGameMs) }));
     renderMap(listed, now);
     if (rows.length === 0) return box.append(h('p', { className: 'empty' }, state.maxLevel !== null && present.length > 0 ? t('empty_filtered', { max: state.maxLevel }) : t('empty')));

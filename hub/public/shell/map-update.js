@@ -1,7 +1,8 @@
 // The update of a server's map, for the pages that show one (Pumpkin Caravans, Visitors, Thieves Watch): the countdown ring to the next update, what the
-// scan is doing, and the button that starts one early. The state is read from /api/caravans/update (public, see src/tools/caravans/index.js): every poll
-// tells the Worker that somebody is watching this server, which is what makes it start the scans by itself (and follow their jobs, whoever asks), so a
-// page that is open is a page that is kept up to date; a hidden tab doesn't poll. The button (`needs-action`: only the action password and the admin
+// scan is doing, and the button that starts one early. The state is read from /api/caravans/update (see src/tools/caravans/index.js): every poll
+// with the view password tells the Worker that somebody is watching this server, which is what makes it start the scans by itself (and follow their jobs), so a
+// page that is open is a page that is kept up to date; a hidden tab doesn't poll. Without that password (`auto: false` in the answer) nothing is
+// scanned for the visitor: no ring, no button, no more polls, only the link to the tracker's own site. The button (`needs-action`: only the action password and the admin
 // password see it) is `POST /api/caravans/update`: the same scan a little early, never against the kingdom's wait or the keys' slots. Everybody always
 // gets a link to the tracker's own map page (`tracker-link`), where its own "Update Map" button may be tried: its cooldown is not the API key's, so both
 // can be used. A scan started there is not one of ours (the page doesn't follow it; the new map shows once the kept view is renewed). When a scan has ended
@@ -42,7 +43,7 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload, manualStart = 
 
     /** Puts what the ring and its caption show now into them (once a second, and when the state changes). */
     function tick() {
-        if (box.hidden || !state.update) return;
+        if (box.hidden || !state.update || state.update.auto === false) return;
         const frame = countdownOf(state.update, lockedSec(), elapsed());
         const text = t(frame.caption, frame.vars);
         if (JSON.stringify([frame, text]) === lastFrame) return;
@@ -80,9 +81,9 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload, manualStart = 
         const actions = h('div', { className: 'update-actions' });
         const text = h('div', { className: 'update-text' }, h('span', { className: 'muted' }, t('update.label')), caption, actions);
         const { update } = state;
-        if (!update) {
+        if (!update || update.auto === false) {
             caption.className = 'muted';
-            caption.textContent = update === undefined ? '…' : t('update.unavailable'); // being read, or not readable
+            caption.textContent = update?.auto === false ? '' : update === undefined ? '…' : t('update.unavailable'); // being read, or not readable (nothing for a visitor without the view password)
             actions.append(...(link ? [link] : []));
             return box.append(text);
         }
@@ -106,7 +107,7 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload, manualStart = 
     async function load() {
         clearTimeout(state.timer);
         const server = kid();
-        if (!server) return;
+        if (!server || state.update?.auto === false) return; // (a visitor without the view password is not polled again)
         const later = (ms) => {
             clearTimeout(state.timer);
             state.timer = setTimeout(load, ms);
@@ -120,6 +121,7 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload, manualStart = 
             return later(FAILED_MS);
         }
         state.update = { ...body, fetchedAt: Date.now() };
+        if (body.auto === false) return render(); // no automatic updates for this visitor: the link only, no more polls
         if (body.manual) state.armed = false; // the Worker has let go of it (half an hour without a poll)
         const kind = updateKind(state.update);
         const active = kind === 'running' || kind === 'queued';

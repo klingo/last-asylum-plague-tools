@@ -13,7 +13,7 @@
 // a page's own sticky heads stick below.
 import { h, api, authAnswer, siteConfig } from './dom.js';
 import { LANGUAGES, LANG_KEY, loadTexts } from './i18n.js';
-import { NAV, allows, currentPage, listClass } from './pages.js';
+import { MENU, allows, currentPage, listClass } from './pages.js';
 
 const { lang, t } = await loadTexts('/shell/');
 const here = currentPage(location.pathname);
@@ -118,7 +118,7 @@ language.addEventListener('change', () => {
 });
 
 const toggle = h('button', { type: 'button', className: 'hub-toggle', 'aria-expanded': 'false', 'aria-controls': 'hub-nav', 'aria-label': t('menu') }, '☰');
-const nav = h('nav', { className: 'hub-nav', id: 'hub-nav' }, ...NAV.map(entry));
+const nav = h('nav', { className: 'hub-nav', id: 'hub-nav' }, ...MENU.map(entry));
 const tools = h('div', { className: 'hub-tools' }, lockButton, language);
 const bar = h('div', { className: 'hub-bar' }, h('a', { className: 'hub-brand', href: '/' }, t('brand')), nav, tools, toggle);
 

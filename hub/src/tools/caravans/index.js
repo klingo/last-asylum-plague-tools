@@ -21,11 +21,12 @@
  *
  * Scans: while somebody has a map page open its poll of `GET /update` marks the server as watched (auto.js), and that same request starts the
  * next scan when one is due: the kingdom's 5 minutes are over, a key's 10 minutes (the slots) are over, the budget has room. Nothing is scanned while nobody
- * watches, and a public request starts no more than that, so don't add a way around it. The button (`POST /update`, the action password) starts the same
+ * watches, and a request starts no more than that, so don't add a way around it. Only a poll with the view password counts as watching and may start a scan
+ * (a public visitor's poll is answered with `auto: false`, and the page then polls no more and shows only the link to the tracker's own site). The button (`POST /update`, the action password) starts the same
  * scan a little early, never against the kingdom's wait or the key's slot. Anybody's poll follows the job (`GET /v1/map/jobs/<id>` is free) and moves
  * the stored state on.
  */
-import { ACTION, PUBLIC } from '../../auth.js';
+import { ACTION, PUBLIC, VIEW, levelOfRequest } from '../../auth.js';
 import { homeServer } from '../../base.js';
 import { getDoc, putDoc } from '../../db.js';
 import { fail, json } from '../../http.js';
@@ -201,7 +202,8 @@ async function startScan(env, kid, { state, slots, slot, usage, now }) {
 
 /**
  * `GET /update`: marks the server as watched, follows its job (anybody's request may, once the tracker's pause between looks has passed) and, when a
- * scan is due for any watched server, starts it (`pickScan`); answers the state with what the countdown shows. `POST /update` (the action password): starts a
+ * scan is due for any watched server, starts it (`pickScan`); answers the state with what the countdown shows. Both, the watching and the start, are only for a request
+ * with the view password (or above): for anybody else `auto` is false, nothing is marked and no scan starts. `POST /update` (the action password): starts a
  * scan of this server unless one is going, the kingdom's 5 minutes or the keys' slots are not over, or the day's budget is used up.
  */
 async function handleUpdate(request, env, kid, home, now) {
@@ -214,12 +216,13 @@ async function handleUpdate(request, env, kid, home, now) {
     ]);
     let slots = { nextAt: {}, notPro: null, ...storedSlots };
     const get = request.method === 'GET';
+    const viewer = !get || (await levelOfRequest(request, env)) >= VIEW; // only the view password's polls make the Worker scan (the POST has its own check)
     const watching = { ...storedWatch };
     const armed = { ...storedArmed };
     // Our own server is watched by every poll. A caravan server only by the polls of a page that asks for it (`auto=1`) after somebody started a scan of it by hand
     // (the button arms it, and the page then polls with `auto=1`, which keeps it armed): a page that has just opened it, or changed to it, is manual.
     const wantsAuto = new URL(request.url).searchParams.get('auto') === '1';
-    const automatic = kid === home || !get || (wantsAuto && nowMs - (armed[kid] ?? 0) < ARM_MS);
+    const automatic = viewer && (kid === home || !get || (wantsAuto && nowMs - (armed[kid] ?? 0) < ARM_MS));
     if (automatic && (!get || nowMs - (watching[kid] ?? 0) >= WATCH_WRITE_MS)) {
         watching[kid] = nowMs;
         for (const other of Object.keys(watching)) if (nowMs - watching[other] >= WATCH_MS * 10) delete watching[other];
@@ -241,7 +244,7 @@ async function handleUpdate(request, env, kid, home, now) {
     };
     const answer = () => {
         const plan = planFor({ kid, servers, home, slot, keys: keys.length, nowMs, manual: !automatic });
-        return json(publicState(kid, state, nowMs, callsLeft(env, usage) <= 0, plan));
+        return json({ ...publicState(kid, state, nowMs, callsLeft(env, usage) <= 0, plan), auto: viewer });
     };
 
     if (get) {
@@ -251,7 +254,7 @@ async function handleUpdate(request, env, kid, home, now) {
             if (state.job?.status === 'done' && isActive(stored)) console.log(`scan job ${state.job.id} of server ${kid} is done, map_url: ${state.job.mapUrl ?? 'none'}`); // what the tracker calls it, for the next one who reads the logs
             servers[kid].busy = isActive(state);
         }
-        const pick = slot ? pickScan({ servers, home, slotAt: slot.at, nowMs }) : null;
+        const pick = slot && viewer ? pickScan({ servers, home, slotAt: slot.at, nowMs }) : null;
         if (pick !== null && (await claimLease(env.DB, 'lease:scan', SCAN_LEASE_MS, now))) {
             const target = pick === kid ? state : settle(found.get(stateKey(pick))?.body ?? emptyState(), nowMs);
             const started = await startScan(env, pick, { state: target, slots, slot, usage, now });
@@ -295,7 +298,7 @@ async function handleUpdate(request, env, kid, home, now) {
     return answer();
 }
 
-/** Starting a scan is the action password's; every look is public. */
+/** Starting a scan by the button is the action password's; every look is public (the automatic scans are the view password's, see `handleUpdate`). */
 export const levelFor = (method, path) => (method === 'POST' && path === '/update' ? ACTION : PUBLIC);
 
 /** `/api/caravans/<path>`. */

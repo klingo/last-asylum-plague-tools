@@ -39,3 +39,13 @@
     .ring { width: 72px; height: 72px; }
     .ring .ring-main { font-size: 17px; }
 }
+
+/* how old the shown map is (map-age.js): the scan's age in large type with a bar of its colour, green while fresh, amber from 10 minutes, red from an hour (or unknown) */
+.map-age { --age-color: var(--text-2, #9c9c9c); display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0 0 14px; padding: 8px 12px; background: var(--surface-2); border-left: 5px solid var(--age-color); border-radius: 4px; }
+.map-age.tier-fresh { --age-color: #4cc38a; }
+.map-age.tier-aging { --age-color: var(--warn, #c9a227); }
+.map-age.tier-old, .map-age.tier-unknown { --age-color: #e0605a; }
+.map-age-scan { font-size: 20px; font-weight: 700; color: var(--age-color); font-variant-numeric: tabular-nums; }
+.map-age-notice { flex-basis: 100%; margin: 4px 0 0; color: var(--warn); }
+/* why there is no map at all (the last search's error): the same box */
+#message.notice { margin: 14px 0 0; padding: 10px 12px; font-size: 16px; font-weight: 600; background: var(--surface-2); border-left: 5px solid #e0605a; border-radius: 4px; }

@@ -1,13 +1,13 @@
 // The site's pages as the masthead and the home page list them (pure, no DOM). `level`: the password a page needs
 // (`view`, `action` or `admin`), absent for a public one. A page not yet in a group is a plain link of its own. `key`: its texts in
-// shell/i18n (`pages.<key>.name` / `.text`).
+// shell/i18n (`pages.<key>.name` / `.text`). `hidden`: the page still works at its address, but the masthead and the home page don't list it.
 export const NAV = [
     {
         group: 'alliance',
         pages: [
             { key: 'duel', href: '/duel/', level: 'view' },
             { key: 'squads', href: '/squads/' },
-            { key: 'ranks', href: '/ranks/' },
+            { key: 'ranks', href: '/ranks/', hidden: true },
             { key: 'leadership', href: '/leadership/', level: 'admin' },
         ],
     },
@@ -25,6 +25,10 @@ export const NAV = [
 ];
 
 export const PAGES = NAV.flatMap((entry) => entry.pages ?? [entry]);
+
+/** What the masthead and the home page list: `NAV` and `PAGES` without the hidden pages (and a group left empty). */
+export const MENU = NAV.map((entry) => (entry.pages ? { ...entry, pages: entry.pages.filter((page) => !page.hidden) } : entry)).filter((entry) => !entry.hidden && (entry.pages?.length ?? 1) > 0);
+export const LISTED = MENU.flatMap((entry) => entry.pages ?? [entry]);
 
 export const LEVELS = ['public', 'view', 'action', 'admin'];
 
