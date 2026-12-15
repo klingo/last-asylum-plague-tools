@@ -120,9 +120,9 @@ test('the current page is found by its address', () => {
     );
 });
 
-test('only the pages the view password cannot open are kept off the lists until the level they need is there', () => {
+test('only the pages the action and view passwords cannot open are kept off the lists until the level they need is there', () => {
     const kept = (name) => PAGES.filter((page) => listClass(page) === name).map((page) => page.key);
-    assert.deepEqual([kept('needs-action'), kept('needs-admin')], [['thieves'], ['leadership', 'plunder', 'arena', 'admin']]);
+    assert.deepEqual([kept('needs-action'), kept('needs-admin')], [[], ['leadership', 'plunder', 'arena', 'admin']]);
 });
 
 test('a hidden page is off the masthead and the home page, but still found by its address', () => {

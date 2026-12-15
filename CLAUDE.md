@@ -17,7 +17,7 @@ tests and `.gitignore`; they share no code. The Python tools run on Windows with
 - `game_ad_ranking_capture/` reads the Alliance Duel's daily ranking from the game (ADB screenshots + OCR; the names are then snapped to the alliances' rosters from the tracker) into one file per
   calendar week and shows it in a local browser page. Usage is in the header of `main.py`, details in its `README.md`.
 - `hub/` is the one site of every web tool, a Cloudflare Worker with static pages and a D1 database: the squad ranking, the world ranks, the
-  Pumpkin Caravans and "Alliances & Visitors", the Thieves Watch, the Plunder Watch, the Arena Compare, SoIM 2.0 and the Alliance Duel rankings.
+  Pumpkin Caravans and "Alliances & Visitors", the Thief Hunt, the Plunder Watch, the Arena Compare, SoIM 2.0 and the Alliance Duel rankings.
   `hub/README.md` has the pages, what they show, the setup and the layout; see "Hub" below.
 - `tracker_api/` is our own OpenAPI reference of the Last Asylum Tracker (the key API and the website's routes): every route,
   every field with what it means (the undocumented ones marked), anonymized examples, and a probe that reports new routes and
@@ -31,8 +31,8 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 
 - Tests: `npm test` in `hub/` (`node:test`; D1 is `test/d1.js` on `node:sqlite`). `npm run dev` runs it locally; `npm run dev:mock` runs it with the tracker mocked from `test/fixtures/map-88.json` (`dev/`, database in `.wrangler/mock`). The Worker's
   entry (`src/index.js`) may only export its handlers, or Cloudflare doesn't start it.
-- Four levels (`src/auth.js`), each opening those below: public, `VIEW_PASSWORD` (the alliance: the Duel, and the automatic map scans: only a poll of `/api/caravans/update` with it marks a server as watched and may start a scan; without it the answer says `auto: false` and the page shows only the link to the tracker's site), `ACTION_PASSWORD` (close friends: also the
-  Thieves Watch without the base, and the button that starts a map scan at once) and `ADMIN_PASSWORD` (the owner: everything else, i.e. the Plunder Watch, Arena Compare,
+- Four levels (`src/auth.js`), each opening those below: public, `VIEW_PASSWORD` (the alliance: the Duel and the Thief Hunt without the base, which only shows the kept map), `ACTION_PASSWORD` (close friends: also the
+  automatic map refresh of the Thief Hunt, the button that starts a map scan at once and the automatic map scans: only a poll of `/api/caravans/update` with it marks a server as watched and may start a scan; without it the answer says `auto: false` and the page shows only the link to the tracker's site) and `ADMIN_PASSWORD` (the owner: everything else, i.e. the Plunder Watch, Arena Compare,
   SoIM 2.0, the admin page and the base on the Thieves map). **Nothing that holds the owner's own data may be below `ADMIN`**, and a public request
   must never make the key do more than the cache and the day's map budget allow. A tool's `levelFor(method, path)` says what a request needs; a handler
   that shows more to a higher level asks `levelOfRequest`; a page says it with `<body data-requires="view">` and marks what only a level and the ones above it
@@ -128,7 +128,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   (pure: `parseKid`, `findCaravans`, `CARAVAN_QUALITY` / `CARAVAN_PLUNDERED`, `TRAIN_KIND` / `TRAIN_PLUNDERED_LIMIT`, `viewDueAt`), `foreigners.js`, `hives.js`, `bounds.js`, `map.js` (the
   envelope, the clock and the lenient row readers), `update.js` (the scan's state), `auto.js` (pure: when the Worker scans by itself) and `usage.js` (the day's map budget). The views of a map all go
   through `handleView` (the thieves too), so the cache, the lease and the budget are the same. **Our own server's map is read once for everything its pages show**
-  (`HOME_VIEW`: `layers=cities,thieves`, parsed once, kept as `view:foreigners:<kid>` and `view:thieves:<kid>` with the same time, so Visitors and Thieves Watch are always one scan
+  (`HOME_VIEW`: `layers=cities,thieves`, parsed once, kept as `view:foreigners:<kid>` and `view:thieves:<kid>` with the same time, so Visitors and Thief Hunt are always one scan
   and one request; a Thieves request can now be the one that pays the ~3 MB parse: watch Observability for CPU exceeded on `/api/thieves/list`, and if it happens let only the request that sees a scan `done` read it); a bubble server is read for `caravans` (`LIST_VIEW`).
 - **The data is the key API's `GET /v1/map/<server>?layers=`** (a **Pro** key; the website's own `/api/map` answers 403 since 2026-12), in the shape of
   `tracker_api/openapi.json` (`getMap`): named fields, times in Unix seconds, `scanned_at` and `age_sec` (their sum is the tracker's own "now", `serverMs`).
@@ -160,7 +160,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   `view:update:<kid>`: `job`, `nextAt`, `doneAt`, `scanSeenAt`, `problem`) and answers it with what the countdown needs (`publicState`: `nextAutoSec`, `behindHome`, `manual`, `doneAt`);
   a job nobody follows is given up after 3 minutes (`lost`; that also sets `doneAt`). The pages load the map again when `doneAt` moves. The box is one shared piece:
   `public/shell/map-update.js` (the polling, the button `needs-action`), `map-countdown.js` (the ring: pure `countdownOf`, `waitSec`) and `map-update.css`, `updateKind` in `shell/format.js`, used by the
-  caravans, visitors and Thieves Watch pages; each page keeps its own `update.*`, `stale.*` and `error.*` texts. **The box always also has a link to the tracker's own map page** (`mapUrl`, for every level, also
+  caravans, visitors and Thief Hunt pages; each page keeps its own `update.*`, `stale.*` and `error.*` texts. **The box always also has a link to the tracker's own map page** (`mapUrl`, for every level, also
   while a scan goes): the site's own "Update Map" button has a cooldown apart from the API key's, so both are to be offered; a scan started there is not ours and isn't followed (the next read shows it).
 - The page draws a map of the world (0 to 1000 both ways, Y upwards: top left X 0 : Y 1000, bottom right X 1000 : Y 0; the user's
   definition). Its edges are the tracker's `bounds` (`bounds.js`, `{ min: 1, max: 1000 }`, sent on in every answer): the playable squares are `min` to
@@ -182,7 +182,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   (20% for a second base), or more than 30; the numbers were set from five real maps, see the file's header; a dashed box drawn around the
   players with the tag; `hiveRule` comes with the answer so the page's text follows the rule).
 
-### Thieves Watch (`src/tools/thieves/`, `public/thieves/`)
+### Thief Hunt (`src/tools/thieves/`, `public/thieves/`)
 
 - `GET /api/thieves/list` (**action password**; **no `kid`**: the server is always `homeServer(env)` of `src/base.js`, the kingdom of the stored profile) is the
   caravans' `handleView` over the key API's `thieves` layer (same cache key scheme `view:thieves:<kid>`, same `viewDueAt`, budget and lease, only the filtered answer

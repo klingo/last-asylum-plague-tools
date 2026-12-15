@@ -1,4 +1,4 @@
-// How old the shown map is, as the prominent box at the top of a map page's result (Pumpkin Caravans, Visitors, Thieves Watch): the age of the tracker's
+// How old the shown map is, as the prominent box at the top of a map page's result (Pumpkin Caravans, Visitors, Thief Hunt): the age of the tracker's
 // last scan in large type, coloured by how far to trust it (`ageTier`), then when this site read it and, if the kept map is not the newest, why. The texts are
 // the page's own (its i18n); this only decides the tier and builds the box. The look is map-update.css (`.map-age`).
 

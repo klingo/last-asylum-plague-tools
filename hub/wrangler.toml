@@ -5,7 +5,7 @@
 #   npx wrangler d1 migrations apply last-asylum --remote
 #   npx wrangler secret put LAT_API_KEYS               # the Last Asylum Tracker API key(s) (lap_...), several: lap_a,lap_b
 #   npx wrangler secret put VIEW_PASSWORD              # the alliance: opens the Alliance Duel
-#   npx wrangler secret put ACTION_PASSWORD            # close friends: also the Thieves Watch (without the base) and starting a map scan
+#   npx wrangler secret put ACTION_PASSWORD            # close friends: also the Thief Hunt (without the base) and starting a map scan
 #   npx wrangler secret put ADMIN_PASSWORD             # the owner: everything (Plunder Watch, Arena Compare, SoIM 2.0, admin page, the base)
 #   npm run deploy                                     # prints the site's address, https://last-asylum.<you>.workers.dev
 name = "last-asylum"
@@ -17,7 +17,7 @@ preview_urls = false
 
 [vars]
 # Our own server: the squad ranking's, where names are looked up, and the home server until the Plunder Watch has read the player's own
-# profile (from then on the Alliances & Visitors and Thieves Watch pages follow the kingdom of that profile, `src/base.js`).
+# profile (from then on the Alliances & Visitors and Thief Hunt pages follow the kingdom of that profile, `src/base.js`).
 SERVER = "127"
 # The alliance whose squads are ranked. The tag is SoIM: a capital i, not an l.
 ALLIANCE = "SoIM"

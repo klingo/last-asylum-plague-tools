@@ -31,7 +31,7 @@ const city = (id, name, home) => ({ player_id: id, name, x: 500, y: 500, level: 
 const citiesOf = (server, cities, thieves = []) => ({ server, scanned_at: seconds(T0) - 360, age_sec: 360, bounds: { min: 1, max: 1000 }, layers: ['cities', 'thieves'], cities, alliances: [], thieves });
 
 /** One request straight to the tool (the router's password check is not part of it), at a moment of our own. */
-async function look(env, method, path, now = at(0), password = VIEW) {
+async function look(env, method, path, now = at(0), password = ACTION) {
     const request = new Request(`https://hub.test/api/caravans${path}`, { method, headers: password ? { Authorization: `Bearer ${password}` } : {} });
     const route = path.split('?')[0];
     const response = await handle(request, env, route, now);
@@ -221,7 +221,7 @@ test('a scan that was seen to finish makes the kept view old at once, for everyb
     assert.equal(api.calls.length, 4); // and the new view is kept again
 });
 
-test('the status of a server is public: a poll of our own server with the view password starts the scan that is due and follows its job for anybody, and asks the tracker for nothing else', async () => {
+test('the status of a server is public: a poll of our own server with the action password starts the scan that is due and follows its job for anybody, and asks the tracker for nothing else', async () => {
     const api = mapApi({ jobs: { 7: { status: 'scanning', progress_pct: 40 } } });
     const first = await look(env, 'GET', '/update?kid=127'); // somebody opens the page: the first scan is due at once
     assert.deepEqual([first.body.job.status, first.body.cooldownSec, first.body.nextAutoSec], ['queued', 600, null]); // a scan going has no next one to count down to
@@ -403,16 +403,18 @@ test('a scan that never shows in the map is waited for ten minutes, not for ever
     assert.equal(reads(), before); // an ordinary kept view again
 });
 
-test('a poll without the view password is told so (auto: false), marks nothing as watched and starts no scan, even of a caravan server somebody armed', async () => {
+test('a poll without the action password (the view password too) is told so (auto: false), marks nothing as watched and starts no scan, even of a caravan server somebody armed', async () => {
     const api = mapApi({ jobs: { 7: { status: 'scanning', progress_pct: 40 } } });
-    for (const query of ['?kid=127', '?kid=127&auto=1', '?kid=98&auto=1']) {
-        const answer = await look(env, 'GET', `/update${query}`, at(0), null);
-        assert.deepEqual([answer.status, answer.body.auto, answer.body.job], [200, false, null], query);
+    for (const password of [null, VIEW]) {
+        for (const query of ['?kid=127', '?kid=127&auto=1', '?kid=98&auto=1']) {
+            const answer = await look(env, 'GET', `/update${query}`, at(0), password);
+            assert.deepEqual([answer.status, answer.body.auto, answer.body.job], [200, false, null], `${password} ${query}`);
+        }
     }
     assert.deepEqual(api.calls, []); // nothing was started or looked at
     assert.equal((await look(env, 'GET', '/update?kid=127')).body.auto, true); // the first poll with the password starts the first scan
     assert.deepEqual(posts(api), [['/v1/map/127/update', 'lap_test']]);
-    // a public poll does not start the scan that is due for a server the view password's polls watch
+    // a public poll does not start the scan that is due for a server the action password's polls watch
     await look(env, 'GET', '/update?kid=127&auto=1', at(10.5));
     const before = posts(api).length;
     await look(env, 'GET', '/update?kid=127', at(21), null);
@@ -424,7 +426,7 @@ test('a poll without the view password is told so (auto: false), marks nothing a
 
 const posts = (api) => api.calls.filter((c) => c.method === 'POST').map((c) => [c.path, c.key]);
 // what the pages send: `auto=1`, which a caravan server only counts once a scan of it was started by hand
-const poll = (env, kid, minutes, password = VIEW) => look(env, 'GET', `/update?kid=${kid}&auto=1`, at(minutes), password);
+const poll = (env, kid, minutes, password = ACTION) => look(env, 'GET', `/update?kid=${kid}&auto=1`, at(minutes), password);
 
 test('nobody is scanned for unless somebody polls: the looks at a map start no scan, however stale it is', async () => {
     const api = mapApi({ maps: { 98: mapOf(98, []), 127: citiesOf(127, []) } });
@@ -440,7 +442,7 @@ test('the first poll of a page starts the scan at once, whoever it is: the job i
     const first = await poll(env, 127, 0);
     assert.deepEqual([first.body.job.status, first.body.nextAutoSec], ['queued', null]);
     assert.deepEqual(posts(api), [['/v1/map/127/update', 'lap_test']]);
-    const second = await poll(env, 127, 0.5, VIEW);
+    const second = await poll(env, 127, 0.5, ADMIN);
     assert.deepEqual([second.body.job.status, second.body.job.progressPct], ['scanning', 30]);
     assert.equal(posts(api).length, 1);
 });

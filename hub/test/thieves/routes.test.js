@@ -27,9 +27,9 @@ beforeEach(() => {
     env = makeEnv();
 });
 
-test('every route needs the action password, and only GET /list exists', async () => {
+test('every route needs the view password, and only GET /list exists', async () => {
     mapApi({ maps: { 127: mapOf(127, []) } });
-    for (const [password, status] of [[null, 401], [VIEW, 403], [ACTION, 200], [ADMIN, 200]]) assert.equal((await call(env, '/api/thieves/list', { password })).status, status);
+    for (const [password, status] of [[null, 401], [VIEW, 200], [ACTION, 200], [ADMIN, 200]]) assert.equal((await call(env, '/api/thieves/list', { password })).status, status);
     assert.equal((await call(env, '/api/thieves/other')).status, 404);
     assert.equal((await call(env, '/api/thieves/list', { method: 'POST' })).status, 404);
 });
@@ -69,6 +69,7 @@ test("the answer is kept like the caravans': a second look reuses it, and the al
     const again = await call(env, '/api/thieves/list', { password: ACTION });
     assert.equal(api.calls.length, 1);
     assert.deepEqual(again.body.me, { tag: 'NEW1' });
+    assert.deepEqual((await call(env, '/api/thieves/list', { password: VIEW })).body.me, { tag: 'NEW1' }); // the view password sees no more of the base than the action password does
 });
 
 test('our alliance is the tag of the refreshed profile, never a setting: a move to another alliance follows it', async () => {

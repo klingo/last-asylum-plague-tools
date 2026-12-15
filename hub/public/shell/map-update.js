@@ -1,7 +1,7 @@
-// The update of a server's map, for the pages that show one (Pumpkin Caravans, Visitors, Thieves Watch): the countdown ring to the next update, what the
+// The update of a server's map, for the pages that show one (Pumpkin Caravans, Visitors, Thief Hunt): the countdown ring to the next update, what the
 // scan is doing, and the button that starts one early. The state is read from /api/caravans/update (see src/tools/caravans/index.js): every poll
-// with the view password tells the Worker that somebody is watching this server, which is what makes it start the scans by itself (and follow their jobs), so a
-// page that is open is a page that is kept up to date; a hidden tab doesn't poll. Without that password (`auto: false` in the answer) nothing is
+// with the action password tells the Worker that somebody is watching this server, which is what makes it start the scans by itself (and follow their jobs), so a
+// page that is open is a page that is kept up to date; a hidden tab doesn't poll. Without it (`auto: false` in the answer) nothing is
 // scanned for the visitor: no ring, no button, no more polls, only the link to the tracker's own site. The button (`needs-action`: only the action password and the admin
 // password see it) is `POST /api/caravans/update`: the same scan a little early, never against the kingdom's wait or the keys' slots. Everybody always
 // gets a link to the tracker's own map page (`tracker-link`), where its own "Update Map" button may be tried: its cooldown is not the API key's, so both
@@ -83,7 +83,7 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload, manualStart = 
         const { update } = state;
         if (!update || update.auto === false) {
             caption.className = 'muted';
-            caption.textContent = update?.auto === false ? '' : update === undefined ? '…' : t('update.unavailable'); // being read, or not readable (nothing for a visitor without the view password)
+            caption.textContent = update?.auto === false ? '' : update === undefined ? '…' : t('update.unavailable'); // being read, or not readable (nothing for a visitor without the action password)
             actions.append(...(link ? [link] : []));
             return box.append(text);
         }
@@ -107,7 +107,7 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload, manualStart = 
     async function load() {
         clearTimeout(state.timer);
         const server = kid();
-        if (!server || state.update?.auto === false) return; // (a visitor without the view password is not polled again)
+        if (!server || state.update?.auto === false) return; // (a visitor without the action password is not polled again)
         const later = (ms) => {
             clearTimeout(state.timer);
             state.timer = setTimeout(load, ms);
@@ -147,5 +147,7 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload, manualStart = 
         stop() {
             clearTimeout(state.timer);
         },
+        /** False once the Worker said that nothing updates by itself for this visitor (`auto: false`): a page that re-reads its map every few minutes stops then. */
+        automatic: () => state.update?.auto !== false,
     };
 }

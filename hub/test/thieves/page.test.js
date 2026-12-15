@@ -73,8 +73,8 @@ test('the counts read right in every language', () => {
     assert.deepEqual([1, 3, 5, 21].map((n) => count('ru', n)), ['1 вор на карте', '3 вора на карте', '5 воров на карте', '21 вор на карте']);
 });
 
-test('the page is headed as the masthead names it, and it is a page of the map group that needs the action password', () => {
+test('the page is headed as the masthead names it, and it is a page of the map group that needs the view password', () => {
     for (const code of ['en', 'de', 'ru']) assert.equal(dictionary(code).header.title, JSON.parse(read(`../shell/i18n/${code}.json`)).pages.thieves.name, code);
-    assert.deepEqual(PAGES.find((page) => page.key === 'thieves'), { key: 'thieves', href: '/thieves/', level: 'action' });
-    assert.ok(read('index.html').includes('data-requires="action"'));
+    assert.deepEqual(PAGES.find((page) => page.key === 'thieves'), { key: 'thieves', href: '/thieves/', level: 'view' });
+    assert.ok(read('index.html').includes('data-requires="view"'));
 });

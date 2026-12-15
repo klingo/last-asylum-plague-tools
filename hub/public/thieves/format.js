@@ -1,4 +1,4 @@
-// What the Thieves Watch page writes in its own way (pure, no DOM); the clock is the Pumpkin Caravans page's.
+// What the Thief Hunt page writes in its own way (pure, no DOM); the clock is the Pumpkin Caravans page's.
 export { durationParts, fmt, fmtPower } from '../shell/format.js';
 export { serverClock } from '../caravans/format.js';
 

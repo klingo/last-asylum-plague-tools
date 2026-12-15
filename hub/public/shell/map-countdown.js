@@ -1,4 +1,4 @@
-// The countdown ring of the pages that show a server's map (Pumpkin Caravans, Visitors, Thieves Watch): a circle that fills up to the next automatic
+// The countdown ring of the pages that show a server's map (Pumpkin Caravans, Visitors, Thief Hunt): a circle that fills up to the next automatic
 // update of the map, with the time left in the middle (the look is map-update.css, the state it shows is the Worker's, see `publicState` in
 // src/tools/caravans/update.js). `countdownOf` works out what to show (pure); `ringOf` draws it; map-update.js keeps it running.
 import { KEY_GAP_MS } from '../caravans/servers.js';

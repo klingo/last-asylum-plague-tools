@@ -9,7 +9,7 @@
  * The maps come from the tracker's key API (`GET /v1/map/<server>?layers=...`, a Pro key, one request of the key each time,
  * a few MB for the cities), of which only the filtered answer is kept: the raw map would cost more CPU to store than a free
  * Worker has. Our own server is read in one request for everything its pages show (`HOME_VIEW`: the visitors and the thieves, `layers=cities,thieves`),
- * so Visitors and Thieves Watch are always the same map; a bubble server is read for its caravans (`LIST_VIEW`). The pages are public, so they must
+ * so Visitors and Thief Hunt are always the same map; a bubble server is read for its caravans (`LIST_VIEW`). The pages are public, so they must
  * not decide what the key is spent on:
  *  - only the offered servers (`public/caravans/servers.js`) are looked at, anything else is `server_not_offered` before a cache or
  *    the tracker is touched; nothing is asked of the tracker for a request that can be answered from what is kept;
@@ -21,12 +21,12 @@
  *
  * Scans: while somebody has a map page open its poll of `GET /update` marks the server as watched (auto.js), and that same request starts the
  * next scan when one is due: the kingdom's 5 minutes are over, a key's 10 minutes (the slots) are over, the budget has room. Nothing is scanned while nobody
- * watches, and a request starts no more than that, so don't add a way around it. Only a poll with the view password counts as watching and may start a scan
+ * watches, and a request starts no more than that, so don't add a way around it. Only a poll with the action password counts as watching and may start a scan
  * (a public visitor's poll is answered with `auto: false`, and the page then polls no more and shows only the link to the tracker's own site). The button (`POST /update`, the action password) starts the same
  * scan a little early, never against the kingdom's wait or the key's slot. Anybody's poll follows the job (`GET /v1/map/jobs/<id>` is free) and moves
  * the stored state on.
  */
-import { ACTION, PUBLIC, VIEW, levelOfRequest } from '../../auth.js';
+import { ACTION, PUBLIC, levelOfRequest } from '../../auth.js';
 import { homeServer } from '../../base.js';
 import { getDoc, putDoc } from '../../db.js';
 import { fail, json } from '../../http.js';
@@ -203,7 +203,7 @@ async function startScan(env, kid, { state, slots, slot, usage, now }) {
 /**
  * `GET /update`: marks the server as watched, follows its job (anybody's request may, once the tracker's pause between looks has passed) and, when a
  * scan is due for any watched server, starts it (`pickScan`); answers the state with what the countdown shows. Both, the watching and the start, are only for a request
- * with the view password (or above): for anybody else `auto` is false, nothing is marked and no scan starts. `POST /update` (the action password): starts a
+ * with the action password (or above): for anybody else `auto` is false, nothing is marked and no scan starts. `POST /update` (the action password): starts a
  * scan of this server unless one is going, the kingdom's 5 minutes or the keys' slots are not over, or the day's budget is used up.
  */
 async function handleUpdate(request, env, kid, home, now) {
@@ -216,7 +216,7 @@ async function handleUpdate(request, env, kid, home, now) {
     ]);
     let slots = { nextAt: {}, notPro: null, ...storedSlots };
     const get = request.method === 'GET';
-    const viewer = !get || (await levelOfRequest(request, env)) >= VIEW; // only the view password's polls make the Worker scan (the POST has its own check)
+    const viewer = !get || (await levelOfRequest(request, env)) >= ACTION; // only the action password's polls make the Worker scan (the POST has its own check)
     const watching = { ...storedWatch };
     const armed = { ...storedArmed };
     // Our own server is watched by every poll. A caravan server only by the polls of a page that asks for it (`auto=1`) after somebody started a scan of it by hand
@@ -298,7 +298,7 @@ async function handleUpdate(request, env, kid, home, now) {
     return answer();
 }
 
-/** Starting a scan by the button is the action password's; every look is public (the automatic scans are the view password's, see `handleUpdate`). */
+/** Starting a scan by the button is the action password's; every look is public (the automatic scans are the action password's too, see `handleUpdate`). */
 export const levelFor = (method, path) => (method === 'POST' && path === '/update' ? ACTION : PUBLIC);
 
 /** `/api/caravans/<path>`. */

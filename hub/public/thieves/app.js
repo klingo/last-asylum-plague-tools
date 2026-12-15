@@ -1,4 +1,4 @@
-// The Thieves Watch page: loads the thieves of the player's own home server from /api/thieves/list (the Worker knows the server: the kingdom of
+// The Thief Hunt page: loads the thieves of the player's own home server from /api/thieves/list (the Worker knows the server: the kingdom of
 // the player's own profile, there is none to pick) and draws them on the map and in a table, the one that disappears first on top (the order the
 // Worker gives). The server's rule is shown on every thief: one of another alliance is fair game only once less than three hours are left of it.
 // Which alliance is ours comes with the answer: the tag of the player's own refreshed profile (`me.tag`, from the Plunder Watch), so nothing here
@@ -288,9 +288,9 @@ async function search({ quiet = false } = {}) {
     return true;
 }
 
-/** Asks for the thieves again (not while the tab is hidden: it asks again when the tab is back). */
+/** Asks for the thieves again (not while the tab is hidden: it asks again when the tab is back; not for a visitor whose maps are not updated automatically). */
 function reload() {
-    if (!document.hidden) search({ quiet: true });
+    if (!document.hidden && mapUpdate.automatic()) search({ quiet: true });
 }
 
 async function start() {
