@@ -114,7 +114,7 @@ h3.table-title { font-size: 13px; margin: 14px 0 4px; }
 .detail-box td.faint { color: #777; }
 details.days { margin-top: 12px; }
 details.days summary { cursor: pointer; color: var(--text-2); }
-details.former { margin-top: 22px; }
+details.former { margin-top: 22px; margin-bottom: 40px; }
 details.former > summary { cursor: pointer; font-size: 15px; font-weight: 600; padding: 6px 0; }
 .hint { color: var(--text-2); font-size: 12px; margin: 0 0 8px; }
 

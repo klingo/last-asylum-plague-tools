@@ -104,9 +104,8 @@ The rules: `public/squads/table.js` (which reading counts, the places, the compa
   squads has gaps, one without any comes last with no place. **Δ** is the places gained or lost and **Change** the change of
   the total, both against the newest snapshot at least `COMPARE_DAYS` (7) older than the newest (`new` for a player who wasn't a
   member then; nothing in the first week).
-- **A squad counts with the latest reading the tracker has for it, not the highest**: a might doesn't only go up, since gear
-  moves between squads. A squad the tracker hasn't seen again keeps its old reading, which can put the same gear on two squads
-  for a while: the tracker's gap, not ours to fix. The squad cards say when each squad was last seen.
+- **A squad counts with the latest reading the tracker has for it, not the highest**: a might doesn't only go up.
+  A squad the tracker hasn't seen again keeps its old reading. The squad cards say when each squad was last seen.
 - **A faded row**: the newest sighting of its counted squads is more than `STALE_SQUAD_DAYS` (14) days old (counted up to the
   time the data was fetched). **Possibly outdated readings**: a squad whose reading is more than `OUTDATED_HOURS` (24) older than
   the player's newest one is marked: its "Last seen" turns amber with a dot, an amber dot stands before the sum, in the charts the

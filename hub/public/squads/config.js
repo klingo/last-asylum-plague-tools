@@ -15,8 +15,7 @@ export const TOP_SQUADS = 3;
 
 /**
  * A squad whose reading is more than this many hours older than the newest reading of the same player is marked as
- * possibly outdated: the tracker has seen the player since, and gear moves between squads, so a squad it hasn't seen again
- * may have lost (or gained) gear in the meantime.
+ * possibly outdated: the tracker has seen the player since, so a squad it hasn't seen again may have changed in the meantime.
  */
 export const OUTDATED_HOURS = 24;
 
