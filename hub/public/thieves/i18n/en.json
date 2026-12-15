@@ -14,7 +14,7 @@
     },
     "count_filtered": "{n} of {all} thieves up to level {max}",
     "rule": "Thieves of other alliances are fair game once less than {hours} h of their time are left (they have then gone unkilled for an hour). The one that disappears first is on top.",
-    "own": "Our alliance: {tag} (from your profile)",
+    "own": "Our alliance: {tag}",
     "own_unknown": "Our alliance is not known yet: it comes from your profile when the Plunder Watch refreshes it.",
     "scan": "Map scan {age} ago",
     "scan_title": "How old the tracker's last scan of the map is: the thieves are only as fresh as this.",

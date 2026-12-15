@@ -14,7 +14,7 @@
     },
     "count_filtered": "{n} von {all} Dieben bis Stufe {max}",
     "rule": "Diebe anderer Allianzen sind freigegeben, sobald weniger als {hours} Std. ihrer Zeit übrig sind (dann ist eine Stunde lang niemand an sie herangekommen). Der, der zuerst verschwindet, steht oben.",
-    "own": "Unsere Allianz: {tag} (aus deinem Profil)",
+    "own": "Unsere Allianz: {tag}",
     "own_unknown": "Unsere Allianz ist noch nicht bekannt: sie kommt aus deinem Profil, sobald die Plünder-Wache es aktualisiert.",
     "scan": "Kartenscan vor {age}",
     "scan_title": "Wie alt der letzte Scan der Karte durch den Tracker ist: die Diebe sind nur so aktuell.",
