@@ -155,7 +155,7 @@ function renderResult() {
             read: readText(data),
             readTitle: t('summary.read_title'),
             tier: ageTier(data.scanAt === null ? null : (now - data.scanAt) / 1000),
-            notice: data.stale ? t(`stale.${data.stale}`) : null,
+            notice: data.stale ? t(`stale.${data.stale === 'pending' && !mapUpdate.automatic() ? 'pending_reload' : data.stale}`) : null, // (a page that doesn't update itself can't ask again)
         }),
         h('p', { className: 'summary' }, h('strong', {}, state.maxLevel === null ? t('summary.count', { n: rows.length }) : t('summary.count_filtered', { n: rows.length, all: present.length, max: state.maxLevel }))),
         h('p', { className: 'muted small' }, t('summary.rule', { hours: data.fairGameMs / 3_600_000 })),

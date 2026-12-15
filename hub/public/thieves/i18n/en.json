@@ -79,7 +79,8 @@
     "budget": "Today's map calls are used up: this is the last map that was kept.",
     "busy": "Another visitor is loading the newer map right now: this is the last map that was kept.",
     "failed": "The tracker's map could not be loaded: this is the last map that was kept.",
-    "pending": "A scan has just finished, but the tracker still serves the older map. This page asks again in a moment."
+    "pending": "A scan has just finished, but the tracker still serves the older map. This page asks again in a moment.",
+    "pending_reload": "A scan has just finished, but the tracker still serves the older map. Reload this page in a moment."
   },
   "empty": "No thief is on this map right now.",
   "empty_filtered": "No thief up to level {max} is on this map right now.",

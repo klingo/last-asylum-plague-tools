@@ -157,7 +157,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   sent with the key whose slot is first (`sendApi(..., { only })`); two at once send one (lease `scan`). A refused or failed start leaves the server alone for a minute (`FAILED_RETRY_MS`; an outage for its
   5 minutes); joining somebody's scan, a `fresh` answer and a failed scan don't use a key's slot; a 429 that is only a cooldown must not put the key out of the pool (`sendApi`).
   `GET /update` also follows the job **for anybody** (`GET /v1/map/jobs/<id>`, free, not more than once per `poll_after_ms`, `counted: false`), moves the stored state on (`tracker_cache`
-  `view:update:<kid>`: `job`, `nextAt`, `doneAt`, `scanSeenAt`, `problem`) and answers it with what the countdown needs (`publicState`: `nextAutoSec`, `behindHome`, `manual`, `doneAt`);
+  `view:update:<kid>`: `job`, `nextAt`, `doneAt`, `scanSeenAt`, `scanStartedAt`, `problem`) and answers it with what the countdown needs (`publicState`: `nextAutoSec`, `behindHome`, `manual`, `doneAt`);
   a job nobody follows is given up after 3 minutes (`lost`; that also sets `doneAt`). The pages load the map again when `doneAt` moves. The box is one shared piece:
   `public/shell/map-update.js` (the polling, the button `needs-action`), `map-countdown.js` (the ring: pure `countdownOf`, `waitSec`) and `map-update.css`, `updateKind` in `shell/format.js`, used by the
   caravans, visitors and Thief Hunt pages; each page keeps its own `update.*`, `stale.*` and `error.*` texts. **The box always also has a link to the tracker's own map page** (`mapUrl`, for every level, also

@@ -389,6 +389,19 @@ test('a scan that finished but is not in the map yet (the tracker reuses its ans
     assert.equal(reads(), 4); // and it is kept again
 });
 
+test('a scan that was noticed long after it finished is not waited for: its map was scanned after the job started, whenever it was seen done', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, []) }, jobs: { 7: { status: 'done', progress_pct: 100 } } });
+    const reads = () => api.calls.filter((c) => c.path.startsWith('/v1/map/98?')).length;
+    await list(env, 98, at(0));
+    await look(env, 'POST', '/update?kid=98', at(0.1), ACTION); // started at 6 s
+    api.maps[98] = scannedAt(98, [caravan('A')], 0.5); // scanned at 30 s: the new map
+    await look(env, 'GET', '/update?kid=98', at(4), ACTION); // nobody looked until four minutes later: done, seen at 4:00
+    const shown = await list(env, 98, at(4.1));
+    assert.deepEqual([shown.body.stale, shown.body.caravans.length], [undefined, 1]); // not "pending": the scan is in the map
+    assert.equal((await list(env, 98, at(4.4))).body.stale, undefined);
+    assert.equal(reads(), 2);
+});
+
 test('a scan that never shows in the map is waited for ten minutes, not for ever', async () => {
     const api = mapApi({ maps: { 98: mapOf(98, []) }, jobs: { 7: { status: 'done', progress_pct: 100 } } });
     const reads = () => api.calls.filter((c) => c.path.startsWith('/v1/map/98?')).length;

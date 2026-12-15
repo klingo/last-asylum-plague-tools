@@ -8,9 +8,9 @@
  * (`queued`, `logging_in`, `scanning`, `saving`, `done`, `failed`), `progress_pct`, `queue_position`, `eta_sec`, `poll_after_ms`,
  * `error`. A scan takes 20 to 40 seconds. Where nothing was seen of these answers, how they are read is from the docs only.
  *
- * The state is kept per server (index.js): `{ job, nextAt, doneAt, scanSeenAt, problem }`. `nextAt` is when the kingdom may be scanned again
+ * The state is kept per server (index.js): `{ job, nextAt, doneAt, scanSeenAt, scanStartedAt, problem }`. `nextAt` is when the kingdom may be scanned again
  * (5 minutes after a scan we started, or what a `fresh` answer said; joining somebody's scan and a failed scan don't use it), `doneAt` when a scan
- * was seen to finish (the kept views older than that are read again), `scanSeenAt` when a scan's job was seen `done` (its map is waited for: `scanMissing`), `problem` a game outage or paused updates for a few minutes.
+ * was seen to finish (the kept views older than that are read again), `scanSeenAt` when a scan's job was seen `done` and `scanStartedAt` when that job was started (its map is waited for: `scanMissing`), `problem` a game outage or paused updates for a few minutes.
  * The key's own cooldown (10 minutes after it started a scan of any server) is not here but in the slots (auto.js, `keyWait`).
  * Anybody who has the page open follows the job, so one nobody follows is given up after `JOB_STALE_MS`.
  */
@@ -28,19 +28,24 @@ const ACTIVE = new Set(['queued', 'logging_in', 'scanning', 'saving']);
 /**
  * The tracker seems to answer a map from a copy it reuses for about 30 seconds (not documented, seen once: `cache-control: private, max-age=30`; two reads 21 s apart had the same
  * `age_sec`), so a map read right after a scan can still be the old one. A scan that was seen to finish (`scanSeenAt`) is therefore asked for again,
- * not faster than that, until the map's own scan time shows it: `scanMissing`.
+ * not faster than that, until the map's own scan time shows it: `scanMissing`. A map is the scan's own when it was scanned after the job started (the moment it was seen
+ * to finish says nothing: a scan nobody followed may have finished minutes before it was seen).
  */
 export const API_REUSE_MS = 30_000;
 /** How long after a scan was seen to finish its map is still waited for, and how far before that moment a scan time still counts as that scan. */
 export const SCAN_WAIT_MS = 600_000;
 const SCAN_SLACK_MS = 90_000;
 
-export const emptyState = () => ({ job: null, nextAt: null, doneAt: null, scanSeenAt: null, problem: null });
+export const emptyState = () => ({ job: null, nextAt: null, doneAt: null, scanSeenAt: null, scanStartedAt: null, problem: null });
 
-/** Whether a map (its `scanAt`, ms, on the tracker's clock; null where unknown) still lacks the scan seen to finish, which it is waited for. */
+/**
+ * Whether a map (its `scanAt`, ms, on the tracker's clock; null where unknown) still lacks the scan seen to finish, which it is waited for: it was scanned before
+ * that scan's job started (`scanStartedAt`, else the moment it was seen to finish), less the slack.
+ */
 export function scanMissing(state, scanAt, nowMs) {
     const seen = state.scanSeenAt ?? null;
-    return seen !== null && scanAt !== null && scanAt !== undefined && nowMs - seen < SCAN_WAIT_MS && scanAt < seen - SCAN_SLACK_MS;
+    const since = state.scanStartedAt ?? seen;
+    return seen !== null && scanAt !== null && scanAt !== undefined && nowMs - seen < SCAN_WAIT_MS && scanAt < since - SCAN_SLACK_MS;
 }
 
 /** Whether a scan of the server is going (the state as `settle` returns it). */
@@ -76,7 +81,7 @@ export function afterStart(status, body, nowMs, previous = emptyState()) {
     if (!body || typeof body !== 'object') return null;
     if (status === 202) {
         const job = jobOf(body, nowMs);
-        return job ? { ...previous, job, nextAt: body.joined ? previous.nextAt : nowMs + KINGDOM_GAP_MS, problem: null } : null;
+        return job ? { ...previous, job: { ...job, startedAt: nowMs }, nextAt: body.joined ? previous.nextAt : nowMs + KINGDOM_GAP_MS, problem: null } : null;
     }
     if (status === 200 && body.fresh === true) {
         const after = number(body.next_update_after_sec);
@@ -131,9 +136,10 @@ export function afterJob(state, status, body, nowMs) {
     if (!state.job) return state;
     if (status === 404) return { ...state, job: { ...state.job, status: 'lost', readAt: nowMs }, doneAt: nowMs };
     if (status !== 200 || !body || typeof body !== 'object') return state;
-    const job = jobOf({ job_id: state.job.id, ...body }, nowMs);
-    if (!job) return state;
-    if (job.status === 'done') return { ...state, job, doneAt: nowMs, scanSeenAt: nowMs };
+    const read = jobOf({ job_id: state.job.id, ...body }, nowMs);
+    if (!read) return state;
+    const job = { ...read, startedAt: state.job.startedAt ?? null }; // when the job was started (by us, or first seen: a joined one may be older)
+    if (job.status === 'done') return { ...state, job, doneAt: nowMs, scanSeenAt: nowMs, scanStartedAt: job.startedAt };
     if (job.status === 'failed') {
         const outage = job.error === 'game_outage' ? { code: 'game_outage', until: nowMs + PROBLEM_MS } : state.problem;
         return { ...state, job, nextAt: null, problem: outage };

@@ -8,7 +8,7 @@ const queued = { job_id: 36500, status: 'queued', queue_position: 1, eta_sec: 38
 
 test('a scan that is started is a job, and the kingdom has its five minutes from then', () => {
     const state = afterStart(202, queued, NOW);
-    assert.deepEqual(state.job, { id: 36500, status: 'queued', progressPct: 0, queuePosition: 1, etaSec: 38, pollAfterMs: null, error: null, mapUrl: null, readAt: NOW });
+    assert.deepEqual(state.job, { id: 36500, status: 'queued', progressPct: 0, queuePosition: 1, etaSec: 38, pollAfterMs: null, error: null, mapUrl: null, readAt: NOW, startedAt: NOW });
     assert.equal(state.nextAt, NOW + KINGDOM_GAP_MS);
     assert.equal(isActive(state), true);
 });

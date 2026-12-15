@@ -173,7 +173,7 @@ function renderResult() {
             read: readText(data),
             readTitle: t('summary.read_title'),
             tier: ageTier(data.scanAt === null ? null : (now - data.scanAt) / 1000),
-            notice: data.stale ? t(`stale.${data.stale}`) : null,
+            notice: data.stale ? t(`stale.${data.stale === 'pending' && !mapUpdate.automatic() ? 'pending_reload' : data.stale}`) : null, // (a page that doesn't update itself can't ask again)
         }),
         h('p', { className: 'summary' }, h('strong', {}, count)),
         h('p', { className: 'muted small' }, filter),
@@ -338,7 +338,7 @@ async function search(kid) {
         state.data = body;
         state.loadedAt = Date.now();
         state.hot = null;
-        if (body.stale === 'pending') state.retryTimer = setTimeout(() => search(String(kid)), PENDING_RETRY_MS); // the scan's map is not there yet
+        if (body.stale === 'pending' && mapUpdate.automatic()) state.retryTimer = setTimeout(() => search(String(kid)), PENDING_RETRY_MS); // the scan's map is not there yet
     } else {
         state.data = null;
         state.error = body;
