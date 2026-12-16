@@ -92,10 +92,22 @@ tr.own .name, tr.own .tag, tr.own .where strong { color: var(--own); }
 .swatch.own { background: var(--own); }
 .swatch.base { box-sizing: border-box; border: 2px solid #fff; border-radius: 50%; background: radial-gradient(#fff 1.5px, transparent 2px); }
 
+/* the thieves per alliance, under the map's legend: a thin bar each, grey, ours blue; the tag and the number name it */
+.alliances { margin-top: 18px; }
+.alliances h3 { margin: 0 0 8px; font-size: 14px; }
+.alliances ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.alliances li { display: grid; grid-template-columns: 7em minmax(0, 1fr) 2.5em; align-items: center; gap: 10px; }
+.alliances .track { height: 10px; }
+.alliances .track i { display: block; height: 100%; background: var(--reserved); border-radius: 0 4px 4px 0; }
+.alliances .count { font-variant-numeric: tabular-nums; }
+.alliances li.own .alliance { color: var(--own); }
+.alliances li.own .track i { background: var(--own); }
+
 /* a phone (390 px): four narrow columns that fit without sideways scrolling, the headings may wrap */
 @media (max-width: 640px) {
     main { padding: 10px; }
     td, th { padding: 7px 5px; }
     th { white-space: normal; letter-spacing: 0.02em; }
     .dismiss-col { padding-right: 2px; }
+    .alliances { display: none; }
 }

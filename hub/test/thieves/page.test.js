@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { LEVEL_STEPS, newlyFair, parseDismissed, parseMaxLevel, pruneDismissed, thiefStatus, withinLevel } from '../../public/thieves/format.js';
+import { LEVEL_STEPS, allianceCounts, newlyFair, parseDismissed, parseMaxLevel, pruneDismissed, thiefStatus, withinLevel } from '../../public/thieves/format.js';
 import { LEVELS } from '../../src/tools/thieves/thieves.js';
 import { translate } from '../../public/shell/i18n.js';
 import { PAGES } from '../../public/shell/pages.js';
@@ -61,6 +61,12 @@ test('the alert is for the thieves that are fair game and not seen yet, never a 
     assert.deepEqual(newlyFair(new Set(), later).map(({ thief: one }) => one.x), [10, 11, 12, 13]);
     const withheld = listed.map(({ thief: one, status }) => ({ thief: one.x === 11 ? { ...one, hidden: true } : one, status }));
     assert.deepEqual(newlyFair(new Set(), withheld).map(({ thief: one }) => one.x), [12]); // no alert while there is no place to go to
+});
+
+test('allianceCounts: the thieves per alliance, the most first, then by tag, those without one last among equals', () => {
+    const thieves = ['D', '', 'C', 'B', 'C'].map((tag) => ({ tag }));
+    assert.deepEqual(allianceCounts(thieves), [{ tag: 'C', n: 2 }, { tag: 'B', n: 1 }, { tag: 'D', n: 1 }, { tag: '', n: 1 }]);
+    assert.deepEqual(allianceCounts([]), []);
 });
 
 test('the dismissed thieves are read leniently and the ones that are gone are dropped', () => {

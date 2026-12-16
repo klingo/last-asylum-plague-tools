@@ -13,6 +13,16 @@ export function thiefStatus(thief, nowMs, ownTag, fairGameMs) {
     return { kind: nowMs >= fairAt ? 'fair' : 'reserved', fairAt, own: Boolean(ownTag) && thief.tag === ownTag };
 }
 
+/**
+ * The thieves per alliance for the chart, `[{ tag, n }]`: the most first, then by tag, owners without an alliance ('') last among
+ * equals.
+ */
+export function allianceCounts(thieves) {
+    const counts = new Map();
+    for (const { tag } of thieves) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    return [...counts].map(([tag, n]) => ({ tag, n })).sort((a, b) => b.n - a.n || (a.tag === '') - (b.tag === '') || a.tag.localeCompare(b.tag));
+}
+
 /** The levels the level filter offers: 40 to 95 in steps of 5 (levels of the Worker's `LEVELS`; no filter shows all of them, up to 100). */
 export const LEVEL_STEPS = Array.from({ length: 12 }, (_, i) => 40 + i * 5);
 

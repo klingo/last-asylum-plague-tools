@@ -238,6 +238,9 @@ who may open the page, and the place of the base for the admin only.
 - **The head start of the action password**: with the view password a thief's place, owner and tag (ours too) come only once it has been fair game for
   15 minutes (`REVEAL_DELAY_MS`); its level, power and times show as usual. The Worker leaves them out of the answer (`withholdRecent`), the page shows
   blurred stand-ins, leaves the thief off the map, alerts when a place shows instead of when the thief turns fair game, and asks again at that moment.
+- **The chart by alliance** under the map's legend (action and admin passwords, not on a phone): a bar per alliance with how many thieves it has on the map, ours in
+  blue, whatever the level filter and the dismissed ones leave out. The view password gets neither the chart nor any count per alliance: knowing
+  where an alliance's bases are, it would hint at where the hidden thieves are.
 - **The server's rule**: a thief is reserved for its own alliance until less than 3 hours are left of it (it has gone unkilled
   for an hour), then it is fair game. **Our alliance's thieves follow the same rule**; they are only drawn in blue (on the map, and a blue edge and name in their table row). The status is the table it is in (its heading has the icon, a row has none; a row shows the place first, the owner under it, the ✕ at the far right); on the map a fair thief is its picture with its level in the middle, a reserved one a small dot.
 - **The alert**: the bell switch (kept in the browser, `tw_alert`) plays two short tones and, where the browser allows it, shows a notification when a thief turns fair game, at the moment it does

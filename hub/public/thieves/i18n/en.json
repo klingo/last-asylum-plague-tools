@@ -63,6 +63,10 @@
     "thief": "{owner}{tag}: {place}, level {level}, power {power}, {status}",
     "hint": "The number on a thief is its level; a small dot is still reserved. Blue marks the thieves of our alliance. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0. The playable squares are X and Y {min} to {last}; the thin outer edge is the border."
   },
+  "alliances": {
+    "title": "All thieves by alliance",
+    "none": "No alliance"
+  },
   "alert": {
     "on": "Alert on",
     "off": "Alert off",

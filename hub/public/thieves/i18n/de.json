@@ -63,6 +63,10 @@
     "thief": "{owner}{tag}: {place}, Stufe {level}, Stärke {power}, {status}",
     "hint": "Die Zahl auf einem Dieb ist seine Stufe; ein kleiner Punkt ist noch reserviert. Blau markiert die Diebe unserer Allianz. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0. Begehbar sind die Felder X und Y {min} bis {last}; der dünne äußere Rand ist die Grenze."
   },
+  "alliances": {
+    "title": "Alle Diebe nach Allianz",
+    "none": "Ohne Allianz"
+  },
   "alert": {
     "on": "Alarm an",
     "off": "Alarm aus",

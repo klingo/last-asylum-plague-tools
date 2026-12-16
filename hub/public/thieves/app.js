@@ -19,7 +19,7 @@ import { KINGDOM_GAP_MS } from '../caravans/servers.js';
 import { ageTier, mapAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { DEFAULT_BOUNDS, createMap, s } from '../shell/map.js';
-import { LEVEL_STEPS, durationParts, fmtPower, newlyFair, parseDismissed, parseMaxLevel, pruneDismissed, serverClock, thiefStatus, withinLevel } from './format.js';
+import { LEVEL_STEPS, allianceCounts, durationParts, fmtPower, newlyFair, parseDismissed, parseMaxLevel, pruneDismissed, serverClock, thiefStatus, withinLevel } from './format.js';
 
 const MAX_LEVEL_KEY = 'tw_maxlevel';
 const ALERT_KEY = 'tw_alert';
@@ -385,7 +385,7 @@ function renderResult() {
     if (dismissedCount > 0) {
         summary.append(h('p', { className: 'muted small' }, `${t('dismiss.count', { n: dismissedCount })} · `, h('button', { type: 'button', className: 'link', onclick: showDismissed }, t('dismiss.undo'))));
     }
-    renderMap(listed, now);
+    renderMap(listed, known, now);
     el('fair').hidden = el('reserved').hidden = listed.length === 0;
     if (listed.length === 0) return summary.append(h('p', { className: 'empty' }, state.maxLevel !== null && live.length > 0 ? t('empty_filtered', { max: state.maxLevel }) : t('empty')));
     renderList('fair', listed.filter(({ status }) => status.kind === 'fair'), now);
@@ -442,18 +442,34 @@ function legend(hasBase) {
     return h('p', { className: 'legend muted small' }, ...kinds, ...(hasBase ? [item('base', t('map.base'))] : []));
 }
 
-/** The map of the displayed server: the ground, the player's base, then the thieves. */
-function renderMap(listed, now) {
+/**
+ * A bar per alliance with how many thieves it has on the map, ours in blue. It counts every thief that is there, whatever the
+ * level filter and the dismissed ones leave out of the list. Not for the view password: where each alliance's bases are,
+ * the numbers would hint at where the hidden thieves are.
+ */
+function allianceChart(known) {
+    const counts = allianceCounts(known.map(({ thief }) => thief));
+    const rows = counts.map(({ tag, n }) => {
+        const bar = h('i', {});
+        bar.style.width = `${(100 * n) / counts[0].n}%`;
+        return h('li', { className: tag && tag === ownTag() ? 'own' : '' }, h('span', { className: 'alliance' }, tag || t('alliances.none')), h('span', { className: 'track', 'aria-hidden': 'true' }, bar), h('span', { className: 'count' }, String(n)));
+    });
+    return h('div', { className: 'alliances' }, h('h3', {}, t('alliances.title')), h('ul', {}, ...rows));
+}
+
+/** The map of the displayed server (the ground, the player's base, then the thieves), its legend and the chart by alliance. */
+function renderMap(listed, known, now) {
     const box = el('map');
     box.replaceChildren();
     const base = Number.isFinite(state.data.me?.x) ? state.data.me : null; // only the admin password gets the place of the base
-    box.hidden = listed.length === 0 && !base;
+    box.hidden = known.length === 0 && !base;
     if (box.hidden) return;
     const bounds = state.data.bounds ?? DEFAULT_BOUNDS;
     const map = createMap({ role: 'img', 'aria-label': t('map.label') }, t('map.royal_city'), bounds);
     if (base) drawBase(map, base);
     drawThieves(map, listed.filter(({ thief }) => !thief.hidden), now);
     box.append(h('h2', {}, t('map.title', { server: state.data.kid })), map.svg, legend(Boolean(base)), h('p', { className: 'muted small' }, t('map.hint', { min: bounds.min, last: bounds.max - 1 })));
+    if (known.length > 0 && !state.data.revealAfterMs) box.append(allianceChart(known));
 }
 
 /** The level filter's choices in the page's language: all levels, or up to one of `LEVEL_STEPS`. */
