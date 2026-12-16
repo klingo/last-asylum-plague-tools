@@ -10,11 +10,16 @@
  * answer outside the cache, as the cache is shared by everybody. The player's base (where they live) is private: only the admin password
  * gets it, the view password (the alliance) and the action password see the thieves with the tag and nothing of where the base is. The view password only reads
  * the kept map: the automatic scans and the button are the action password's (`../caravans/index.js`).
+ *
+ * The view password also gets no place and owner of a thief that turned fair game less than `REVEAL_DELAY_MS` ago or is still
+ * reserved (`withholdRecent` in `thieves.js`); its answer says so with `revealAfterMs`, which no higher password's has. The kept
+ * view is the whole one: what a request may see is decided here, for each answer.
  */
-import { ADMIN, VIEW, levelOfRequest } from '../../auth.js';
+import { ACTION, ADMIN, VIEW, levelOfRequest } from '../../auth.js';
 import { baseOf, homeServer } from '../../base.js';
 import { fail, json } from '../../http.js';
 import { HOME_VIEW, handleView } from '../caravans/index.js';
+import { REVEAL_DELAY_MS, withIds, withholdRecent } from './thieves.js';
 
 export const levelFor = () => VIEW;
 
@@ -26,6 +31,10 @@ export async function handle(request, env, path, now = new Date()) {
     const response = await handleView('thieves', HOME_VIEW, kid, env, now);
     if (!response.ok) return response;
     const base = await baseOf(env);
-    const me = base && ((await levelOfRequest(request, env)) >= ADMIN ? base : { tag: base.tag });
-    return json({ ...(await response.json()), me });
+    const level = await levelOfRequest(request, env);
+    const me = base && (level >= ADMIN ? base : { tag: base.tag });
+    const found = await response.json();
+    const thieves = withIds(found.thieves);
+    if (level >= ACTION) return json({ ...found, thieves, me });
+    return json({ ...found, thieves: withholdRecent(thieves, found.serverMs, found.fairGameMs), revealAfterMs: REVEAL_DELAY_MS, me });
 }

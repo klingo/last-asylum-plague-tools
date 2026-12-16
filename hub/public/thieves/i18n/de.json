@@ -23,6 +23,9 @@
     "read_title": "Diese Seite verwendet das Gelesene eine Weile weiter, um das Anfragelimit des Trackers zu schonen (5 Minuten); es kann also älter sein als der Scan selbst. Ein fertiger Scan erneuert es sofort.",
     "scan_unknown": "Scanzeit unbekannt"
   },
+  "hidden": {
+    "note": "Ort und Besitzer erscheinen {n} Min., nachdem ein Dieb freigegeben wurde. Bis dahin sind sie unscharf, und der Dieb steht nicht auf der Karte."
+  },
   "table": {
     "level": "Stufe",
     "where": "Position / Besitzer",
@@ -64,6 +67,7 @@
     "on": "Alarm an",
     "off": "Alarm aus",
     "title": "Spielt einen Ton und zeigt eine Benachrichtigung, wenn ein Dieb freigegeben wird. Die Seite muss dafür geöffnet bleiben.",
+    "title_limited": "Spielt einen Ton und zeigt eine Benachrichtigung, wenn der Ort eines freigegebenen Diebs erscheint. Die Seite muss dafür geöffnet bleiben.",
     "tap_to_enable": "Tippe einmal auf die Seite, damit der Ton erlaubt wird.",
     "no_notifications": "Dieser Browser zeigt hier keine Benachrichtigungen: Es ertönt nur der Ton.",
     "notify_one": "{level} · {owner}{tag} · {place}: jetzt freigegeben",

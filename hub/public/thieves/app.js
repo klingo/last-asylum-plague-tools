@@ -9,7 +9,9 @@
 // on the caravans page (shell/map-update.js).
 // The bell switches an alert on: a beep and, where the browser allows it, a notification when a thief that was not fair game before is. What is there
 // when the page opens never alerts; a thief the player dismissed (killed already, kept in this browser only) never does either. Every text comes from
-// i18n/<language>.json; names go in as text, never as markup. The password (the page needs the action one) and the language are the masthead's
+// i18n/<language>.json; names go in as text, never as markup. With the view password a recent thief comes `hidden`, without place and owner (the answer
+// then has `revealAfterMs`): blurred stand-ins fill its row, it isn't on the map, the alert waits until the place shows, and the page asks again at that
+// moment. The password (the page needs the view one) and the language are the masthead's
 // (shell/nav.js). The routes are in src/tools/thieves/index.js.
 import { api, h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
@@ -17,7 +19,7 @@ import { KINGDOM_GAP_MS } from '../caravans/servers.js';
 import { ageTier, mapAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { DEFAULT_BOUNDS, createMap, s } from '../shell/map.js';
-import { LEVEL_STEPS, durationParts, fmtPower, newlyFair, parseDismissed, parseMaxLevel, pruneDismissed, serverClock, thiefId, thiefStatus, withinLevel } from './format.js';
+import { LEVEL_STEPS, durationParts, fmtPower, newlyFair, parseDismissed, parseMaxLevel, pruneDismissed, serverClock, thiefStatus, withinLevel } from './format.js';
 
 const MAX_LEVEL_KEY = 'tw_maxlevel';
 const ALERT_KEY = 'tw_alert';
@@ -29,6 +31,8 @@ const RELOAD_MS = 2 * 60_000;
 const PENDING_RETRY_MS = 35_000;
 // How long after the moment a thief turns fair game the page looks again (so that the clock has certainly passed it).
 const FAIR_MARGIN_MS = 500;
+// The least time between two looks at the Worker for a hidden thief whose place is due, so that a failing one isn't repeated at once.
+const REVEAL_RETRY_MS = 15_000;
 // The status icons (the tables' headings and the status column).
 const ICONS = { fair: '/assets/icons/attack.png', reserved: '/assets/icons/waiting.png' };
 // A fair thief on the map: its picture (220 by 250), centered on its place, drawn this wide and high in game squares, with its level in the middle.
@@ -43,7 +47,8 @@ const DOT_RADIUS = 11;
 // alert: the bell is on (localStorage); dismissed: the thieves taken off the list, `{ id: goneAt }` (localStorage; the stored text is cleaned of
 // the broken entries here and of the expired ones in renderResult, by the server's clock); seen: ids of the thieves that are fair game already or
 // were dealt with, which don't alert (them and only the ones still there); primed: the first answer was seen, so that what it holds doesn't alert;
-// fairTimer: the look at the moment the next reserved thief turns fair game
+// fairTimer: the look at the moment the next reserved thief turns fair game; revealTimer: the next question to the Worker, when a hidden thief's place
+// is due; askedAt: when the Worker was last asked (the browser's clock)
 const state = {
     maxLevel: parseMaxLevel(localStorage.getItem(MAX_LEVEL_KEY)),
     lang: 'en',
@@ -58,6 +63,8 @@ const state = {
     seen: new Set(),
     primed: false,
     fairTimer: 0,
+    revealTimer: 0,
+    askedAt: 0,
 };
 
 const el = (id) => document.getElementById(id);
@@ -96,6 +103,9 @@ const levelText = (thief) => (thief.level === null ? t('thief.level_unknown') : 
 
 /** The alliance tag of the player's own profile, '' where there is none yet (nobody is "our own" then). */
 const ownTag = () => state.data?.me?.tag ?? '';
+
+/** The note of a password that doesn't see the recent thieves' places, else ''. */
+const hiddenNote = () => (state.data?.revealAfterMs ? t('hidden.note', { n: state.data.revealAfterMs / 60_000 }) : '');
 
 /** The notice above the list: the last search's error, in the page's language. */
 function renderNotice() {
@@ -167,10 +177,10 @@ function showNotification(alerting) {
  * and the ones the level filter hides too: widening the filter or showing the dismissed ones again must not alert.
  */
 function checkAlert(known) {
-    const ids = new Set(known.map(({ thief }) => thiefId(thief)));
+    const ids = new Set(known.map(({ thief }) => thief.id));
     for (const id of Object.keys(state.dismissed)) if (ids.has(id)) state.seen.add(id);
     const fresh = newlyFair(state.seen, known).filter(({ thief }) => withinLevel(thief, state.maxLevel));
-    for (const { thief, status } of known) if (status.kind === 'fair') state.seen.add(thiefId(thief));
+    for (const { thief, status } of known) if (status.kind === 'fair' && !thief.hidden) state.seen.add(thief.id);
     for (const id of state.seen) if (!ids.has(id)) state.seen.delete(id);
     const sound = state.primed && state.alert && fresh.length > 0;
     state.primed = true;
@@ -190,7 +200,7 @@ function alertNote() {
 function renderAlert() {
     const button = el('alert');
     button.textContent = `${state.alert ? '🔔' : '🔕'} ${t(state.alert ? 'alert.on' : 'alert.off')}`;
-    button.title = t('alert.title');
+    button.title = t(state.data?.revealAfterMs ? 'alert.title_limited' : 'alert.title');
     button.setAttribute('aria-pressed', String(state.alert));
     button.classList.toggle('on', state.alert);
     const note = el('alert-note');
@@ -226,7 +236,7 @@ function saveDismissed() {
 
 /** Takes a thief off the list and the map (killed already): this browser only, and only until the thief is gone anyway. */
 function dismiss(thief) {
-    state.dismissed = { ...pruneDismissed(state.dismissed, serverNow()), [thiefId(thief)]: thief.goneAt };
+    state.dismissed = { ...pruneDismissed(state.dismissed, serverNow()), [thief.id]: thief.goneAt };
     saveDismissed();
     state.hot = null;
     renderResult();
@@ -246,6 +256,25 @@ function statusText(status, now) {
     return t(`status.${status.kind}`);
 }
 
+/** The place and owner of a thief: the place is the main line (it is what you look for on the map), the owner below it. */
+function whereCell(thief) {
+    if (!thief.hidden) {
+        return h(
+            'td',
+            { className: 'where' },
+            h('strong', {}, place(thief)),
+            h('div', { className: 'small' }, h('span', { className: 'name' }, thief.owner), thief.tag ? h('span', { className: 'tag' }, ` [${thief.tag}]`) : null),
+        );
+    }
+    // blurred stand-ins: the answer holds neither the place nor the owner
+    return h(
+        'td',
+        { className: 'where withheld', title: hiddenNote(), 'aria-label': hiddenNote() },
+        h('strong', { 'aria-hidden': 'true' }, place({ x: '000', y: '000' })),
+        h('div', { className: 'small name', 'aria-hidden': 'true' }, '●●●●●●●● [●●●●]'),
+    );
+}
+
 /**
  * One thief: its level (and power), the place (the main line: it is what you look for on the map) with the owner below it, a time (when it disappears
  * in the fair game table, when it turns fair game in the reserved one: in how long, and the time of day on the server's clock and the user's), and at
@@ -258,12 +287,7 @@ function row(thief, status, now) {
         'tr',
         { className: status.own ? 'own' : '' },
         h('td', { className: 'level' }, h('strong', {}, levelText(thief)), h('div', { className: 'muted small' }, fmtPower(thief.power))),
-        h(
-            'td',
-            { className: 'where' },
-            h('strong', {}, place(thief)),
-            h('div', { className: 'small' }, h('span', { className: 'name' }, thief.owner), thief.tag ? h('span', { className: 'tag' }, ` [${thief.tag}]`) : null),
-        ),
+        whereCell(thief),
         h(
             'td',
             { className: 'time' },
@@ -272,8 +296,8 @@ function row(thief, status, now) {
         ),
         h('td', { className: 'dismiss-col' }, h('button', { type: 'button', className: 'dismiss', title: t('dismiss.button'), 'aria-label': t('dismiss.button'), onclick: () => dismiss(thief) }, '✕')),
     );
-    tr.dataset.id = thiefId(thief);
-    tr.addEventListener('mouseenter', () => setHot(thiefId(thief)));
+    tr.dataset.id = thief.id;
+    tr.addEventListener('mouseenter', () => setHot(thief.id));
     tr.addEventListener('mouseleave', () => setHot(null));
     return tr;
 }
@@ -324,6 +348,7 @@ function readText(data) {
 /** The answer drawn: the scan's age and how many thieves (or that there is none), the two tables and the map; and the next look at the clock. */
 function renderResult() {
     clearTimeout(state.fairTimer);
+    clearTimeout(state.revealTimer);
     const summary = el('summary');
     summary.replaceChildren();
     const { data } = state;
@@ -338,7 +363,10 @@ function renderResult() {
     // the next thief to turn fair game is looked at when it does (the redraw every few seconds would be late for the alert)
     const next = Math.min(...known.filter(({ status }) => status.kind === 'reserved').map(({ status }) => status.fairAt));
     if (Number.isFinite(next)) state.fairTimer = setTimeout(renderResult, Math.max(next - now, 0) + FAIR_MARGIN_MS);
-    const live = known.filter(({ thief }) => !(thiefId(thief) in state.dismissed));
+    // a hidden thief's place only comes with a new answer, so the Worker is asked when the first one is due
+    const due = Math.min(...known.filter(({ thief }) => thief.hidden).map(({ status }) => status.fairAt + data.revealAfterMs));
+    if (Number.isFinite(due)) state.revealTimer = setTimeout(() => search({ quiet: true }), Math.max(due - now, state.askedAt + REVEAL_RETRY_MS - Date.now(), 0) + FAIR_MARGIN_MS);
+    const live = known.filter(({ thief }) => !(thief.id in state.dismissed));
     const listed = live.filter(({ thief }) => withinLevel(thief, state.maxLevel));
     const scan = data.scanAt === null ? t('summary.scan_unknown') : t('summary.scan', { age: age((now - data.scanAt) / 1000) });
     summary.append(
@@ -352,6 +380,7 @@ function renderResult() {
         }),
         h('p', { className: 'summary' }, h('strong', {}, state.maxLevel === null ? t('summary.count', { n: listed.length }) : t('summary.count_filtered', { n: listed.length, all: live.length, max: state.maxLevel }))),
     );
+    if (hiddenNote()) summary.append(h('p', { className: 'notice small' }, hiddenNote()));
     const dismissedCount = known.length - live.length;
     if (dismissedCount > 0) {
         summary.append(h('p', { className: 'muted small' }, `${t('dismiss.count', { n: dismissedCount })} · `, h('button', { type: 'button', className: 'link', onclick: showDismissed }, t('dismiss.undo'))));
@@ -401,7 +430,7 @@ function drawThieves({ svg: drawing, px, py }, listed, now) {
                       s('text', { x: px(thief.x), y: py(thief.y) }, thief.level === null ? '?' : String(thief.level)),
                   ]
                 : [s('circle', { cx: px(thief.x), cy: py(thief.y), r: DOT_RADIUS })];
-        const id = thiefId(thief);
+        const { id } = thief;
         drawing.append(lightsUp(s('g', { class: `thief ${status.kind}${status.own ? ' own' : ''}`, 'data-id': id }, s('title', {}, name), ...shape), id));
     }
 }
@@ -423,7 +452,7 @@ function renderMap(listed, now) {
     const bounds = state.data.bounds ?? DEFAULT_BOUNDS;
     const map = createMap({ role: 'img', 'aria-label': t('map.label') }, t('map.royal_city'), bounds);
     if (base) drawBase(map, base);
-    drawThieves(map, listed, now);
+    drawThieves(map, listed.filter(({ thief }) => !thief.hidden), now);
     box.append(h('h2', {}, t('map.title', { server: state.data.kid })), map.svg, legend(Boolean(base)), h('p', { className: 'muted small' }, t('map.hint', { min: bounds.min, last: bounds.max - 1 })));
 }
 
@@ -470,6 +499,7 @@ async function search({ quiet = false } = {}) {
         state.error = null;
         render();
     }
+    state.askedAt = Date.now();
     const { status, body } = await api('GET', '/api/thieves/list');
     state.busy = false;
     clearTimeout(state.reloadTimer);

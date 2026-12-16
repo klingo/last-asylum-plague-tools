@@ -107,3 +107,18 @@ test("our own server's map is read once for the thieves and the visitors togethe
     assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/127?layers=cities,thieves']);
     assert.equal(visitors.body.scanAt, thieves.body.scanAt);
 });
+
+test('the view password gets no place or owner of a thief that is reserved or only just fair game; the action and admin passwords get all', async () => {
+    mapApi({ maps: { 127: mapOf(127, [row('Old', 2), row('Fresh', 2.9), row('Reserved', 3.5)]) } });
+    const view = await call(env, '/api/thieves/list', { password: VIEW });
+    assert.equal(view.body.revealAfterMs, 15 * 60_000);
+    assert.deepEqual(view.body.thieves.map((t) => [t.hidden ?? false, t.owner]), [[false, 'Old'], [true, undefined], [true, undefined]]);
+    for (const thief of view.body.thieves.slice(1)) assert.deepEqual(Object.keys(thief).sort(), ['goneAt', 'hidden', 'id', 'level', 'power']);
+    assert.ok(!/Fresh|Reserved/.test(JSON.stringify(view.body)), 'no owner of a hidden thief anywhere in the answer');
+    for (const password of [ACTION, ADMIN]) {
+        const { body } = await call(env, '/api/thieves/list', { password }); // the same kept view
+        assert.deepEqual(body.thieves.map((t) => [t.owner, t.x]), [['Old', 364], ['Fresh', 364], ['Reserved', 364]]);
+        assert.equal(body.revealAfterMs, undefined);
+        assert.deepEqual(body.thieves.map((t) => t.id), view.body.thieves.map((t) => t.id)); // the same thief has the same id once it shows
+    }
+});

@@ -31,7 +31,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 
 - Tests: `npm test` in `hub/` (`node:test`; D1 is `test/d1.js` on `node:sqlite`). `npm run dev` runs it locally; `npm run dev:mock` runs it with the tracker mocked from `test/fixtures/map-88.json` (`dev/`, database in `.wrangler/mock`). The Worker's
   entry (`src/index.js`) may only export its handlers, or Cloudflare doesn't start it.
-- Four levels (`src/auth.js`), each opening those below: public, `VIEW_PASSWORD` (the alliance: the Duel and the Thief Hunt without the base, which only shows the kept map), `ACTION_PASSWORD` (close friends: also the
+- Four levels (`src/auth.js`), each opening those below: public, `VIEW_PASSWORD` (the alliance: the Duel and the Thief Hunt without the base and without the place and owner of a thief until 15 minutes after it turns fair game, which only shows the kept map), `ACTION_PASSWORD` (close friends: also the
   automatic map refresh of the Thief Hunt, the button that starts a map scan at once and the automatic map scans: only a poll of `/api/caravans/update` with it marks a server as watched and may start a scan; without it the answer says `auto: false` and the page shows only the link to the tracker's site) and `ADMIN_PASSWORD` (the owner: everything else, i.e. the Plunder Watch, Arena Compare,
   SoIM 2.0, the admin page and the base on the Thieves map). **Nothing that holds the owner's own data may be below `ADMIN`**, and a public request
   must never make the key do more than the cache and the day's map budget allow. A tool's `levelFor(method, path)` says what a request needs; a handler

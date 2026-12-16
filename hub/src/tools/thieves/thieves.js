@@ -12,6 +12,10 @@
  * a thief of another alliance is only fair game once less than `FAIR_GAME_MS` of its time are left. Which alliance is ours
  * is not known here: the page compares each thief's `tag` with the tag of the player's own refreshed profile. The answer
  * carries `fairGameMs`, so the page has the rule from one place.
+ *
+ * Below the action password a thief's place and owner are held back until it has been fair game for `REVEAL_DELAY_MS`
+ * (`withholdRecent`): friends with the action password get there first. They are left out of the answer, not just hidden
+ * by the page.
  */
 
 import { mapBounds } from '../caravans/bounds.js';
@@ -19,6 +23,8 @@ import { mapClock, namedPlayer, toMs } from '../caravans/map.js';
 
 /** A thief of another alliance is fair game when less than this is left of it (ms): it has gone unkilled for the hour before. */
 export const FAIR_GAME_MS = 3 * 3_600_000;
+/** How long a thief has to be fair game before the view password gets its place and owner (ms). */
+export const REVEAL_DELAY_MS = 15 * 60_000;
 
 /** Power to level, from `/static/thief_leaders.json` (levels 5 to 100 in steps of 5; the two camp type families agree). */
 export const LEVELS = new Map([
@@ -54,6 +60,29 @@ function thiefOf(row) {
     if (![row.x, row.y, row.power].every(Number.isFinite) || goneAt === null) return null;
     const finder = namedPlayer(row.found_by, row.found_by_tag ?? row.alliance_tag);
     return { x: row.x, y: row.y, owner: finder.nick, tag: finder.tag, power: row.power, level: Number.isFinite(row.level) ? row.level : levelOfPower(row.power), goneAt };
+}
+
+/**
+ * The thieves with an `id` each, for the page to tell them apart by. It is made of what every password may see (the time it
+ * goes and its power, numbered where two share both), so it stays the same once the place shows and says nothing of it.
+ */
+export function withIds(thieves) {
+    const counts = new Map();
+    return thieves.map((thief) => {
+        const key = `${thief.goneAt}:${thief.power}`;
+        const n = counts.get(key) ?? 0;
+        counts.set(key, n + 1);
+        return { id: `${key}:${n}`, ...thief };
+    });
+}
+
+/** The thieves as the view password gets them at `serverMs`: one not fair game for `REVEAL_DELAY_MS` yet is `hidden`, without place, owner and tag. */
+export function withholdRecent(thieves, serverMs, fairGameMs) {
+    return thieves.map((thief) => {
+        if (serverMs >= thief.goneAt - fairGameMs + REVEAL_DELAY_MS) return thief;
+        const { id, level, power, goneAt } = thief;
+        return { id, level, power, goneAt, hidden: true };
+    });
 }
 
 /**

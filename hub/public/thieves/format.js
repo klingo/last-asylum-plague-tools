@@ -13,9 +13,6 @@ export function thiefStatus(thief, nowMs, ownTag, fairGameMs) {
     return { kind: nowMs >= fairAt ? 'fair' : 'reserved', fairAt, own: Boolean(ownTag) && thief.tag === ownTag };
 }
 
-/** A thief's id on the page (the pointer on a row lights up its place on the map): its place and its time are unique enough. */
-export const thiefId = (thief) => `${thief.x}:${thief.y}:${thief.goneAt}`;
-
 /** The levels the level filter offers: 40 to 95 in steps of 5 (levels of the Worker's `LEVELS`; no filter shows all of them, up to 100). */
 export const LEVEL_STEPS = Array.from({ length: 12 }, (_, i) => 40 + i * 5);
 
@@ -33,9 +30,9 @@ export const withinLevel = (thief, maxLevel) => maxLevel === null || thief.level
 
 /**
  * The listed thieves (`{ thief, status }`) that are fair game and whose id is not in `seen` (a Set of ids the page has already counted as
- * fair, or handled): the ones to alert for. Reserved thieves never are.
+ * fair, or handled): the ones to alert for. Reserved thieves never are, nor is a `hidden` one (no place to go to yet).
  */
-export const newlyFair = (seen, listed) => listed.filter(({ thief, status }) => status.kind === 'fair' && !seen.has(thiefId(thief)));
+export const newlyFair = (seen, listed) => listed.filter(({ thief, status }) => status.kind === 'fair' && !thief.hidden && !seen.has(thief.id));
 
 /** The thieves the player has dismissed (killed already), `{ id: goneAt }`, from the text in the storage: broken or expired entries are left out, junk is `{}`. */
 export function parseDismissed(text, nowMs) {

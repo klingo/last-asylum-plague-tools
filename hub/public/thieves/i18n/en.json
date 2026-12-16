@@ -23,6 +23,9 @@
     "read_title": "This site reuses what it read for a while to spare the tracker's request limit (5 minutes), so it can be older than the scan itself. A finished scan renews it at once.",
     "scan_unknown": "Scan time unknown"
   },
+  "hidden": {
+    "note": "Location and owner show {n} min after a thief becomes fair game. Until then they are blurred and the thief is not on the map."
+  },
   "table": {
     "level": "Level",
     "where": "Location / Owner",
@@ -64,6 +67,7 @@
     "on": "Alert on",
     "off": "Alert off",
     "title": "Plays a sound and shows a notification when a thief becomes fair game. The page has to stay open.",
+    "title_limited": "Plays a sound and shows a notification when the location of a fair game thief shows. The page has to stay open.",
     "tap_to_enable": "Tap the page once to allow the sound.",
     "no_notifications": "This browser shows no notifications here: only the sound plays.",
     "notify_one": "{level} · {owner}{tag} · {place}: fair game now",

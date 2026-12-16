@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { LEVEL_STEPS, newlyFair, parseDismissed, parseMaxLevel, pruneDismissed, thiefId, thiefStatus, withinLevel } from '../../public/thieves/format.js';
+import { LEVEL_STEPS, newlyFair, parseDismissed, parseMaxLevel, pruneDismissed, thiefStatus, withinLevel } from '../../public/thieves/format.js';
 import { LEVELS } from '../../src/tools/thieves/thieves.js';
 import { translate } from '../../public/shell/i18n.js';
 import { PAGES } from '../../public/shell/pages.js';
@@ -22,7 +22,7 @@ function leaves(node, path = []) {
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
 const FAIR = 3 * HOUR;
-const thief = (goneInHours, tag = 'AP3X') => ({ x: 10, y: 20, tag, goneAt: NOW + goneInHours * HOUR });
+const thief = (goneInHours, tag = 'AP3X') => ({ id: `${goneInHours}:${tag}`, x: 10, y: 20, tag, goneAt: NOW + goneInHours * HOUR });
 
 test('every text of en.json is used by the page', () => {
     const script = pageScripts();
@@ -55,10 +55,12 @@ test('a thief of our own alliance follows the same rule and is only marked own; 
 test('the alert is for the thieves that are fair game and not seen yet, never a reserved one', () => {
     const listed = [thief(3.5), { ...thief(2), x: 11 }, { ...thief(1), x: 12 }, { ...thief(3.75, 'SoIM'), x: 13 }].map((one) => ({ thief: one, status: thiefStatus(one, NOW, 'SoIM', FAIR) }));
     assert.deepEqual(newlyFair(new Set(), listed).map(({ thief: one }) => one.x), [11, 12]); // the reserved ones (ours too) are not
-    assert.deepEqual(newlyFair(new Set([thiefId(listed[1].thief)]), listed).map(({ thief: one }) => one.x), [12]); // one seen already is not again
-    assert.deepEqual(newlyFair(new Set(listed.map(({ thief: one }) => thiefId(one))), listed), []);
+    assert.deepEqual(newlyFair(new Set([listed[1].thief.id]), listed).map(({ thief: one }) => one.x), [12]); // one seen already is not again
+    assert.deepEqual(newlyFair(new Set(listed.map(({ thief: one }) => one.id)), listed), []);
     const later = listed.map(({ thief: one }) => ({ thief: one, status: thiefStatus(one, NOW + HOUR, 'SoIM', FAIR) })); // an hour on, the first and ours turned fair game
     assert.deepEqual(newlyFair(new Set(), later).map(({ thief: one }) => one.x), [10, 11, 12, 13]);
+    const withheld = listed.map(({ thief: one, status }) => ({ thief: one.x === 11 ? { ...one, hidden: true } : one, status }));
+    assert.deepEqual(newlyFair(new Set(), withheld).map(({ thief: one }) => one.x), [12]); // no alert while there is no place to go to
 });
 
 test('the dismissed thieves are read leniently and the ones that are gone are dropped', () => {
@@ -76,11 +78,6 @@ test('the level filter offers the levels of the game from 40 in steps of 5 and h
     assert.ok(withinLevel({ level: 60 }, 60) && withinLevel({ level: 55 }, 60) && !withinLevel({ level: 65 }, 60));
     assert.ok(withinLevel({ level: 100 }, null)); // no filter: everything
     assert.ok(withinLevel({ level: null }, 5)); // a level that isn't known is not hidden
-});
-
-test('a thief has an id of its own for the pointer to find it by', () => {
-    assert.notEqual(thiefId(thief(1)), thiefId(thief(2)));
-    assert.equal(thiefId(thief(1)), thiefId(thief(1)));
 });
 
 test('the counts read right in every language', () => {

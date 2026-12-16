@@ -58,6 +58,8 @@ tbody tr:hover, tbody tr.hot { background: var(--surface-3); }
 /* one of our alliance's thieves, in either table: a blue edge and name (the same rule as every other thief, only blue) */
 tr.own td:first-child { box-shadow: inset 3px 0 0 var(--own); }
 tr.own .name, tr.own .tag, tr.own .where strong { color: var(--own); }
+/* a thief whose place and owner this password doesn't get yet: stand-ins, blurred */
+.withheld > * { filter: blur(5px); user-select: none; }
 /* the dismiss button has a column of its own at the far right */
 .dismiss-col { width: 1%; padding-left: 0; text-align: right; }
 .dismiss { min-width: 28px; height: 28px; padding: 0; line-height: 1; font: inherit; color: var(--text-2); background: none; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }

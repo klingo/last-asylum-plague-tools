@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FAIR_GAME_MS, LEVELS, findThieves, levelOfPower } from '../../src/tools/thieves/thieves.js';
+import { FAIR_GAME_MS, LEVELS, REVEAL_DELAY_MS, findThieves, levelOfPower, withIds, withholdRecent } from '../../src/tools/thieves/thieves.js';
 
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
@@ -70,4 +70,19 @@ test("the tracker's clock (scanned_at + age_sec) decides what is gone, ours only
     assert.equal(findThieves(map, NOW + 2 * HOUR).thieves.length, 0);
     assert.equal(findThieves(mapOf([row('A', 1)]), NOW + 2 * HOUR).thieves.length, 1); // the map has its own clock
     assert.equal(findThieves(mapOf([row('A', 1)], { age_sec: 2 * 3600 + 300 }), NOW).thieves.length, 0); // older than it looks: gone by its clock
+});
+
+test('withIds: an id from the time a thief goes and its power, numbered where two share both, never from its place', () => {
+    const one = { x: 1, y: 2, power: 5, goneAt: 100 };
+    assert.deepEqual(withIds([one, { ...one, x: 9 }, { ...one, power: 6 }]).map((t) => t.id), ['100:5:0', '100:5:1', '100:6:0']);
+});
+
+test('withholdRecent: place, owner and tag are left out until a thief has been fair game for the delay', () => {
+    assert.equal(REVEAL_DELAY_MS, 15 * 60_000);
+    const thief = (fairForMs) => ({ id: 'i', x: 1, y: 2, owner: 'A', tag: 'T', level: 75, power: 5, goneAt: NOW + FAIR_GAME_MS - fairForMs });
+    const hidden = { id: 'i', level: 75, power: 5, goneAt: thief(0).goneAt, hidden: true };
+    assert.deepEqual(withholdRecent([thief(0)], NOW, FAIR_GAME_MS), [hidden]); // just turned fair game
+    assert.equal(withholdRecent([thief(-HOUR / 2)], NOW, FAIR_GAME_MS)[0].hidden, true); // still reserved
+    assert.equal(withholdRecent([thief(REVEAL_DELAY_MS - 1)], NOW, FAIR_GAME_MS)[0].hidden, true);
+    assert.deepEqual(withholdRecent([thief(REVEAL_DELAY_MS)], NOW, FAIR_GAME_MS), [thief(REVEAL_DELAY_MS)]);
 });

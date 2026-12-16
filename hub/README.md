@@ -10,13 +10,13 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | `/caravans/`, `/caravans/visitors` | nothing (the automatic scans and the "Update map" button: action password) | Pumpkin Caravans nobody has plundered and Golden Trains (alliance caravans) plundered fewer than twice (on the offered servers), and "Alliances & Visitors": the alliance hives and the players from other servers on our own server. |
 | `/leadership/` ("SoIM 2.0") | admin password | The new leadership (one R5, up to eight R4s) and who takes which responsibility (a lead and a team per task). The admin edits a draft and publishes it. Ready-made tasks (alliance events and affairs) are named in the reader's language; other tasks and groups take optional translations. |
 | `/duel/` | view password | The Alliance Duel rankings the local capture (`../game_ad_ranking_capture`) commits. |
-| `/thieves/` | view password (the automatic scans and the "Update map" button: action password) | The thieves on our own server's map, the one that disappears first on top, in a fair-game and a reserved table with level, owner and when they turn fair game, with an alert for the switch (your base on the map only with the admin password). |
+| `/thieves/` | view password (the automatic scans and the "Update map" button: action password) | The thieves on our own server's map, the one that disappears first on top, in a fair-game and a reserved table with level, owner and when they turn fair game, with an alert for the switch (with the view password a thief's place and owner only 15 minutes after it turns fair game; your base on the map only with the admin password). |
 | `/plunder/` | admin password | Plunder targets, nearest first. |
 | `/arena/` | admin password | My arena teams and Raven against others, read daily. |
 | `/admin/` | admin password | When each scheduled job runs and how its last run went, the API calls left today per key (with a chart of the day, its pace and the soft cap) and the day's map calls. |
 
 Four levels, each opening what is below it. Nobody needs a password for the squad ranking, the hidden world ranks, the Pumpkin Caravans and the Alliances & Visitors page; none of them can make the tracker's key do anything the cache and the day's map budget don't allow.
-The **view password** (the alliance) opens the Alliance Duel and the Thief Hunt (without your base), which like the public map pages only shows the
+The **view password** (the alliance) opens the Alliance Duel and the Thief Hunt (without your base, and without the newest thieves' places), which like the public map pages only shows the
 map as it was kept. The **action password** (close friends) opens that too, and makes the map pages update themselves and starts a map scan. The **admin password** (you) opens everything: the Plunder Watch, the
 Arena Compare, SoIM 2.0, the admin page and your base on the Thieves map; it may also change lists and plans and ask the tracker on
 demand. Enter one with the lock button in the top bar; the browser keeps it in a cookie until "Lock again".
@@ -235,6 +235,9 @@ who may open the page, and the place of the base for the admin only.
 - **The map update** is the caravans page's countdown ring (`public/shell/map-update.js`), with the "Update map" button for the action password.
   The home server is the one the Worker scans first, and its map is read once for the thieves and the visitors together (`layers=cities,thieves`), so this page and Alliances & Visitors always show the same
   scan. When it has seen a scan end it loads the thieves again.
+- **The head start of the action password**: with the view password a thief's place, owner and tag (ours too) come only once it has been fair game for
+  15 minutes (`REVEAL_DELAY_MS`); its level, power and times show as usual. The Worker leaves them out of the answer (`withholdRecent`), the page shows
+  blurred stand-ins, leaves the thief off the map, alerts when a place shows instead of when the thief turns fair game, and asks again at that moment.
 - **The server's rule**: a thief is reserved for its own alliance until less than 3 hours are left of it (it has gone unkilled
   for an hour), then it is fair game. **Our alliance's thieves follow the same rule**; they are only drawn in blue (on the map, and a blue edge and name in their table row). The status is the table it is in (its heading has the icon, a row has none; a row shows the place first, the owner under it, the ✕ at the far right); on the map a fair thief is its picture with its level in the middle, a reserved one a small dot.
 - **The alert**: the bell switch (kept in the browser, `tw_alert`) plays two short tones and, where the browser allows it, shows a notification when a thief turns fair game, at the moment it does
