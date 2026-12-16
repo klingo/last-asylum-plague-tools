@@ -43,6 +43,16 @@ export function dominantResource(ratio) {
 }
 
 /**
+ * The list sorted by the share of one resource (`grain`, `herb` or `timber`), largest first; targets without a share come
+ * last. Equal shares keep the order they came in (the Worker's: nearest first). Without a resource the list as it is.
+ */
+export function sortByShare(targets, resource) {
+  if (!resource) return targets;
+  const share = (target) => target.ratio?.[resource] ?? -1;
+  return [...targets].sort((a, b) => share(b) - share(a));
+}
+
+/**
  * The targets the map draws: those with a place, in the kingdom of the player's base (all of them while the base's kingdom is
  * unknown, and a target whose kingdom is unknown). `others` counts the placed targets left off because they are in another kingdom.
  */

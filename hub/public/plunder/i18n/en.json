@@ -29,6 +29,10 @@
     "amounts_hint": "Optional, and only now: how much of each resource the player holds. Only the share is kept, as a percentage, and it can’t be changed afterwards.",
     "submit": "Add to the list"
   },
+  "sort": {
+    "label": "Sort by",
+    "distance": "Distance"
+  },
   "empty": "No targets yet. Add a player above.",
   "card": {
     "kingdom": "K{kid}",

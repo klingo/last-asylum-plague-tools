@@ -66,6 +66,14 @@ main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 .swatch.base { box-sizing: border-box; border: 2px solid #fff; border-radius: 50%; background: radial-gradient(#fff 1.5px, transparent 2px); }
 .card.flash { box-shadow: 0 0 0 2px var(--link) inset; }
 
+/* the order of the cards: distance (the default) or a resource's share */
+.sort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.sort[hidden] { display: none; }
+.sort button { display: flex; align-items: center; gap: 6px; padding: 4px 12px; }
+.sort button[aria-pressed='true'] { border-color: var(--link); background: var(--link); color: var(--surface); }
+.sort .icon { width: 18px; height: 18px; }
+.sort .swatch { margin-right: 0; }
+
 /* a target is one full-width card of three sections: who (avatar, name, kingdom, level), the share bar (centered in the card), and the coordinates
    large at the very right with the distance, the scan's age and Remove under them */
 .targets { display: grid; gap: 8px; margin-top: 12px; container-type: inline-size; }

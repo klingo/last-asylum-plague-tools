@@ -248,7 +248,8 @@ The rules: `src/tools/plunder/watchlist.js` (the entry, the distance, the sort, 
   white ring and a dot per target of your kingdom, coloured by its resource with the largest share (Grain yellow, Herb green, Timber
   brown; grey for no share or a tie at the top). A **red ring** marks a player who joined an alliance. Hover a dot for name, place
   and share, click it to jump to the card. Targets of another kingdom aren't on it (a note says how many).
-- **A card per target**, nearest first: the avatar and name (a link to their place on the tracker's map, to their page while the
+- **A card per target**, nearest first, or by the share of Grain, Herb or Timber, largest first (the switch above the cards; players
+  without a share come last, equal shares stay nearest first; "Distance" goes back, and a reload starts there): the avatar and name (a link to their place on the tracker's map, to their page while the
   place is unknown), `[alliance]`, kingdom (amber when it isn't yours), level and "Shielded" while shielded; the share bar in the
   middle; at the right the coordinates in large type, the distance, how old the tracker's scan is and the Remove button. A target
   that moved says where it was; one whose last refresh failed says so and keeps its older data. Power and VIP are read but not

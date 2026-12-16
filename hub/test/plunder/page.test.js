@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { SECONDS_PER_UNIT, dominantResource, fmtCoords, fmtDistance, mapTargets, targetUrl, travelSeconds } from '../../public/plunder/format.js';
+import { SECONDS_PER_UNIT, dominantResource, fmtCoords, fmtDistance, mapTargets, sortByShare, targetUrl, travelSeconds } from '../../public/plunder/format.js';
 import { lookup } from '../../public/shell/i18n.js';
 
 const PUBLIC = fileURLToPath(new URL('../../public/plunder/', import.meta.url));
@@ -51,6 +51,21 @@ test('the dominant resource is the largest share; none for no share or a tie at 
     assert.equal(dominantResource({ grain: 34, herb: 33, timber: 33 }), 'grain');
     assert.equal(dominantResource({ grain: 0, herb: 0, timber: 0 }), null);
     assert.equal(dominantResource(null), null);
+});
+
+test('sortByShare: the largest share of the resource first, no share last, ties and no resource keep the order', () => {
+    const targets = [
+        { uid: '1', ratio: { grain: 20, herb: 50, timber: 30 } },
+        { uid: '2', ratio: null },
+        { uid: '3', ratio: { grain: 70, herb: 0, timber: 30 } },
+        { uid: '4', ratio: { grain: 20, herb: 80, timber: 0 } },
+    ];
+    const order = (resource) => sortByShare(targets, resource).map((x) => x.uid);
+    assert.deepEqual(order('grain'), ['3', '1', '4', '2']);
+    assert.deepEqual(order('herb'), ['4', '1', '3', '2']); // a share of 0 is still a known one
+    assert.deepEqual(order('timber'), ['1', '3', '4', '2']);
+    assert.deepEqual(order(null), ['1', '2', '3', '4']);
+    assert.deepEqual(targets.map((x) => x.uid), ['1', '2', '3', '4']); // the list itself stays as the Worker gave it
 });
 
 test('the map shows the placed targets of the base\'s kingdom and counts the others', () => {

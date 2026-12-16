@@ -29,6 +29,10 @@
     "amounts_hint": "Optional und nur jetzt: wie viel von jeder Ressource der Spieler hat. Gespeichert wird nur der Anteil in Prozent, er lässt sich danach nicht mehr ändern.",
     "submit": "Zur Liste hinzufügen"
   },
+  "sort": {
+    "label": "Sortieren nach",
+    "distance": "Entfernung"
+  },
   "empty": "Noch keine Ziele. Füge oben einen Spieler hinzu.",
   "card": {
     "kingdom": "K{kid}",

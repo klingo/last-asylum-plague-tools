@@ -1,14 +1,14 @@
 // The Plunder Watch page: loads the list from /api/plunder/list and draws the base and the targets (nearest first, the order
-// the Worker gives). Every text comes from i18n/<language>.json; the player names go in as text, never as markup. The
+// the Worker gives, or by the share of one resource until the page is reloaded). Every text comes from i18n/<language>.json; the player names go in as text, never as markup. The
 // password (the page needs the full-access one) and the language are the masthead's (shell/nav.js). The routes are in src/tools/plunder/index.js.
-import { ageParts, avatarSrc, durationParts, fmtDistance, isHttpsUrl, mapTargets, targetUrl, travelSeconds } from './format.js';
+import { ageParts, avatarSrc, durationParts, fmtDistance, isHttpsUrl, mapTargets, sortByShare, targetUrl, travelSeconds } from './format.js';
 import { api, h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
 import { renderMap } from './map.js';
 
 const RESOURCES = ['grain', 'herb', 'timber']; // the order of the add form's fields and of the bar's segments
-// data: the last list of the Worker (null until loaded); busy: a refresh is running; cooldownTimer: re-enables the refresh button
-const state = { lang: 'en', data: null, busy: false, cooldownTimer: null };
+// data: the last list of the Worker (null until loaded); sort: the resource the cards are sorted by (null: by distance); busy: a refresh is running; cooldownTimer: re-enables the refresh button
+const state = { lang: 'en', data: null, sort: null, busy: false, cooldownTimer: null };
 let t = (key) => key; // set in start(), once the texts are loaded
 
 const el = (id) => document.getElementById(id);
@@ -209,6 +209,33 @@ function renderToolbar() {
   if (waitMs > 0 && !state.busy) state.cooldownTimer = setTimeout(renderToolbar, waitMs + 100);
 }
 
+/** The choice of the cards' order, distance or a resource's share; hidden while there is nothing to sort. */
+function renderSort() {
+  const choice = (key) => {
+    const button = h(
+      'button',
+      { type: 'button', 'aria-pressed': String(state.sort === key) },
+      key ? iconOf(key) : null,
+      t(key ? `ratio.${key}` : 'sort.distance'),
+    );
+    button.addEventListener('click', () => {
+      state.sort = key;
+      renderSort();
+      renderCards();
+      el('sort').querySelector('[aria-pressed="true"]').focus(); // the buttons are new: the keyboard stays on the choice
+    });
+    return button;
+  };
+  el('sort').hidden = state.data.targets.length < 2;
+  el('sort').replaceChildren(h('span', { className: 'muted' }, t('sort.label')), ...[null, ...RESOURCES].map(choice));
+}
+
+function renderCards() {
+  const nowSeconds = Date.now() / 1000;
+  const targets = sortByShare(state.data.targets, state.sort);
+  el('targets').replaceChildren(...(targets.length ? targets.map((target) => card(target, nowSeconds)) : [h('p', { className: 'empty' }, t('empty'))]));
+}
+
 function render() {
   document.title = t('header.title');
   el('title').textContent = t('header.title');
@@ -223,8 +250,8 @@ function render() {
   renderMe();
   renderTargetsMap();
   renderToolbar();
-  const nowSeconds = Date.now() / 1000;
-  el('targets').replaceChildren(...(state.data.targets.length ? state.data.targets.map((target) => card(target, nowSeconds)) : [h('p', { className: 'empty' }, t('empty'))]));
+  renderSort();
+  renderCards();
 }
 
 /** Takes a list the Worker sent in and draws it. */
