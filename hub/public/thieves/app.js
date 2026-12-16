@@ -109,6 +109,9 @@ const levelText = (thief) => (thief.level === null ? t('thief.level_unknown') : 
 /** The alliance tag of the player's own profile, '' where there is none yet (nobody is "our own" then). */
 const ownTag = () => state.data?.me?.tag ?? '';
 
+/** A thief's owner as written everywhere on the page: the alliance tag first, then the name. */
+const ownerText = (thief) => (thief.tag ? `[${thief.tag}] ${thief.owner}` : thief.owner);
+
 /** The note of a password that doesn't see the recent thieves' places, else ''. */
 const hiddenNote = () => (state.data?.revealAfterMs ? t('hidden.note', { n: state.data.revealAfterMs / 60_000 }) : '');
 
@@ -163,7 +166,7 @@ function showNotification(alerting) {
     const [{ thief }] = alerting;
     const body =
         alerting.length === 1
-            ? t('alert.notify_one', { level: levelText(thief), owner: thief.owner, tag: thief.tag ? ` [${thief.tag}]` : '', place: place(thief) })
+            ? t('alert.notify_one', { level: levelText(thief), owner: ownerText(thief), place: place(thief) })
             : t('alert.notify_many', { n: alerting.length });
     try {
         const note = new Notification(t('header.title'), { body, tag: 'thief-hunt', icon: ICONS.fair });
@@ -269,7 +272,7 @@ function whereCell(thief) {
             'td',
             { className: 'where' },
             h('strong', {}, place(thief)),
-            h('div', { className: 'small' }, h('span', { className: 'name' }, thief.owner), thief.tag ? h('span', { className: 'tag' }, ` [${thief.tag}]`) : null),
+            h('div', { className: 'small' }, thief.tag ? h('span', { className: 'tag' }, `[${thief.tag}] `) : null, h('span', { className: 'name' }, thief.owner)),
         );
     }
     // blurred stand-ins: the answer holds neither the place nor the owner
@@ -277,7 +280,7 @@ function whereCell(thief) {
         'td',
         { className: 'where withheld', title: hiddenNote(), 'aria-label': hiddenNote() },
         h('strong', { 'aria-hidden': 'true' }, place({ x: '000', y: '000' })),
-        h('div', { className: 'small name', 'aria-hidden': 'true' }, '●●●●●●●● [●●●●]'),
+        h('div', { className: 'small name', 'aria-hidden': 'true' }, '[●●●●] ●●●●●●●●'),
     );
 }
 
@@ -432,8 +435,7 @@ function drawThieves({ svg: drawing, px, py }, listed, now) {
     for (const { thief, status } of dotsFirst) {
         const herbs = herbsOf(thief.level);
         const name = t('map.thief', {
-            owner: thief.owner,
-            tag: thief.tag ? ` [${thief.tag}]` : '',
+            owner: ownerText(thief),
             place: place(thief),
             level: thief.level === null ? t('thief.level_unknown') : thief.level,
             power: fmtPower(thief.power),

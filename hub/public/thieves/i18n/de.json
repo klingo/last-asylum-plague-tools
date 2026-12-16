@@ -61,7 +61,7 @@
     "label": "Karte der Diebe und deiner Basis",
     "royal_city": "Königsstadt",
     "base": "Meine Basis",
-    "thief": "{owner}{tag}: {place}, Stufe {level}, Stärke {power}, {herbs} Kräuter, {status}",
+    "thief": "{owner}: {place}, Stufe {level}, Stärke {power}, {herbs} Kräuter, {status}",
     "hint": "Die Zahl auf einem Dieb ist seine Stufe; ein kleiner Punkt ist noch reserviert. Blau markiert die Diebe unserer Allianz. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0. Begehbar sind die Felder X und Y {min} bis {last}; der dünne äußere Rand ist die Grenze."
   },
   "alliances": {
@@ -75,7 +75,7 @@
     "title_limited": "Spielt einen Ton und zeigt eine Benachrichtigung, wenn der Ort eines freigegebenen Diebs erscheint. Die Seite muss dafür geöffnet bleiben.",
     "tap_to_enable": "Tippe einmal auf die Seite, damit der Ton erlaubt wird.",
     "no_notifications": "Dieser Browser zeigt hier keine Benachrichtigungen: Es ertönt nur der Ton.",
-    "notify_one": "{level} · {owner}{tag} · {place}: jetzt freigegeben",
+    "notify_one": "{level} · {owner} · {place}: jetzt freigegeben",
     "notify_many": {
       "one": "{n} Dieb ist jetzt freigegeben",
       "other": "{n} Diebe sind jetzt freigegeben"
