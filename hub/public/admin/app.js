@@ -1,11 +1,12 @@
 // The admin page: the scheduled jobs (when they run, in the viewer's own time and in UTC, and what the last run came to)
-// what is left of every API key today and the day's map calls (looks and scans) against their budget, from /api/admin/status. It needs the admin
-// password (shell/nav.js).
+// what is left of every API key today, with a chart of each key's day (calls left, the soft cap, the pace so far: usage-chart.js), and the day's
+// map calls (looks and scans) against their budget, from /api/admin/status. It needs the admin password (shell/nav.js).
 // The Worker's side is src/tools/admin/index.js.
 import { api, h } from '../shell/dom.js';
 import { fmt } from '../shell/format.js';
 import { loadTexts } from '../shell/i18n.js';
 import { nextRun } from './schedule.js';
+import { usageModel, usageSvg } from './usage-chart.js';
 
 let t = (key) => key; // set in start(), once the texts are loaded
 let lang = 'en';
@@ -13,6 +14,8 @@ const el = (id) => document.getElementById(id);
 
 const moment = (date) => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
 const localTime = (date) => new Intl.DateTimeFormat(lang, { timeStyle: 'short' }).format(date);
+/** A time on the chart's axis: the hour alone where it is on the hour (1 AM, 02 Uhr), else as usual, so that the labels stay short. */
+const axisTime = (ms) => (new Date(ms).getMinutes() === 0 ? new Intl.DateTimeFormat(lang, { hour: 'numeric' }).format(ms) : localTime(new Date(ms)));
 const number = (value) => h('td', { className: 'number' }, value === null ? '—' : fmt(value));
 
 /** A table in a box that scrolls sideways on a narrow screen; the head of a column of numbers is aligned like its cells. */
@@ -67,6 +70,44 @@ function keyRow(key, index) {
     ];
 }
 
+/** What the pace of the day comes to, in words (the soft cap and zero as times of day in the viewer's time zone). */
+function paceNote(model) {
+    const rate = model.ratePerHour === null ? 0 : Math.round(model.ratePerHour);
+    const at = (ms) => localTime(new Date(ms));
+    const zero = model.zeroAt === null ? '' : ` ${t('usage.zero', { time: at(model.zeroAt) })}`;
+    const notes = {
+        none: () => t('usage.none'),
+        early: () => t('usage.early'),
+        reached: () => t('usage.reached') + zero,
+        soft: () => t('usage.soft', { rate: fmt(rate), time: at(model.softCapAt) }) + zero,
+        safe: () => t('usage.safe', { rate: fmt(rate) }),
+    };
+    return notes[model.status]();
+}
+
+/** One key's day: its title, what the lines are, the chart (drawn at the width it has, so the text keeps its size) and the pace in words. */
+function usageBox(key, index, { points }, now) {
+    const dayStartMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const input = { points, limit: key.quota?.limit ?? key.budget, budget: key.budget, used: key.used, remaining: key.quota?.remaining ?? null, dayStartMs, nowMs: now.getTime() };
+    const plot = h('div', { className: 'plot' });
+    let drawn = 0;
+    new ResizeObserver(() => {
+        const width = Math.round(plot.clientWidth);
+        if (width < 200 || width === drawn) return; // not laid out yet, or nothing new
+        drawn = width;
+        // numbers, times and the escaped texts only
+        plot.innerHTML = usageSvg(usageModel({ ...input, width }), { label: t('usage.label', { n: index + 1 }), softCap: t('usage.soft_cap') }, { format: fmt, time: axisTime });
+    }).observe(plot);
+    const legend = h(
+        'div',
+        { className: 'legend' },
+        h('span', {}, h('i', { className: 'key-line' }), t('usage.left')),
+        h('span', {}, h('i', { className: 'key-trend' }), t('usage.trend')),
+        h('span', {}, h('i', { className: 'key-cap' }), t('usage.soft_cap')),
+    );
+    return h('div', { className: 'chartbox' }, h('h3', {}, t('usage.title', { n: index + 1 })), legend, plot, h('p', {}, paceNote(usageModel(input))));
+}
+
 /** The day's map calls: the budget and what is used of it, then the last calls, the newest on top. */
 function mapsSection({ budget, views, scans, left, recent }) {
     return [
@@ -79,7 +120,7 @@ function mapsSection({ budget, views, scans, left, recent }) {
     ];
 }
 
-function render({ jobs, keys, maps }) {
+function render({ jobs, keys, usage, maps }) {
     const now = new Date();
     el('jobs').replaceChildren(
         h('h2', {}, t('jobs.title')),
@@ -93,6 +134,7 @@ function render({ jobs, keys, maps }) {
             ? table(['keys.key', 'keys.remaining', 'keys.used', 'keys.limit', 'keys.hub_used', 'keys.hub_left'], keys.map(keyRow))
             : h('p', { className: 'warn' }, t('keys.none')),
         h('p', { className: 'muted' }, t('keys.note', { time: reset })),
+        ...(keys.length ? [...keys.map((key, index) => usageBox(key, index, usage[index], now)), h('p', { className: 'muted' }, t('usage.note'))] : []),
     );
     el('maps').replaceChildren(...mapsSection(maps));
 }

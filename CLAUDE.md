@@ -41,6 +41,8 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   every code has a text). A cause that is the tracker's answer says so in `upstream` (its status, 0 for no answer), and the code tells our own
   limit from the tracker's (`keys_used_up`: no key had a request left, nothing was sent; `tracker_limit`: the tracker answered 429). Every 5xx is
   logged by `src/index.js` as `METHOD path status code (upstream n)`, so Observability says why; a new 5xx code needs no logging of its own.
+- The key pool's `save()` also writes a row per changed key to `key_usage_log` (today's requests as they happened, for the admin page's chart of the day: `public/admin/usage-chart.js`, pure) **in the same
+  `batch()` as the counts**, never as a query of its own (50 a run); only today's rows are kept (`pruneLog`, the 02:40 clean-up). The soft cap on that chart is `DAILY_BUDGETS` in "calls left" terms.
 - Every tracker call goes through `src/tracker/` (one client, one key pool, one cache with a `maxAge` per caller; `askApi` for the lookups,
   `sendApi` for a single request such as the map scan; `keep: false` where the raw answer is too big to cache, a map). Never a second client or a
   raw `fetch` of the tracker in a tool.

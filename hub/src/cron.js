@@ -4,7 +4,7 @@
  * (`SCHEDULE`, which the admin page shows too):
  *
  *   02:30          the Plunder Watch's refresh
- *   02:40          the cache clean-up: tracker answers older than a day are dropped (tracker/cache.js)
+ *   02:40          the cache clean-up: tracker answers older than a day are dropped (tracker/cache.js), as is the key usage log of earlier days (tracker/keys.js)
  *   09:xx, 21:xx   the next part of the squad snapshot (tools/squads/job.js, which records its own state)
  *
  * The other firings of the 02:00 hour do nothing. What the daily runs came to is kept ('runs' / name).
@@ -20,6 +20,7 @@ import { putDoc } from './db.js';
 import * as plunder from './tools/plunder/index.js';
 import { tick as squadsTick } from './tools/squads/job.js';
 import { prune } from './tracker/cache.js';
+import { pruneLog } from './tracker/keys.js';
 
 export const CRON = '*/2 2,9,21 * * *';
 
@@ -39,7 +40,10 @@ async function recorded(env, name, now, run) {
     }
 }
 
-const cleanUp = async (env, now) => ({ ok: true, removed: await prune(env.DB, now) });
+const cleanUp = async (env, now) => {
+    await pruneLog(env.DB, now); // the key usage log of the days before today
+    return { ok: true, removed: await prune(env.DB, now) };
+};
 
 export async function runCron(now, env) {
     const time = now.toISOString().slice(11, 16);

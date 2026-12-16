@@ -64,6 +64,20 @@
       "unreachable": "The tracker could not be asked."
     }
   },
+  "usage": {
+    "title": "Key {n}: calls left over the day",
+    "label": "Chart of the calls left of key {n} over the day, with the soft cap and the pace of the day",
+    "left": "Calls left",
+    "trend": "Pace of the day so far",
+    "soft_cap": "Soft cap (this site stops here)",
+    "none": "No call has been made today yet.",
+    "early": "Not enough calls yet for a pace (it needs 30 minutes and 20 calls).",
+    "reached": "The soft cap is reached: this site uses no more of the key today.",
+    "soft": "At the pace of the day so far ({rate} calls an hour) the soft cap is reached at about {time}.",
+    "zero": "The key is used up at about {time}.",
+    "safe": "At the pace of the day so far ({rate} calls an hour) the key lasts until the reset.",
+    "note": "The line is the tracker’s own count, so it includes calls made from outside this site; the soft cap is where this site stops (its daily budget). The pace is the average of the day so far and does not know about the squad snapshots at 09:00 and 21:00. Times are in your time zone; the day runs from 00:00 UTC."
+  },
   "maps": {
     "title": "Map calls today",
     "budget": "Daily budget",

@@ -10,6 +10,10 @@
     --text-2: #9c9c9c;
     --warn: #c9a227;
     --good: #58b04a;
+    /* the colours shell/chart.css asks a page to define; this page draws only the first (the others are for its other pages' charts) */
+    --series-1: #6aa0d8;
+    --series-2: #c9a227;
+    --series-3: #58b04a;
 }
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
 main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
@@ -25,3 +29,15 @@ th:not(:first-child) { white-space: normal; }
 .muted { color: var(--text-2); }
 .warn, .notice { color: var(--warn); }
 .good { color: var(--good); }
+
+/* the chart of a key's day (usage-chart.js; the lines of shell/chart.css): the step line of the calls left, the dotted pace, the dashed soft cap */
+.chartbox { margin-top: 16px; }
+.chartbox h3 { font-size: 14px; }
+.chartbox p { margin: 4px 0 0; }
+.legend { margin-bottom: 4px; flex-wrap: wrap; }
+.legend .key-line { background: var(--series-1); }
+.legend .key-trend { background: repeating-linear-gradient(90deg, var(--series-1) 0 2px, transparent 2px 5px); }
+.legend .key-cap { background: repeating-linear-gradient(90deg, var(--warn) 0 6px, transparent 6px 10px); }
+svg .trend { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-dasharray: 2 5; stroke-linecap: round; }
+svg .cap { stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 8 5; }
+svg .cap-label { fill: var(--warn); font-size: 11px; }

@@ -100,6 +100,16 @@ test('the cache clean-up says how many old answers it removed', async () => {
     assert.deepEqual([cleanup.at, cleanup.last.state, cleanup.last.removed], [['02:40'], 'ok', 2]);
 });
 
+test("the nightly clean-up drops the key usage log of earlier days and keeps today's", async () => {
+    const env = makeEnv();
+    tracker();
+    const insert = (day) => env.DB.prepare('INSERT INTO key_usage_log VALUES (?1, 0, 1, 1, 1)').bind(day).run();
+    await insert('2026-12-07');
+    await insert('2026-12-08');
+    await runCron(new Date('2026-12-08T02:40:00Z'), env);
+    assert.deepEqual((await env.DB.prepare('SELECT day FROM key_usage_log').all()).results.map((row) => row.day), ['2026-12-08']);
+});
+
 test('a run stopped by the tracker, and one that crashed, count as failed', async () => {
     const env = makeEnv();
     tracker({ lap_test: 429 });
@@ -146,12 +156,31 @@ test('the next run is the first of the times still to come, tomorrow once today 
 test('the page has a text for everything it can show', () => {
     const read = (file) => readFileSync(new URL(`../public/admin/${file}`, import.meta.url), 'utf8');
     const english = JSON.parse(read('i18n/en.json'));
-    const used = new Set([...read('app.js').matchAll(/'((?:jobs|job|result|keys|maps)\.[\w.]+|title|error)'/g)].map((m) => m[1]));
+    const used = new Set([...read('app.js').matchAll(/'((?:jobs|job|result|keys|usage|maps)\.[\w.]+|title|error)'/g)].map((m) => m[1]));
     for (const name of Object.keys(SCHEDULE)) for (const part of ['name', 'text']) used.add(`job.${name}.${part}`);
     for (const state of ['never', 'ok', 'failed', 'running', 'unfinished']) used.add(`result.${state}`);
     for (const error of ['rejected', 'used_up', 'unreachable']) used.add(`keys.error.${error}`);
     for (const kind of ['list', 'foreigners', 'thieves', 'scan']) used.add(`maps.kind.${kind}`);
     for (const key of used) assert.notEqual(lookup(english, key), undefined, key);
+});
+
+test("the status carries today's key usage log, thinned to the last row of each five minutes, per key", async () => {
+    const env = makeEnv({ LAT_API_KEYS: 'lap_one,lap_two' });
+    tracker();
+    const insert = (key, at, used, remaining, day = '2026-12-08') => env.DB.prepare('INSERT INTO key_usage_log VALUES (?1, ?2, ?3, ?4, ?5)').bind(day, key, at, used, remaining).run();
+    const T = Date.parse('2026-12-08T10:00:00Z');
+    await insert(0, T, 1, 1999);
+    await insert(0, T + 60_000, 2, 1998);
+    await insert(0, T + 61_000, 3, null); // the last row of its five minutes wins
+    await insert(0, T + 6 * 60_000, 4, 1996);
+    await insert(1, T, 1, 50);
+    await insert(0, T - 86_400_000, 9, 1000, '2026-12-07'); // yesterday's is not today's
+    await insert(5, T, 1, 1, '2026-12-08'); // a key that is not in the secret any more
+    const { usage } = await status(env, new Date(T + 10 * 60_000));
+    assert.deepEqual(usage[0].points.slice(0, 2), [[T + 61_000, 3, null], [T + 6 * 60_000, 4, 1996]]);
+    assert.equal(usage.length, 2);
+    assert.deepEqual(usage[1].points[0], [T, 1, 50]);
+    assert.ok(usage[0].points.every(([at]) => at >= T)); // and the quota asked for is in it as well
 });
 
 test('the map calls of the day come with their budget and the last ones, and start again on a new day', async () => {

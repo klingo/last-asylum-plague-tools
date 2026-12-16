@@ -190,7 +190,7 @@ test('a picture address is only ever an https link or the tracker’s own static
 
 test('every CSS variable a page’s stylesheets use is defined by them (an undefined colour draws nothing)', () => {
     for (const folder of ['squads', 'ranks', 'caravans', 'thieves', 'plunder', 'arena', 'admin', 'leadership']) {
-        const charted = folder === 'squads' || folder === 'ranks'; // the pages with charts also use shell/chart.css
+        const charted = ['squads', 'ranks', 'admin'].includes(folder); // the pages with charts also use shell/chart.css
         const css = read(`${folder}/style.css`) + read('shell/map.css') + (charted ? read('shell/chart.css') : '');
         const used = new Set([...css.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]));
         const defined = new Set([...css.matchAll(/(?:^|[{;])\s*--([\w-]+):/gm)].map((m) => m[1]));

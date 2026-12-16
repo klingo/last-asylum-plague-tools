@@ -5,6 +5,8 @@
  * with the most left; the tracker's own `x-ratelimit-remaining` caps it. A key it rejects (401) or finds used up (429)
  * gets nothing more from that pool, the others carry on; a used up one also stays out for the day, a rejected one is
  * tried again by the next run (the secret may have been put right).
+ * Each save also adds a row per changed key to `key_usage_log` (day, key, time, used, remaining), in the same `batch()`, so the admin page can chart
+ * the day (`readLog`); only today's rows are kept (`pruneLog`, the nightly clean-up).
  */
 
 export const DEFAULT_BUDGET = 900;
@@ -19,6 +21,18 @@ export function budgetOf(env, index) {
 }
 
 export const dayOf = (now) => now.toISOString().slice(0, 10);
+
+/** Today's log of each key, oldest first: `{ key, at, used, remaining }` (`at` in ms, `remaining` null until the tracker has said). */
+export async function readLog(env, now = new Date()) {
+    const { results } = await env.DB.prepare('SELECT key_index AS key, at, used, remaining FROM key_usage_log WHERE day = ?1 ORDER BY at, rowid').bind(dayOf(now)).all();
+    return results;
+}
+
+/** Drops the log of the days before today; returns how many rows there were. */
+export async function pruneLog(db, now = new Date()) {
+    const { meta } = await db.prepare('DELETE FROM key_usage_log WHERE day < ?1').bind(dayOf(now)).run();
+    return meta.changes;
+}
 
 /**
  * Today's pool. `take()` gives the key for one request (null when no key has any left; `take(index)` only that key),
@@ -70,8 +84,11 @@ export async function openPool(env, now = new Date()) {
                 `INSERT INTO key_usage (day, key_index, used, remaining) VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT (day, key_index) DO UPDATE SET used = excluded.used, remaining = excluded.remaining`,
             );
+            const log = env.DB.prepare('INSERT INTO key_usage_log (day, key_index, at, used, remaining) VALUES (?1, ?2, ?3, ?4, ?5)');
             const changed = usage.map((entry, index) => ({ entry, index })).filter(({ entry }) => entry.changed);
-            if (changed.length) await env.DB.batch(changed.map(({ entry, index }) => put.bind(day, index, entry.used, entry.remaining)));
+            if (changed.length) {
+                await env.DB.batch(changed.flatMap(({ entry, index }) => [put.bind(day, index, entry.used, entry.remaining), log.bind(day, index, now.getTime(), entry.used, entry.remaining)]));
+            }
             for (const { entry } of changed) entry.changed = false;
         },
     };

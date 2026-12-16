@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { KEEP_MS, claimLease, prune, readCache, releaseLease, writeCache } from '../src/tracker/cache.js';
 import { askApi, askSite, sendApi } from '../src/tracker/index.js';
-import { DEFAULT_BUDGET, budgetOf, keysOf, openPool } from '../src/tracker/keys.js';
+import { DEFAULT_BUDGET, budgetOf, keysOf, openPool, pruneLog, readLog } from '../src/tracker/keys.js';
 import { isolate, makeEnv } from './helpers.js';
 
 isolate();
@@ -38,6 +38,39 @@ test('a request goes to the key with the most left, is counted for the UTC day, 
     await pool.save();
     assert.equal((await openPool(env, NOW)).left(), 0);
     assert.equal((await openPool(env, later(86_400_000))).left(), 3);
+});
+
+test("each save adds a row to the day's log in the same batch as the counts: what was used and what the tracker said was left", async () => {
+    const env = makeEnv({ LAT_API_KEYS: 'a,b', DAILY_BUDGETS: 100 });
+    const pool = await openPool(env, NOW);
+    const before = env.DB.queries;
+    pool.take(0);
+    pool.report(0, { status: 200, remaining: 1990 });
+    pool.take(0);
+    await pool.save();
+    assert.equal(env.DB.queries - before, 1); // the log costs no query of its own
+    await pool.save(); // nothing changed: nothing is written
+    const later5 = await openPool(env, later(300_000));
+    later5.take(0);
+    await later5.save();
+    assert.deepEqual((await readLog(env, NOW)).map((row) => ({ ...row })), [
+        { key: 0, at: NOW.getTime(), used: 2, remaining: 1989 },
+        { key: 0, at: NOW.getTime() + 300_000, used: 3, remaining: 1988 },
+    ]);
+    assert.deepEqual(await readLog(env, later(86_400_000)), []); // another day has its own
+});
+
+test('the log of earlier days is pruned, today\'s kept', async () => {
+    const env = makeEnv();
+    const pool = await openPool(env, NOW);
+    pool.take();
+    await pool.save();
+    const old = await openPool(env, later(-86_400_000));
+    old.take();
+    await old.save();
+    assert.equal(await pruneLog(env.DB, NOW), 1);
+    assert.equal((await readLog(env, NOW)).length, 1);
+    assert.equal((await readLog(env, later(-86_400_000))).length, 0);
 });
 
 test("the tracker's remaining count caps a key; a used up one stays out for the day, a rejected one only for the run", async () => {

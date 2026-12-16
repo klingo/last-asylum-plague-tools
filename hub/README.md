@@ -13,7 +13,7 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | `/thieves/` | view password (the automatic scans and the "Update map" button: action password) | The thieves on our own server's map, the one that disappears first on top, in a fair-game and a reserved table with level, owner and when they turn fair game, with an alert for the switch (your base on the map only with the admin password). |
 | `/plunder/` | admin password | Plunder targets, nearest first. |
 | `/arena/` | admin password | My arena teams and Raven against others, read daily. |
-| `/admin/` | admin password | When each scheduled job runs and how its last run went, the API calls left today per key and the day's map calls. |
+| `/admin/` | admin password | When each scheduled job runs and how its last run went, the API calls left today per key (with a chart of the day, its pace and the soft cap) and the day's map calls. |
 
 Four levels, each opening what is below it. Nobody needs a password for the squad ranking, the hidden world ranks, the Pumpkin Caravans and the Alliances & Visitors page; none of them can make the tracker's key do anything the cache and the day's map budget don't allow.
 The **view password** (the alliance) opens the Alliance Duel and the Thief Hunt (without your base), which like the public map pages only shows the
@@ -77,8 +77,18 @@ npx wrangler d1 execute last-asylum --local --file .wrangler/live.sql
   formats, the map. A few pure modules live there because the Worker and a page both import them
   (`public/arena/compare.js`, `public/squads/players.js` and `table.js`).
 - `build.js` copies `public/` to `dist/` and adds the Duel under `dist/duel/`.
-- Data: the table `documents` (each tool's own), `tracker_cache` (what the tracker answered, shared), `key_usage`,
-  `auth_failures`.
+- Data: the table `documents` (each tool's own), `tracker_cache` (what the tracker answered, shared), `key_usage` (per key and day) with
+  `key_usage_log` (the same day's requests as they happened: today's only, for the admin page's chart), `auth_failures`.
+
+### The admin page's chart of the day (`/admin/`)
+
+Under the "API calls left today" table every key has a chart of its UTC day (00:00 to 24:00, times in your time zone): the **calls left** as the tracker counts them (a step line, so it also
+includes calls made from outside this site), the **soft cap** as a dashed line (where this site stops using the key: the calls left now less what `DAILY_BUDGETS` still allows it, so it sits at
+`limit − budget` and moves down when the key is used from outside) and the **pace** as a dotted line: the average of the day so far continued from now, with a sentence about when it reaches the soft cap
+and zero, or that the key lasts until the reset. The pace needs 30 minutes and 20 calls of the day, and does not know about the squad snapshots at 09:00 and 21:00 still to come. The data is
+`key_usage_log` (`src/tracker/keys.js`: a row per key each time the counts are saved, in the same `batch()` as the counts, so no extra query), sent thinned to 5 minutes (`thinLog` in
+`src/tools/admin/index.js`); the nightly clean-up drops the days before today. The chart's maths is `public/admin/usage-chart.js` (pure, tested). It starts empty on the day the migration
+`0002_key_usage_log.sql` is applied (`npx wrangler d1 migrations apply last-asylum --remote`, which `npm run deploy` does).
 
 ### The free plan's limits, which shape the code
 

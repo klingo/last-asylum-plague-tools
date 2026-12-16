@@ -1,11 +1,16 @@
 /**
- * D1 for the tests: an in-memory SQLite with the migration applied, behind the parts of D1's interface the Worker uses.
+ * D1 for the tests: an in-memory SQLite with the migrations applied (in their order), behind the parts of D1's interface the Worker uses.
  * `queries` counts the calls the way D1 does for its per-run limit (a `batch` is one).
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
-const SCHEMA = readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8');
+const MIGRATIONS = new URL('../migrations/', import.meta.url);
+const SCHEMA = readdirSync(MIGRATIONS)
+    .filter((file) => file.endsWith('.sql'))
+    .sort()
+    .map((file) => readFileSync(new URL(file, MIGRATIONS), 'utf8'))
+    .join('\n');
 
 export function fakeD1() {
     const sqlite = new DatabaseSync(':memory:');

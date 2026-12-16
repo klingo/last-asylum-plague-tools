@@ -64,6 +64,20 @@
       "unreachable": "Der Tracker konnte nicht gefragt werden."
     }
   },
+  "usage": {
+    "title": "Schlüssel {n}: verbleibende Aufrufe im Tagesverlauf",
+    "label": "Diagramm der verbleibenden Aufrufe von Schlüssel {n} im Tagesverlauf, mit dem weichen Limit und dem Tempo des Tages",
+    "left": "Verbleibende Aufrufe",
+    "trend": "Tempo des bisherigen Tages",
+    "soft_cap": "Weiches Limit (hier hört diese Seite auf)",
+    "none": "Heute wurde noch kein Aufruf gemacht.",
+    "early": "Noch zu wenige Aufrufe für ein Tempo (nötig sind 30 Minuten und 20 Aufrufe).",
+    "reached": "Das weiche Limit ist erreicht: Diese Seite nutzt den Schlüssel heute nicht mehr.",
+    "soft": "Im Tempo des bisherigen Tages ({rate} Aufrufe pro Stunde) ist das weiche Limit gegen {time} erreicht.",
+    "zero": "Der Schlüssel ist gegen {time} aufgebraucht.",
+    "safe": "Im Tempo des bisherigen Tages ({rate} Aufrufe pro Stunde) reicht der Schlüssel bis zum Zurücksetzen.",
+    "note": "Die Linie ist die eigene Zählung des Trackers, enthält also auch Aufrufe von außerhalb dieser Seite; das weiche Limit ist, wo diese Seite aufhört (ihr Tagesbudget). Das Tempo ist der Durchschnitt des bisherigen Tages und kennt die Squad-Schnappschüsse um 09:00 und 21:00 nicht. Die Zeiten sind in deiner Zeitzone; der Tag beginnt um 00:00 UTC."
+  },
   "maps": {
     "title": "Kartenabrufe heute",
     "budget": "Tagesbudget",
