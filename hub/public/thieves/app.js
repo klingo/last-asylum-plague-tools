@@ -473,12 +473,12 @@ function renderMap(listed, known, now) {
     if (known.length > 0 && !state.data.revealAfterMs) box.append(allianceChart(known));
 }
 
-/** The level filter's choices in the page's language: all levels, or up to one of `LEVEL_STEPS`. */
+/** The level filter's choices in the page's language: all levels, then up to one of `LEVEL_STEPS`, the highest first. */
 function renderLevels() {
     el('max-label').textContent = t('filter.label');
     if (el('max-level').dataset.lang === state.lang) return; // built already: not again under an open list (the page redraws every few minutes)
     el('max-level').dataset.lang = state.lang;
-    const choices = [new Option(t('filter.all_levels'), ''), ...LEVEL_STEPS.map((level) => new Option(t('filter.up_to', { level }), String(level)))];
+    const choices = [new Option(t('filter.all_levels'), ''), ...[...LEVEL_STEPS].reverse().map((level) => new Option(t('filter.up_to', { level }), String(level)))];
     el('max-level').replaceChildren(...choices);
     el('max-level').value = state.maxLevel === null ? '' : String(state.maxLevel);
 }

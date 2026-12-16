@@ -230,7 +230,7 @@ who may open the page, and the place of the base for the admin only.
   and drops each at its time. It asks the Worker again every two minutes. On a phone the order is the summary, the Fair game table, the map, the Reserved table; from 1060 px the map is on the right.
 - **The level** is the API's own, or where a row has none worked out from the power (`LEVELS`: 5 to 100 in steps of 5, the tracker's own `thief_leaders.json`: for instance
   22M power is level 55, 33M is level 80). A power that isn't in the table shows `Lvl ?` and its power.
-- **The level filter** ("Highest level to show": all levels, or up to level 40, 45, 50 ... 95) leaves out the thieves above the chosen level, in
+- **The level filter** ("Highest level to show": all levels, then up to level 95, 90, 85 ... 40) leaves out the thieves above the chosen level, in
   the table and on the map; the summary then says "n of m". The choice is kept in the browser. A thief whose level isn't known is never hidden.
 - **The map update** is the caravans page's countdown ring (`public/shell/map-update.js`), with the "Update map" button for the action password.
   The home server is the one the Worker scans first, and its map is read once for the thieves and the visitors together (`layers=cities,thieves`), so this page and Alliances & Visitors always show the same
