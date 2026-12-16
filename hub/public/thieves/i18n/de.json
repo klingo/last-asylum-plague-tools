@@ -3,16 +3,16 @@
     "title": "Diebesjagd"
   },
   "filter": {
-    "label": "Höchste angezeigte Stufe",
-    "all_levels": "Alle Stufen",
-    "up_to": "Bis Stufe {level}"
+    "label": "Stufe",
+    "min": "Niedrigste Stufe",
+    "max": "Höchste Stufe"
   },
   "summary": {
     "count": {
       "one": "{n} Dieb auf der Karte",
       "other": "{n} Diebe auf der Karte"
     },
-    "count_filtered": "{n} von {all} Dieben bis Stufe {max}",
+    "count_filtered": "{n} von {all} Dieben, Stufe {min}–{max}",
     "rule": "Ein Dieb ist für seine eigene Allianz reserviert, unsere eingeschlossen, bis weniger als {hours} Std. seiner Zeit übrig sind (dann ist eine Stunde lang niemand an ihn herangekommen); danach ist er freigegeben. Ein Dieb eines Spielers ohne Allianz ist nur {minutes} Min. reserviert. Der, der zuerst verschwindet, steht oben.",
     "own": "Unsere Allianz: {tag}",
     "own_unknown": "Unsere Allianz ist noch nicht bekannt: sie kommt aus deinem Profil, sobald die Plünder-Wache es aktualisiert.",
@@ -44,7 +44,8 @@
     "place": "X {x} : Y {y}",
     "in": "in {time}",
     "clock": "{server} · {local}",
-    "clock_title": "Die Zeit in Serverzeit (ST, UTC−2) und in deiner eigenen Zeitzone"
+    "clock_title": "Die Zeit in Serverzeit (ST, UTC−2) und in deiner eigenen Zeitzone",
+    "herbs": "{herbs} Kräuter"
   },
   "status": {
     "reserved": "Reserviert für {time}",
@@ -60,7 +61,7 @@
     "label": "Karte der Diebe und deiner Basis",
     "royal_city": "Königsstadt",
     "base": "Meine Basis",
-    "thief": "{owner}{tag}: {place}, Stufe {level}, Stärke {power}, {status}",
+    "thief": "{owner}{tag}: {place}, Stufe {level}, Stärke {power}, {herbs} Kräuter, {status}",
     "hint": "Die Zahl auf einem Dieb ist seine Stufe; ein kleiner Punkt ist noch reserviert. Blau markiert die Diebe unserer Allianz. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0. Begehbar sind die Felder X und Y {min} bis {last}; der dünne äußere Rand ist die Grenze."
   },
   "alliances": {
@@ -112,7 +113,7 @@
     "pending_reload": "Ein Scan ist gerade fertig geworden, aber der Tracker liefert noch die ältere Karte. Lade diese Seite gleich noch einmal."
   },
   "empty": "Auf dieser Karte ist gerade kein Dieb.",
-  "empty_filtered": "Auf dieser Karte ist gerade kein Dieb bis Stufe {max}.",
+  "empty_filtered": "Auf dieser Karte ist gerade kein Dieb der Stufe {min}–{max}.",
   "duration": {
     "h": "{n} Std.",
     "min": "{n} Min.",

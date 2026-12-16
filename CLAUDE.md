@@ -204,8 +204,10 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   dismissal doesn't alert. A dismissed thief (✕, `tw_dismissed`, `{ id: goneAt }`) is hidden in this browser only, by the user's decision: nothing is stored on the Worker.
 - The page has **no server picker** (the user's decision: only the home server; so the test server 88 can't be looked at any more), shows the same map scan
   line (`shell/map-update.js`, `reload` = a quiet search) and the shared map (`shell/map.js`); the base is drawn like the Plunder Watch's.
-- The level filter ("Highest level to show": `LEVEL_STEPS` 40 to 95 in steps of 5, or all) is the user's choice of choices: keep it short. It lives in
-  `localStorage` (`tw_maxlevel`); a saved level that isn't offered any more is no filter; a thief with an unknown level always shows.
+- The level filter is a range, `Level [5] – [100]` (the user's choice of look: plain numbers, `LEVEL_STEPS` 5 to 100 in steps of 5, no
+  "All" / "Any"): 5 as the lowest and 100 as the highest mean no bound. It lives in `localStorage` (`tw_minlevel`, `tw_maxlevel`); a thief with an
+  unknown level always shows.
+- The herbs a thief gives depend on its level alone: `HERBS` in `public/thieves/format.js`, the user's figures.
 
 ### Plunder Watch (`src/tools/plunder/`, `public/plunder/`)
 

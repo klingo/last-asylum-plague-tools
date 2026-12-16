@@ -23,20 +23,56 @@ export function allianceCounts(thieves) {
     return [...counts].map(([tag, n]) => ({ tag, n })).sort((a, b) => b.n - a.n || (a.tag === '') - (b.tag === '') || a.tag.localeCompare(b.tag));
 }
 
-/** The levels the level filter offers: 40 to 95 in steps of 5 (levels of the Worker's `LEVELS`; no filter shows all of them, up to 100). */
-export const LEVEL_STEPS = Array.from({ length: 12 }, (_, i) => 40 + i * 5);
+/** The levels of the game's thieves, which the level filter offers as both ends of its range: 5 to 100 in steps of 5 (the Worker's `LEVELS`). */
+export const LEVEL_STEPS = Array.from({ length: 20 }, (_, i) => 5 + i * 5);
 
-/** The level filter's value from text (a level of `LEVEL_STEPS`), else null: no filter. */
-export function parseMaxLevel(value) {
+/** A bound of the level filter from text: a level of `LEVEL_STEPS`, else null. So is `open`, the step that leaves nothing out. */
+function parseBound(value, open) {
     const level = Number(value);
-    return value !== '' && value !== null && LEVEL_STEPS.includes(level) ? level : null;
+    return level !== open && LEVEL_STEPS.includes(level) ? level : null;
 }
 
+/** The lowest level to show, null for no lower bound. */
+export const parseMinLevel = (value) => parseBound(value, LEVEL_STEPS[0]);
+
+/** The highest level to show, null for no upper bound. */
+export const parseMaxLevel = (value) => parseBound(value, LEVEL_STEPS.at(-1));
+
 /**
- * Whether a thief passes the level filter (`maxLevel`, null for none): its level is at most that. A thief whose level isn't known (a power the
- * table lacks) always passes: what can't be judged is not hidden.
+ * Whether a thief passes the level filter (`min` and `max`, null for no bound): its level is within them. A thief whose level isn't known (a
+ * power the table lacks) always passes: what can't be judged is not hidden.
  */
-export const withinLevel = (thief, maxLevel) => maxLevel === null || thief.level === null || thief.level <= maxLevel;
+export const withinLevels = (thief, min, max) => thief.level === null || ((min === null || thief.level >= min) && (max === null || thief.level <= max));
+
+/** The herbs a thief of each level gives (the figures are the user's, from the game). */
+export const HERBS = new Map([
+    [5, 702_000],
+    [10, 735_000],
+    [15, 769_000],
+    [20, 802_000],
+    [25, 836_000],
+    [30, 869_000],
+    [35, 902_000],
+    [40, 936_000],
+    [45, 969_000],
+    [50, 1_003_000],
+    [55, 1_053_000],
+    [60, 1_103_000],
+    [65, 1_153_000],
+    [70, 1_203_000],
+    [75, 1_253_000],
+    [80, 1_303_000],
+    [85, 1_353_000],
+    [90, 1_403_000],
+    [95, 1_453_000],
+    [100, 1_504_000],
+]);
+
+/** The herbs of a thief's level, null where the level (or its figure) isn't known. */
+export const herbsOf = (level) => HERBS.get(level) ?? null;
+
+/** Herbs short: 702K, 1.05M (two decimals keep every level apart). */
+export const fmtHerbs = (value) => (value >= 1e6 ? `${(value / 1e6).toFixed(2)}M` : `${Math.round(value / 1e3)}K`);
 
 /**
  * The listed thieves (`{ thief, status }`) that are fair game and whose id is not in `seen` (a Set of ids the page has already counted as

@@ -230,8 +230,12 @@ who may open the page, and the place of the base for the admin only.
   and drops each at its time. It asks the Worker again every two minutes. On a phone the order is the summary, the Fair game table, the map, the Reserved table; from 1060 px the map is on the right.
 - **The level** is the API's own, or where a row has none worked out from the power (`LEVELS`: 5 to 100 in steps of 5, the tracker's own `thief_leaders.json`: for instance
   22M power is level 55, 33M is level 80). A power that isn't in the table shows `Lvl ?` and its power.
-- **The level filter** ("Highest level to show": all levels, then up to level 95, 90, 85 ... 40) leaves out the thieves above the chosen level, in
-  the table and on the map; the summary then says "n of m". The choice is kept in the browser. A thief whose level isn't known is never hidden.
+- **The herbs** a thief gives show under its level (short, `1.05M`; the exact number on hover) and in its hover text on the map, so stamina can
+  go where it pays best. They depend on the level alone (`HERBS` in `public/thieves/format.js`, 702'000 at level 5 up to 1'504'000 at 100).
+  The power, which says no more than the level, is in the map's hover text, and under the level only where the level isn't known.
+- **The level filter** ("Level 5 – 100": a lowest and a highest level, each in steps of 5) leaves out the thieves outside the range, in
+  the table and on the map; the summary then says "n of m". 5 and 100 leave nothing out, and a choice that would leave the range empty
+  is greyed out. The choice is kept in the browser. A thief whose level isn't known is never hidden.
 - **The map update** is the caravans page's countdown ring (`public/shell/map-update.js`), with the "Update map" button for the action password.
   The home server is the one the Worker scans first, and its map is read once for the thieves and the visitors together (`layers=cities,thieves`), so this page and Alliances & Visitors always show the same
   scan. When it has seen a scan end it loads the thieves again.

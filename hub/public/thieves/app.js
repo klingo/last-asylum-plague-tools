@@ -4,7 +4,8 @@
 // The server's rule: a thief is fair game once it has gone unkilled for an hour (ours too), one of a player without an alliance after five minutes;
 // the Worker says when for each (`fairAt`). Which alliance is ours
 // comes with the answer: the tag of the player's own refreshed profile (`me.tag`, from the Plunder Watch), so nothing here names an alliance; our
-// thieves are only drawn in blue. Only the admin password also gets the place of the base (`me.x`, `me.y`), which is then drawn. On the map a fair
+// thieves are only drawn in blue. A row and a thief's hover text on the map say how many herbs its level gives. The level filter is a range,
+// lowest to highest. Only the admin password also gets the place of the base (`me.x`, `me.y`), which is then drawn. On the map a fair
 // thief is its picture with its level on it, a reserved one a small dot. The countdowns are worked out from the Worker's server clock and redrawn every
 // few seconds, the list is asked for again every few minutes (the Worker keeps a view half an hour), and the state of the server's map scan is shown as
 // on the caravans page (shell/map-update.js).
@@ -20,8 +21,9 @@ import { KINGDOM_GAP_MS } from '../caravans/servers.js';
 import { ageTier, mapAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { DEFAULT_BOUNDS, createMap, s } from '../shell/map.js';
-import { LEVEL_STEPS, allianceCounts, durationParts, fmtPower, newlyFair, parseDismissed, parseMaxLevel, pruneDismissed, serverClock, thiefStatus, withinLevel } from './format.js';
+import { LEVEL_STEPS, allianceCounts, durationParts, fmt, fmtHerbs, fmtPower, herbsOf, newlyFair, parseDismissed, parseMaxLevel, parseMinLevel, pruneDismissed, serverClock, thiefStatus, withinLevels } from './format.js';
 
+const MIN_LEVEL_KEY = 'tw_minlevel';
 const MAX_LEVEL_KEY = 'tw_maxlevel';
 const ALERT_KEY = 'tw_alert';
 const DISMISSED_KEY = 'tw_dismissed';
@@ -36,6 +38,7 @@ const FAIR_MARGIN_MS = 500;
 const REVEAL_RETRY_MS = 15_000;
 // The status icons (the tables' headings and the status column).
 const ICONS = { fair: '/assets/icons/attack.png', reserved: '/assets/icons/waiting.png' };
+const HERB_ICON = '/assets/icons/herb.png';
 // A fair thief on the map: its picture (220 by 250), centered on its place, drawn this wide and high in game squares, with its level in the middle.
 const THIEF_IMAGE = '/assets/icons/map/thief-leader.png';
 const THIEF = { w: 44, h: 50 };
@@ -44,13 +47,14 @@ const DOT_RADIUS = 11;
 // data: the last answer of the Worker (null until loaded); loadedAt: when it came (the browser's clock), to tell how much of the
 // Worker's server clock has passed since; busy: a search is running; error: what the Worker answered with when the last search failed
 // (kept as it is, so the notice changes language with the page); hot: the id of the thief whose row the pointer is on (lit up on the
-// map); reloadTimer: the next look at the Worker; maxLevel: the level filter (thieves above it are left out; null: all), kept in localStorage;
+// map); reloadTimer: the next look at the Worker; minLevel, maxLevel: the level filter (thieves outside them are left out; null: no bound), kept in localStorage;
 // alert: the bell is on (localStorage); dismissed: the thieves taken off the list, `{ id: goneAt }` (localStorage; the stored text is cleaned of
 // the broken entries here and of the expired ones in renderResult, by the server's clock); seen: ids of the thieves that are fair game already or
 // were dealt with, which don't alert (them and only the ones still there); primed: the first answer was seen, so that what it holds doesn't alert;
 // fairTimer: the look at the moment the next reserved thief turns fair game; revealTimer: the next question to the Worker, when a hidden thief's place
 // is due; askedAt: when the Worker was last asked (the browser's clock)
 const state = {
+    minLevel: parseMinLevel(localStorage.getItem(MIN_LEVEL_KEY)),
     maxLevel: parseMaxLevel(localStorage.getItem(MAX_LEVEL_KEY)),
     lang: 'en',
     data: null,
@@ -180,7 +184,7 @@ function showNotification(alerting) {
 function checkAlert(known) {
     const ids = new Set(known.map(({ thief }) => thief.id));
     for (const id of Object.keys(state.dismissed)) if (ids.has(id)) state.seen.add(id);
-    const fresh = newlyFair(state.seen, known).filter(({ thief }) => withinLevel(thief, state.maxLevel));
+    const fresh = newlyFair(state.seen, known).filter(({ thief }) => withinLevels(thief, state.minLevel, state.maxLevel));
     for (const { thief, status } of known) if (status.kind === 'fair' && !thief.hidden) state.seen.add(thief.id);
     for (const id of state.seen) if (!ids.has(id)) state.seen.delete(id);
     const sound = state.primed && state.alert && fresh.length > 0;
@@ -277,8 +281,15 @@ function whereCell(thief) {
     );
 }
 
+/** Under a thief's level: the herbs it gives; its power where the level, and with it the herbs, isn't known. */
+function yieldLine(thief) {
+    const herbs = herbsOf(thief.level);
+    if (herbs === null) return h('div', { className: 'muted small' }, fmtPower(thief.power));
+    return h('div', { className: 'muted small herbs', title: t('thief.herbs', { herbs: fmt(herbs) }) }, h('img', { src: HERB_ICON, alt: '', width: 14, height: 14 }), fmtHerbs(herbs));
+}
+
 /**
- * One thief: its level (and power), the place (the main line: it is what you look for on the map) with the owner below it, a time (when it disappears
+ * One thief: its level (and herbs), the place (the main line: it is what you look for on the map) with the owner below it, a time (when it disappears
  * in the fair game table, when it turns fair game in the reserved one: in how long, and the time of day on the server's clock and the user's), and at
  * the far right the button that dismisses it. The table's heading carries the status icon, so a row has none.
  */
@@ -288,7 +299,7 @@ function row(thief, status, now) {
     const tr = h(
         'tr',
         { className: status.own ? 'own' : '' },
-        h('td', { className: 'level' }, h('strong', {}, levelText(thief)), h('div', { className: 'muted small' }, fmtPower(thief.power))),
+        h('td', { className: 'level' }, h('strong', {}, levelText(thief)), yieldLine(thief)),
         whereCell(thief),
         h(
             'td',
@@ -369,7 +380,9 @@ function renderResult() {
     const due = Math.min(...known.filter(({ thief }) => thief.hidden).map(({ status }) => status.fairAt + data.revealAfterMs));
     if (Number.isFinite(due)) state.revealTimer = setTimeout(() => search({ quiet: true }), Math.max(due - now, state.askedAt + REVEAL_RETRY_MS - Date.now(), 0) + FAIR_MARGIN_MS);
     const live = known.filter(({ thief }) => !(thief.id in state.dismissed));
-    const listed = live.filter(({ thief }) => withinLevel(thief, state.maxLevel));
+    const listed = live.filter(({ thief }) => withinLevels(thief, state.minLevel, state.maxLevel));
+    const filtered = state.minLevel !== null || state.maxLevel !== null;
+    const range = { min: state.minLevel ?? LEVEL_STEPS[0], max: state.maxLevel ?? LEVEL_STEPS.at(-1) };
     const scan = data.scanAt === null ? t('summary.scan_unknown') : t('summary.scan', { age: age((now - data.scanAt) / 1000) });
     summary.append(
         mapAgeBox(h, {
@@ -380,7 +393,7 @@ function renderResult() {
             tier: ageTier(data.scanAt === null ? null : (now - data.scanAt) / 1000),
             notice: data.stale ? t(`stale.${data.stale === 'pending' && !mapUpdate.automatic() ? 'pending_reload' : data.stale}`) : null, // (a page that doesn't update itself can't ask again)
         }),
-        h('p', { className: 'summary' }, h('strong', {}, state.maxLevel === null ? t('summary.count', { n: listed.length }) : t('summary.count_filtered', { n: listed.length, all: live.length, max: state.maxLevel }))),
+        h('p', { className: 'summary' }, h('strong', {}, filtered ? t('summary.count_filtered', { n: listed.length, all: live.length, ...range }) : t('summary.count', { n: listed.length }))),
     );
     if (hiddenNote()) summary.append(h('p', { className: 'notice small' }, hiddenNote()));
     const dismissedCount = known.length - live.length;
@@ -389,7 +402,7 @@ function renderResult() {
     }
     renderMap(listed, known, now);
     el('fair').hidden = el('reserved').hidden = listed.length === 0;
-    if (listed.length === 0) return summary.append(h('p', { className: 'empty' }, state.maxLevel !== null && live.length > 0 ? t('empty_filtered', { max: state.maxLevel }) : t('empty')));
+    if (listed.length === 0) return summary.append(h('p', { className: 'empty' }, filtered && live.length > 0 ? t('empty_filtered', range) : t('empty')));
     renderList('fair', listed.filter(({ status }) => status.kind === 'fair'), now);
     renderList('reserved', listed.filter(({ status }) => status.kind === 'reserved'), now);
     applyHot();
@@ -417,12 +430,14 @@ function drawBase({ svg, px, py }, me) {
 function drawThieves({ svg: drawing, px, py }, listed, now) {
     const dotsFirst = [...listed].sort((a, b) => Number(a.status.kind === 'fair') - Number(b.status.kind === 'fair'));
     for (const { thief, status } of dotsFirst) {
+        const herbs = herbsOf(thief.level);
         const name = t('map.thief', {
             owner: thief.owner,
             tag: thief.tag ? ` [${thief.tag}]` : '',
             place: place(thief),
             level: thief.level === null ? t('thief.level_unknown') : thief.level,
             power: fmtPower(thief.power),
+            herbs: herbs === null ? '?' : fmt(herbs),
             status: statusText(status, now),
         });
         const shape =
@@ -474,21 +489,41 @@ function renderMap(listed, known, now) {
     if (known.length > 0 && !state.data.revealAfterMs) box.append(allianceChart(known));
 }
 
-/** The level filter's choices in the page's language: all levels, then up to one of `LEVEL_STEPS`, the highest first. */
+/** Greys out the levels that would leave the range empty: a lowest above the highest, a highest below the lowest. */
+function disableCrossing() {
+    LEVEL_STEPS.forEach((level, i) => {
+        el('min-level').options[i].disabled = level > (state.maxLevel ?? LEVEL_STEPS.at(-1));
+        el('max-level').options[i].disabled = level < (state.minLevel ?? LEVEL_STEPS[0]);
+    });
+}
+
+/** The level filter: its texts in the page's language and, the first time, both lists (the step that leaves nothing out has no value). */
 function renderLevels() {
-    el('max-label').textContent = t('filter.label');
-    if (el('max-level').dataset.lang === state.lang) return; // built already: not again under an open list (the page redraws every few minutes)
-    el('max-level').dataset.lang = state.lang;
-    const choices = [new Option(t('filter.all_levels'), ''), ...[...LEVEL_STEPS].reverse().map((level) => new Option(t('filter.up_to', { level }), String(level)))];
-    el('max-level').replaceChildren(...choices);
-    el('max-level').value = state.maxLevel === null ? '' : String(state.maxLevel);
+    const [min, max] = [el('min-level'), el('max-level')];
+    el('level-label').textContent = t('filter.label');
+    min.setAttribute('aria-label', t('filter.min'));
+    max.setAttribute('aria-label', t('filter.max'));
+    if (min.options.length > 0) return; // built already: not again under an open list (the page redraws every few minutes)
+    for (const [select, open, chosen] of [[min, LEVEL_STEPS[0], state.minLevel], [max, LEVEL_STEPS.at(-1), state.maxLevel]]) {
+        select.append(...LEVEL_STEPS.map((level) => new Option(String(level), level === open ? '' : String(level))));
+        select.value = String(chosen ?? '');
+    }
+    disableCrossing();
+}
+
+/** Keeps a bound of the level filter for the next visit; no bound stores nothing. */
+function saveLevel(key, level) {
+    if (level === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, String(level));
 }
 
 /** Applies the level filter's choice: the list and the map are drawn again from what is loaded, and it is kept for the next visit. */
 function chooseLevel() {
+    state.minLevel = parseMinLevel(el('min-level').value);
     state.maxLevel = parseMaxLevel(el('max-level').value);
-    if (state.maxLevel === null) localStorage.removeItem(MAX_LEVEL_KEY);
-    else localStorage.setItem(MAX_LEVEL_KEY, String(state.maxLevel));
+    saveLevel(MIN_LEVEL_KEY, state.minLevel);
+    saveLevel(MAX_LEVEL_KEY, state.maxLevel);
+    disableCrossing();
     state.hot = null;
     renderResult();
 }
@@ -552,7 +587,7 @@ async function start() {
     t = texts.t;
     document.documentElement.lang = state.lang;
     mapUpdate = createMapUpdate({ box: el('update'), t, kid: () => state.data?.kid, freshLeft: scanGapLeft, reload: () => search({ quiet: true }) });
-    el('max-level').addEventListener('change', chooseLevel);
+    for (const id of ['min-level', 'max-level']) el(id).addEventListener('change', chooseLevel);
     el('alert').addEventListener('click', toggleAlert);
     // a saved alert has no sound until the browser has had a tap, a click or a key on this page
     const unlock = () => state.alert && resumeAudio();

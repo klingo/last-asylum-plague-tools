@@ -24,8 +24,10 @@ main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 .small { font-size: 12px; }
 .notice { margin: 10px 0 0; color: var(--warn); }
 #filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; }
-#filter label { display: block; margin-bottom: 6px; color: var(--text-2); }
-#max-level { max-width: 16em; }
+#filter label { color: var(--text-2); }
+/* the level filter reads as one line: Level [5] - [100] */
+.range { display: flex; align-items: center; gap: 8px; }
+.range .dash::before { content: '–'; }
 /* the alert switch: lit while on; its note (the sound still needs a tap, no notifications) has a row of its own under the filter, so that it
    moves neither the switch nor the level filter */
 #alert[aria-pressed='true'] { border-color: var(--fair); }
@@ -54,6 +56,8 @@ td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover, tbody tr.hot { background: var(--surface-3); }
 .level strong, .time strong { white-space: nowrap; }
+/* the herbs a thief gives, under its level */
+.herbs { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 /* the place is the main line of a row (what one looks for on the map), the owner under it */
 .where strong { font-size: 15px; white-space: nowrap; }
 .name { color: var(--text-2); overflow-wrap: anywhere; }

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { LEVEL_STEPS, allianceCounts, newlyFair, parseDismissed, parseMaxLevel, pruneDismissed, thiefStatus, withinLevel } from '../../public/thieves/format.js';
+import { HERBS, LEVEL_STEPS, allianceCounts, fmtHerbs, herbsOf, newlyFair, parseDismissed, parseMaxLevel, parseMinLevel, pruneDismissed, thiefStatus, withinLevels } from '../../public/thieves/format.js';
 import { LEVELS } from '../../src/tools/thieves/thieves.js';
 import { translate } from '../../public/shell/i18n.js';
 import { PAGES } from '../../public/shell/pages.js';
@@ -76,14 +76,28 @@ test('the dismissed thieves are read leniently and the ones that are gone are dr
     assert.deepEqual(pruneDismissed({ a: NOW, b: NOW + 5 }, NOW), { b: NOW + 5 }); // a thief whose time is now is gone
 });
 
-test('the level filter offers the levels of the game from 40 in steps of 5 and hides the thieves above the one chosen, never one it cannot judge', () => {
-    assert.deepEqual(LEVEL_STEPS, [40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95]);
-    assert.ok(LEVEL_STEPS.every((level) => [...LEVELS.values()].includes(level))); // all of them levels of the game
-    assert.deepEqual(['', null, undefined, 'x', '7', '100', '0', '35', '5', '62'].map(parseMaxLevel), Array(10).fill(null)); // a level that isn't offered (an older choice) is no filter
-    assert.deepEqual(['40', '55', '70', '95'].map(parseMaxLevel), [40, 55, 70, 95]);
-    assert.ok(withinLevel({ level: 60 }, 60) && withinLevel({ level: 55 }, 60) && !withinLevel({ level: 65 }, 60));
-    assert.ok(withinLevel({ level: 100 }, null)); // no filter: everything
-    assert.ok(withinLevel({ level: null }, 5)); // a level that isn't known is not hidden
+test('the level filter offers every level of the game and hides the thieves outside the range chosen, never one it cannot judge', () => {
+    assert.deepEqual(LEVEL_STEPS, [...LEVELS.values()]);
+    const none = ['', null, undefined, 'x', '0', '7', '62', '105'];
+    assert.deepEqual(none.map(parseMinLevel), Array(none.length).fill(null));
+    assert.deepEqual(none.map(parseMaxLevel), Array(none.length).fill(null));
+    assert.deepEqual(['5', '10', '100'].map(parseMinLevel), [null, 10, 100]); // the lowest step leaves nothing out
+    assert.deepEqual(['5', '40', '95', '100'].map(parseMaxLevel), [5, 40, 95, null]); // so does the highest; a saved choice of the old filter stays
+    assert.deepEqual([35, 40, 50, 60, 65].map((level) => withinLevels({ level }, 40, 60)), [false, true, true, true, false]);
+    assert.ok(withinLevels({ level: 50 }, 50, 50));
+    assert.ok(withinLevels({ level: 100 }, 10, null) && withinLevels({ level: 5 }, null, 10) && !withinLevels({ level: 5 }, 10, null));
+    assert.ok(withinLevels({ level: null }, 40, 60)); // a level that isn't known is not hidden
+});
+
+test('every level has its herbs, more the higher it is, written short', () => {
+    assert.deepEqual([...HERBS.keys()], LEVEL_STEPS);
+    const amounts = LEVEL_STEPS.map(herbsOf);
+    assert.ok(amounts.every((amount, i) => i === 0 || amount > amounts[i - 1]));
+    assert.equal(herbsOf(55), 1_053_000);
+    assert.equal(herbsOf(null), null);
+    assert.equal(herbsOf(57), null);
+    assert.deepEqual([702_000, 1_003_000, 1_053_000, 1_504_000].map(fmtHerbs), ['702K', '1.00M', '1.05M', '1.50M']);
+    assert.equal(new Set(amounts.map(fmtHerbs)).size, amounts.length); // short, but no two levels read the same
 });
 
 test('the counts read right in every language', () => {
