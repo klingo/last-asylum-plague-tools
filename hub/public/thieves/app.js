@@ -391,7 +391,7 @@ function renderResult() {
             read: readText(data),
             readTitle: t('summary.read_title'),
             tier: ageTier(data.scanAt === null ? null : (now - data.scanAt) / 1000),
-            notice: data.stale ? t(`stale.${data.stale === 'pending' && !mapUpdate.automatic() ? 'pending_reload' : data.stale}`) : null, // (a page that doesn't update itself can't ask again)
+            notice: data.stale ? t(`stale.${data.stale}`) : null,
         }),
         h('p', { className: 'summary' }, h('strong', {}, filtered ? t('summary.count_filtered', { n: listed.length, all: live.length, ...range }) : t('summary.count', { n: listed.length }))),
     );
@@ -576,9 +576,9 @@ async function search({ quiet = false } = {}) {
     return true;
 }
 
-/** Asks for the thieves again (not while the tab is hidden: it asks again when the tab is back; not for a visitor whose maps are not updated automatically). */
+/** Asks for the thieves again (not while the tab is hidden: it asks again when the tab is back). A visitor whose maps are not updated automatically only gets this while a finished scan's map is still awaited (`pending`). */
 function reload() {
-    if (!document.hidden && mapUpdate.automatic()) search({ quiet: true });
+    if (!document.hidden && (mapUpdate.automatic() || state.data?.stale === 'pending')) search({ quiet: true });
 }
 
 async function start() {
@@ -601,7 +601,7 @@ async function start() {
     document.addEventListener('visibilitychange', () => {
         if (!state.data || document.hidden) return;
         mapUpdate.load();
-        if (Date.now() - state.loadedAt >= RELOAD_MS) reload();
+        if (state.data.stale === 'pending' || Date.now() - state.loadedAt >= RELOAD_MS) reload();
     });
     await search();
 }

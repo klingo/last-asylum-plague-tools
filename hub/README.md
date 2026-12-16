@@ -196,7 +196,7 @@ per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/
 - **How old the map is** comes first in the result, in large type with a bar: the tracker's last scan ("Map scan 4 h ago"), green under 10 minutes, amber up to an hour, red after that or where the scan time is unknown (`public/shell/map-age.js`); below it when this site read it and, where the kept map is not the newest, why. Where no map could be shown at all, the reason stands in a red-barred notice at the top. The Thief Hunt has the same box.
 - **The summary**: how many caravans match (still on the way and not plundered; the Golden Trains are counted apart), how many are on the map in all, and how old the
   tracker's last scan of the map is. Positions and times are only as fresh as that scan.
-- **Only with the action password** does a page update itself: a browser without it gets no ring, no automatic scans and no re-reading of the map while the page is open, only the map as the cache has it when the page loads and the "Update on the site" link below (the Worker answers its poll with `auto: false`). The rest of this entry is what a browser with the action password (or above) sees.
+- **Only with the action password** does a page update itself: a browser without it gets no ring, no automatic scans and no re-reading of the map while the page is open (except right after a scan somebody else ran, while its map is not there yet: then the page asks again by itself), only the map as the cache has it when the page loads and the "Update on the site" link below (the Worker answers its poll with `auto: false`). The rest of this entry is what a browser with the action password (or above) sees.
 - **The map update** is a **countdown ring** at the top of the page: a circle that is full at 10 minutes and empties as the next automatic update of the map comes (a page opened with 5 minutes left shows it half full), the time left in the middle
   (`m:ss`) and, beside it, what it is waiting for. While a scan goes the ring shows its progress (queued, then the percentage), and where nothing can happen it is grey with the
   reason (the day's map budget used up, a game outage, the tracker's updates paused). **The Worker scans by itself while somebody has one of the map pages open**: every page polls the
@@ -219,7 +219,7 @@ per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/
 ### Thief Hunt (`/thieves/`)
 
 The rules: `src/tools/thieves/` (`thieves.js`: the row format, the power-to-level table, the three-hour rule; `index.js`: the route).
-Needs the view password, which only reads the kept map (no ring, no automatic scans, no button and no re-reading while the page is open: reload it; see "Only with the action password" above); the action password has them. Your base (the white ring) is drawn only for the admin password: the answer carries the alliance tag for everybody
+Needs the view password, which only reads the kept map (no ring, no automatic scans, no button and no regular re-reading while the page is open: reload it; see "Only with the action password" above); the action password has them. Your base (the white ring) is drawn only for the admin password: the answer carries the alliance tag for everybody
 who may open the page, and the place of the base for the admin only.
 
 - **The thieves** come from the key API's map (`GET /v1/map/<server>?layers=cities,thieves`, read together with the visitors, the same cache, budget and rules as the

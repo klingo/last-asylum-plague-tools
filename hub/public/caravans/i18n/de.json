@@ -89,8 +89,7 @@
     "budget": "Die Kartenabrufe von heute sind aufgebraucht: Das ist die zuletzt gespeicherte Karte.",
     "busy": "Ein anderer Besucher lädt gerade die neuere Karte: Das ist die zuletzt gespeicherte Karte.",
     "failed": "Die Karte des Trackers konnte nicht geladen werden: Das ist die zuletzt gespeicherte Karte.",
-    "pending": "Ein Scan ist gerade fertig geworden, aber der Tracker liefert noch die ältere Karte. Diese Seite fragt gleich noch einmal nach.",
-    "pending_reload": "Ein Scan ist gerade fertig geworden, aber der Tracker liefert noch die ältere Karte. Lade diese Seite gleich noch einmal."
+    "pending": "Ein neuer Scan ist gerade fertig, aber seine Karte ist noch nicht bereit: Du siehst noch die ältere. Du musst nichts tun, diese Seite lädt die neue von selbst."
   },
   "empty": "Zurzeit ist keine ungeplünderte Kürbis-Karawane unterwegs.",
   "empty_foreign": "Zurzeit ist niemand von einem anderen Server auf dieser Karte.",
