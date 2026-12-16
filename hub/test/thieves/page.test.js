@@ -22,7 +22,7 @@ function leaves(node, path = []) {
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
 const FAIR = 3 * HOUR;
-const thief = (goneInHours, tag = 'AP3X') => ({ id: `${goneInHours}:${tag}`, x: 10, y: 20, tag, goneAt: NOW + goneInHours * HOUR });
+const thief = (goneInHours, tag = 'AP3X') => ({ id: `${goneInHours}:${tag}`, x: 10, y: 20, tag, goneAt: NOW + goneInHours * HOUR, fairAt: NOW + goneInHours * HOUR - FAIR });
 
 test('every text of en.json is used by the page', () => {
     const script = pageScripts();
@@ -34,30 +34,30 @@ test('every text of en.json is used by the page', () => {
     }
 });
 
-test('a thief is reserved until less than three hours are left, then fair game', () => {
-    assert.deepEqual(thiefStatus(thief(3.5), NOW, 'SoIM', FAIR), { kind: 'reserved', fairAt: NOW + 0.5 * HOUR, own: false });
-    assert.equal(thiefStatus(thief(3.01), NOW, 'SoIM', FAIR).kind, 'reserved');
-    assert.equal(thiefStatus(thief(3), NOW, 'SoIM', FAIR).kind, 'fair'); // exactly three hours left: the hour has passed
-    assert.equal(thiefStatus(thief(0.4), NOW, 'SoIM', FAIR).kind, 'fair');
-    assert.equal(thiefStatus(thief(3.5), NOW + 0.5 * HOUR, 'SoIM', FAIR).kind, 'fair'); // the clock moves it on
+test('a thief is reserved until its fairAt, then fair game', () => {
+    assert.deepEqual(thiefStatus(thief(3.5), NOW, 'SoIM'), { kind: 'reserved', fairAt: NOW + 0.5 * HOUR, own: false });
+    assert.equal(thiefStatus(thief(3.01), NOW, 'SoIM').kind, 'reserved');
+    assert.equal(thiefStatus(thief(3), NOW, 'SoIM').kind, 'fair'); // exactly three hours left: the hour has passed
+    assert.equal(thiefStatus(thief(0.4), NOW, 'SoIM').kind, 'fair');
+    assert.equal(thiefStatus(thief(3.5), NOW + 0.5 * HOUR, 'SoIM').kind, 'fair'); // the clock moves it on
 });
 
 test('a thief of our own alliance follows the same rule and is only marked own; the alliance is the one given, never a name in the page', () => {
-    assert.deepEqual(thiefStatus(thief(3.75, 'SoIM'), NOW, 'SoIM', FAIR), { kind: 'reserved', fairAt: NOW + 0.75 * HOUR, own: true }); // reserved for the first hour like any other
-    assert.deepEqual(thiefStatus(thief(3.75, 'SoIM'), NOW + HOUR, 'SoIM', FAIR), { kind: 'fair', fairAt: NOW + 0.75 * HOUR, own: true }); // fair game afterwards
-    assert.equal(thiefStatus(thief(1, 'SoIM'), NOW, 'SoIM', FAIR).kind, 'fair');
-    assert.equal(thiefStatus(thief(3.9, 'SoIM'), NOW, 'OTHR', FAIR).own, false); // after a move to another alliance
-    assert.equal(thiefStatus(thief(3.9, 'OTHR'), NOW, 'OTHR', FAIR).own, true);
-    assert.equal(thiefStatus(thief(3.9, ''), NOW, '', FAIR).own, false); // no alliance of ours (no profile yet): nobody is
+    assert.deepEqual(thiefStatus(thief(3.75, 'SoIM'), NOW, 'SoIM'), { kind: 'reserved', fairAt: NOW + 0.75 * HOUR, own: true }); // reserved for the first hour like any other
+    assert.deepEqual(thiefStatus(thief(3.75, 'SoIM'), NOW + HOUR, 'SoIM'), { kind: 'fair', fairAt: NOW + 0.75 * HOUR, own: true }); // fair game afterwards
+    assert.equal(thiefStatus(thief(1, 'SoIM'), NOW, 'SoIM').kind, 'fair');
+    assert.equal(thiefStatus(thief(3.9, 'SoIM'), NOW, 'OTHR').own, false); // after a move to another alliance
+    assert.equal(thiefStatus(thief(3.9, 'OTHR'), NOW, 'OTHR').own, true);
+    assert.equal(thiefStatus(thief(3.9, ''), NOW, '').own, false); // no alliance of ours (no profile yet): nobody is
     assert.ok(!/SoIM/.test(read('app.js') + read('format.js')), 'no alliance named in the page');
 });
 
 test('the alert is for the thieves that are fair game and not seen yet, never a reserved one', () => {
-    const listed = [thief(3.5), { ...thief(2), x: 11 }, { ...thief(1), x: 12 }, { ...thief(3.75, 'SoIM'), x: 13 }].map((one) => ({ thief: one, status: thiefStatus(one, NOW, 'SoIM', FAIR) }));
+    const listed = [thief(3.5), { ...thief(2), x: 11 }, { ...thief(1), x: 12 }, { ...thief(3.75, 'SoIM'), x: 13 }].map((one) => ({ thief: one, status: thiefStatus(one, NOW, 'SoIM') }));
     assert.deepEqual(newlyFair(new Set(), listed).map(({ thief: one }) => one.x), [11, 12]); // the reserved ones (ours too) are not
     assert.deepEqual(newlyFair(new Set([listed[1].thief.id]), listed).map(({ thief: one }) => one.x), [12]); // one seen already is not again
     assert.deepEqual(newlyFair(new Set(listed.map(({ thief: one }) => one.id)), listed), []);
-    const later = listed.map(({ thief: one }) => ({ thief: one, status: thiefStatus(one, NOW + HOUR, 'SoIM', FAIR) })); // an hour on, the first and ours turned fair game
+    const later = listed.map(({ thief: one }) => ({ thief: one, status: thiefStatus(one, NOW + HOUR, 'SoIM') })); // an hour on, the first and ours turned fair game
     assert.deepEqual(newlyFair(new Set(), later).map(({ thief: one }) => one.x), [10, 11, 12, 13]);
     const withheld = listed.map(({ thief: one, status }) => ({ thief: one.x === 11 ? { ...one, hidden: true } : one, status }));
     assert.deepEqual(newlyFair(new Set(), withheld).map(({ thief: one }) => one.x), [12]); // no alert while there is no place to go to

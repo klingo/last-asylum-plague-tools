@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { thiefStatus } from '../../public/thieves/format.js';
 import { putDoc } from '../../src/db.js';
-import { FAIR_GAME_MS, findThieves } from '../../src/tools/thieves/thieves.js';
+import { findThieves, withFairAt } from '../../src/tools/thieves/thieves.js';
 import { ACTION, ADMIN, call, isolate, makeEnv, mapApi } from '../helpers.js';
 
 // The map of server 88 in the key API's format (test/fixtures/README.md): the envelope, the cities and the alliances are a real answer,
@@ -35,8 +35,8 @@ test('the rule on these thieves: every thief is reserved or fair game by the tim
     const count = (tag) => {
         const kinds = {};
         let own = 0;
-        for (const thief of thieves) {
-            const status = thiefStatus(thief, serverMs, tag, FAIR_GAME_MS);
+        for (const thief of withFairAt(thieves)) {
+            const status = thiefStatus(thief, serverMs, tag);
             kinds[status.kind] = (kinds[status.kind] ?? 0) + 1;
             if (status.own) own += 1;
         }

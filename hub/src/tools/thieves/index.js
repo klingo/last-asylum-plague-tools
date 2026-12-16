@@ -19,7 +19,7 @@ import { ACTION, ADMIN, VIEW, levelOfRequest } from '../../auth.js';
 import { baseOf, homeServer } from '../../base.js';
 import { fail, json } from '../../http.js';
 import { HOME_VIEW, handleView } from '../caravans/index.js';
-import { REVEAL_DELAY_MS, withIds, withholdRecent } from './thieves.js';
+import { FAIR_GAME_MS, NO_ALLIANCE_RESERVED_MS, REVEAL_DELAY_MS, withFairAt, withIds, withholdRecent } from './thieves.js';
 
 export const levelFor = () => VIEW;
 
@@ -34,7 +34,9 @@ export async function handle(request, env, path, now = new Date()) {
     const level = await levelOfRequest(request, env);
     const me = base && (level >= ADMIN ? base : { tag: base.tag });
     const found = await response.json();
-    const thieves = withIds(found.thieves);
-    if (level >= ACTION) return json({ ...found, thieves, me });
-    return json({ ...found, thieves: withholdRecent(thieves, found.serverMs, found.fairGameMs), revealAfterMs: REVEAL_DELAY_MS, me });
+    const thieves = withFairAt(withIds(found.thieves));
+    // the rule's figures are for the page's text; they are added here, not kept with the view, so a kept one never has old ones
+    const answer = { ...found, fairGameMs: FAIR_GAME_MS, noAllianceReservedMs: NO_ALLIANCE_RESERVED_MS, me };
+    if (level >= ACTION) return json({ ...answer, thieves });
+    return json({ ...answer, thieves: withholdRecent(thieves, found.serverMs), revealAfterMs: REVEAL_DELAY_MS });
 }

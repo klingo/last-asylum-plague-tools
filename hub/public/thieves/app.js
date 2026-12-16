@@ -1,7 +1,8 @@
 // The Thief Hunt page: loads the thieves of the player's own home server from /api/thieves/list (the Worker knows the server: the kingdom of
 // the player's own profile, there is none to pick) and draws them on the map and in two tables, the one that disappears first on top (the order the
 // Worker gives): the thieves that are fair game now (the crossed swords) and the ones still reserved for their own alliance (the sleeping icon).
-// The server's rule is the same for every thief, ours included: it is fair game once less than three hours are left of it. Which alliance is ours
+// The server's rule: a thief is fair game once it has gone unkilled for an hour (ours too), one of a player without an alliance after five minutes;
+// the Worker says when for each (`fairAt`). Which alliance is ours
 // comes with the answer: the tag of the player's own refreshed profile (`me.tag`, from the Plunder Watch), so nothing here names an alliance; our
 // thieves are only drawn in blue. Only the admin password also gets the place of the base (`me.x`, `me.y`), which is then drawn. On the map a fair
 // thief is its picture with its level on it, a reserved one a small dot. The countdowns are worked out from the Worker's server clock and redrawn every
@@ -306,7 +307,7 @@ function row(thief, status, now) {
 function renderList(kind, rows, now) {
     const box = el(kind);
     box.replaceChildren(h('h2', { className: 'list-title' }, h('img', { src: ICONS[kind], alt: '', width: 24, height: 24 }), t(`tables.${kind}`, { n: rows.length })));
-    if (kind === 'reserved') box.append(h('p', { className: 'muted small' }, t('summary.rule', { hours: state.data.fairGameMs / 3_600_000 })), h('p', { className: 'muted small' }, ownLine()));
+    if (kind === 'reserved') box.append(h('p', { className: 'muted small' }, t('summary.rule', { hours: state.data.fairGameMs / 3_600_000, minutes: state.data.noAllianceReservedMs / 60_000 })), h('p', { className: 'muted small' }, ownLine()));
     if (rows.length === 0) return box.append(h('p', { className: 'empty' }, t(`tables.${kind}_empty`)));
     const head = [...['level', 'where', kind === 'fair' ? 'gone' : 'fair_in'].map((key) => h('th', {}, t(`table.${key}`))), h('th', { className: 'dismiss-col' })];
     const body = rows.map(({ thief, status }) => row(thief, status, now));
@@ -358,7 +359,7 @@ function renderResult() {
     }
     const now = serverNow();
     state.dismissed = pruneDismissed(state.dismissed, now);
-    const known = data.thieves.filter((thief) => thief.goneAt > now).map((thief) => ({ thief, status: thiefStatus(thief, now, ownTag(), data.fairGameMs) })); // a thief that is gone leaves the list
+    const known = data.thieves.filter((thief) => thief.goneAt > now).map((thief) => ({ thief, status: thiefStatus(thief, now, ownTag()) })); // a thief that is gone leaves the list
     checkAlert(known);
     // the next thief to turn fair game is looked at when it does (the redraw every few seconds would be late for the alert)
     const next = Math.min(...known.filter(({ status }) => status.kind === 'reserved').map(({ status }) => status.fairAt));

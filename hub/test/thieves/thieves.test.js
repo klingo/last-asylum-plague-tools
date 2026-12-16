@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FAIR_GAME_MS, LEVELS, REVEAL_DELAY_MS, findThieves, levelOfPower, withIds, withholdRecent } from '../../src/tools/thieves/thieves.js';
+import { FAIR_GAME_MS, LEVELS, NO_ALLIANCE_RESERVED_MS, REVEAL_DELAY_MS, findThieves, levelOfPower, withFairAt, withIds, withholdRecent } from '../../src/tools/thieves/thieves.js';
 
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
@@ -36,7 +36,6 @@ test('the thieves that are not gone yet, the one that disappears first on top, e
     assert.equal(found.total, 4);
     assert.equal(found.kid, 88);
     assert.equal(found.serverMs, NOW);
-    assert.equal(found.fairGameMs, FAIR_GAME_MS);
     assert.equal(found.scanAt, NOW - 300_000);
     assert.deepEqual(found.bounds, { min: 1, max: 1000 });
 });
@@ -79,10 +78,18 @@ test('withIds: an id from the time a thief goes and its power, numbered where tw
 
 test('withholdRecent: place, owner and tag are left out until a thief has been fair game for the delay', () => {
     assert.equal(REVEAL_DELAY_MS, 15 * 60_000);
-    const thief = (fairForMs) => ({ id: 'i', x: 1, y: 2, owner: 'A', tag: 'T', level: 75, power: 5, goneAt: NOW + FAIR_GAME_MS - fairForMs });
-    const hidden = { id: 'i', level: 75, power: 5, goneAt: thief(0).goneAt, hidden: true };
-    assert.deepEqual(withholdRecent([thief(0)], NOW, FAIR_GAME_MS), [hidden]); // just turned fair game
-    assert.equal(withholdRecent([thief(-HOUR / 2)], NOW, FAIR_GAME_MS)[0].hidden, true); // still reserved
-    assert.equal(withholdRecent([thief(REVEAL_DELAY_MS - 1)], NOW, FAIR_GAME_MS)[0].hidden, true);
-    assert.deepEqual(withholdRecent([thief(REVEAL_DELAY_MS)], NOW, FAIR_GAME_MS), [thief(REVEAL_DELAY_MS)]);
+    const thief = (fairForMs) => ({ id: 'i', x: 1, y: 2, owner: 'A', tag: 'T', level: 75, power: 5, goneAt: NOW + FAIR_GAME_MS - fairForMs, fairAt: NOW - fairForMs });
+    const hidden = { id: 'i', level: 75, power: 5, goneAt: thief(0).goneAt, fairAt: NOW, hidden: true };
+    assert.deepEqual(withholdRecent([thief(0)], NOW), [hidden]); // just turned fair game
+    assert.equal(withholdRecent([thief(-HOUR / 2)], NOW)[0].hidden, true); // still reserved
+    assert.equal(withholdRecent([thief(REVEAL_DELAY_MS - 1)], NOW)[0].hidden, true);
+    assert.deepEqual(withholdRecent([thief(REVEAL_DELAY_MS)], NOW), [thief(REVEAL_DELAY_MS)]);
+});
+
+test('withFairAt: fair game after an hour of the four, after five minutes where the owner has no alliance', () => {
+    assert.equal(NO_ALLIANCE_RESERVED_MS, 5 * 60_000);
+    const born = NOW; // both appear now and are gone four hours later
+    const [allied, alone] = withFairAt([{ tag: 'T', goneAt: born + 4 * HOUR }, { tag: '', goneAt: born + 4 * HOUR }]);
+    assert.equal(allied.fairAt, born + HOUR);
+    assert.equal(alone.fairAt, born + NO_ALLIANCE_RESERVED_MS);
 });

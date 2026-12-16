@@ -9,9 +9,10 @@
  * one level has exactly one power).
  *
  * A thief is shown until it is gone (the map's own clock, `serverMs`), soonest to go first. The server's rule is the page's:
- * a thief of another alliance is only fair game once less than `FAIR_GAME_MS` of its time are left. Which alliance is ours
- * is not known here: the page compares each thief's `tag` with the tag of the player's own refreshed profile. The answer
- * carries `fairGameMs`, so the page has the rule from one place.
+ * a thief of another alliance is only fair game once it has gone unkilled for an hour, which is when less than `FAIR_GAME_MS`
+ * of its time are left; one whose owner has no alliance (no tag) already after `NO_ALLIANCE_RESERVED_MS`. `withFairAt` gives
+ * each thief that moment, so the page has the rule from one place, also for a thief it gets no tag of. Which alliance is ours
+ * is not known here: the page compares each thief's `tag` with the tag of the player's own refreshed profile.
  *
  * Below the action password a thief's place and owner are held back until it has been fair game for `REVEAL_DELAY_MS`
  * (`withholdRecent`): friends with the action password get there first. They are left out of the answer, not just hidden
@@ -21,8 +22,12 @@
 import { mapBounds } from '../caravans/bounds.js';
 import { mapClock, namedPlayer, toMs } from '../caravans/map.js';
 
+/** How long a thief is on the map (ms). */
+const LIFETIME_MS = 4 * 3_600_000;
 /** A thief of another alliance is fair game when less than this is left of it (ms): it has gone unkilled for the hour before. */
-export const FAIR_GAME_MS = 3 * 3_600_000;
+export const FAIR_GAME_MS = LIFETIME_MS - 3_600_000;
+/** How long a thief whose owner has no alliance is reserved (ms). */
+export const NO_ALLIANCE_RESERVED_MS = 5 * 60_000;
 /** How long a thief has to be fair game before the view password gets its place and owner (ms). */
 export const REVEAL_DELAY_MS = 15 * 60_000;
 
@@ -76,12 +81,17 @@ export function withIds(thieves) {
     });
 }
 
+/** The thieves with `fairAt`, the moment (ms) each turns fair game: earlier where the owner has no alliance. */
+export function withFairAt(thieves) {
+    return thieves.map((thief) => ({ ...thief, fairAt: thief.goneAt - (thief.tag ? FAIR_GAME_MS : LIFETIME_MS - NO_ALLIANCE_RESERVED_MS) }));
+}
+
 /** The thieves as the view password gets them at `serverMs`: one not fair game for `REVEAL_DELAY_MS` yet is `hidden`, without place, owner and tag. */
-export function withholdRecent(thieves, serverMs, fairGameMs) {
+export function withholdRecent(thieves, serverMs) {
     return thieves.map((thief) => {
-        if (serverMs >= thief.goneAt - fairGameMs + REVEAL_DELAY_MS) return thief;
-        const { id, level, power, goneAt } = thief;
-        return { id, level, power, goneAt, hidden: true };
+        if (serverMs >= thief.fairAt + REVEAL_DELAY_MS) return thief;
+        const { id, level, power, goneAt, fairAt } = thief;
+        return { id, level, power, goneAt, fairAt, hidden: true };
     });
 }
 
@@ -98,5 +108,5 @@ export function findThieves(map, nowMs = Date.now()) {
     const thieves = rows
         .filter((thief) => thief && thief.goneAt > serverMs)
         .sort((a, b) => a.goneAt - b.goneAt || a.owner.localeCompare(b.owner));
-    return { kid: Number(map.server), serverMs, fairGameMs: FAIR_GAME_MS, scanAt, total: rows.length, bounds: mapBounds(map), thieves };
+    return { kid: Number(map.server), serverMs, scanAt, total: rows.length, bounds: mapBounds(map), thieves };
 }

@@ -3,13 +3,13 @@ export { durationParts, fmt, fmtPower } from '../shell/format.js';
 export { serverClock } from '../caravans/format.js';
 
 /**
- * Where a thief stands at a moment (ms on the server's clock): `fair` once less than `fairGameMs` of it are left, else `reserved`
- * (for its own alliance), with `fairAt`, the moment it turns fair game. The rule is the same for every thief; `own` only says it is
+ * Where a thief stands at a moment (ms on the server's clock): `fair` from its `fairAt` on (the Worker's rule), else `reserved`
+ * (for its owner's side), with that `fairAt`. `own` only says it is
  * one of the player's own alliance (`ownTag`, the tag of their refreshed profile; none without one: nobody is "own" then), which
  * the page draws in blue.
  */
-export function thiefStatus(thief, nowMs, ownTag, fairGameMs) {
-    const fairAt = thief.goneAt - fairGameMs;
+export function thiefStatus(thief, nowMs, ownTag) {
+    const { fairAt } = thief;
     return { kind: nowMs >= fairAt ? 'fair' : 'reserved', fairAt, own: Boolean(ownTag) && thief.tag === ownTag };
 }
 

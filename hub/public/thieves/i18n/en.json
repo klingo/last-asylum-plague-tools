@@ -13,7 +13,7 @@
       "other": "{n} thieves on the map"
     },
     "count_filtered": "{n} of {all} thieves up to level {max}",
-    "rule": "A thief is reserved for its own alliance, ours included, until less than {hours} h of its time are left (it has then gone unkilled for an hour); after that it is fair game. The one that disappears first is on top.",
+    "rule": "A thief is reserved for its own alliance, ours included, until less than {hours} h of its time are left (it has then gone unkilled for an hour); after that it is fair game. A thief of a player without an alliance is reserved for {minutes} min only. The one that disappears first is on top.",
     "own": "Our alliance: {tag}",
     "own_unknown": "Our alliance is not known yet: it comes from your profile when the Plunder Watch refreshes it.",
     "scan": "Map scan {age} ago",

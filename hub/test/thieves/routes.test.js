@@ -113,12 +113,22 @@ test('the view password gets no place or owner of a thief that is reserved or on
     const view = await call(env, '/api/thieves/list', { password: VIEW });
     assert.equal(view.body.revealAfterMs, 15 * 60_000);
     assert.deepEqual(view.body.thieves.map((t) => [t.hidden ?? false, t.owner]), [[false, 'Old'], [true, undefined], [true, undefined]]);
-    for (const thief of view.body.thieves.slice(1)) assert.deepEqual(Object.keys(thief).sort(), ['goneAt', 'hidden', 'id', 'level', 'power']);
-    assert.ok(!/Fresh|Reserved/.test(JSON.stringify(view.body)), 'no owner of a hidden thief anywhere in the answer');
+    for (const thief of view.body.thieves.slice(1)) assert.deepEqual(Object.keys(thief).sort(), ['fairAt', 'goneAt', 'hidden', 'id', 'level', 'power']);
+    assert.ok(!/"(Fresh|Reserved)"/.test(JSON.stringify(view.body)), 'no owner of a hidden thief anywhere in the answer');
     for (const password of [ACTION, ADMIN]) {
         const { body } = await call(env, '/api/thieves/list', { password }); // the same kept view
         assert.deepEqual(body.thieves.map((t) => [t.owner, t.x]), [['Old', 364], ['Fresh', 364], ['Reserved', 364]]);
         assert.equal(body.revealAfterMs, undefined);
         assert.deepEqual(body.thieves.map((t) => t.id), view.body.thieves.map((t) => t.id)); // the same thief has the same id once it shows
     }
+});
+
+test('a thief of a player without an alliance is fair game after five minutes, and the view password sees it 15 minutes later', async () => {
+    // gone in 3 h 45 min / 3 h 30 min: 15 and 30 minutes old
+    mapApi({ maps: { 127: mapOf(127, [row('Young', 3.75, ''), row('Older', 3.5, ''), row('Allied', 3.5)]) } });
+    const view = await call(env, '/api/thieves/list', { password: VIEW });
+    const byGone = view.body.thieves; // soonest to go first: Allied and Older share a time, then Young
+    assert.deepEqual(byGone.map((t) => [t.owner ?? null, t.hidden ?? false]), [[null, true], ['Older', false], [null, true]]);
+    assert.deepEqual(byGone.map((t) => Math.round((t.goneAt - t.fairAt) / 60_000)), [180, 235, 235]);
+    assert.equal(view.body.noAllianceReservedMs, 5 * 60_000);
 });

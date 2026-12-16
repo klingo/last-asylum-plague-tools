@@ -13,7 +13,7 @@
       "other": "{n} Diebe auf der Karte"
     },
     "count_filtered": "{n} von {all} Dieben bis Stufe {max}",
-    "rule": "Ein Dieb ist für seine eigene Allianz reserviert, unsere eingeschlossen, bis weniger als {hours} Std. seiner Zeit übrig sind (dann ist eine Stunde lang niemand an ihn herangekommen); danach ist er freigegeben. Der, der zuerst verschwindet, steht oben.",
+    "rule": "Ein Dieb ist für seine eigene Allianz reserviert, unsere eingeschlossen, bis weniger als {hours} Std. seiner Zeit übrig sind (dann ist eine Stunde lang niemand an ihn herangekommen); danach ist er freigegeben. Ein Dieb eines Spielers ohne Allianz ist nur {minutes} Min. reserviert. Der, der zuerst verschwindet, steht oben.",
     "own": "Unsere Allianz: {tag}",
     "own_unknown": "Unsere Allianz ist noch nicht bekannt: sie kommt aus deinem Profil, sobald die Plünder-Wache es aktualisiert.",
     "scan": "Kartenscan vor {age}",
