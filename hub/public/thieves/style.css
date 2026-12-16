@@ -16,7 +16,9 @@
 }
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
 select, #alert { background: var(--surface-3); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 7px 10px; font: inherit; }
-#alert { cursor: pointer; }
+#alert { display: grid; cursor: pointer; }
+#alert span { grid-area: 1 / 1; }
+#alert .other { visibility: hidden; }
 main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 .muted { color: var(--text-2); }
 .small { font-size: 12px; }
@@ -24,9 +26,10 @@ main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 #filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; }
 #filter label { display: block; margin-bottom: 6px; color: var(--text-2); }
 #max-level { max-width: 16em; }
-/* the alert switch: lit while on; its note (the sound still needs a tap, no notifications) is under it */
+/* the alert switch: lit while on; its note (the sound still needs a tap, no notifications) has a row of its own under the filter, so that it
+   moves neither the switch nor the level filter */
 #alert[aria-pressed='true'] { border-color: var(--fair); }
-#alert-note { margin: 6px 0 0; max-width: 24em; }
+#alert-note { flex-basis: 100%; margin: -6px 0 0; }
 
 /* the page: the summary, the fair game table, the map, the reserved table. One column in a narrow window (the map between the two tables), from 1060 px
    the map on the right beside the summary and both tables; the last row is the free one, so the left column has no gaps however tall the map is. */

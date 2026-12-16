@@ -200,7 +200,8 @@ function alertNote() {
 
 function renderAlert() {
     const button = el('alert');
-    button.textContent = `${state.alert ? '🔔' : '🔕'} ${t(state.alert ? 'alert.on' : 'alert.off')}`;
+    // both labels lie on top of each other and only the current one shows: the button is as wide as the longer one, so it never moves
+    button.replaceChildren(...[true, false].map((on) => h('span', { className: on === state.alert ? '' : 'other' }, `${on ? '🔔' : '🔕'} ${t(on ? 'alert.on' : 'alert.off')}`)));
     button.title = t(state.data?.revealAfterMs ? 'alert.title_limited' : 'alert.title');
     button.setAttribute('aria-pressed', String(state.alert));
     button.classList.toggle('on', state.alert);
