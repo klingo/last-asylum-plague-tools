@@ -30,18 +30,20 @@ test('the map of server 88: every thief has a level of the table, and none lives
     assert.deepEqual(found.thieves.map((thief) => thief.goneAt), found.thieves.map((thief) => thief.goneAt).sort((a, b) => a - b));
 });
 
-test('the rule on these thieves: of a given alliance, the others are reserved or fair game by the time left', () => {
+test('the rule on these thieves: every thief is reserved or fair game by the time left, ours included', () => {
     const { thieves, serverMs } = findThieves(MAP);
-    const kinds = (tag) => {
-        const count = {};
+    const count = (tag) => {
+        const kinds = {};
+        let own = 0;
         for (const thief of thieves) {
-            const { kind } = thiefStatus(thief, serverMs, tag, FAIR_GAME_MS);
-            count[kind] = (count[kind] ?? 0) + 1;
+            const status = thiefStatus(thief, serverMs, tag, FAIR_GAME_MS);
+            kinds[status.kind] = (kinds[status.kind] ?? 0) + 1;
+            if (status.own) own += 1;
         }
-        return count;
+        return { kinds, own };
     };
-    assert.deepEqual(kinds('AP3X'), { fair: 24, own: 6, reserved: 14 });
-    assert.deepEqual(kinds(''), { fair: 28, reserved: 16 }); // no profile read yet: nobody is our own
+    assert.deepEqual(count('AP3X'), { kinds: { fair: 28, reserved: 16 }, own: 6 }); // our thieves follow the same rule: the alliance only colours them
+    assert.deepEqual(count(''), { kinds: { fair: 28, reserved: 16 }, own: 0 }); // no profile read yet: nobody is our own
 });
 
 test("the Worker's answer for the map: the home server's thieves, with the alliance and, for the admin only, the base", async () => {

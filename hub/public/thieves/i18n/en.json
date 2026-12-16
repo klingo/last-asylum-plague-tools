@@ -13,7 +13,7 @@
       "other": "{n} thieves on the map"
     },
     "count_filtered": "{n} of {all} thieves up to level {max}",
-    "rule": "Thieves of other alliances are fair game once less than {hours} h of their time are left (they have then gone unkilled for an hour). The one that disappears first is on top.",
+    "rule": "A thief is reserved for its own alliance, ours included, until less than {hours} h of its time are left (it has then gone unkilled for an hour); after that it is fair game. The one that disappears first is on top.",
     "own": "Our alliance: {tag}",
     "own_unknown": "Our alliance is not known yet: it comes from your profile when the Plunder Watch refreshes it.",
     "scan": "Map scan {age} ago",
@@ -25,10 +25,15 @@
   },
   "table": {
     "level": "Level",
-    "owner": "Owner",
-    "position": "Position",
+    "where": "Location / Owner",
     "gone": "Disappears",
-    "status": "Status"
+    "fair_in": "Fair game in"
+  },
+  "tables": {
+    "fair": "Fair game · {n}",
+    "reserved": "Reserved · {n}",
+    "fair_empty": "No thief is fair game right now.",
+    "reserved_empty": "No thief is reserved right now."
   },
   "thief": {
     "level": "Lvl {level}",
@@ -36,10 +41,9 @@
     "place": "X {x} : Y {y}",
     "in": "in {time}",
     "clock": "{server} · {local}",
-    "clock_title": "Disappearing time in server time (ST, UTC−2) and in your own time zone"
+    "clock_title": "The time in server time (ST, UTC−2) and in your own time zone"
   },
   "status": {
-    "own": "Our alliance",
     "reserved": "Reserved for {time}",
     "fair": "Fair game"
   },
@@ -54,7 +58,24 @@
     "royal_city": "Royal City",
     "base": "My base",
     "thief": "{owner}{tag}: {place}, level {level}, power {power}, {status}",
-    "hint": "The number beside a thief is its level; a faded one is still reserved for its own alliance. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0. The playable squares are X and Y {min} to {last}; the thin outer edge is the border."
+    "hint": "The number on a thief is its level; a small dot is still reserved. Blue marks the thieves of our alliance. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0. The playable squares are X and Y {min} to {last}; the thin outer edge is the border."
+  },
+  "alert": {
+    "on": "Alert on",
+    "off": "Alert off",
+    "title": "Plays a sound and shows a notification when a thief becomes fair game. The page has to stay open.",
+    "tap_to_enable": "Tap the page once to allow the sound.",
+    "no_notifications": "This browser shows no notifications here: only the sound plays.",
+    "notify_one": "{level} · {owner}{tag} · {place}: fair game now",
+    "notify_many": {
+      "one": "{n} thief is fair game now",
+      "other": "{n} thieves are fair game now"
+    }
+  },
+  "dismiss": {
+    "button": "Remove from the list (already killed)",
+    "count": "Dismissed: {n}",
+    "undo": "Show again"
   },
   "update": {
     "label": "Map update",

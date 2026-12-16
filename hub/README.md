@@ -10,7 +10,7 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | `/caravans/`, `/caravans/visitors` | nothing (the automatic scans and the "Update map" button: action password) | Pumpkin Caravans nobody has plundered and Golden Trains (alliance caravans) plundered fewer than twice (on the offered servers), and "Alliances & Visitors": the alliance hives and the players from other servers on our own server. |
 | `/leadership/` ("SoIM 2.0") | admin password | The new leadership (one R5, up to eight R4s) and who takes which responsibility (a lead and a team per task). The admin edits a draft and publishes it. Ready-made tasks (alliance events and affairs) are named in the reader's language; other tasks and groups take optional translations. |
 | `/duel/` | view password | The Alliance Duel rankings the local capture (`../game_ad_ranking_capture`) commits. |
-| `/thieves/` | view password (the automatic scans and the "Update map" button: action password) | The thieves on our own server's map, the one that disappears first on top, with level, owner and who may hit them (your base on the map only with the admin password). |
+| `/thieves/` | view password (the automatic scans and the "Update map" button: action password) | The thieves on our own server's map, the one that disappears first on top, in a fair-game and a reserved table with level, owner and when they turn fair game, with an alert for the switch (your base on the map only with the admin password). |
 | `/plunder/` | admin password | Plunder targets, nearest first. |
 | `/arena/` | admin password | My arena teams and Raven against others, read daily. |
 | `/admin/` | admin password | When each scheduled job runs and how its last run went, the API calls left today per key and the day's map calls. |
@@ -216,21 +216,27 @@ who may open the page, and the place of the base for the admin only.
   caravans). A row has `x`, `y`, `level`, `power`, `leaves_at`, `protected_until` and `found_by`; **the thieves list was empty on every server
   when this was written, so the shape of a row is not yet checked against real data** (the readers accept the plausible ones; rows that cannot
   be read at all make the page say the tracker's format changed, never "no thieves"). A thief lives about 3.9 hours. The page lists the ones
-  that are not gone yet, **the one that disappears first on top**, and drops each at its time. It asks the Worker again every two minutes.
+  that are not gone yet in **two tables, the one that disappears first on top**: **Fair game** (crossed swords) and **Reserved** (sleeping icon, with the time until it turns fair game),
+  and drops each at its time. It asks the Worker again every two minutes. On a phone the order is the summary, the Fair game table, the map, the Reserved table; from 1060 px the map is on the right.
 - **The level** is the API's own, or where a row has none worked out from the power (`LEVELS`: 5 to 100 in steps of 5, the tracker's own `thief_leaders.json`: for instance
   22M power is level 55, 33M is level 80). A power that isn't in the table shows `Lvl ?` and its power.
-- **The level filter** ("Highest level to show": all levels, or up to level 40, 50, 60, 70, 80 or 90) leaves out the thieves above the chosen level, in
+- **The level filter** ("Highest level to show": all levels, or up to level 40, 45, 50 ... 95) leaves out the thieves above the chosen level, in
   the table and on the map; the summary then says "n of m". The choice is kept in the browser. A thief whose level isn't known is never hidden.
 - **The map update** is the caravans page's countdown ring (`public/shell/map-update.js`), with the "Update map" button for the action password.
   The home server is the one the Worker scans first, and its map is read once for the thieves and the visitors together (`layers=cities,thieves`), so this page and Alliances & Visitors always show the same
   scan. When it has seen a scan end it loads the thieves again.
-- **The server's rule**: a thief of another alliance is fair game only once less than 3 hours are left of it (it has gone unkilled
-  for an hour). Each thief says so: **Fair game**, **Reserved for …** (the time until it is fair game) or **Our alliance**; on the map the reserved ones are faded.
+- **The server's rule**: a thief is reserved for its own alliance until less than 3 hours are left of it (it has gone unkilled
+  for an hour), then it is fair game. **Our alliance's thieves follow the same rule**; they are only drawn in blue (on the map, and a blue edge and name in their table row). The status is the table it is in (its heading has the icon, a row has none; a row shows the place first, the owner under it, the ✕ at the far right); on the map a fair thief is its picture with its level in the middle, a reserved one a small dot.
+- **The alert**: the bell switch (kept in the browser, `tw_alert`) plays two short tones and, where the browser allows it, shows a notification when a thief turns fair game, at the moment it does
+  or when a new scan shows one that is fair game already. What is there when the page opens never alerts, nor does a thief the level filter hides or one you dismissed. Limits: the page has to stay open
+  (a closed or sleeping tab runs nothing); a browser plays sound only after a tap or click on the page (after a reload with the bell on, the note under the switch says so); on an iPhone, Safari shows
+  notifications only for a page added to the Home Screen (iOS 16.4 or newer), and Chrome on Android allows none without a service worker, so there only the sound plays; the alert is only as fresh as the last scan.
+- **Dismissing**: the ✕ of a row takes a thief that was killed already off the list and the map, in this browser only (`tw_dismissed`, forgotten when the thief is gone); "Show again" under the count brings them back.
 - **Our alliance** is not a setting: it is the alliance tag of your own profile, as the Plunder Watch last refreshed it (its daily run or
   its refresh button). The answer carries the tag (`me.tag`; the admin password also gets the place of the base) outside the shared cache, so a move to another alliance
   follows at the next refresh. Without a refreshed profile nobody is "our own".
-- **The map** is the shared one with the Royal City; a thief is `assets/icons/map/thief-leader.png` with its level beside it, and your
-  base is the white ring. Pointing at a table row lights up its thief. There is **no server to pick**: it is always the home server, the
+- **The map** is the shared one with the Royal City; a fair thief is `assets/icons/map/thief-leader.png` with its level on it, and your
+  base is the white ring. Pointing at a table row lights up its thief (and the reverse). The icons of the tables are `assets/icons/attack.png` and `waiting.png`. There is **no server to pick**: it is always the home server, the
   kingdom of your own profile as the Plunder Watch last read it (`SERVER` in `wrangler.toml` until it has), so the base and the thieves are on the same map.
 
 ### Plunder Watch (`/plunder/`)

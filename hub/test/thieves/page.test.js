@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { LEVEL_STEPS, parseMaxLevel, thiefId, thiefStatus, withinLevel } from '../../public/thieves/format.js';
+import { LEVEL_STEPS, newlyFair, parseDismissed, parseMaxLevel, pruneDismissed, thiefId, thiefStatus, withinLevel } from '../../public/thieves/format.js';
 import { LEVELS } from '../../src/tools/thieves/thieves.js';
 import { translate } from '../../public/shell/i18n.js';
 import { PAGES } from '../../public/shell/pages.js';
@@ -26,7 +26,7 @@ const thief = (goneInHours, tag = 'AP3X') => ({ x: 10, y: 20, tag, goneAt: NOW +
 
 test('every text of en.json is used by the page', () => {
     const script = pageScripts();
-    const dynamic = ['table.', 'duration.', 'age.', 'error.', 'status.', 'legend.', 'stale.']; // used through a variable
+    const dynamic = ['table.', 'tables.', 'duration.', 'age.', 'error.', 'status.', 'legend.', 'stale.']; // used through a variable
     for (const [path] of leaves(dictionary('en'))) {
         const key = path.replace(/\.(zero|one|two|few|many|other)$/, '');
         if (dynamic.some((prefix) => key.startsWith(prefix))) continue;
@@ -34,28 +34,45 @@ test('every text of en.json is used by the page', () => {
     }
 });
 
-test('a thief of another alliance is reserved until less than three hours are left, then fair game', () => {
-    assert.deepEqual(thiefStatus(thief(3.5), NOW, 'SoIM', FAIR), { kind: 'reserved', fairAt: NOW + 0.5 * HOUR });
+test('a thief is reserved until less than three hours are left, then fair game', () => {
+    assert.deepEqual(thiefStatus(thief(3.5), NOW, 'SoIM', FAIR), { kind: 'reserved', fairAt: NOW + 0.5 * HOUR, own: false });
     assert.equal(thiefStatus(thief(3.01), NOW, 'SoIM', FAIR).kind, 'reserved');
     assert.equal(thiefStatus(thief(3), NOW, 'SoIM', FAIR).kind, 'fair'); // exactly three hours left: the hour has passed
     assert.equal(thiefStatus(thief(0.4), NOW, 'SoIM', FAIR).kind, 'fair');
     assert.equal(thiefStatus(thief(3.5), NOW + 0.5 * HOUR, 'SoIM', FAIR).kind, 'fair'); // the clock moves it on
 });
 
-test('a thief of our own alliance is our own, whatever time is left; the alliance is the one given, never a name in the page', () => {
-    assert.equal(thiefStatus(thief(3.9, 'SoIM'), NOW, 'SoIM', FAIR).kind, 'own');
-    assert.equal(thiefStatus(thief(1, 'SoIM'), NOW, 'SoIM', FAIR).kind, 'own');
-    assert.equal(thiefStatus(thief(3.9, 'SoIM'), NOW, 'OTHR', FAIR).kind, 'reserved'); // after a move to another alliance
-    assert.equal(thiefStatus(thief(3.9, 'OTHR'), NOW, 'OTHR', FAIR).kind, 'own');
-    assert.equal(thiefStatus(thief(3.9, ''), NOW, '', FAIR).kind, 'reserved'); // no alliance of ours (no profile yet): nobody is
+test('a thief of our own alliance follows the same rule and is only marked own; the alliance is the one given, never a name in the page', () => {
+    assert.deepEqual(thiefStatus(thief(3.75, 'SoIM'), NOW, 'SoIM', FAIR), { kind: 'reserved', fairAt: NOW + 0.75 * HOUR, own: true }); // reserved for the first hour like any other
+    assert.deepEqual(thiefStatus(thief(3.75, 'SoIM'), NOW + HOUR, 'SoIM', FAIR), { kind: 'fair', fairAt: NOW + 0.75 * HOUR, own: true }); // fair game afterwards
+    assert.equal(thiefStatus(thief(1, 'SoIM'), NOW, 'SoIM', FAIR).kind, 'fair');
+    assert.equal(thiefStatus(thief(3.9, 'SoIM'), NOW, 'OTHR', FAIR).own, false); // after a move to another alliance
+    assert.equal(thiefStatus(thief(3.9, 'OTHR'), NOW, 'OTHR', FAIR).own, true);
+    assert.equal(thiefStatus(thief(3.9, ''), NOW, '', FAIR).own, false); // no alliance of ours (no profile yet): nobody is
     assert.ok(!/SoIM/.test(read('app.js') + read('format.js')), 'no alliance named in the page');
 });
 
-test('the level filter offers the levels of the game and hides the thieves above the one chosen, never one it cannot judge', () => {
-    assert.deepEqual(LEVEL_STEPS, [40, 50, 60, 70, 80, 90]);
+test('the alert is for the thieves that are fair game and not seen yet, never a reserved one', () => {
+    const listed = [thief(3.5), { ...thief(2), x: 11 }, { ...thief(1), x: 12 }, { ...thief(3.75, 'SoIM'), x: 13 }].map((one) => ({ thief: one, status: thiefStatus(one, NOW, 'SoIM', FAIR) }));
+    assert.deepEqual(newlyFair(new Set(), listed).map(({ thief: one }) => one.x), [11, 12]); // the reserved ones (ours too) are not
+    assert.deepEqual(newlyFair(new Set([thiefId(listed[1].thief)]), listed).map(({ thief: one }) => one.x), [12]); // one seen already is not again
+    assert.deepEqual(newlyFair(new Set(listed.map(({ thief: one }) => thiefId(one))), listed), []);
+    const later = listed.map(({ thief: one }) => ({ thief: one, status: thiefStatus(one, NOW + HOUR, 'SoIM', FAIR) })); // an hour on, the first and ours turned fair game
+    assert.deepEqual(newlyFair(new Set(), later).map(({ thief: one }) => one.x), [10, 11, 12, 13]);
+});
+
+test('the dismissed thieves are read leniently and the ones that are gone are dropped', () => {
+    assert.deepEqual(parseDismissed(JSON.stringify({ a: NOW + 1, b: NOW - 1, c: 'x', d: null }), NOW), { a: NOW + 1 });
+    assert.deepEqual(parseDismissed(JSON.stringify({ a: NOW + 1, b: NOW - 1 }), 0), { a: NOW + 1, b: NOW - 1 }); // 0: only broken entries go (the page prunes by the server's clock)
+    assert.deepEqual([null, undefined, '', '{', '[1]', '"x"', '5', 'null'].map((text) => parseDismissed(text, NOW)), Array(8).fill({}));
+    assert.deepEqual(pruneDismissed({ a: NOW, b: NOW + 5 }, NOW), { b: NOW + 5 }); // a thief whose time is now is gone
+});
+
+test('the level filter offers the levels of the game from 40 in steps of 5 and hides the thieves above the one chosen, never one it cannot judge', () => {
+    assert.deepEqual(LEVEL_STEPS, [40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95]);
     assert.ok(LEVEL_STEPS.every((level) => [...LEVELS.values()].includes(level))); // all of them levels of the game
-    assert.deepEqual(['', null, undefined, 'x', '7', '100', '0', '55', '5'].map(parseMaxLevel), Array(9).fill(null)); // a level that isn't offered (an older choice) is no filter
-    assert.deepEqual(['40', '70', '90'].map(parseMaxLevel), [40, 70, 90]);
+    assert.deepEqual(['', null, undefined, 'x', '7', '100', '0', '35', '5', '62'].map(parseMaxLevel), Array(10).fill(null)); // a level that isn't offered (an older choice) is no filter
+    assert.deepEqual(['40', '55', '70', '95'].map(parseMaxLevel), [40, 55, 70, 95]);
     assert.ok(withinLevel({ level: 60 }, 60) && withinLevel({ level: 55 }, 60) && !withinLevel({ level: 65 }, 60));
     assert.ok(withinLevel({ level: 100 }, null)); // no filter: everything
     assert.ok(withinLevel({ level: null }, 5)); // a level that isn't known is not hidden

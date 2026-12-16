@@ -15,14 +15,22 @@
 <main>
   <div id="app">
     <div id="filter">
-      <label id="max-label" for="max-level"></label>
-      <select id="max-level"></select>
+      <div class="field">
+        <label id="max-label" for="max-level"></label>
+        <select id="max-level"></select>
+      </div>
+      <div class="field">
+        <button id="alert" type="button" aria-pressed="false"></button>
+        <p id="alert-note" class="muted small" hidden></p>
+      </div>
     </div>
     <p id="message" class="notice" hidden></p>
     <section id="update" class="update" hidden></section>
     <div class="layout">
-      <section id="result"></section>
+      <section id="summary"></section>
+      <section id="fair" hidden></section>
       <section id="map" class="map" hidden></section>
+      <section id="reserved" hidden></section>
     </div>
   </div>
 </main>

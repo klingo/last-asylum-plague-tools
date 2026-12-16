@@ -191,13 +191,18 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   tracker's old `/static/thief_leaders.json`, levels 5 to 100): unknown power = level `null`, shown as `?`.
 - **The base is the owner's private data**: the answer carries `me.tag` (the alliance tag) for the action password and `me` with the place of the base
   (`nick`, `kid`, `x`, `y`) only for the admin password (`levelOfRequest`); the page draws the base only when `me.x` is there. Keep it that way.
-- The server's rule: a thief of another alliance is fair game only when less than 3 h of it are left. **Our alliance is never hard-coded**
+- The server's rule: a thief is reserved for its own alliance until less than 3 h of it are left, then fair game. **Our alliance's thieves follow the same rule**
+  (the user's word: reserved for the first hour, then fair game); they are only drawn blue. **Our alliance is never hard-coded**
   (`ALLIANCE` in `wrangler.toml` is the squad ranking's, not this page's): it is the `abbr` of the Plunder Watch's stored `me`, i.e. of the user's own
   profile as last refreshed, added to every answer outside the shared cache as `me.tag` (`''` when there is none: nobody is "own"). The page's
-  `thiefStatus` (`public/thieves/format.js`) turns it into `own` / `fair` / `reserved`. Keep it that way.
+  `thiefStatus` (`public/thieves/format.js`) gives `kind` `fair` / `reserved` from the time alone, plus `own`. Keep it that way.
+- The page shows two tables (fair game, reserved; the status is their icon, `assets/icons/attack.png` / `waiting.png`) and a map with a fair thief as its picture
+  and a reserved one as a dot. The bell (`tw_alert`) beeps and notifies when a thief turns fair game (`newlyFair`, `checkAlert` in `app.js`): what is there at the first
+  look never alerts, the `seen` set covers every thief that is there, also the ones the level filter hides or the user dismissed, so widening the filter or undoing a
+  dismissal doesn't alert. A dismissed thief (✕, `tw_dismissed`, `{ id: goneAt }`) is hidden in this browser only, by the user's decision: nothing is stored on the Worker.
 - The page has **no server picker** (the user's decision: only the home server; so the test server 88 can't be looked at any more), shows the same map scan
   line (`shell/map-update.js`, `reload` = a quiet search) and the shared map (`shell/map.js`); the base is drawn like the Plunder Watch's.
-- The level filter ("Highest level to show": `LEVEL_STEPS` 40 to 90 in steps of 10, or all) is the user's choice of choices: keep it short. It lives in
+- The level filter ("Highest level to show": `LEVEL_STEPS` 40 to 95 in steps of 5, or all) is the user's choice of choices: keep it short. It lives in
   `localStorage` (`tw_maxlevel`); a saved level that isn't offered any more is no filter; a thief with an unknown level always shows.
 
 ### Plunder Watch (`src/tools/plunder/`, `public/plunder/`)
