@@ -2694,6 +2694,9 @@
  "pack_data:packages.study_scroll.name": {
   "source": "tables/GiftBase:900903001.giftName"
  },
+ "pack_data:packages.study_scroll_pack.name": {
+  "source": "tables/GiftBase:900902432.giftName"
+ },
  "pack_data:packages.surprise_encounter_exquisite_pack.name": {
   "source": "tables/GiftBase:901400002.giftName"
  },
