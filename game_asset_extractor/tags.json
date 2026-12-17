@@ -62,6 +62,9 @@
  "pictures/HeroAwaken/hero_yxjx_3_2": [
   "annie"
  ],
+ "pictures/HeroCard/pic_card2_05_a": [
+  "bella"
+ ],
  "pictures/HeroHonor/pic_card5_04_sj": [
   "claire",
   "hero"
@@ -81,6 +84,9 @@
  ],
  "pictures/HeroIcon/pic_card4_05": [
   "hero"
+ ],
+ "pictures/HeroIcon/pic_card4_05_a": [
+  "bella"
  ],
  "pictures/HeroIcon/pic_card4_06": [
   "hero"
@@ -205,6 +211,39 @@
   "hero",
   "nicole"
  ],
+ "pictures/MiddleAges_AgeMain/img_s2sd_zyrk_01": [
+  "season 2"
+ ],
+ "pictures/MiddleAges_AgeMain/img_s2sd_zyrk_bafangduijue": [
+  "season 2"
+ ],
+ "pictures/MiddleAges_AgeMain/img_s2sd_zyrk_benfuwangzhan": [
+  "season 2"
+ ],
+ "pictures/MiddleAges_AgeMain/img_s2sd_zyrk_chengshizhan": [
+  "season 2"
+ ],
+ "pictures/MiddleAges_AgeMain/img_s2sd_zyrk_fengbaolaixi": [
+  "season 2"
+ ],
+ "pictures/MiddleAges_AgeMain/img_s2sd_zyrk_shidaizengfu": [
+  "season 2"
+ ],
+ "pictures/MiddleAges_AgeMain/img_s2sd_zyrk_tianxiadashi": [
+  "season 2"
+ ],
+ "pictures/MiddleAges_AgeMain/img_s2sd_zyrk_xiaochuweixie": [
+  "season 2"
+ ],
+ "pictures/MiddleAges_AgeMain/img_s2sd_zyrk_zhenyingshouxun": [
+  "season 2"
+ ],
+ "pictures/MiddleAges_AgeMain/img_s2sd_zyrk_zhenyingzhengduozhan": [
+  "season 2"
+ ],
+ "pictures/MiddleAges_AgeMain/img_s2sd_zyrk_zhouka": [
+  "season 2"
+ ],
  "pictures/MiddleAges_AllianceCenter/pic_s2lm_bg1": [
   "season 2"
  ],
@@ -220,11 +259,38 @@
  "pictures/MiddleAges_Era2Achievement/pic_shidai2_diban1": [
   "season 2"
  ],
+ "pictures/MiddleAges_PickOneGift/img_ur": [
+  "ur"
+ ],
  "pictures/Middle_Hotel/icon_tongbi": [
   "copper"
  ],
  "pictures/OctaClash/img_S2zy_banner": [
   "season 2"
+ ],
+ "pictures/SeasonBoost/pic_s2sd_zengfu1": [
+  "sanctuary skin"
+ ],
+ "pictures/SeasonBoost/pic_s2sd_zengfu2": [
+  "ash"
+ ],
+ "pictures/SeasonBoost/pic_s2sd_zengfu3": [
+  "zoya"
+ ],
+ "pictures/SeasonBoost/pic_s2sd_zengfu4": [
+  "red lady"
+ ],
+ "pictures/SeasonBoost/pic_s2sd_zengfu5": [
+  "billy"
+ ],
+ "pictures/SeasonBoost/pic_s2sd_zengfu6": [
+  "arthur"
+ ],
+ "pictures/SeasonBoost/pic_s2sd_zengfu7": [
+  "shadow"
+ ],
+ "pictures/SeasonBoost/pic_s2sd_zengfu8": [
+  "joker"
  ],
  "pictures/SeasonBoost/pic_sd_zengfu1": [
   "sanctuary skin"
@@ -1897,6 +1963,9 @@
   "joker",
   "shard"
  ],
+ "pictures/Zombie_ItemIcon144/icon_box_xingcunzhe_ur": [
+  "chest"
+ ],
  "pictures/Zombie_ItemIcon144/icon_building_plans_41": [
   "sanctuary skin"
  ],
@@ -1982,6 +2051,18 @@
   "chest"
  ],
  "pictures/Zombie_ItemIcon144/icon_dfw_baoxiang05": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_dfw_baoxiang_sdj_01": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_dfw_baoxiang_sdj_02": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_dfw_baoxiang_sdj_03": [
+  "chest"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_dfw_baoxiang_suiji_sdj": [
   "chest"
  ],
  "pictures/Zombie_ItemIcon144/icon_diancangzixuan": [
@@ -2287,6 +2368,9 @@
  ],
  "pictures/Zombie_ItemIcon144/icon_resourcebox": [
   "resource"
+ ],
+ "pictures/Zombie_ItemIcon144/icon_sdj_sdm_suijibaoxiang": [
+  "chest"
  ],
  "pictures/Zombie_ItemIcon144/icon_shenmibox": [
   "chest"

@@ -1181,9 +1181,6 @@
  "lord_specialty:lords.legion_commander.talents[concentrated_fire].name": {
   "source": "tables/LordJobSkill:2007.name"
  },
- "lord_specialty:lords.legion_commander.talents[efficient_training].description": {
-  "source": "tables/LordJobSkill:2026.desc"
- },
  "lord_specialty:lords.legion_commander.talents[eliminate_threats].description": {
   "source": "tables/LordJobSkill:2022.desc"
  },
@@ -1357,6 +1354,17 @@
  },
  "pack_data:exchange_shops.surprise_encounter_shop.name": {
   "source": "tables/ActivityDisplay:4500103.name"
+ },
+ "pack_data:exchange_shops.thief_hunt_shop.name": {
+  "parts": [
+   {
+    "source": "tables/ActivityDisplay:4500106.name"
+   },
+   " ",
+   {
+    "source": "tables/AgeRule:7.ruleTitle"
+   }
+  ]
  },
  "pack_data:exchange_shops.vip_shop.name": {
   "source": "tables/ArenaActivityShop:2.shopName"
