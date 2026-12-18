@@ -2513,6 +2513,9 @@
  "pack_data:packages.hero_promotion.name": {
   "source": "tables/GiftBase:900903005.giftName"
  },
+ "pack_data:packages.hero_promotion_pack.name": {
+  "source": "tables/GiftBase:900902427.giftName"
+ },
  "pack_data:packages.hero_shard.name": {
   "source": "language/Mall:daily_tab_1"
  },
