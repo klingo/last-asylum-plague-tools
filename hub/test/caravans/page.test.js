@@ -73,7 +73,7 @@ test('server 127 has a page of its own (visitors.html) instead of a bubble, and 
     const [caravans, visitors] = [read('index.html'), read('visitors.html')];
     assert.ok(caravans.includes('<body data-page="caravans">') && visitors.includes('<body data-page="visitors">'));
     assert.ok(caravans.includes('id="find"') && !visitors.includes('id="find"'), 'no server to pick on the visitors page');
-    assert.deepEqual(PAGES.filter((page) => page.href.startsWith('/caravans/')).map((page) => page.key), ['caravans', 'visitors', 'raid']);
+    assert.deepEqual(PAGES.filter((page) => page.href.startsWith('/caravans/')).map((page) => page.key), ['caravans', 'visitors']);
 });
 
 test('the caravans page is headed as the masthead names it', () => {

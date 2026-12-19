@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { beforeEach, test } from 'node:test';
 import { putDoc } from '../../src/db.js';
 import { handle } from '../../src/tools/caravans/index.js';
 import { findRaidTargets } from '../../src/tools/caravans/raid.js';
 import { isRaidDay, offered } from '../../public/caravans/servers.js';
+import { PAGES } from '../../public/shell/pages.js';
 import { ACTION, isolate, makeEnv, mapApi } from '../helpers.js';
 
 isolate();
@@ -75,4 +77,10 @@ test('the raid server is manual first: it is updated by itself only after a scan
     assert.deepEqual([before.body.manual, api.calls.length], [true, 0]);
     await look('/update?kid=99', SATURDAY, ACTION, 'POST');
     assert.equal((await look('/update?kid=99&auto=1', SATURDAY, ACTION)).body.manual, false);
+});
+
+test('the raid page has an address of its own and runs on the map pages\' script and styles', () => {
+    assert.equal(PAGES.find((page) => page.key === 'raid').href, '/raid/');
+    const html = readFileSync(new URL('../../public/raid/index.html', import.meta.url), 'utf8');
+    for (const part of ['data-page="raid" data-requires="view"', 'src="/caravans/app.js"', 'href="/caravans/style.css"']) assert.ok(html.includes(part), part);
 });

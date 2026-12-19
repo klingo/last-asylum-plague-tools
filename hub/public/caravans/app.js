@@ -9,7 +9,7 @@
 // Our own server (the kingdom of the player's own profile, else `SERVER` in wrangler.toml; read from /api/config: `state.home`) has a page of its own, visitors.html (the same script, `VISITORS`): no server to pick, and its map shows the
 // players who are from another server (/api/caravans/foreigners) as dots (blue if shielded, red if not) and in the table, not the caravans, and on it the
 // alliance hives (a dashed box with the tag).
-// The Alliance Duel Raid page, raid.html (`RAID`), is the visitors page for a raid server picked with a bubble (`RAID_SERVERS`): its players are the
+// The Alliance Duel Raid page, /raid/ (`RAID`; this script, the styles and the texts are the ones here), is the visitors page for a raid server picked with a bubble (`RAID_SERVERS`): its players are the
 // raid's targets (/api/caravans/raid, the view password), red if they are of that server and yellow if not, and on the map only our alliance's
 // members there (`allies`) as blue dots. It loads only on the game's Saturday (`isRaidDay`); on any
 // other day it says that there is no raid and asks for no map.
@@ -411,7 +411,7 @@ async function enter() {
 }
 
 async function start() {
-    const texts = await loadTexts();
+    const texts = await loadTexts('/caravans/'); // the raid page is at /raid/ and shares them
     state.lang = texts.lang;
     t = texts.t;
     document.documentElement.lang = state.lang;
