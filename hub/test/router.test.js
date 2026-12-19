@@ -127,8 +127,9 @@ test('the time of a firing picks the job: Plunder at 02:30, the cache clean-up a
     assert.deepEqual(await at('02:40'), []); // the Arena refresh would have asked /api/search: only the clean-up runs
     assert.equal((await getDoc(env.DB, 'runs', 'cleanup')).ok, true);
     assert.equal(await getDoc(env.DB, 'runs', 'arena'), null);
+    assert.deepEqual(await at('02:32'), []); // the own base of a full Plunder Watch list: this one has room
     env.DB.queries = 0;
-    for (const time of ['02:00', '02:28', '02:32', '02:42', '02:58']) assert.deepEqual(await at(time), [], time);
+    for (const time of ['02:00', '02:28', '02:42', '02:58']) assert.deepEqual(await at(time), [], time);
     assert.equal(env.DB.queries, 0);
     for (const time of ['03:00', '05:30', '07:58']) assert.deepEqual(await at(time), [], time); // the world rank sweep's window: paused
     assert.equal(await getDoc(env.DB, 'ranks', 'job'), null);

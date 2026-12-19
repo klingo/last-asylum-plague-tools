@@ -12,8 +12,10 @@
  * tracker knows nothing of a player's resources, so it is only ever the user's, set once and never changed.
  */
 
-/** Targets a refresh may read: with the player's own base it stays under a Worker's 50 outgoing requests. */
-export const MAX_TARGETS = 40;
+/** Targets the list may hold: a refresh reads them all in one run. */
+export const MAX_TARGETS = 50;
+/** The requests a free Worker may send in one run: a refresh of a full list reads the own base in a run of its own. */
+export const RUN_REQUESTS = 50;
 /** A manual refresh is refused for this long after the last one (milliseconds). */
 export const REFRESH_COOLDOWN = 5 * 60_000;
 

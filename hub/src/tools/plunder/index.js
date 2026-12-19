@@ -9,7 +9,9 @@
  * kept, read-only afterwards).
  *
  * Every route below `/api/plunder` needs the admin password, reading the list too (it is where the targets are, and what
- * they hold). A refresh costs targets + 1 requests of the key pool; a request that found no key left isn't sent.
+ * they hold). A refresh costs targets + 1 requests of the key pool; a request that found no key left isn't sent. A free
+ * Worker sends `RUN_REQUESTS` per run, so with a full list the base doesn't fit beside the targets: `refreshAll` leaves it
+ * (`baseLeft`) and `refreshBase` reads it in a second run (the page's `POST /refresh/base`, the cron two minutes later).
  * The profiles are fetched first and merged into the state as it is at the end, so a target added or removed meanwhile
  * isn't lost.
  */
@@ -21,6 +23,7 @@ import { keysOf } from '../../tracker/keys.js';
 import {
     MAX_TARGETS,
     REFRESH_COOLDOWN,
+    RUN_REQUESTS,
     entryFromProfile,
     nextRefreshAllowedAt,
     parseQuery,
@@ -53,8 +56,49 @@ function listOf(state) {
     };
 }
 
+/** Whether the own base and `targets` targets are more requests than one run may send. */
+const needsOwnRun = (targets) => targets + 1 > RUN_REQUESTS;
+
+/** Where the own base is read: by its id, by name (`ME` on `SERVER`) until it was found or after `ME` changed; null without `ME`. */
+function basePath(env, state) {
+    const meName = String(env.ME ?? '').trim();
+    if (!meName) return null;
+    return !state.me || state.meName !== meName ? byName(Number(env.SERVER), meName) : byUid(state.me.uid);
+}
+
+/** Takes what was read of the own base into the state. */
+function keepBase(env, state, result, now) {
+    const meName = String(env.ME ?? '').trim();
+    state.me = entryFromProfile(result.body, state.meName === meName ? state.me : null, now);
+    state.meName = meName;
+}
+
+const warnBase = (result) => console.warn(`own base lookup failed: ${result.status || 'no response'} ${answerText(result)}`);
+
+/** 401 / 429 where the keys were rejected or ran out (a request that wasn't sent counts as 429), else null. */
+const stoppedBy = (answers) =>
+    answers.find((result) => result?.status === 401 || result?.status === 429)?.status ?? (answers.includes(null) ? 429 : null);
+
 /**
- * Reads the base and every target and writes what came of it. A failed profile keeps its old entry (and gets
+ * Reads the own base alone, for a full list (else it was read with the targets, and nothing is asked). `maxAge` as for
+ * `refreshAll`. Returns `{ stopped }`.
+ */
+export async function refreshBase(env, now = new Date(), maxAge = DAILY_MAX_AGE) {
+    const before = await loadState(env);
+    const path = basePath(env, before);
+    if (!path || !keysOf(env).length || !needsOwnRun(Object.keys(before.targets).length)) return { stopped: null };
+    const answers = await askApi(env, [path], { maxAge, now });
+    const [mine] = answers;
+    if (mine?.ok) {
+        const state = await loadState(env);
+        keepBase(env, state, mine, now);
+        await saveState(env, state);
+    } else if (mine) warnBase(mine);
+    return { stopped: stoppedBy(answers) };
+}
+
+/**
+ * Reads the base (unless the list is full: `refreshBase`, and the result says `baseLeft`) and every target and writes what came of it. A failed profile keeps its old entry (and gets
  * `failed_at`); one that wasn't sent (no key left) stays as it was. `maxAge`: how old a cached profile still counts.
  * Returns `{ ok: false, error }` when nothing could be tried, else `{ ok: true, stopped, read, failed, failures }` (`stopped`: 401 /
  * 429 when the keys were rejected or ran out, else null; the targets read and failed; `failures`: for each failed target its
@@ -66,20 +110,18 @@ export async function refreshAll(env, now = new Date(), maxAge = DAILY_MAX_AGE) 
         return { ok: false, error: 'no_key' };
     }
     const before = await loadState(env);
-    const meName = String(env.ME ?? '').trim();
     const uids = Object.keys(before.targets);
-    const lookUpName = !before.me || before.meName !== meName;
-    const minePath = meName ? (lookUpName ? byName(Number(env.SERVER), meName) : byUid(before.me.uid)) : null;
+    const baseLeft = needsOwnRun(uids.length);
+    const minePath = baseLeft ? null : basePath(env, before);
     const paths = [...(minePath ? [minePath] : []), ...uids.map(byUid)];
     const answers = await askApi(env, paths, { maxAge, now });
 
-    const refused = answers.find((result) => result?.status === 401 || result?.status === 429);
-    const stopped = refused?.status ?? (answers.includes(null) ? 429 : null);
+    const stopped = stoppedBy(answers);
     const mine = minePath ? answers.shift() : null;
     const profiles = new Map(); // uid > profile
     const failed = new Set(); // uids whose read failed
     const failures = []; // what the tracker answered to each: the admin page shows them
-    if (mine && !mine.ok) console.warn(`own base lookup failed: ${mine.status || 'no response'} ${answerText(mine)}`);
+    if (mine && !mine.ok) warnBase(mine);
     answers.forEach((result, i) => {
         if (!result) return;
         if (result.ok) return profiles.set(uids[i], result.body);
@@ -99,10 +141,7 @@ export async function refreshAll(env, now = new Date(), maxAge = DAILY_MAX_AGE) 
         state.targets[uid] = entry;
     }
     for (const uid of failed) if (state.targets[uid]) state.targets[uid].failed_at = now.toISOString();
-    if (mine?.ok) {
-        state.me = entryFromProfile(mine.body, state.meName === meName ? state.me : null, now);
-        state.meName = meName;
-    }
+    if (mine?.ok) keepBase(env, state, mine, now);
     state.lastAttemptAt = now.toISOString();
     if (profiles.size > 0 || mine?.ok) state.refreshedAt = now.toISOString();
     await saveState(env, state);
@@ -112,7 +151,7 @@ export async function refreshAll(env, now = new Date(), maxAge = DAILY_MAX_AGE) 
             .filter(Boolean)
             .join(' · '),
     );
-    return { ok: true, stopped, read: profiles.size, failed: failed.size, failures };
+    return { ok: true, stopped, read: profiles.size, failed: failed.size, failures, ...(baseLeft ? { baseLeft } : {}) };
 }
 
 /**
@@ -155,7 +194,13 @@ async function refresh(env, now) {
     // the button is for where the targets are now: nothing older than the cooldown is taken from the cache
     const result = await refreshAll(env, now, REFRESH_COOLDOWN);
     if (!result.ok) return fail(result.error, 500);
-    return json({ ...listOf(await loadState(env)), stopped: result.stopped });
+    return json({ ...listOf(await loadState(env)), stopped: result.stopped, baseLeft: result.baseLeft });
+}
+
+/** The second half of a full list's refresh. No cooldown of its own: a base read in the last `REFRESH_COOLDOWN` comes from the cache. */
+async function refreshOwnBase(env, now) {
+    const { stopped } = await refreshBase(env, now, REFRESH_COOLDOWN);
+    return json({ ...listOf(await loadState(env)), stopped });
 }
 
 export const levelFor = () => ADMIN;
@@ -166,6 +211,7 @@ export async function handle(request, env, path, now = new Date()) {
     if (method === 'GET' && path === '/list') return json(listOf(await loadState(env)));
     if (method === 'POST' && path === '/targets') return addTarget(request, env, now);
     if (method === 'POST' && path === '/refresh') return refresh(env, now);
+    if (method === 'POST' && path === '/refresh/base') return refreshOwnBase(env, now);
     const target = path.match(/^\/targets\/(\d+)$/);
     if (target && method === 'DELETE') {
         const state = await loadState(env);

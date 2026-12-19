@@ -218,7 +218,8 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 - Pipeline: `index.js` (`handle`: the `/api/plunder/*` routes behind the admin password, reading the list too; `refreshAll` for the
   cron at 02:30 UTC and the manual refresh) on `watchlist.js` (pure: `entryFromProfile`, `distance`, `sortTargets`, `validRatio`).
   State: `documents` 'plunder' / 'state' = `{ me, meName, targets: { uid: entry }, refreshedAt, lastAttemptAt }`.
-- A refresh costs targets + 1 requests of the key pool; `MAX_TARGETS` (40) keeps it under a Worker's 50 subrequests, a manual
+- A refresh costs targets + 1 requests of the key pool. A Worker run sends 50 at most, so with a full list (`MAX_TARGETS`, 50) the own
+  base is read in a second run (`refreshBase`: `POST /refresh/base` from the page, the cron's 02:32 firing); a manual
   one waits `REFRESH_COOLDOWN` (5 min). Profiles are fetched first and merged into the state as it is at the end (an addition or
   a removal meanwhile stays): keep it so, never write a stale copy back.
 - A target who had no alliance and is in one at a refresh gets `alliance_joined_at` (`entryFromProfile`) and a red card on the

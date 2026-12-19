@@ -4,6 +4,7 @@
  * (`SCHEDULE`, which the admin page shows too):
  *
  *   02:30          the Plunder Watch's refresh
+ *   02:32          the Plunder Watch's own base, where its list is so full that it didn't fit into that run
  *   02:40          the cache clean-up: tracker answers older than a day are dropped (tracker/cache.js), as is the key usage log of earlier days (tracker/keys.js)
  *   09:xx, 21:xx   the next part of the squad snapshot (tools/squads/job.js, which records its own state)
  *
@@ -26,6 +27,9 @@ export const CRON = '*/2 2,9,21 * * *';
 
 /** When each job starts, UTC. A new job goes here and into `runCron`; its hour must be one of `CRON`'s. */
 export const SCHEDULE = { plunder: ['02:30'], cleanup: ['02:40'], squads: ['09:00', '21:00'] };
+
+/** The second run of the Plunder Watch's refresh (`refreshBase`): not a job of its own. */
+const PLUNDER_BASE = '02:32';
 
 /** Runs a daily job and keeps what came of it, a crash included. */
 async function recorded(env, name, now, run) {
@@ -50,6 +54,7 @@ export async function runCron(now, env) {
     // the squad snapshot takes the whole hour it starts in, a part per firing
     if (SCHEDULE.squads.some((start) => start.slice(0, 2) === time.slice(0, 2))) return squadsTick(env, now);
     if (SCHEDULE.plunder.includes(time)) return recorded(env, 'plunder', now, plunder.refreshAll);
+    if (time === PLUNDER_BASE) return plunder.refreshBase(env, now);
     if (SCHEDULE.cleanup.includes(time)) return recorded(env, 'cleanup', now, cleanUp);
     return undefined;
 }

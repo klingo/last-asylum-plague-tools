@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getDoc, putDoc } from '../../src/db.js';
-import { refreshAll } from '../../src/tools/plunder/index.js';
+import { refreshAll, refreshBase } from '../../src/tools/plunder/index.js';
 import { MAX_TARGETS, REFRESH_COOLDOWN } from '../../src/tools/plunder/watchlist.js';
 import { call, isolate, makeEnv } from '../helpers.js';
 
@@ -370,7 +370,28 @@ test('a refresh stays within a free Worker\'s 50 database queries', async () => 
     for (let i = 0; i < MAX_TARGETS; i++) targets[i + 10] = { uid: String(i + 10), nick: `T${i}`, x: i, y: i, kid: 127 };
     await putDoc(env.DB, 'plunder', 'state', { targets });
     env.DB.queries = 0;
-    await refreshAll(env, NOON);
-    assert.equal(w.calls.length, MAX_TARGETS + 1);
+    const result = await refreshAll(env, NOON);
+    assert.equal(w.calls.length, MAX_TARGETS); // a free Worker's 50 requests
+    assert.equal(result.baseLeft, true);
     assert.ok(env.DB.queries <= 10, String(env.DB.queries));
+});
+
+test('the base of a full list is read in a run of its own', async () => {
+    const w = world({ ids: Array.from({ length: 60 }, (_, i) => i + 1) });
+    const env = makeEnv();
+    const targets = {};
+    for (let i = 0; i < MAX_TARGETS; i++) targets[i + 10] = { uid: String(i + 10), nick: `T${i}`, x: i, y: i, kid: 127 };
+    await putDoc(env.DB, 'plunder', 'state', { targets });
+    assert.deepEqual(await refreshBase(env, NOON), { stopped: null });
+    assert.deepEqual(w.calls, ['/v1/players/127/Me']);
+    assert.equal((await state(env)).me.uid, '1');
+    const answer = await api(env, 'POST', '/api/plunder/refresh/base');
+    assert.deepEqual([answer.status, answer.body.me.uid], [200, '1']);
+});
+
+test('a list with room left needs no second run for the base', async () => {
+    const w = world();
+    const env = makeEnv();
+    assert.deepEqual(await refreshBase(env, NOON), { stopped: null });
+    assert.deepEqual(w.calls, []);
 });

@@ -95,7 +95,7 @@ and zero, or that the key lasts until the reset. The pace needs 30 minutes and 2
 
 | Limit | Where it matters |
 | --- | --- |
-| 50 outgoing requests per run | `MAX_TARGETS` (40), `MAX_PLAYERS` (20), the squad job's batch of 35, the world rank sweep's 5 servers |
+| 50 outgoing requests per run | `MAX_TARGETS` (50; a full list's own base is read in a second run), `MAX_PLAYERS` (20), the squad job's batch of 35, the world rank sweep's 5 servers |
 | 50 database queries per run | several rows are written in one `batch()`, which counts as one |
 | 10 ms CPU per run | the squad job merges 20 players per run; the world rank sweep counts 5 servers (about 110 KB each) per run; the ranking table is built by the page; of a server's map only the filtered answer is kept. The visitors view parses a whole kingdom's `cities` (about 3 MB, 8 to 10 ms of `JSON.parse` alone in Node): the margin is thin, see the Visitors section |
 | 5 cron triggers per account (all its Workers together) | the hub takes one, and the time of a firing picks the job (`src/cron.js`) |
@@ -294,7 +294,7 @@ The rules: `src/tools/plunder/watchlist.js` (the entry, the distance, the sort, 
 - **The share (Grain / Herb / Timber)** is your own note, as the tracker has no resource data: typed in once when adding the
   player (amounts as plain numbers; only whole percentages adding up to 100 are kept), read-only afterwards (remove the player
   and add them again to correct it). Without amounts the player has no share, and none can be set later.
-- **Add** takes a name (on `SERVER`) or a player id, up to `MAX_TARGETS` (40); **Remove** asks a second time; **Refresh now**
+- **Add** takes a name (on `SERVER`) or a player id, up to `MAX_TARGETS` (50); **Remove** asks a second time; **Refresh now**
   waits 5 minutes after the last refresh.
 - **The position is as old as the tracker's own scan of the game map**: a player who moved after that scan is found at the old place.
 

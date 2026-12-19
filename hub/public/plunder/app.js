@@ -270,7 +270,13 @@ async function refresh() {
   state.busy = true;
   setNotice('');
   if (state.data) renderToolbar();
-  const { status, body } = await api('POST', '/api/plunder/refresh');
+  let { status, body } = await api('POST', '/api/plunder/refresh');
+  if (status === 200 && body.baseLeft) {
+    // a full list: the own base didn't fit into that run
+    const second = await api('POST', '/api/plunder/refresh/base');
+    body = second.status === 200 ? { ...second.body, stopped: body.stopped ?? second.body.stopped } : second.body;
+    status = second.status;
+  }
   state.busy = false;
   if (status === 200 || status === 429) {
     accept(body);
