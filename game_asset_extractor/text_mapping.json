@@ -2510,6 +2510,9 @@
  "pack_data:packages.hero_growth_pack.name": {
   "source": "tables/GiftBase:910901071.giftName"
  },
+ "pack_data:packages.hero_growth_pack_saturday.name": {
+  "source": "tables/GiftBase:900902435.giftName"
+ },
  "pack_data:packages.hero_promotion.name": {
   "source": "tables/GiftBase:900903005.giftName"
  },
