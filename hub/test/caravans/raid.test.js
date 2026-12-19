@@ -30,8 +30,8 @@ let env;
 beforeEach(() => {
     env = makeEnv();
 });
-async function look(path, now, password = null) {
-    const request = new Request(`https://hub.test/api/caravans${path}`, { headers: password ? { Authorization: `Bearer ${password}` } : {} });
+async function look(path, now, password = null, method = 'GET') {
+    const request = new Request(`https://hub.test/api/caravans${path}`, { method, headers: password ? { Authorization: `Bearer ${password}` } : {} });
     const response = await handle(request, env, path.split('?')[0], now);
     return { status: response.status, body: await response.json() };
 }
@@ -69,8 +69,10 @@ test('GET /raid reads the cities of the raid server once, and on any other day a
     assert.equal(api.calls.length, 1);
 });
 
-test('the raid server is scanned by itself from the first poll of its page, without a scan by hand', async () => {
-    mapApi({ maps: { 99: mapOf() } });
-    const answer = await look('/update?kid=99&auto=1', SATURDAY, ACTION);
-    assert.deepEqual([answer.status, answer.body.manual], [200, false]);
+test('the raid server is manual first: it is updated by itself only after a scan by hand', async () => {
+    const api = mapApi({ maps: { 99: mapOf() }, update: { 99: { job_id: 1, status: 'queued' } }, jobs: { 1: { status: 'done', progress_pct: 100 } } });
+    const before = await look('/update?kid=99&auto=1', SATURDAY, ACTION);
+    assert.deepEqual([before.body.manual, api.calls.length], [true, 0]);
+    await look('/update?kid=99', SATURDAY, ACTION, 'POST');
+    assert.equal((await look('/update?kid=99&auto=1', SATURDAY, ACTION)).body.manual, false);
 });

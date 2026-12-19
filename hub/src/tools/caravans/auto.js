@@ -7,7 +7,7 @@
  *    times and the server's own state);
  *  - the key: one scan every `KEY_GAP_MS` (10 minutes) across all servers, per Pro key (`slots`: when each key may start its next). With several
  *    keys the scans can follow each other `KEY_GAP_MS / keys` apart, never closer than the kingdom's 5 minutes (`intervalMs`).
- * Our own server (the home pages) is scanned from the first visit; a caravan server (the Pumpkin Caravans page) waits for a first manual scan (`ARM_MS`).
+ * Our own server (the home pages) is scanned from the first visit; a caravan or raid server (the Pumpkin Caravans and Alliance Duel Raid pages) waits for a first manual scan (`ARM_MS`).
  * Among the servers that can be scanned now the home server goes first (it is what Thieves, Visitors and the Plunder Watch show), but a server whose
  * map is older than home's goes before it, so a watcher of a caravan server isn't starved while home is watched too (`pickScan`).
  */

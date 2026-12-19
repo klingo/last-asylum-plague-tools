@@ -185,8 +185,8 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   players with the tag; `hiveRule` comes with the answer so the page's text follows the rule).
 - **Alliance Duel Raid** (`raid.html`, `RAID`; `raid.js`, `GET /api/caravans/raid`) is the visitors page for a bubble server of `RAID_SERVERS` (99): level 30, unshielded, at
   least 100M power, home server known and not our own; red if of the map's server, yellow if not, plus that map's hives. Our alliance's members there (`allies`: the tag of the stored `me` and home server our own or unknown, any level, power or shield) are blue dots on the map only. The page and `/raid` need the **view password**. Only on the game's Saturday (`isRaidDay`):
-  any other day the page says there is no raid and the Worker answers `no_raid` (and offers no scan of the server). It is scanned automatically from the first visit
-  (action password), like our own server, not manual first.
+  any other day the page says there is no raid and the Worker answers `no_raid` (and offers no scan of the server). It is manual first, like the caravans page
+  (`manualStart`).
 
 ### Thief Hunt (`src/tools/thieves/`, `public/thieves/`)
 

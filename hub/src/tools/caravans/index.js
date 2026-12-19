@@ -231,10 +231,10 @@ async function handleUpdate(request, env, kid, home, now) {
     const viewer = !get || (await levelOfRequest(request, env)) >= ACTION; // only the action password's polls make the Worker scan (the POST has its own check)
     const watching = { ...storedWatch };
     const armed = { ...storedArmed };
-    // Our own server is watched by every poll, and on the raid's day a raid server by every poll that asks for it (`auto=1`, as the raid page's do). A caravan server only by the polls of a page that asks for it (`auto=1`) after somebody started a scan of it by hand
+    // Our own server is watched by every poll. A caravan or raid server only by the polls of a page that asks for it (`auto=1`) after somebody started a scan of it by hand
     // (the button arms it, and the page then polls with `auto=1`, which keeps it armed): a page that has just opened it, or changed to it, is manual.
     const wantsAuto = new URL(request.url).searchParams.get('auto') === '1';
-    const automatic = viewer && (kid === home || !get || (wantsAuto && (offered('raid', kid, home, nowMs) || nowMs - (armed[kid] ?? 0) < ARM_MS)));
+    const automatic = viewer && (kid === home || !get || (wantsAuto && nowMs - (armed[kid] ?? 0) < ARM_MS));
     if (automatic && (!get || nowMs - (watching[kid] ?? 0) >= WATCH_WRITE_MS)) {
         watching[kid] = nowMs;
         for (const other of Object.keys(watching)) if (nowMs - watching[other] >= WATCH_MS * 10) delete watching[other];

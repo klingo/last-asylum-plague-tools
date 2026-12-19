@@ -182,7 +182,8 @@ per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/
   Listed are the players with a level 30 city, no shield and at least 100'000'000 power who are not from our own server (`src/tools/caravans/raid.js`;
   one whose home server isn't known is left out): red where they are of the selected server, yellow where they are of another, with the map's alliance
   hives. Our own alliance's members there are blue dots on the map, shielded or not, whatever their level and power (our
-  alliance is the one of your own profile, as on the Thief Hunt). The page and its data need the view password. Like the home pages it updates itself from the first visit (action password), without a first scan by hand.
+  alliance is the one of your own profile, as on the Thief Hunt). The page and its data need the view password. Like the Pumpkin Caravans page it is manual first: the map updates itself only after a scan was
+  started by hand (action password), until the page is opened afresh or another server is chosen.
 
 - **The server**: bubbles for `SHORTCUT_SERVERS`, and no other (there is no field: a look at a map costs a request of the key). It is in
   the address (`?server=118`); without it the last server used is searched again. Any other server in the address is told so and nothing is asked.
