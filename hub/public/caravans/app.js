@@ -10,8 +10,8 @@
 // players who are from another server (/api/caravans/foreigners) as dots (blue if shielded, red if not) and in the table, not the caravans, and on it the
 // alliance hives (a dashed box with the tag).
 // The Alliance Duel Raid page, /raid/ (`RAID`; this script, the styles and the texts are the ones here), is the visitors page for a raid server picked with a bubble (`RAID_SERVERS`): its players are the
-// raid's targets (/api/caravans/raid, the view password), red if they are of that server and yellow if not, and on the map only our alliance's
-// members there (`allies`) as blue dots. It loads only on the game's Saturday (`isRaidDay`); on any
+// raid's targets (/api/caravans/raid, the view password), red if they are of that server and yellow if not, and our alliance's members there
+// (`allies`) as blue dots, listed in a table of their own. It loads only on the game's Saturday (`isRaidDay`); on any
 // other day it says that there is no raid and asks for no map.
 import { api, h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
@@ -126,6 +126,20 @@ function foreignerRow(player, number) {
     return tr;
 }
 
+/** A member of our alliance on the raid map: name and alliance, place, power and whether the city has a shield. */
+function allyRow(player) {
+    const tr = h(
+        'tr',
+        {},
+        h('td', {}, h('span', { className: 'name' }, player.nick), h('span', { className: 'tag' }, ` [${player.tag}]`)),
+        h('td', { className: 'place' }, place(player)),
+        h('td', { className: 'place' }, fmtPower(player.power)),
+        h('td', {}, t(player.shielded ? 'shield.on' : 'shield.off')),
+    );
+    tr.dataset.id = player.id;
+    return lightsUp(tr, player.id);
+}
+
 /** A dot on the map lights up its row in the table (and the rest of its caravan) while the pointer is on it, as a row does the dot. */
 function lightsUp(node, id) {
     node.addEventListener('mouseenter', () => setHot(id));
@@ -163,7 +177,7 @@ function table(columns, body) {
 
 /**
  * The answer drawn: how many caravans (or, on the visitors page, players from another server; on the raid page, targets), what is searched for, how old the scan is,
- * the map and the table (or that there is none), then the Golden Trains with a table of their own.
+ * the map and the table (or that there is none), then the Golden Trains, or on the raid page our alliance's members there, each with a table of their own.
  */
 function renderResult() {
     const box = el('result');
@@ -210,9 +224,16 @@ function renderResult() {
     }
     if (trains.length > 0) {
         box.append(
-            h('p', { className: 'summary train-summary' }, h('strong', {}, t('summary.train_count', { n: trains.length }))),
+            h('p', { className: 'summary next-summary' }, h('strong', {}, t('summary.train_count', { n: trains.length }))),
             h('p', { className: 'muted small' }, t('summary.train_filter')),
             table(['number', 'arrives', 'owner', 'plundered', 'now', 'to'], trains.map((train, i) => row(train, `G${i + 1}`, now, true))),
+        );
+    }
+    const allies = data.allies ?? []; // the raid page only
+    if (allies.length > 0) {
+        box.append(
+            h('p', { className: 'summary next-summary' }, h('strong', {}, t('summary.ally_count', { n: allies.length }))),
+            table(['player', 'position', 'power', 'shield'], allies.map(allyRow)),
         );
     }
     applyHot();

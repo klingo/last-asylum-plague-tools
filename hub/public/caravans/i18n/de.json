@@ -29,6 +29,10 @@
     "train_filter": "Goldene Züge (Allianz-Karawanen) der höchsten Qualität sind aufgelistet, bis sie zweimal geplündert wurden.",
     "foreign_filter": "Von den {total} Spielern auf der Karte sind nur die nicht von Server {server} aufgelistet.",
     "raid_filter": "Von den {total} Spielern auf der Karte sind nur die mit einer Stadt auf Stufe {level}, ohne Schild und mit {power} Macht oder mehr aufgelistet, die nicht von Server {home} sind.",
+    "ally_count": {
+      "one": "{n} Mitglied deiner Allianz auf dieser Karte",
+      "other": "{n} Mitglieder deiner Allianz auf dieser Karte"
+    },
     "scan": "Kartenscan vor {age}",
     "scan_title": "Wie alt der letzte Scan der Karte durch den Tracker ist: Positionen und Zeiten sind nur so aktuell.",
     "read": "Vom Tracker gelesen vor {age}",
@@ -47,7 +51,8 @@
     "player": "Spieler",
     "home": "Server",
     "position": "Position",
-    "power": "Macht"
+    "power": "Macht",
+    "shield": "Schild"
   },
   "shield": {
     "on": "mit Schild",
@@ -69,7 +74,7 @@
     "foreign_label": "Karte der Spieler von anderen Servern",
     "foreign_hint": "Punkt: ein Spieler von einem anderen Server, an dem Ort, wo der Tracker ihn zuletzt gesehen hat. Blau: mit Schild, rot: ohne Schild. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0. Begehbar sind die Felder X und Y {min} bis {last}; der dünne äußere Rand ist die Grenze.",
     "raid_label": "Karte der Städte zum Überfallen",
-    "raid_hint": "Punkt: eine Stadt zum Überfallen, an dem Ort, wo der Tracker sie zuletzt gesehen hat. Rot: ein Spieler von Server {server}, gelb: ein Spieler von einem anderen Server. Blau: ein Mitglied deiner Allianz, mit oder ohne Schild (kein Ziel, daher nicht in der Tabelle). Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0. Begehbar sind die Felder X und Y {min} bis {last}; der dünne äußere Rand ist die Grenze.",
+    "raid_hint": "Punkt: eine Stadt zum Überfallen, an dem Ort, wo der Tracker sie zuletzt gesehen hat. Rot: ein Spieler von Server {server}, gelb: ein Spieler von einem anderen Server. Blau: ein Mitglied deiner Allianz, mit oder ohne Schild. Oben links ist X 0 : Y 1000, unten rechts X 1000 : Y 0. Begehbar sind die Felder X und Y {min} bis {last}; der dünne äußere Rand ist die Grenze.",
     "ally": "{name} [{tag}]: deine Allianz, {place}, Macht {power}, {shield}",
     "foreign": "{number}. {name}{tag}: Server {home}, {place}, Macht {power}, {shield}",
     "hive": "{tag} · {name}: {players} Spieler in einem Feld von {w} × {h} um {place}",

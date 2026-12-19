@@ -90,7 +90,7 @@ tbody tr:hover, tbody tr.hot { background: var(--surface-3); }
 .number.outsider { color: var(--outsider); }
 .number { color: var(--text-2); width: 1%; text-align: right; }
 .number.train { color: var(--train); }
-.train-summary { margin-top: 26px; }
+.next-summary { margin-top: 26px; }
 
 @media (max-width: 640px) {
     td, th { padding: 8px 8px; }

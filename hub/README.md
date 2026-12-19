@@ -181,7 +181,7 @@ per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/
   game's Saturday (Saturday 02:00 to Sunday 02:00 UTC); on any other day it says that there is no raid, and the Worker refuses to look at the server.
   Listed are the players with a level 30 city, no shield and at least 100'000'000 power who are not from our own server (`src/tools/caravans/raid.js`;
   one whose home server isn't known is left out): red where they are of the selected server, yellow where they are of another, with the map's alliance
-  hives. Our own alliance's members there are blue dots on the map, shielded or not, whatever their level and power (our
+  hives. Our own alliance's members there are blue dots on the map and listed in a table of their own below the targets, shielded or not, whatever their level and power (our
   alliance is the one of your own profile, as on the Thief Hunt). The page and its data need the view password. Like the Pumpkin Caravans page it is manual first: the map updates itself only after a scan was
   started by hand (action password), until the page is opened afresh or another server is chosen.
 

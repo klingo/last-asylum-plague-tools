@@ -29,6 +29,10 @@
     "train_filter": "Golden Trains (alliance caravans) of the top quality are listed until they have been plundered twice.",
     "foreign_filter": "Of the {total} players on the map, only those not from server {server} are listed.",
     "raid_filter": "Of the {total} players on the map, only those with a level {level} city, no shield and {power} power or more who are not from server {home} are listed.",
+    "ally_count": {
+      "one": "{n} member of your alliance on this map",
+      "other": "{n} members of your alliance on this map"
+    },
     "scan": "Map scan {age} ago",
     "scan_title": "How old the tracker's last scan of the map is: the positions and times are only as fresh as this.",
     "read": "Read from the tracker {age} ago",
@@ -47,7 +51,8 @@
     "player": "Player",
     "home": "Server",
     "position": "Position",
-    "power": "Power"
+    "power": "Power",
+    "shield": "Shield"
   },
   "shield": {
     "on": "shielded",
@@ -69,7 +74,7 @@
     "foreign_label": "Map of the players from other servers",
     "foreign_hint": "Dot: a player from another server, at the place the tracker last saw them. Blue: shielded, red: unshielded. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0. The playable squares are X and Y {min} to {last}; the thin outer edge is the border.",
     "raid_label": "Map of the cities to raid",
-    "raid_hint": "Dot: a city to raid, at the place the tracker last saw it. Red: a player of server {server}, yellow: a player of another server. Blue: a member of your alliance, shielded or not (no target, so not in the table). Top left is X 0 : Y 1000, bottom right X 1000 : Y 0. The playable squares are X and Y {min} to {last}; the thin outer edge is the border.",
+    "raid_hint": "Dot: a city to raid, at the place the tracker last saw it. Red: a player of server {server}, yellow: a player of another server. Blue: a member of your alliance, shielded or not. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0. The playable squares are X and Y {min} to {last}; the thin outer edge is the border.",
     "ally": "{name} [{tag}]: your alliance, {place}, power {power}, {shield}",
     "foreign": "{number}. {name}{tag}: server {home}, {place}, power {power}, {shield}",
     "hive": "{tag} · {name}: {players} players in a {w} × {h} box around {place}",
