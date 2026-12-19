@@ -63,8 +63,9 @@ test('each tool asks for its level: none for the public ones, action for the thi
         ['/api/arena/list', 'GET', [401, 403, 403, 200]],
         ['/api/arena/players/5', 'DELETE', [401, 403, 403, 404]],
         ['/api/caravans/list?kid=99', 'GET', [400, 400, 400, 400]], // a server that isn't offered: refused, with no look at a map
-        ['/api/caravans/update?kid=99', 'GET', [400, 400, 400, 400]],
-        ['/api/caravans/update?kid=99', 'POST', [401, 403, 400, 400]],
+        ['/api/caravans/update?kid=97', 'GET', [400, 400, 400, 400]],
+        ['/api/caravans/raid?kid=97', 'GET', [401, 400, 400, 400]], // the view password's
+        ['/api/caravans/update?kid=97', 'POST', [401, 403, 400, 400]],
         ['/api/squads/data', 'GET', [200, 200, 200, 200]],
         ['/api/config', 'GET', [200, 200, 200, 200]],
         ['/api/admin/status', 'GET', [401, 403, 403, 200]],

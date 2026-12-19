@@ -58,10 +58,10 @@ test('only the offered servers are looked at, and any other is refused with no c
         const answer = await look(env, 'GET', `/list${query}`);
         assert.deepEqual([answer.status, answer.body], [400, { error: 'server_not_offered' }], query);
     }
-    for (const [route, kid] of [['foreigners', 98], ['foreigners', 99], ['foreigners', 'x'], ['update', 99], ['update', 'x']]) {
+    for (const [route, kid] of [['foreigners', 98], ['foreigners', 99], ['foreigners', 'x'], ['update', 97], ['update', 'x']]) {
         assert.equal((await look(env, 'GET', `/${route}?kid=${kid}`)).body.error, 'server_not_offered', `${route} ${kid}`);
     }
-    assert.equal((await look(env, 'POST', '/update?kid=99')).body.error, 'server_not_offered');
+    assert.equal((await look(env, 'POST', '/update?kid=97')).body.error, 'server_not_offered');
     assert.equal((await look(env, 'POST', '/update?kid=127&x=1')).status, 200); // our own server may be scanned
     assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/127/update']); // the only call that was allowed
     assert.equal(env.DB.queries < 40, true);

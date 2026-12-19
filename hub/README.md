@@ -8,6 +8,7 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | `/squads/` | nothing | The alliance's squad ranking, read twice a day. |
 | `/ranks/` | nothing (hidden: not in the masthead or on `/`, since the sweep is paused) | Where the top 100 of our server stand in the world (power, kills, hero power, sanctuary level), counted daily from every server's top 100. |
 | `/caravans/`, `/caravans/visitors` | nothing (the automatic scans and the "Update map" button: action password) | Pumpkin Caravans nobody has plundered and Golden Trains (alliance caravans) plundered fewer than twice (on the offered servers), and "Alliances & Visitors": the alliance hives and the players from other servers on our own server. |
+| `/caravans/raid` | view password (the automatic scans and the "Update map" button: action password) | "Alliance Duel Raid", on the game's Saturday only: the cities to raid on another server (level 30, unshielded, 100M power or more, not from our own server) and our alliance's members there, with its alliance hives. |
 | `/leadership/` ("SoIM 2.0") | admin password | The new leadership (one R5, up to eight R4s) and who takes which responsibility (a lead and a team per task). The admin edits a draft and publishes it. Ready-made tasks (alliance events and affairs) are named in the reader's language; other tasks and groups take optional translations. |
 | `/duel/` | view password | The Alliance Duel rankings the local capture (`../game_ad_ranking_capture`) commits. |
 | `/thieves/` | view password (the automatic scans and the "Update map" button: action password) | The thieves on our own server's map, the one that disappears first on top, in a fair-game and a reserved table with level, owner and when they turn fair game, with an alert for the switch (with the view password a thief's place and owner only 15 minutes after it turns fair game; your base on the map only with the admin password). |
@@ -16,7 +17,7 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | `/admin/` | admin password | When each scheduled job runs and how its last run went, the API calls left today per key (with a chart of the day, its pace and the soft cap) and the day's map calls. |
 
 Four levels, each opening what is below it. Nobody needs a password for the squad ranking, the hidden world ranks, the Pumpkin Caravans and the Alliances & Visitors page; none of them can make the tracker's key do anything the cache and the day's map budget don't allow.
-The **view password** (the alliance) opens the Alliance Duel and the Thief Hunt (without your base, and without the newest thieves' places), which like the public map pages only shows the
+The **view password** (the alliance) opens the Alliance Duel, the Alliance Duel Raid and the Thief Hunt (without your base, and without the newest thieves' places), which like the public map pages only shows the
 map as it was kept. The **action password** (close friends) opens that too, and makes the map pages update themselves and starts a map scan. The **admin password** (you) opens everything: the Plunder Watch, the
 Arena Compare, SoIM 2.0, the admin page and your base on the Thieves map; it may also change lists and plans and ask the tracker on
 demand. Enter one with the lock button in the top bar; the browser keeps it in a cookie until "Lock again".
@@ -174,7 +175,14 @@ at once one reads the map, and looks and scans together have a budget of their o
 the key's day. Our own server is read once for everything its pages show (`layers=cities,thieves`: Visitors and Thief Hunt are always the same scan, one request); a caravan server for its caravans. Used up, or if the tracker fails, the pages show the last map that was kept with a note. The admin page shows the day's count.
 
 The visitors view has to parse a whole kingdom's `cities` (about 3 MB; `JSON.parse` alone takes 8 to 10 ms in Node, and the free plan allows 10 ms of CPU
-per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/foreigners`, that is why.
+per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/foreigners`, that is why. The raid view parses another server's `cities` the same way.
+
+- **Alliance Duel Raid** (`/caravans/raid`): the visitors page for another server, picked with a bubble (`RAID_SERVERS`, for now 99). It only loads on the
+  game's Saturday (Saturday 02:00 to Sunday 02:00 UTC); on any other day it says that there is no raid, and the Worker refuses to look at the server.
+  Listed are the players with a level 30 city, no shield and at least 100'000'000 power who are not from our own server (`src/tools/caravans/raid.js`;
+  one whose home server isn't known is left out): red where they are of the selected server, yellow where they are of another, with the map's alliance
+  hives. Our own alliance's members there are blue dots on the map, shielded or not, whatever their level and power (our
+  alliance is the one of your own profile, as on the Thief Hunt). The page and its data need the view password. Like the home pages it updates itself from the first visit (action password), without a first scan by hand.
 
 - **The server**: bubbles for `SHORTCUT_SERVERS`, and no other (there is no field: a look at a map costs a request of the key). It is in
   the address (`?server=118`); without it the last server used is searched again. Any other server in the address is told so and nothing is asked.

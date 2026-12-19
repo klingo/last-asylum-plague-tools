@@ -91,6 +91,7 @@
       "list": "Caravans",
       "foreigners": "Visitors",
       "thieves": "Thieves",
+      "raid": "Raid",
       "scan": "Scan started"
     },
     "none": "No map was read or scanned today.",

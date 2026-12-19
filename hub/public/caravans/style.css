@@ -13,6 +13,7 @@
     --pumpkin: #e8833a;
     --foreigner: #e5484d;
     --shielded: #3b82f6;
+    --outsider: #facc15;
     --hive: #f2c14e;
     --train: #e0b040;
 }
@@ -75,14 +76,18 @@ tbody tr:hover, tbody tr.hot { background: var(--surface-3); }
 /* the players from other servers: the same dots (and the same lighting up), in red */
 .map .foreigner circle { fill: var(--foreigner); }
 .map .foreigner.hot circle { fill: #ff8a8a; }
-/* a shielded one is blue, an unshielded one stays red; the number in the table has the same colour */
-.map .foreigner.shielded circle { fill: var(--shielded); }
-.map .foreigner.shielded.hot circle { fill: #8cc4ff; }
+/* a shielded one is blue, an unshielded one stays red; the number in the table has the same colour. Our own on a raid map are blue too */
+.map .foreigner.shielded circle, .map .foreigner.ally circle { fill: var(--shielded); }
+.map .foreigner.shielded.hot circle, .map .foreigner.ally.hot circle { fill: #8cc4ff; }
+/* a raid target of another server than the map's is yellow (one of the map's own stays red) */
+.map .foreigner.outsider circle { fill: var(--outsider); }
+.map .foreigner.outsider.hot circle { fill: #fde68a; }
 /* an alliance hive: a dashed square where more than N players of an alliance live close together, with the alliance tag above it */
 .map .hive rect { fill: rgba(242, 193, 78, 0.05); stroke: rgba(242, 193, 78, 0.4); stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
 .map .hive text { fill: var(--hive); font-size: 28px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
 .number.shielded { color: #6aa8ff; }
-.number.unshielded { color: #ff8a8a; }
+.number.unshielded, .number.local { color: #ff8a8a; }
+.number.outsider { color: var(--outsider); }
 .number { color: var(--text-2); width: 1%; text-align: right; }
 .number.train { color: var(--train); }
 .train-summary { margin-top: 26px; }

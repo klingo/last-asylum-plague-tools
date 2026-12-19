@@ -160,7 +160,7 @@ test('the page has a text for everything it can show', () => {
     for (const name of Object.keys(SCHEDULE)) for (const part of ['name', 'text']) used.add(`job.${name}.${part}`);
     for (const state of ['never', 'ok', 'failed', 'running', 'unfinished']) used.add(`result.${state}`);
     for (const error of ['rejected', 'used_up', 'unreachable']) used.add(`keys.error.${error}`);
-    for (const kind of ['list', 'foreigners', 'thieves', 'scan']) used.add(`maps.kind.${kind}`);
+    for (const kind of ['list', 'foreigners', 'thieves', 'raid', 'scan']) used.add(`maps.kind.${kind}`);
     for (const key of used) assert.notEqual(lookup(english, key), undefined, key);
 });
 

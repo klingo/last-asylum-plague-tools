@@ -91,6 +91,7 @@
       "list": "Karawanen",
       "foreigners": "Besucher",
       "thieves": "Diebe",
+      "raid": "Raid",
       "scan": "Scan gestartet"
     },
     "none": "Heute wurde keine Karte gelesen oder gescannt.",

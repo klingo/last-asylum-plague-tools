@@ -1,5 +1,5 @@
 /**
- * The map calls of the day: every look at a map (`list`, `foreigners`, `thieves`) and every scan started (`scan`) costs a request of
+ * The map calls of the day: every look at a map (`list`, `foreigners`, `thieves`, `raid`) and every scan started (`scan`) costs a request of
  * the key, and everybody can cause looks, so they have a budget of their own (`MAP_DAILY_BUDGET` in wrangler.toml), under the
  * key's, which the squad snapshot and the Plunder Watch need as well; a scan the Worker starts itself for a watched page counts too (auto.js). When it is used up a page shows the last map kept, marked
  * old, and no scan is started. The counts are `documents` 'map' / 'usage' = `{ day, views, scans, recent }` (`recent`: the last
@@ -29,7 +29,7 @@ export async function readUsage(env, now) {
 /** What is left of today's budget. */
 export const callsLeft = (env, usage) => Math.max(0, budgetOf(env) - usage.views - usage.scans);
 
-/** Counts a call (`what`: `list`, `foreigners`, `thieves` or `scan`, on server `kid`) and keeps the count; returns the new usage. */
+/** Counts a call (`what`: `list`, `foreigners`, `thieves`, `raid` or `scan`, on server `kid`) and keeps the count; returns the new usage. */
 export async function countCall(env, usage, what, kid, now) {
     const recent = [...usage.recent, { at: now.toISOString(), what, kid }].slice(-RECENT);
     const next = { ...usage, views: usage.views + (what === 'scan' ? 0 : 1), scans: usage.scans + (what === 'scan' ? 1 : 0), recent };

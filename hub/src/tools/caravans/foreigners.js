@@ -13,12 +13,15 @@ import { HIVE_RULE, findHives } from './hives.js';
 import { mapClock } from './map.js';
 
 /** One city as a player, or null where it isn't what it should be. */
-function playerOf(city) {
+export function playerOf(city) {
     if (!city || typeof city !== 'object') return null;
     const { player_id: uid, name, power, x, y, home_server: home, shielded, alliance_tag: tag } = city;
     if (uid === undefined || ![power, x, y, home].every(Number.isFinite)) return null;
     return { id: String(uid), nick: String(name ?? ''), tag: String(tag ?? ''), home, power, x, y, shielded: Boolean(shielded) };
 }
+
+/** The order of the players in a list: strongest first, then by name. */
+export const byStrength = (a, b) => b.power - a.power || a.nick.localeCompare(b.nick);
 
 /**
  * What the page gets for a map: the players whose home server is not the map's own, strongest first (then by name), and what is
@@ -33,6 +36,6 @@ export function findForeigners(map, nowMs = Date.now()) {
     const players = map.cities
         .map(playerOf)
         .filter((player) => player && player.home > 0 && player.home !== kid) // a known home server, another one
-        .sort((a, b) => b.power - a.power || a.nick.localeCompare(b.nick));
+        .sort(byStrength);
     return { kid, serverMs, scanAt, total: map.cities.length, bounds: mapBounds(map), players, hives: findHives(map), hiveRule: HIVE_RULE };
 }

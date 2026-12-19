@@ -31,6 +31,10 @@
       "name": "Alliances & Visitors",
       "text": "Alliance hives and the players from other servers on our own server."
     },
+    "raid": {
+      "name": "Alliance Duel Raid",
+      "text": "The unshielded cities to raid on another server, on the Alliance Duel's Saturday."
+    },
     "thieves": {
       "name": "Thief Hunt",
       "text": "The thieves on a server, the one that disappears first on top, and who may hit them."

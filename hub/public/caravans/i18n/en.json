@@ -1,7 +1,8 @@
 {
   "header": {
     "title": "Pumpkin Caravans",
-    "visitors_title": "Alliances & Visitors"
+    "visitors_title": "Alliances & Visitors",
+    "raid_title": "Alliance Duel Raid"
   },
   "find": {
     "label": "Server",
@@ -16,6 +17,10 @@
       "one": "{n} player from another server",
       "other": "{n} players from other servers"
     },
+    "raid_count": {
+      "one": "{n} city to raid",
+      "other": "{n} cities to raid"
+    },
     "filter": "Of the {total} caravans on the map, only those not plundered yet are listed.",
     "train_count": {
       "one": "{n} Golden Train on the way",
@@ -23,6 +28,7 @@
     },
     "train_filter": "Golden Trains (alliance caravans) of the top quality are listed until they have been plundered twice.",
     "foreign_filter": "Of the {total} players on the map, only those not from server {server} are listed.",
+    "raid_filter": "Of the {total} players on the map, only those with a level {level} city, no shield and {power} power or more who are not from server {home} are listed.",
     "scan": "Map scan {age} ago",
     "scan_title": "How old the tracker's last scan of the map is: the positions and times are only as fresh as this.",
     "read": "Read from the tracker {age} ago",
@@ -62,6 +68,9 @@
     "caravan": "{number}. {name}{tag}: {from} → {to}",
     "foreign_label": "Map of the players from other servers",
     "foreign_hint": "Dot: a player from another server, at the place the tracker last saw them. Blue: shielded, red: unshielded. Top left is X 0 : Y 1000, bottom right X 1000 : Y 0. The playable squares are X and Y {min} to {last}; the thin outer edge is the border.",
+    "raid_label": "Map of the cities to raid",
+    "raid_hint": "Dot: a city to raid, at the place the tracker last saw it. Red: a player of server {server}, yellow: a player of another server. Blue: a member of your alliance, shielded or not (no target, so not in the table). Top left is X 0 : Y 1000, bottom right X 1000 : Y 0. The playable squares are X and Y {min} to {last}; the thin outer edge is the border.",
+    "ally": "{name} [{tag}]: your alliance, {place}, power {power}, {shield}",
     "foreign": "{number}. {name}{tag}: server {home}, {place}, power {power}, {shield}",
     "hive": "{tag} · {name}: {players} players in a {w} × {h} box around {place}",
     "hive_hint": "Dashed box with a tag: an alliance hive, {min} or more of its players within {size} × {size} that make up {share}% or more of the alliance (or are more than {big}). The box is drawn around those players."
@@ -93,6 +102,7 @@
   },
   "empty": "No Pumpkin Caravan that nobody has plundered is on the way right now.",
   "empty_foreign": "Nobody from another server is on this map right now.",
+  "empty_raid": "No city on this map can be raided right now.",
   "duration": {
     "h": "{n} h",
     "min": "{n} min",
@@ -115,6 +125,7 @@
   "error": {
     "network": "The server could not be reached.",
     "server_not_offered": "This server is not offered here.",
+    "no_raid": "There is no Alliance Duel Raid.",
     "unknown_server": "The tracker does not know this server.",
     "pro_required": "The tracker's key has no Pro membership: maps are not available.",
     "keys_used_up": "No request of the tracker's key is left today.",

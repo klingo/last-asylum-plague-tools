@@ -34,8 +34,10 @@ function keyApi(url, method) {
     const now = Date.now();
     const map = /^\/v1\/map\/(\d+)$/.exec(url.pathname);
     if (map && method === 'GET') {
-        const kid = Number(map[1]); // every server shows the fixture's map, under its own number
-        return Response.json({ ...mapAt(fixture, now, url.searchParams.get('layers') ?? '', scans.scanAge(kid, now, fixture.age_sec)), server: kid });
+        const kid = Number(map[1]); // every server shows the fixture's map, under its own number, its residents (but our alliance's) as that server's
+        const answer = { ...mapAt(fixture, now, url.searchParams.get('layers') ?? '', scans.scanAge(kid, now, fixture.age_sec)), server: kid };
+        if (answer.cities) answer.cities = answer.cities.map((city) => (city.home_server === fixture.server && city.alliance_tag !== 'AP3X' ? { ...city, home_server: kid } : city));
+        return Response.json(answer);
     }
     const start = /^\/v1\/map\/(\d+)\/update$/.exec(url.pathname);
     if (start && method === 'POST') return respond(scans.start(Number(start[1]), now));

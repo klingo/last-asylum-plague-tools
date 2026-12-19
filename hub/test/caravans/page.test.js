@@ -73,7 +73,7 @@ test('server 127 has a page of its own (visitors.html) instead of a bubble, and 
     const [caravans, visitors] = [read('index.html'), read('visitors.html')];
     assert.ok(caravans.includes('<body data-page="caravans">') && visitors.includes('<body data-page="visitors">'));
     assert.ok(caravans.includes('id="find"') && !visitors.includes('id="find"'), 'no server to pick on the visitors page');
-    assert.deepEqual(PAGES.filter((page) => page.href.startsWith('/caravans/')).map((page) => page.key), ['caravans', 'visitors']);
+    assert.deepEqual(PAGES.filter((page) => page.href.startsWith('/caravans/')).map((page) => page.key), ['caravans', 'visitors', 'raid']);
 });
 
 test('the caravans page is headed as the masthead names it', () => {
@@ -98,7 +98,7 @@ test('the counts of the players from other servers read right in every language'
 
 test('the shortcut servers are the ones asked for, in order, and the page takes them from the module the Worker uses', () => {
     assert.deepEqual(SHORTCUT_SERVERS, [98, 100, 107, 110, 113, 118, 125]);
-    assert.match(read('app.js'), /import \{ KINGDOM_GAP_MS, SHORTCUT_SERVERS, offered \} from '\.\/servers\.js';/);
+    assert.match(read('app.js'), /import \{ KINGDOM_GAP_MS, RAID_SERVERS, SHORTCUT_SERVERS, isRaidDay, offered \} from '\.\/servers\.js';/);
 });
 
 test('only the bubble servers have caravans, only our own server has visitors, and either may be scanned', () => {

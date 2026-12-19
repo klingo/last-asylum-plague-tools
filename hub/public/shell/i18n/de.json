@@ -31,6 +31,10 @@
       "name": "Allianzen & Besucher",
       "text": "Allianz-Nester und die Spieler von anderen Servern auf unserem eigenen Server."
     },
+    "raid": {
+      "name": "Allianz-Duell-Raid",
+      "text": "Die Städte ohne Schild zum Überfallen auf einem anderen Server, am Samstag des Allianz-Duells."
+    },
     "thieves": {
       "name": "Diebesjagd",
       "text": "Die Diebe eines Servers, der zuerst verschwindende oben, und wer sie angreifen darf."

@@ -1,15 +1,16 @@
 /**
- * Pumpkin Caravans and Visitors, shown by `public/caravans/`: for a bubble server (`SHORTCUT_SERVERS`), the Pumpkin Caravans (the
+ * Pumpkin Caravans, Visitors and the Alliance Duel Raid, shown by `public/caravans/`: for a bubble server (`SHORTCUT_SERVERS`), the Pumpkin Caravans (the
  * top tier) nobody has plundered yet and the top tier Golden Trains (alliance caravans) plundered fewer than twice that are still on the way
  * (`GET /api/caravans/list?kid=`), and the players on our own
  * server's map who are from another server (`GET /api/caravans/foreigners?kid=`, the visitors page; our own server is the player's
- * own profile's kingdom, else `SERVER`, handed to the pages by `/api/config`). The scan of a server's map is followed with
+ * own profile's kingdom, else `SERVER`, handed to the pages by `/api/config`), and, on the game's Saturday only (`no_raid` else), the targets of the
+ * Alliance Duel Raid on a raid server's map with our alliance's members there (`GET /api/caravans/raid?kid=`, the view password, raid.js). The scan of a server's map is followed with
  * `GET /api/caravans/update?kid=` (update.js) and started by `POST` of the same (the action password) or by the Worker itself (below).
  *
  * The maps come from the tracker's key API (`GET /v1/map/<server>?layers=...`, a Pro key, one request of the key each time,
  * a few MB for the cities), of which only the filtered answer is kept: the raw map would cost more CPU to store than a free
  * Worker has. Our own server is read in one request for everything its pages show (`HOME_VIEW`: the visitors and the thieves, `layers=cities,thieves`),
- * so Visitors and Thief Hunt are always the same map; a bubble server is read for its caravans (`LIST_VIEW`). The pages are public, so they must
+ * so Visitors and Thief Hunt are always the same map; a bubble server is read for its caravans (`LIST_VIEW`), a raid server for its cities (`raidView`). The pages are public, so they must
  * not decide what the key is spent on:
  *  - only the offered servers (`public/caravans/servers.js`) are looked at, anything else is `server_not_offered` before a cache or
  *    the tracker is touched; nothing is asked of the tracker for a request that can be answered from what is kept;
@@ -26,18 +27,19 @@
  * scan a little early, never against the kingdom's wait or the key's slot. Anybody's poll follows the job (`GET /v1/map/jobs/<id>` is free) and moves
  * the stored state on.
  */
-import { ACTION, PUBLIC, levelOfRequest } from '../../auth.js';
-import { homeServer } from '../../base.js';
+import { ACTION, PUBLIC, VIEW, levelOfRequest } from '../../auth.js';
+import { baseOf, homeServer } from '../../base.js';
 import { getDoc, putDoc } from '../../db.js';
 import { fail, json } from '../../http.js';
 import { KEEP_MS, claimLease, readCache, releaseLease, writeCache } from '../../tracker/cache.js';
 import { errorCodeOf } from '../../tracker/client.js';
 import { keysOf } from '../../tracker/keys.js';
 import { askApi, sendApi } from '../../tracker/index.js';
-import { offered } from '../../../public/caravans/servers.js';
+import { isRaidDay, offered } from '../../../public/caravans/servers.js';
 import { ARM_MS, WATCH_MS, WATCH_WRITE_MS, firstSlot, kingdomLeftMs, lastScanOf, pickScan, planFor, usableKeys } from './auto.js';
 import { findCaravans, parseKid, viewDueAt } from './caravans.js';
 import { findForeigners } from './foreigners.js';
+import { findRaidTargets } from './raid.js';
 import { findThieves } from '../thieves/thieves.js';
 import { API_REUSE_MS, afterJob, afterStart, emptyState, isActive, keyWait, pollDelayMs, publicState, scanMapPath, scanMissing, settle } from './update.js';
 import { callsLeft, countCall, readUsage } from './usage.js';
@@ -66,6 +68,17 @@ export const HOME_VIEW = {
     },
 };
 
+/** A raid server's map: what can be raided there and who of us is there, `home` being our own server and `tag` our alliance's. */
+const raidView = (home, tag) => ({
+    group: 'raid',
+    layers: 'cities',
+    builds: { raid: (map, nowMs) => findRaidTargets(map, home, tag, nowMs) },
+    log: { raid: (found) => `${found.players.length} raid targets and ${found.allies.length} allies of ${found.total} players` },
+});
+
+/** Every view a map is kept as: any `view:<name>:<kid>` tells about the kingdom's last scan. */
+const VIEW_NAMES = ['list', 'foreigners', 'thieves', 'raid'];
+
 const stateKey = (kid) => `view:update:${kid}`;
 
 const warn = (what, kid, result) =>
@@ -93,7 +106,7 @@ async function settledState(env, found, kid, now) {
 }
 
 /**
- * Server `kid` in one view of its map (also the thieves' page: `src/tools/thieves/`). `group` is `LIST_VIEW` or `HOME_VIEW`, `name` the view asked for
+ * Server `kid` in one view of its map (also the thieves' page: `src/tools/thieves/`). `group` is `LIST_VIEW`, `HOME_VIEW` or a `raidView`, `name` the view asked for
  * (kept as `view:<name>:<kid>`; a group's other views are kept by the same read). The order of a look: a kept view that is young enough and newer
  * than the last scan seen to finish is answered; else, unless the day's budget is used up or another run is reading, the map is read (one request
  * of the key) and the filtered views kept; a failure, the budget or a busy lease answer the last kept view (up to a day old), `stale` saying why, if there is one.
@@ -152,14 +165,13 @@ const today = (now) => now.toISOString().slice(0, 10);
  */
 async function overview(env, kid, home, watching, slots, usage, now) {
     const nowMs = now.getTime();
-    const watched = Object.keys(watching).map(Number).filter((other) => nowMs - watching[other] < WATCH_MS && offered('update', other, home));
+    const watched = Object.keys(watching).map(Number).filter((other) => nowMs - watching[other] < WATCH_MS && offered('update', other, home, nowMs));
     const kids = [...new Set([...watched, kid])];
-    const names = ['list', 'foreigners', 'thieves'];
-    const found = await readCache(env.DB, kids.flatMap((other) => [stateKey(other), ...names.map((name) => `view:${name}:${other}`)]), KEEP_MS, now);
+    const found = await readCache(env.DB, kids.flatMap((other) => [stateKey(other), ...VIEW_NAMES.map((name) => `view:${name}:${other}`)]), KEEP_MS, now);
     const servers = {};
     for (const other of kids) {
         const state = settle(found.get(stateKey(other))?.body ?? emptyState(), nowMs);
-        const views = names.flatMap((name) => found.get(`view:${name}:${other}`) ?? []);
+        const views = VIEW_NAMES.flatMap((name) => found.get(`view:${name}:${other}`) ?? []);
         const left = kingdomLeftMs(views, nowMs);
         const problemUntil = state.problem?.until ?? 0;
         servers[other] = {
@@ -219,10 +231,10 @@ async function handleUpdate(request, env, kid, home, now) {
     const viewer = !get || (await levelOfRequest(request, env)) >= ACTION; // only the action password's polls make the Worker scan (the POST has its own check)
     const watching = { ...storedWatch };
     const armed = { ...storedArmed };
-    // Our own server is watched by every poll. A caravan server only by the polls of a page that asks for it (`auto=1`) after somebody started a scan of it by hand
+    // Our own server is watched by every poll, and on the raid's day a raid server by every poll that asks for it (`auto=1`, as the raid page's do). A caravan server only by the polls of a page that asks for it (`auto=1`) after somebody started a scan of it by hand
     // (the button arms it, and the page then polls with `auto=1`, which keeps it armed): a page that has just opened it, or changed to it, is manual.
     const wantsAuto = new URL(request.url).searchParams.get('auto') === '1';
-    const automatic = viewer && (kid === home || !get || (wantsAuto && nowMs - (armed[kid] ?? 0) < ARM_MS));
+    const automatic = viewer && (kid === home || !get || (wantsAuto && (offered('raid', kid, home, nowMs) || nowMs - (armed[kid] ?? 0) < ARM_MS)));
     if (automatic && (!get || nowMs - (watching[kid] ?? 0) >= WATCH_WRITE_MS)) {
         watching[kid] = nowMs;
         for (const other of Object.keys(watching)) if (nowMs - watching[other] >= WATCH_MS * 10) delete watching[other];
@@ -274,7 +286,7 @@ async function handleUpdate(request, env, kid, home, now) {
         await save();
         return answer();
     }
-    const left = kingdomLeftMs(['list', 'foreigners', 'thieves'].flatMap((name) => found.get(`view:${name}:${kid}`) ?? []), nowMs);
+    const left = kingdomLeftMs(VIEW_NAMES.flatMap((name) => found.get(`view:${name}:${kid}`) ?? []), nowMs);
     if (left > 0) {
         state = { ...state, nextAt: nowMs + left }; // scanned a short while ago, by somebody: no request to be told so
         servers[kid].readyAt = state.nextAt;
@@ -298,16 +310,22 @@ async function handleUpdate(request, env, kid, home, now) {
     return answer();
 }
 
-/** Starting a scan by the button is the action password's; every look is public (the automatic scans are the action password's too, see `handleUpdate`). */
-export const levelFor = (method, path) => (method === 'POST' && path === '/update' ? ACTION : PUBLIC);
+/**
+ * Starting a scan by the button is the action password's (and so are the automatic scans, see `handleUpdate`), the raid's targets and our members
+ * there are the view password's; every other look is public.
+ */
+export const levelFor = (method, path) => (method === 'POST' && path === '/update' ? ACTION : path === '/raid' ? VIEW : PUBLIC);
 
 /** `/api/caravans/<path>`. */
 export async function handle(request, env, path, now = new Date()) {
-    const view = { '/list': 'list', '/foreigners': 'foreigners', '/update': 'update' }[path];
+    const view = { '/list': 'list', '/foreigners': 'foreigners', '/raid': 'raid', '/update': 'update' }[path];
     if (!view || (request.method !== 'GET' && !(view === 'update' && request.method === 'POST'))) return fail('not_found', 404);
     const kid = parseKid(new URL(request.url).searchParams.get('kid'));
     const home = view === 'list' ? null : await homeServer(env);
-    if (kid === null || !offered(view, kid, home)) return fail('server_not_offered', 400);
+    if (view === 'raid' && !isRaidDay(now.getTime())) return fail('no_raid', 400);
+    if (kid === null || !offered(view, kid, home, now.getTime())) return fail('server_not_offered', 400);
     if (view === 'update') return handleUpdate(request, env, kid, home, now);
-    return handleView(view, view === 'list' ? LIST_VIEW : HOME_VIEW, kid, env, now);
+    // our alliance is the one of the player's own profile, as on the Thief Hunt
+    const group = view === 'list' ? LIST_VIEW : view === 'raid' ? raidView(home, (await baseOf(env))?.tag ?? '') : HOME_VIEW;
+    return handleView(view, group, kid, env, now);
 }

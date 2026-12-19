@@ -25,13 +25,13 @@ tests and `.gitignore`; they share no code. The Python tools run on Windows with
 
 ## Hub
 
-`hub/` serves `/squads/`, `/ranks/` (hidden: `hidden: true` in `public/shell/pages.js` keeps it off the masthead and the home page), `/caravans/` (and `/caravans/visitors`), `/thieves/`, `/plunder/`, `/arena/`, `/leadership/`, `/admin/` and, behind the
+`hub/` serves `/squads/`, `/ranks/` (hidden: `hidden: true` in `public/shell/pages.js` keeps it off the masthead and the home page), `/caravans/` (and `/caravans/visitors`, `/caravans/raid`), `/thieves/`, `/plunder/`, `/arena/`, `/leadership/`, `/admin/` and, behind the
 view password, the Alliance Duel at `/duel/` (the viewer of `game_ad_ranking_capture/`, exported into the build). `hub/README.md`
 has the pages, what they show and what their numbers mean, the setup, the layout and the free plan's limits.
 
 - Tests: `npm test` in `hub/` (`node:test`; D1 is `test/d1.js` on `node:sqlite`). `npm run dev` runs it locally; `npm run dev:mock` runs it with the tracker mocked from `test/fixtures/map-88.json` (`dev/`, database in `.wrangler/mock`). The Worker's
   entry (`src/index.js`) may only export its handlers, or Cloudflare doesn't start it.
-- Four levels (`src/auth.js`), each opening those below: public, `VIEW_PASSWORD` (the alliance: the Duel and the Thief Hunt without the base and without the place and owner of a thief until 15 minutes after it turns fair game, which only shows the kept map), `ACTION_PASSWORD` (close friends: also the
+- Four levels (`src/auth.js`), each opening those below: public, `VIEW_PASSWORD` (the alliance: the Duel, the Alliance Duel Raid and the Thief Hunt without the base and without the place and owner of a thief until 15 minutes after it turns fair game, which only shows the kept map), `ACTION_PASSWORD` (close friends: also the
   automatic map refresh of the Thief Hunt, the button that starts a map scan at once and the automatic map scans: only a poll of `/api/caravans/update` with it marks a server as watched and may start a scan; without it the answer says `auto: false` and the page shows only the link to the tracker's site) and `ADMIN_PASSWORD` (the owner: everything else, i.e. the Plunder Watch, Arena Compare,
   SoIM 2.0, the admin page and the base on the Thieves map). **Nothing that holds the owner's own data may be below `ADMIN`**, and a public request
   must never make the key do more than the cache and the day's map budget allow. A tool's `levelFor(method, path)` says what a request needs; a handler
@@ -58,7 +58,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   otherwise, and the pages' HTML holds no text); the language and the top bar are `public/shell/`'s, as are the shared
   helpers and the drawing of the world's map (`shell/map.js`): don't copy them into a tool. `shell.css` also styles each page's `header` (its title, no bar of its own): a page
   sets `--page-width` and sticks its table heads at `var(--hub-top, 0px)`, below the bar. Player names go into a page as text, never as markup.
-- Other players' names are private data: the Plunder, Arena and Duel routes need a password (the squad ranking is public on
+- Other players' names are private data: the Plunder, Arena, Duel and raid routes need a password (the squad ranking is public on
   purpose, by the user's decision), and a test or example uses made-up names. Secrets live in Cloudflare and the git-ignored
   `hub/.dev.vars`, never in the repository.
 - `.github/workflows/deploy.yml` deploys on a push to `main` that touches `hub/` or the Duel. The Worker's secrets and the
@@ -125,7 +125,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 
 ### Pumpkin Caravans and Visitors (`src/tools/caravans/`, `public/caravans/`)
 
-- Pipeline: `index.js` (`handle`: `GET /api/caravans/list?kid=` and `/foreigners?kid=` read the server's map from the tracker's **key API**, filter it
+- Pipeline: `index.js` (`handle`: `GET /api/caravans/list?kid=`, `/foreigners?kid=` and `/raid?kid=` read the server's map from the tracker's **key API**, filter it
   and keep only the filtered answer; `GET` / `POST /update?kid=` are the map scan, below; `/api/config` hands out the home server) on `caravans.js`
   (pure: `parseKid`, `findCaravans`, `CARAVAN_QUALITY` / `CARAVAN_PLUNDERED`, `TRAIN_KIND` / `TRAIN_PLUNDERED_LIMIT`, `viewDueAt`), `foreigners.js`, `hives.js`, `bounds.js`, `map.js` (the
   envelope, the clock and the lenient row readers), `update.js` (the scan's state), `auto.js` (pure: when the Worker scans by itself) and `usage.js` (the day's map budget). The views of a map all go
@@ -140,7 +140,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   leniently and not checked against real data**: say so where it matters, replace the fixture's rows with a real answer when an event runs, and run
   `npm run probe`. Rows that cannot be read at all are `upstream_changed`, never "no caravans".
 - **Who may cause what** (the pages are public, the key is not): only the **offered servers** are ever looked at (`SHORTCUT_SERVERS` for the caravans, our own
-  server for the visitors, the thieves and scans; `public/caravans/servers.js`, shared by the Worker and the page): any other is `server_not_offered`
+  server for the visitors, the thieves and scans, `RAID_SERVERS` for the raid and its scans on the game's Saturday; `public/caravans/servers.js`, shared by the Worker and the page): any other is `server_not_offered`
   before a cache or the tracker is touched, and the page asks nothing for it (no free server field, none through `?server=`). A view is kept
   until a newer map can exist **by the map's own clock** (`viewDueAt`: its `scanAt` + `KINGDOM_GAP_MS`, 5 min, the least time between two scans of a kingdom, by anybody; a caravan is on the road for ~14, and a longer reuse once hid five of them), so a map read when it was 4:55 old is read again 30 s later, not 5 min; never sooner than `REREAD_MIN_MS` (30 s) after a read, and a map already older than 5 min is read again every `OVERDUE_REREAD_MS` (60 s) while somebody looks; it ends early when a scan of the server was seen to finish (`doneAt`); a kept view's clock runs on (`serverMs`); **the tracker seems to reuse its map answers for ~30 s** (not in its docs, seen once: `cache-control: max-age=30`; the docs only say to read the finished job's `map_url`, which `scanMapPath` does when it is an address of the key API's own map, and the Worker logs it as `scan job <id> of server <kid> is done, map_url: ...` so its shape can be read from Observability), so a read right after a scan can still be the old map: a scan seen `done` (`scanSeenAt`) is waited for in the map's `scanAt` (`scanMissing`: asked again, not faster than every 30 s, for 10 minutes; meanwhile `stale: 'pending'` and the pages ask again after 35 s);
   of several looks at once one reads the map (`claimLease`, let go when the view is kept, but held 30 s after a failed read so that the tracker is not asked over and over), the others get
@@ -183,6 +183,10 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   `GET /api/caravans/foreigners`). Its map also shows the alliance hives (`hives.js`: at least 15 players of one alliance in a 40 × 40 square that are 40% of it
   (20% for a second base), or more than 30; the numbers were set from five real maps, see the file's header; a dashed box drawn around the
   players with the tag; `hiveRule` comes with the answer so the page's text follows the rule).
+- **Alliance Duel Raid** (`raid.html`, `RAID`; `raid.js`, `GET /api/caravans/raid`) is the visitors page for a bubble server of `RAID_SERVERS` (99): level 30, unshielded, at
+  least 100M power, home server known and not our own; red if of the map's server, yellow if not, plus that map's hives. Our alliance's members there (`allies`: the tag of the stored `me` and home server our own or unknown, any level, power or shield) are blue dots on the map only. The page and `/raid` need the **view password**. Only on the game's Saturday (`isRaidDay`):
+  any other day the page says there is no raid and the Worker answers `no_raid` (and offers no scan of the server). It is scanned automatically from the first visit
+  (action password), like our own server, not manual first.
 
 ### Thief Hunt (`src/tools/thieves/`, `public/thieves/`)
 
