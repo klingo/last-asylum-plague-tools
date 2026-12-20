@@ -53,9 +53,10 @@ Command line (from this folder): `.venv/Scripts/python main.py check | capture [
 
 ## Files
 
-- `data/<year>-W<week>.json`: one calendar week (ISO), committed. `{week, start, meta: {my_name, my_alliance, my_tag, my_server, opponent_server},
+- `data/<year>-W<week>.json`: one calendar week (ISO), committed. `{week, start, meta: {my_name, my_alliance, my_tag, my_server, opponent_server, opponent_members},
   days: {mon: {date, captured_at, final, complete, rows: [{rank, name, alliance, tag, points}]}}}`, one row per line so a
-  diff shows what changed. `complete: false` means the list was not read to its end.
+  diff shows what changed. `complete: false` means the list was not read to its end. `opponent_members` starts as `null`:
+  put the opponent's member count there by hand.
 - `corrections.json`: two sections, written into the data files: a scan stores corrected names, and **`main.py apply`** (the
   window's **Apply corrections**; it also runs at the end of every scan) rewrites the week files and member lists after you
   edited this file, also for days that are final and never scanned again. The viewer applies it as well when it builds

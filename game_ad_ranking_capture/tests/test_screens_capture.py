@@ -263,6 +263,7 @@ def test_a_capture_reads_final_and_live_days_and_skips_what_is_not_there(tmp_pat
     week = store.load("2026-W47", tmp_path)
     assert (week["days"]["mon"]["final"], week["days"]["tue"]["final"]) == (True, False)  # Monday is over, Tuesday runs
     assert week["meta"] == {
+        "opponent_members": None,  # ready to be filled in by hand
         "my_name": "Klingo",
         "my_alliance": "Mice",
         "my_tag": "SoIM",
@@ -495,13 +496,13 @@ def test_the_servers_of_a_week_that_has_a_file_are_saved_right_away(tmp_path):
 
 def test_a_sunday_has_no_servers_to_read(tmp_path):
     week = store.new_week("2026-W47", date(2026, 11, 16))
-    assert read(week, date(2026, 11, 22), tmp_path) == [] and FakeNavigator.opened == [] and week["meta"] == {}
+    assert read(week, date(2026, 11, 22), tmp_path) == [] and FakeNavigator.opened == [] and week["meta"] == {"opponent_members": None}
 
 
 def test_servers_that_cannot_be_read_cost_a_message_and_never_the_capture(tmp_path):
     week = store.new_week("2026-W47", date(2026, 11, 16))
     FakeNavigator.details = details_words("#12x", "#122")
-    assert "not found" in read(week, date(2026, 11, 17), tmp_path)[0] and week["meta"] == {}
+    assert "not found" in read(week, date(2026, 11, 17), tmp_path)[0] and week["meta"] == {"opponent_members": None}
     FakeNavigator.details = screens.NavigationError("The Details tab of the Alliance Duel did not open.")
     assert read(week, date(2026, 11, 17), tmp_path) == [
         "Servers not read: The Details tab of the Alliance Duel did not open."

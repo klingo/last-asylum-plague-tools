@@ -1,9 +1,9 @@
 """The weekly files: `data/<year>-W<week>.json`, one per calendar week, written so a git diff shows what changed.
 
 A week is `{"week", "start", "meta": {"my_name", "my_alliance", "my_tag"}, "days": {"mon": {"date", "captured_at",
-"final", "complete", "rows": [{"rank", "name", "alliance", "tag", "points"}]}}}`. `meta` may also hold
-`"opponent_members"`, entered by hand: the other alliance's member count, for the members that are in no list (0
-points); a scan leaves it alone. A capture adds `"my_server"` and `"opponent_server"`, the two alliances' server
+"final", "complete", "rows": [{"rank", "name", "alliance", "tag", "points"}]}}}`. `meta` also has
+`"opponent_members"`, `null` in a new week and entered by hand: the other alliance's member count, for the members that
+are in no list (0 points); a scan leaves it alone. A capture adds `"my_server"` and `"opponent_server"`, the two alliances' server
 numbers from the Duel's Details tab, once per week. Rows are kept sorted by rank, one per line. The names are corrected before they are
 written (`corrections.py`, `capture.apply_files`); `canonicalize` makes every spelling of one alliance (the OCR reads `SoIM` as `SolM` now and then) the one that was read most often.
 """
@@ -34,7 +34,7 @@ def week_path(week: str, directory: Path = C.DATA_DIR) -> Path:
 
 
 def new_week(week: str, monday: date) -> dict:
-    return {"week": week, "start": monday.isoformat(), "meta": {}, "days": {}}
+    return {"week": week, "start": monday.isoformat(), "meta": {"opponent_members": None}, "days": {}}
 
 
 def list_weeks(directory: Path = C.DATA_DIR) -> list[str]:
