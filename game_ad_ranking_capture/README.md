@@ -29,7 +29,8 @@ Command line (from this folder): `.venv/Scripts/python main.py check | capture [
   `templates/duel_icon.png`. Each step is checked, an unknown screen is left with the on-screen back arrow (never the Android
   back key), and after a few of those it stops with a message instead of tapping around.
 - **Servers**: the Duel's **Details** tab shows both alliances' server numbers (`#127` for yours on the left, `#122` for the
-  opponent on the right). A scan reads them once per week, before it opens the Rank screen, and keeps them in the week file's
+  opponent on the right). On a Sunday the Duel has no Details tab: its **Settlement** tab (the week's final result) shows
+  the same numbers. A scan reads them once per week, before it opens the Rank screen, and keeps them in the week file's
   `meta` (`my_server`, `opponent_server`); a week that has them is not touched again (`--force` / "Read final days again"
   reads them again). It is best effort: a tab that cannot be read costs a message in the scan log, never the scan (the
   tracker's rosters then fill the numbers in). The API tables (`aggregate.week_table`) carry both numbers.

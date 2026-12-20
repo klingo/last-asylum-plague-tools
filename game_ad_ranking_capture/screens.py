@@ -5,7 +5,8 @@ matching a picture of it (`templates/duel_icon.png`). Every step is checked agai
 screen that is none of the known ones is left with the on-screen back arrow (never the Android back key: the game
 answers that with an exit dialog), and after a few of those the navigation gives up instead of tapping around blindly.
 A day tab the game does not switch to has no data yet (a day that has not started): the tap leaves the old tab selected.
-The Duel's Details tab shows both alliances' server numbers (`#127`): `server_numbers` reads them.
+The Duel's Details tab shows both alliances' server numbers (`#127`), on a Sunday its Settlement tab (the week's final
+result, there is no Details tab then): `server_numbers` reads them.
 """
 
 from __future__ import annotations
@@ -57,14 +58,15 @@ def identify(words: list[Word], height: int) -> Screen:
     return Screen.OTHER
 
 
-def on_details(words: list[Word]) -> bool:
-    """Whether the Duel shows its Details tab (the heading of that tab is on the screen)."""
-    return any(word.text.strip().lower() == "daily score overview" for word in words)
+def shows_servers(words: list[Word]) -> bool:
+    """Whether the Duel shows the tab with the server numbers: the Details tab (by its heading), or Sunday's Settlement
+    tab (by "Event ended")."""
+    return any(word.text.strip().lower() in ("daily score overview", "event ended") for word in words)
 
 
 def server_numbers(words: list[Word], width: int, height: int) -> tuple[int, int] | None:
-    """The own alliance's server (the left side) and the opponent's (the right) from the Details tab, None unless
-    exactly one number is read on each side."""
+    """The own alliance's server (the left side) and the opponent's (the right) from the Details or Settlement tab, None
+    unless exactly one number is read on each side."""
     sides: dict[bool, list[int]] = {False: [], True: []}
     for word in words:
         number = re.fullmatch(r"#?\s*(\d{1,4})", word.text.strip())
@@ -173,16 +175,17 @@ class Navigator:
         return self._reach(Screen.RANK, steps, "The Rank screen was not reached.")
 
     def open_details(self) -> tuple[np.ndarray, list[Word]]:
-        """Gets from wherever the game is to the Alliance Duel's Details tab; returns its frame and words."""
+        """Gets from wherever the game is to the Alliance Duel's Details tab (Sunday: Settlement); returns its frame and
+        words."""
         frame, words = self._reach(Screen.DUEL, {Screen.MAP: self._tap_duel_icon}, "The Alliance Duel was not reached.")
-        if on_details(words):
+        if shows_servers(words):
             return frame, words
-        tab = [w for w in words if w.text.strip().lower() == "details" and w.cy < 0.2 * frame.shape[0]]
+        tab = [w for w in words if w.text.strip().lower() in ("details", "settlement") and w.cy < 0.2 * frame.shape[0]]
         if not tab:
             raise NavigationError("The Alliance Duel is open, but its Details tab was not found.")
         self.device.tap(tab[0].cx, tab[0].cy)
         frame, words, _ = self.look()
-        if not on_details(words):
+        if not shows_servers(words):
             raise NavigationError("The Details tab of the Alliance Duel did not open.")
         return frame, words
 

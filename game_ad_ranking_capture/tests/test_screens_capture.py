@@ -52,9 +52,39 @@ def details_words(left="#127", right="#122"):
 def test_the_details_tab_is_recognised_and_its_server_numbers_are_read_left_and_right():
     found = details_words()
     assert screens.identify(found, HEIGHT) is screens.Screen.DUEL
-    assert screens.on_details(found) and not screens.on_details(words("Alliance Duel", "Theme", "Details", cy=50))
+    assert screens.shows_servers(found) and not screens.shows_servers(words("Alliance Duel", "Theme", "Details", cy=50))
     assert screens.server_numbers(found, WIDTH, HEIGHT) == (127, 122)
     assert screens.server_numbers(details_words("127", "# 122"), WIDTH, HEIGHT) == (127, 122)  # a '#' the OCR dropped
+
+
+def settlement_words():
+    """Sunday's Settlement tab, as read from the game: the week's score above the server numbers, no Details tab."""
+    return words("Alliance Duel", cy=50) + [
+        word("Settlement", 65, 211),
+        word("League", 376, 217),
+        word("Event ended", 433, 350),
+        word("13", 195, 640),
+        word("0", 824, 642),
+        word("#127", 57, 762),
+        word("#107", 930, 760),
+        word("[BURN]Inferno", 764, 807),
+    ]
+
+
+def test_sundays_settlement_tab_has_the_server_numbers_too():
+    found = settlement_words()
+    assert screens.identify(found, HEIGHT) is screens.Screen.DUEL and screens.shows_servers(found)
+    assert screens.server_numbers(found, WIDTH, HEIGHT) == (127, 107)  # not the score above them
+
+
+def test_on_a_sunday_navigation_takes_the_settlement_tab_also_from_the_league_tab():
+    game = FakeGame("duel")
+    league = words("Alliance Duel", cy=50) + [word("Settlement", 65, 211), word("League", 376, 217)]
+    navigator = screens.Navigator(game, FakeOcr(game, {"duel": league, "details": settlement_words()}), lambda text: None)
+    original = game.tap
+    game.tap = lambda x, y: (original(x, y), setattr(game, "shows", "details"))
+    _, found = navigator.open_details()
+    assert screens.shows_servers(found) and len(game.taps) == 1
 
 
 def test_server_numbers_are_only_taken_when_each_side_has_exactly_one_clear_number():
@@ -154,7 +184,7 @@ def test_navigation_opens_the_details_tab_from_the_map_and_from_another_tab_of_t
             template = navigator.template
             navigator.device.settled = lambda: np.pad(template, ((462, HEIGHT - 462 - template.shape[0]), (938, WIDTH - 938 - template.shape[1]), (0, 0)))
         frame, found = navigator.open_details()
-        assert screens.on_details(found) and game.shows == "details"
+        assert screens.shows_servers(found) and game.shows == "details"
         assert game.taps[-1] == (round(400 + (40 + 12 * 7) / 2), 209)  # the Details tab's label, the last tap
         assert len(game.taps) == (2 if start == "map" else 1)
 
