@@ -44,6 +44,7 @@ class Corrections:
     names: NameBook = field(default_factory=NameBook)  # the exact names of the alliances' players (the tracker)
     known: set[str] = field(default_factory=set)  # spelling keys of the names accepted though not in a roster
     moves: dict = field(default_factory=dict)  # the own alliance's joins and leaves (the tracker): `full_member`
+    sizes: dict = field(default_factory=dict)  # (week, tag key) -> the alliance's member count (the tracker)
 
     def fix(self, text: str) -> str:
         return self.fixes.get(text, text)
@@ -86,10 +87,10 @@ class Corrections:
         return self.names.is_unknown(name, tag) and spelling_key(name) not in self.known
 
     def row(self, row: dict, week: str, day: str) -> dict:
-        """The row as it is meant: OCR fixes on name, alliance and tag, a card-specific name, renames, the tracker's name."""
+        """The row as it is meant: OCR fixes on name and tag, a card-specific name, renames, the tracker's name."""
         name = self.fixes.get(f"{week}/{day}/{row['rank']}") or self.fix(row["name"])
         tag = self.fix(row["tag"])
-        return {**row, "name": self.person(name, tag), "alliance": self.fix(row["alliance"]), "tag": tag}
+        return {**row, "name": self.person(name, tag), "tag": tag}
 
 
 def apply_week(week: dict, fixes: Corrections) -> int:
@@ -97,13 +98,13 @@ def apply_week(week: dict, fixes: Corrections) -> int:
     changed = 0
     for day, entry in week["days"].items():
         for row, fixed in zip(entry["rows"], fixes.day(entry["rows"], week["week"], day)):
-            for key in ("name", "alliance", "tag"):
+            for key in ("name", "tag"):
                 if fixed[key] != row[key]:
                     row[key], changed = fixed[key], changed + 1
     meta = week["meta"]
     tag = fixes.fix(meta.get("my_tag", ""))
     for key, fixed in (
-        ("my_alliance", fixes.fix(meta.get("my_alliance", ""))),
+        ("alliances", {fixes.fix(t): fixes.fix(name) for t, name in meta.get("alliances", {}).items()}),
         ("my_tag", tag),
         ("my_name", fixes.person(fixes.fix(meta.get("my_name", "")), tag)),
     ):
@@ -126,11 +127,15 @@ def unlisted_cards(week: dict, fixes: Corrections) -> dict[tuple[str, str], list
 
 
 def load(path: Path | None = None, tracker_directory: Path | None = None) -> Corrections:
-    names, moves = tracker_roster.load_book(tracker_directory), tracker_roster.load_moves(tracker_directory)
+    tracker = {
+        "names": tracker_roster.load_book(tracker_directory),
+        "moves": tracker_roster.load_moves(tracker_directory),
+        "sizes": tracker_roster.load_sizes(tracker_directory),
+    }
     path = path or C.CORRECTIONS
     if not path.exists():
-        return Corrections(names=names, moves=moves)
+        return Corrections(**tracker)
     raw = json.loads(path.read_text(encoding="utf-8"))
     aliases = {spelling_key(old): new for old, new in raw.get("aliases", {}).items()}
     known = {spelling_key(name) for name in raw.get("known", [])}
-    return Corrections(dict(raw.get("corrections", {})), aliases, names, known, moves)
+    return Corrections(dict(raw.get("corrections", {})), aliases, known=known, **tracker)

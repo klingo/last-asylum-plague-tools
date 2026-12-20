@@ -45,7 +45,7 @@ def rows(*entries):
 
 def test_a_week_file_is_deterministic_and_round_trips(tmp_path):
     week = store.new_week("2026-W47", date(2026, 11, 16))
-    week["meta"] = {"my_name": "Klingo", "my_alliance": "Mice", "my_tag": "SoIM"}
+    week["meta"] = {"my_name": "Klingo", "my_tag": "SoIM"}
     store.put_day(
         week, "mon", date(2026, 11, 16), rows((2, "Љубица", 80), (1, "Bella1401", 90)), utc(2026, 11, 17, 5), True, True
     )
@@ -64,7 +64,7 @@ def test_a_week_file_is_deterministic_and_round_trips(tmp_path):
     assert path.read_text(encoding="utf-8") == text  # saving twice changes nothing
 
 
-def test_alliance_spellings_become_the_most_common_one(tmp_path, monkeypatch):
+def test_tag_spellings_become_the_most_common_one(tmp_path, monkeypatch):
     monkeypatch.setattr(C, "CORRECTIONS", tmp_path / "none.json")
     mixed = [
         {"rank": 1, "name": "A", "alliance": "SwarmOfInfectedMice", "tag": "SoIM", "points": 3},
@@ -72,11 +72,17 @@ def test_alliance_spellings_become_the_most_common_one(tmp_path, monkeypatch):
         {"rank": 3, "name": "C", "alliance": "SwarmOfInfectedMice", "tag": "SoIM", "points": 1},
         {"rank": 4, "name": "D", "alliance": "FishAndFriends", "tag": "FfS", "points": 0},
     ]
-    result = store.canonicalize(mixed)
-    assert {r["alliance"] for r in result[:3]} == {"SwarmOfInfectedMice"} and {r["tag"] for r in result[:3]} == {"SoIM"}
-    assert result[3]["alliance"] == "FishAndFriends"
-    earlier = [("SwarmOflnfectedMice", "SolM")] * 3  # earlier days outvote this day's single misreading
-    assert store.canonicalize(mixed[1:2], earlier)[0]["alliance"] == "SwarmOflnfectedMice"
+    result, alliances = store.canonicalize(mixed, {})
+    assert [r["tag"] for r in result] == ["SoIM", "SoIM", "SoIM", "FfS"] and not any("alliance" in r for r in result)
+    assert alliances == {"SoIM": "SwarmOfInfectedMice", "FfS": "FishAndFriends"}  # the names move to the week's meta
+    assert store.canonicalize(mixed[1:2], {}, ["SoIM"] * 3)[0][0]["tag"] == "SoIM"  # earlier days outvote a misreading
+    garbled = {"rank": 5, "name": "E", "alliance": ")[FfSJFishAndFriends", "tag": "", "points": 0}
+    unknown = {**garbled, "rank": 6, "alliance": "Who"}
+    stored = store.canonicalize([garbled, unknown], alliances)[0]
+    assert [r["tag"] for r in stored] == ["FfS", ""]  # a tag that was not read is found by the alliance's name
+    week = {"meta": {"my_tag": "SolM"}, "days": {"mon": {"rows": result}}}
+    assert store.opponent_tag(week) == "FfS"
+    assert store.opponent_tag({"meta": {}, "days": {}}) is None
 
 
 def test_spelling_key_merges_look_alikes():
@@ -87,7 +93,7 @@ def test_spelling_key_merges_look_alikes():
 def test_the_table_has_points_per_day_total_and_average(tmp_path, monkeypatch):
     monkeypatch.setattr(C, "CORRECTIONS", tmp_path / "none.json")
     week = store.new_week("2026-W47", date(2026, 11, 16))
-    week["meta"] = {"my_alliance": "Mice", "my_tag": "SoIM"}
+    week["meta"] = {"my_tag": "SoIM"}
     monday = date(2026, 11, 16)
     store.put_day(week, "mon", monday, rows((1, "Bella1401", 100), (2, "Bob", 50)), utc(2026, 11, 17, 5), True, True)
     store.put_day(week, "tue", monday, rows((1, "Bella1401", 300), (2, "Bob", 40)), utc(2026, 11, 18, 5), True, True)
@@ -105,9 +111,12 @@ def test_the_table_has_points_per_day_total_and_average(tmp_path, monkeypatch):
     assert (bob["points"]["wed"], bob["total"], bob["average"], bob["days"]) == (None, 90, 45, 2)
     assert table["final"] == {"mon": True, "tue": True, "wed": False}
     assert table["captured_at"]["wed"] == "2026-11-18T12:00:00Z"
-    assert table["opponent_members"] is None
+    assert table["opponent_members"] is None  # no other alliance, no roster
+    week["days"]["mon"]["rows"][1]["tag"] = "FfS"
+    fixes = corrections.Corrections(sizes={("2026-W47", "ffs"): 80})
+    assert aggregate.week_table(week, fixes)["opponent_members"] == 80  # the tracker's roster
     week["meta"]["opponent_members"] = 100
-    assert aggregate.week_table(week)["opponent_members"] == 100
+    assert aggregate.week_table(week, fixes)["opponent_members"] == 100  # an old week's count by hand stays
 
 
 def test_putting_a_day_replaces_an_earlier_scan_of_it(tmp_path, monkeypatch):
@@ -123,7 +132,7 @@ def test_putting_a_day_replaces_an_earlier_scan_of_it(tmp_path, monkeypatch):
 def stored_week(week_id="2026-W47", monday=date(2026, 11, 16), **days):
     """A week file in memory: days = {"mon": rows, ...}, each captured and final."""
     week = store.new_week(week_id, monday)
-    week["meta"] = {"my_alliance": "Mice", "my_tag": "SolM"}
+    week["meta"] = {"my_tag": "SolM"}
     for day, entries in days.items():
         store.put_day(week, day, monday, rows(*entries), utc(2026, 12, 31), True, True)
     return week
@@ -251,11 +260,11 @@ def week_with_saturday(week_id, monday, final=False):
     return week
 
 
-def test_saturday_is_final_when_its_game_day_ends_in_winter_and_summer_alike(tmp_path):
+def test_saturday_is_final_when_the_week_closes_in_winter_and_summer_alike(tmp_path):
     # the game's day ends at 02:00 UTC, which is 03:00 CET in winter and 04:00 CEST in summer: no summer time in the game
-    for week_id, monday, ends in (
-        ("2026-W47", date(2026, 11, 16), utc(2026, 11, 22, 2)),
-        ("2026-W28", date(2026, 7, 6), utc(2026, 7, 12, 2)),
+    for week_id, monday, ends in (  # the end of the week's Sunday
+        ("2026-W47", date(2026, 11, 16), utc(2026, 11, 23, 2)),
+        ("2026-W28", date(2026, 7, 6), utc(2026, 7, 13, 2)),
     ):
         week = week_with_saturday(week_id, monday)
         before = aggregate.week_table(week, corrections.Corrections(), R.Roster(), ends - timedelta(minutes=1))
@@ -263,14 +272,14 @@ def test_saturday_is_final_when_its_game_day_ends_in_winter_and_summer_alike(tmp
         assert before["final"]["sat"] is False and before["early"] == []
         assert after["final"]["sat"] is True and after["early"] == ["sat"]
         assert after["final"]["fri"] is False  # only the day that cannot be read again
-        assert before["over"] is False and after["over"] is True  # the week ends with Saturday's game day, scanned or not
+        assert before["over"] is False and after["over"] is True  # the week closes with its Sunday, scanned or not
 
 
-def test_a_week_without_any_saturday_is_over_once_saturdays_game_day_ended():
+def test_a_week_without_any_saturday_is_over_once_its_sunday_ended():
     week = store.new_week("2026-W47", date(2026, 11, 16))
-    week["meta"] = {"my_alliance": "Mice", "my_tag": "SolM"}
+    week["meta"] = {"my_tag": "SolM"}
     store.put_day(week, "mon", date(2026, 11, 16), rows((1, "Ann", 5)), utc(2026, 11, 16, 12), False, True)
-    table = aggregate.week_table(week, corrections.Corrections(), R.Roster(), utc(2026, 11, 23))
+    table = aggregate.week_table(week, corrections.Corrections(), R.Roster(), utc(2026, 11, 23, 2))
     assert table["over"] is True and "sat" not in table["final"]
 
 

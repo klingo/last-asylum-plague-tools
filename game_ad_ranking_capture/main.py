@@ -68,7 +68,7 @@ def cmd_status(_: argparse.Namespace) -> None:
             if day in week["days"]
         ]
         servers = week["meta"]
-        extra = f" (servers #{servers['my_server']} against #{servers['opponent_server']})" if servers.get("my_server") else ""
+        extra = f" (servers #{servers['my_server']} against #{servers['opponent_server']})" if servers.get("my_server") and servers.get("opponent_server") else ""
         print(f"{name}: {', '.join(parts)}{extra}")
     if weeks:
         print("(* = preliminary: read before its game day ended, it is read again)")

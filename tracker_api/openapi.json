@@ -152,12 +152,13 @@
         "operationId": "getAllianceByName",
         "tags": ["Alliances"],
         "summary": "An alliance by its full name",
-        "description": "The same answer as `getAllianceByTag`, looked up by the alliance's `name` (not the tag), without a server. Which alliance is returned when two servers have one of that name has not been checked.",
+        "description": "The same answer as `getAllianceByTag`, looked up by the alliance's `name` (not the tag), without a server. When several servers have one of that name the answer is 409 `ambiguous` with all of them in `matches`; read the wanted one by its id. `game_ad_ranking_capture/tracker_roster.py` does that for an opponent whose server it doesn't know.",
         "parameters": [{ "$ref": "#/components/parameters/Name" }, { "$ref": "#/components/parameters/Fresh" }],
         "responses": {
           "200": { "$ref": "#/components/responses/Alliance" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "description": "Several alliances have the name (`Inferno`: 9 of them).", "content": { "application/json": { "schema": { "type": "object", "required": ["detail"], "properties": { "detail": { "type": "object", "required": ["error", "matches"], "properties": { "error": { "type": "string" }, "matches": { "type": "array", "items": { "type": "object", "required": ["id", "server", "tag", "name"], "properties": { "id": { "type": "integer" }, "server": { "type": "integer" }, "tag": { "type": "string" }, "name": { "type": "string" } } } } } } } }, "example": { "detail": { "error": "ambiguous", "matches": [{ "id": 20000001, "server": 127, "tag": "EXA", "name": "Example Alliance" }, { "id": 20000002, "server": 128, "tag": "EXB", "name": "Example Alliance" }] } } } } },
           "422": { "$ref": "#/components/responses/ValidationError" }
         },
         "security": [{ "ApiKey": [] }],

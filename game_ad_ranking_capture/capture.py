@@ -8,7 +8,7 @@ A day becomes final when a complete scan of it *started* after its game day ende
 is not trusted). The file is written after every day, so a stopped or failed run keeps what it already read. Crops of
 the rows the OCR was unsure about go to `review/` and are listed in the report (name as read, reason, card key).
 The servers of the two alliances (`#127`) are read from the Duel's Details tab once per week and kept in the week's
-`meta`; that is best effort (a Sunday has no Duel, and a screen that cannot be read only costs a message). When the days
+`meta`; that is best effort (a screen that cannot be read only costs a message). When the days
 are scanned, the two alliances' rosters are read from the tracker (`tracker_roster.py`) unless the week has them already.
 Names are corrected before they are written (`corrections.json`, renames, the OCR's names snapped to the rosters): a stored
 day is corrected with what is known, and when the run ends, with the rosters it has just read, every week file and member
@@ -140,7 +140,6 @@ def review_lines(review: list, week: str, day: str, fixes: corrections.Correctio
 def read_servers(
     navigator: Navigator,
     week: dict,
-    today: date,
     force: bool,
     progress: Callable[[str], None],
     directory: Path,
@@ -149,8 +148,6 @@ def read_servers(
     (`force` reads them again). A week file that exists is saved right away; for a new one the first stored day writes
     them with it, so a week is never a file with no day in it."""
     meta = week["meta"]
-    if today.weekday() >= len(C.DAYS):
-        return  # a Sunday has no Duel: the Details tab may already show the next week's opponent
     if meta.get("my_server") and meta.get("opponent_server") and not force:
         return
     try:
@@ -189,7 +186,7 @@ def run_capture(
 
     navigator = Navigator(device, primary, progress)
     scanner = Scanner(device, primary, secondary, progress, should_stop)
-    read_servers(navigator, week, today, force, progress, directory)
+    read_servers(navigator, week, force, progress, directory)
     frame, words = navigator.open_rank()
     tabs = day_tabs(words, frame.shape[0])
     if len(tabs) < len(C.DAYS):
@@ -226,6 +223,7 @@ def run_capture(
     navigator.go_home()
     if week["days"]:
         tracker_roster.refresh(week_name, week, progress)  # what the week has already is left alone
+        store.save(week, directory)  # with the servers the tracker knows, if the Details tab gave none
     apply_files(progress, directory, roster_directory)  # with the rosters just read
     return results
 
@@ -287,10 +285,10 @@ def store_day(
     corrections.apply_week(week, fixes)  # what is written is corrected: no misspelling goes into the file
     if scan.me:  # the own row as it was stored (corrected, spelled like the rest of the alliance)
         stored = next((r for r in week["days"][day]["rows"] if r["rank"] == scan.me["rank"]), scan.me)
-        week["meta"].update(my_name=stored["name"], my_alliance=stored["alliance"], my_tag=stored["tag"])  # keeps what was added by hand
+        week["meta"].update(my_name=stored["name"], my_tag=stored["tag"])  # keeps what was added by hand
     store.save(week, directory)
     members = roster_file.load(roster_directory).members_on(weeks.day_date(monday, day))
-    mine = (fixes.fix(week["meta"].get("my_alliance", "")), fixes.fix(week["meta"].get("my_tag", "")))
+    mine = fixes.fix(week["meta"].get("my_tag", ""))
     hints = roster_file.hints(week["days"][day]["rows"], members, week_name, day, fixes, mine)
     unknown = roster_lines(week_name, day, week["days"][day]["rows"], fixes)
     suspects = [

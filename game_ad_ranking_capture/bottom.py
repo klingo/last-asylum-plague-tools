@@ -2,7 +2,7 @@
 
 The members are the own alliance's players of the newest week file (`aggregate.week_table`, so corrections, renames and
 the zero days of the member list apply); a player who left or who plays for another alliance is not listed.
-Only final days count: a preliminary day can still change. Saturday is final from the moment its game day ends
+Only final days count: a preliminary day can still change. Saturday is final at the latest once the week has closed, at the end of Sunday
 (`aggregate.closed_days`).
 A day counts for a member when they have a value for it (`None`: not a member yet); a 0 filled in for a member missing
 from the ranking counts as a day.

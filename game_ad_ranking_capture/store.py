@@ -1,11 +1,13 @@
 """The weekly files: `data/<year>-W<week>.json`, one per calendar week, written so a git diff shows what changed.
 
-A week is `{"week", "start", "meta": {"my_name", "my_alliance", "my_tag"}, "days": {"mon": {"date", "captured_at",
-"final", "complete", "rows": [{"rank", "name", "alliance", "tag", "points"}]}}}`. `meta` also has
-`"opponent_members"`, `null` in a new week and entered by hand: the other alliance's member count, for the members that
-are in no list (0 points); a scan leaves it alone. A capture adds `"my_server"` and `"opponent_server"`, the two alliances' server
-numbers from the Duel's Details tab, once per week. Rows are kept sorted by rank, one per line. The names are corrected before they are
-written (`corrections.py`, `capture.apply_files`); `canonicalize` makes every spelling of one alliance (the OCR reads `SoIM` as `SolM` now and then) the one that was read most often.
+A week is `{"week", "start", "meta": {"my_name", "my_tag", "alliances": {tag: name}}, "days": {"mon": {"date",
+"captured_at", "final", "complete", "rows": [{"rank", "name", "tag", "points"}]}}}`. A row has only its alliance's tag,
+the full names are in `meta.alliances`. A capture adds `"my_server"` and `"opponent_server"`, the two alliances' server
+numbers, once per week: from the Duel's Details tab, else from the tracker (`tracker_roster.py`). Files before the tracker's
+rosters may have `"opponent_members"`, entered by hand: the other alliance's member count (`aggregate.py` uses it for a week
+without a roster). Rows are kept sorted by rank, one per line. The names are corrected before they are written
+(`corrections.py`, `capture.apply_files`); `canonicalize` makes every spelling of one tag (the OCR reads `SoIM` as `SolM`
+now and then) the one that was read most often.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from pathlib import Path
 import config as C
 from weeks import day_date
 
-ROW_KEYS = ("rank", "name", "alliance", "tag", "points")
+ROW_KEYS = ("rank", "name", "tag", "points")
 UNREADABLE = "?"  # the name of a card whose name the OCR could not read (a name made of symbols)
 CONFUSABLE = str.maketrans({"l": "i", "|": "i", "1": "i", "0": "o"})  # applied to the lower-cased text (I -> i, O -> o)
 
@@ -34,7 +36,7 @@ def week_path(week: str, directory: Path = C.DATA_DIR) -> Path:
 
 
 def new_week(week: str, monday: date) -> dict:
-    return {"week": week, "start": monday.isoformat(), "meta": {"opponent_members": None}, "days": {}}
+    return {"week": week, "start": monday.isoformat(), "meta": {}, "days": {}}
 
 
 def list_weeks(directory: Path = C.DATA_DIR) -> list[str]:
@@ -81,17 +83,37 @@ def save(week: dict, directory: Path = C.DATA_DIR) -> Path:
     return path
 
 
-def canonicalize(rows: list[dict], known: list[tuple[str, str]] | None = None) -> list[dict]:
-    """Every spelling of an alliance (and its tag) becomes the most frequent one; `known` (earlier days) counts too."""
+def canonicalize(
+    rows: list[dict], alliances: dict[str, str], known: list[str] = ()
+) -> tuple[list[dict], dict[str, str]]:
+    """Scanned rows as they are stored, and the week's alliances (tag -> name) with theirs added. Every spelling of a tag
+    becomes the most frequent one (`known`, the tags of the stored days, count too); a row's alliance name moves to the
+    alliances, the most frequent one per tag. A card whose `[tag]` was not read gets the tag of the alliance whose name
+    its text holds."""
     votes: dict[str, Counter] = {}
-    for alliance, tag in [*(known or []), *((row["alliance"], row["tag"]) for row in rows)]:
-        votes.setdefault(spelling_key(alliance + "|" + tag), Counter())[(alliance, tag)] += 1
-    best = {key: counter.most_common(1)[0][0] for key, counter in votes.items()}
+    for tag in [*alliances, *known, *(row["tag"] for row in rows)]:
+        if tag:
+            votes.setdefault(spelling_key(tag), Counter())[tag] += 1
+    tags = {key: counter.most_common(1)[0][0] for key, counter in votes.items()}
+    read: dict[str, Counter] = {}
+    for row in rows:
+        if row["tag"] and row.get("alliance"):
+            read.setdefault(spelling_key(row["tag"]), Counter())[row["alliance"]] += 1
+    names = {spelling_key(tag): name for tag, name in alliances.items()}
+    names.update({key: counter.most_common(1)[0][0] for key, counter in read.items()})
     result = []
     for row in rows:
-        alliance, tag = best[spelling_key(row["alliance"] + "|" + row["tag"])]
-        result.append({**row, "alliance": alliance, "tag": tag})
-    return result
+        text = spelling_key(row.get("alliance", ""))
+        key = spelling_key(row["tag"]) or next((k for k, name in names.items() if spelling_key(name) in text), "")
+        result.append({**{k: row[k] for k in ROW_KEYS}, "tag": tags.get(key, "")})
+    return result, {tags[key]: name for key, name in names.items()}
+
+
+def opponent_tag(week: dict) -> str | None:
+    """The other alliance's tag: the most frequent one in the rows that is not the own one."""
+    mine = spelling_key(week["meta"].get("my_tag", ""))  # it may still be the OCR's spelling of it (SolM)
+    tags = Counter(r["tag"] for day in week["days"].values() for r in day["rows"] if spelling_key(r["tag"]) not in (mine, ""))
+    return tags.most_common(1)[0][0] if tags else None
 
 
 def is_final(week: dict, day: str) -> bool:
@@ -103,11 +125,12 @@ def put_day(
 ) -> None:
     """Stores a scanned day, replacing an earlier scan of it (a name the OCR could not read is stored as `?`)."""
     rows = [{**row, "name": row["name"] or UNREADABLE} for row in rows]
-    known = [(r["alliance"], r["tag"]) for entry in week["days"].values() for r in entry["rows"]]
+    known = [r["tag"] for entry in week["days"].values() for r in entry["rows"]]
+    rows, week["meta"]["alliances"] = canonicalize(rows, week["meta"].get("alliances", {}), known)
     week["days"][day] = {
         "date": day_date(monday, day).isoformat(),
         "captured_at": captured_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "final": final,
         "complete": complete,
-        "rows": sorted(canonicalize(rows, known), key=lambda row: row["rank"]),
+        "rows": sorted(rows, key=lambda row: row["rank"]),
     }

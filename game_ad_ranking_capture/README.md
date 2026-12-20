@@ -31,9 +31,10 @@ Command line (from this folder): `.venv/Scripts/python main.py check | capture [
 - **Servers**: the Duel's **Details** tab shows both alliances' server numbers (`#127` for yours on the left, `#122` for the
   opponent on the right). A scan reads them once per week, before it opens the Rank screen, and keeps them in the week file's
   `meta` (`my_server`, `opponent_server`); a week that has them is not touched again (`--force` / "Read final days again"
-  reads them again). It is best effort: a Sunday has no Duel (the tab may already show the next opponent), and a tab that
-  cannot be read costs a message in the scan log, never the scan. The API tables (`aggregate.week_table`) carry both numbers.
-- **Days**: Monday to Saturday (the Duel has no Sunday). A day tab the game does not switch to has **no data yet**.
+  reads them again). It is best effort: a tab that cannot be read costs a message in the scan log, never the scan (the
+  tracker's rosters then fill the numbers in). The API tables (`aggregate.week_table`) carry both numbers.
+- **Days**: Monday to Saturday (the Duel has no Sunday, but the week's ranking can still be read then). A day tab the game
+  does not switch to has **no data yet**.
   A day's numbers are **preliminary** until its game day has ended: the game's day changes at the 02:00 UTC reset (server
   time is UTC-2), i.e. 03:00 CET / 04:00 CEST, so Monday's list is final from Tuesday 03:00 CET on. A preliminary day is
   recorded (marked `final: false`, "preliminary" in the viewer) and read again by every scan. A day is **final** once a
@@ -53,10 +54,11 @@ Command line (from this folder): `.venv/Scripts/python main.py check | capture [
 
 ## Files
 
-- `data/<year>-W<week>.json`: one calendar week (ISO), committed. `{week, start, meta: {my_name, my_alliance, my_tag, my_server, opponent_server, opponent_members},
-  days: {mon: {date, captured_at, final, complete, rows: [{rank, name, alliance, tag, points}]}}}`, one row per line so a
-  diff shows what changed. `complete: false` means the list was not read to its end. `opponent_members` starts as `null`:
-  put the opponent's member count there by hand.
+- `data/<year>-W<week>.json`: one calendar week (ISO), committed. `{week, start, meta: {my_name, my_tag, my_server, opponent_server, alliances},
+  days: {mon: {date, captured_at, final, complete, rows: [{rank, name, tag, points}]}}}`, one row per line so a
+  diff shows what changed. A row has only its alliance's tag; `alliances` gives each tag's full name. `complete: false`
+  means the list was not read to its end. Older weeks have `opponent_members` in `meta`, the opponent's member count as
+  entered by hand: it stays and wins over the tracker's count; new weeks don't get it.
 - `corrections.json`: two sections, written into the data files: a scan stores corrected names, and **`main.py apply`** (the
   window's **Apply corrections**; it also runs at the end of every scan) rewrites the week files and member lists after you
   edited this file, also for days that are final and never scanned again. The viewer applies it as well when it builds
@@ -70,7 +72,7 @@ Command line (from this folder): `.venv/Scripts/python main.py check | capture [
     NewName, so the days before and after the rename are one player in the table (total and average over all
     of them). Look-alike spellings of OldName match too, and renames can be chained (`"A": "B", "B": "C"`).
 - `members/<year>-W<week>.json`: the alliance's member lists, one file per calendar week (see **Members** below).
-- `tracker/<year>-W<week>.json`: the two alliances' rosters (exact in-game names) from the tracker, one file per calendar week,
+- `tracker/<year>-W<week>.json`: the two alliances' rosters (exact in-game names) and member counts from the tracker, one file per calendar week,
   committed, and, in older files, the own alliance's joins and leaves (see **Names: the tracker's rosters** and **Members** below).
 - `review/<week>/<day>/rank-<n>.png` (git-ignored): pictures of the cards the OCR was unsure about, to check by eye.
 
@@ -154,19 +156,21 @@ again (`apply_files`), so a new week's files are clean as soon as the scan ends.
 `?` name, a rename), run `main.py apply` or press **Apply corrections**. The raw OCR text is not kept: the review crops
 (`review/`) are the record of what the card looked like.
 
-- **Where the rosters come from**: `tracker_roster.py` asks the tracker's key API (`tracker_api/`) for each alliance, one
-  request of the key each: the own one (`my_tag`, `my_server` of the week file) and the opponent (the week's other tag,
-  `opponent_server`), by the id an earlier week has, else by server and tag (case-sensitive). A week without server
-  numbers (they are not read on a Sunday) still gets your own alliance, by the id an earlier week has for its tag. The website's own routes,
-  which needed no key, answer a Cloudflare challenge (403).
+- **Where the rosters come from**: `tracker_roster.py` asks the tracker's key API (`tracker_api/`) for each alliance: the
+  own one (`my_tag`, `my_server` of the week file) and the opponent (the week's other tag, `opponent_server`), by the id
+  an earlier week has, else by server and tag (case-sensitive), one request of the key each. Without a server number, or
+  when the tracker has nothing under it, the alliance is looked up by its full name (`meta.alliances`). Many servers can
+  have an alliance of one name, so of those with the tag the one on the server is tried first, and it only counts if it
+  has at least half of the players of the week's ranking (this can take a few requests). The server the tracker gives
+  is written into the week's `meta`. The website's own routes, which needed no key, answer a Cloudflare challenge (403).
 - **The key**: the `LAT_API_KEYS` environment variable (one key, or several separated by commas), else the `LAT_API_KEYS`
   line of `../hub/.dev.vars`, so with the hub set up on this computer there is nothing to do. It is only sent to the key API.
 - **When**: once per week and alliance. A capture that stored a day reads the rosters the week does not have yet (the opponent
   is only known from the first day's rows); **Scan alliance members** and `main.py tracker` read them again (someone joined,
   the opponent changed a name). A player who leaves during the week stays in that week's file, and the names of all weeks of an
   alliance are used, so older cards still match.
-- **By hand**: `main.py tracker` needs no emulator. If the opponent is not found (its tag or the
-  game's server number was misread), give it: `main.py tracker --opponent 115:3DD` (server and tag), or the tracker's alliance
+- **By hand**: `main.py tracker` needs no emulator. If the opponent is not found (its tag or name was
+  misread), give it: `main.py tracker --opponent 115:3DD` (server and tag), or the tracker's alliance
   id (the number in the alliance page's address).
 - **Best effort**: no network, no key or a changed answer costs a message, never a scan; without a roster nothing is snapped.
 
@@ -184,9 +188,10 @@ of the colour scale in `config.py`).
 The **Bottom 10** page (`viewer/bottom.html`, table from `bottom.py`, route `api/bottom.json`) lists the alliance's weakest
 members over the newest 4 weeks, so it moves on by itself as weeks are scanned. Only your own alliance's members of the newest
 week count, and only **final** days (a preliminary day can still change; on a Monday the window may hold just 3 weeks).
-**Saturday** is final from the moment its game day ends (02:00 UTC: 03:00 CET, 04:00 CEST in summer, the game has no
-summer time), whatever its last scan was: the game shows no ranking after its reset, so it can never be read again. Scan it
-as late as you can; points only grow during a day, so an early scan can miss the last minutes of play, never invent any.
+**Saturday** can still be read on Sunday, and that scan makes it final. The ranking is gone with the reset at the end of
+Sunday (Monday 02:00 UTC: 03:00 CET, 04:00 CEST in summer, the game has no summer time), so from then on Saturday is final
+whatever its last scan was. Scan on Sunday: points only grow during a day, so an earlier scan can miss the last minutes
+of play, never invent any.
 This holds on every page (Saturday loses its "preliminary" mark, the week is no longer "In progress", Saturday's duel points
 count). The static site only knows it at the time it
 is built, so it moves on with the next deploy.
@@ -215,13 +220,13 @@ above the table the "My alliance" filter and the colour legend.
 
 Above the table, a panel shows the week's duel (yours blue, the other red; the "My alliance" filter does not change
 it), built by `viewer/week-panel.js` like the overview's rows. Left: the calendar week, its dates and "In progress" while a day
-is not finished; once the week is over (Saturday's game day has ended, `over` in the week table) a week with a day missing or
+is not finished; once the week is over (Sunday's game day has ended, `over` in the week table) a week with a day missing or
 not final shows "Incomplete" instead, as nothing more will come. In the table below, a finished week also gets a column for
 every weekday without any data (empty cells, "Nov 28 missing" under the weekday in the same red as the badge). In the middle the score: a won day gives points (Monday 1, Saturday 4, the other days 2), only finished days count,
 yours first; whoever reaches 7 of the 13 points has won and gets `win.png` beside their tag. Right: the points of the week so
 far with each one's share bar, the average and median per member and the members with 0 points (a member's total for the week; your
-alliance counts its roster members with 0 points, the other the players the lists show, plus, if you enter
-`"opponent_members": 100` in the week file's `meta` by hand, nameless members with 0 points up to that count). At the far
+alliance counts its roster members with 0 points, the other the players the lists show, plus nameless members with 0
+points up to its member count: the tracker's, or an older week's `opponent_members`). At the far
 right (below the stats on a narrower window) the weekdays underneath each other, one share bar each (a day without data has no
 bar; hover a bar for the two point totals), with `win.png` on the side of the winner of a finished day.
 

@@ -1,7 +1,9 @@
 """The tracker's rosters: matching an OCR name to the game's exact one, reading the rosters, using them in the table."""
 
 import io
+import json
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import date, datetime, timezone
 
@@ -86,6 +88,14 @@ class FakeTracker:
         self.calls.append(url)
         assert url.startswith(f"{T.API}/alliances/") and url.endswith("?fresh=1"), url
         path = url.removeprefix(f"{T.API}/alliances/").removesuffix("?fresh=1")
+        if path.startswith("name/"):
+            name = urllib.parse.unquote(path.removeprefix("name/"))
+            named = [a for a in self.members.values() if a["name"] == name]
+            if len(named) == 1:
+                return named[0]
+            matches = [{"id": a["union_id"], "server": a["sid"], "tag": a["abbr"], "name": name} for a in named]
+            body = io.BytesIO(json.dumps({"detail": {"error": "ambiguous", "matches": matches}}).encode())
+            raise urllib.error.HTTPError(url, 409 if named else 404, "Conflict", None, body)
         if path.isdigit():
             return self.members[int(path)]
         for answer in self.members.values():
@@ -159,22 +169,73 @@ def test_what_cannot_be_read_costs_a_message_and_keeps_the_scan_going(tmp_path):
     assert any("3DD not read: HTTP Error 404" in line for line in said) and any("case-sensitive" in line for line in said)
     assert [a["tag"] for a in T.load_week("2026-W47", tmp_path)["alliances"]] == ["SoIM"]  # the own roster is kept
     nothing = stored_week(mon=[(1, "Sauron", 900)])
+    del nothing["meta"]["alliances"]
     said.clear()
     assert T.refresh("2026-W47", nothing, said.append, directory=tmp_path / "x", get=unknown) is False
-    assert any("of your own alliance is not in the week file" in line for line in said)
+    assert any("name of your own alliance is in the week file" in line for line in said)
 
 
 def test_without_server_numbers_the_own_alliance_is_found_by_its_tag_from_an_earlier_week(tmp_path):
     tracker, said = FakeTracker(), []
     T.refresh("2026-W47", week_with_opponent(), lambda _: None, directory=tmp_path, get=tracker)
     week = week_with_opponent()
-    del week["meta"]["my_server"], week["meta"]["opponent_server"]  # a week scanned on its Sunday
+    del week["meta"]["my_server"], week["meta"]["opponent_server"]  # the Details tab could not be read
     tracker.calls.clear()
     assert T.refresh("2026-W48", week, said.append, directory=tmp_path, get=tracker) is False  # not the opponent
     assert [url.split("/alliances/")[1] for url in tracker.calls] == ["16805095?fresh=1"]
-    assert any("the opponent 3DD is not in the week file" in line for line in said)
+    assert any("name of the opponent 3DD is in the week file" in line for line in said)
     T.refresh("2026-W48", week, said.append, directory=tmp_path, get=tracker)
     assert len(tracker.calls) == 1  # the week has the own one
+
+
+def without_servers(*ranked):
+    """A week whose Details tab was not read: the alliances are known by the names of the scan."""
+    week = week_with_opponent()
+    del week["meta"]["my_server"], week["meta"]["opponent_server"]
+    week["meta"]["alliances"] = {"SoIM": "Mice", "3DD": "Dangerous Doctors"}
+    if ranked:
+        rows = week["days"]["mon"]["rows"]
+        week["days"]["mon"]["rows"] = [rows[0], *({**rows[1], "name": name} for name in ranked)]
+    return week
+
+
+def test_without_a_server_the_alliance_is_found_by_its_name_and_the_server_goes_into_the_meta(tmp_path):
+    tracker, week = FakeTracker(), without_servers("Crazy~Lady")
+    assert T.refresh("2026-W47", week, lambda _: None, directory=tmp_path, get=tracker)
+    assert (week["meta"]["my_server"], week["meta"]["opponent_server"]) == (127, 115)
+    assert [(a["tag"], a["member_count"]) for a in T.load_week("2026-W47", tmp_path)["alliances"]] == [("3DD", 2), ("SoIM", 2)]
+    assert T.load_sizes(tmp_path) == {("2026-W47", "3dd"): 2, ("2026-W47", "soim"): 2}
+
+
+def test_of_several_alliances_of_one_name_the_server_goes_first_and_the_players_decide(tmp_path):
+    tracker = FakeTracker()
+    tracker.members[1] = alliance_answer(1, "3DD", "Dangerous Doctors", 300, "Somebody")
+    tracker.members[2] = alliance_answer(2, "XYZ", "Dangerous Doctors", 301, "Crazy~Lady")  # another tag: never read
+    week = without_servers("Crazy~Lady")
+    assert T.refresh("2026-W47", week, lambda _: None, directory=tmp_path, get=tracker)
+    assert week["meta"]["opponent_server"] == 115
+    tracker.calls.clear()
+    assert T.find_by_name("Dangerous Doctors", 115, "3DD", week, tracker)["server"] == 115
+    assert [url.split("/alliances/")[1] for url in tracker.calls] == ["name/Dangerous%20Doctors?fresh=1", "16801749?fresh=1"]
+    said, stranger = [], without_servers("Nobody", "Unknown")
+    assert T.refresh("2026-W48", stranger, said.append, directory=tmp_path / "x", get=tracker) is False
+    assert any("is the one of the ranking" in line for line in said) and "opponent_server" not in stranger["meta"]
+
+
+def test_a_wrong_server_falls_back_to_the_name(tmp_path):
+    week = week_with_opponent()
+    week["meta"].update(opponent_server=999, alliances={"3DD": "Dangerous Doctors"})
+    week["days"]["mon"]["rows"][1]["name"] = "Crazy~Lady"
+    assert T.refresh("2026-W47", week, lambda _: None, directory=tmp_path, get=FakeTracker())
+    assert week["meta"]["opponent_server"] == 115
+
+
+def test_reading_this_weeks_rosters_saves_the_servers_into_the_week_file(tmp_path):
+    data = tmp_path / "data"
+    store.save(without_servers("Crazy~Lady"), data)
+    assert T.refresh_now(lambda _: None, True, None, tmp_path / "t", data, FakeTracker(), utc(2026, 11, 22, 12))
+    meta = store.load("2026-W47", data)["meta"]
+    assert (meta["my_server"], meta["opponent_server"]) == (127, 115)
 
 
 def test_the_members_scan_reads_this_weeks_rosters_and_a_new_week_only_the_own_alliance(tmp_path):
@@ -244,11 +305,11 @@ def own_roster(directory, *names):
 def test_a_week_file_is_corrected_in_place_once_and_stays_as_it_is(tmp_path):
     fixes = corrections.Corrections({"SolM": "SoIM", "2026-W47/mon/2": "Kitty"}, names=NameBook({"SoIM": ["Sаurоn", "Kitty"]}))
     week = stored_week(mon=[(1, "Sauron", 900), (2, "?", 800)])
-    week["meta"].update(my_name="Sauron", my_alliance="Mice", my_tag="SolM")
+    week["meta"].update(my_name="Sauron", my_tag="SolM", alliances={"SolM": "Mice"})
     changed = corrections.apply_week(week, fixes)
     assert [r["name"] for r in week["days"]["mon"]["rows"]] == ["Sаurоn", "Kitty"]
-    assert week["meta"] == {"my_name": "Sаurоn", "my_alliance": "Mice", "my_tag": "SoIM"}
-    assert changed == 4 and corrections.apply_week(week, fixes) == 0  # two names, a tag and my_name; then nothing
+    assert week["meta"] == {"my_name": "Sаurоn", "my_tag": "SoIM", "alliances": {"SoIM": "Mice"}}
+    assert changed == 5 and corrections.apply_week(week, fixes) == 0  # two names, a tag, my_name, the alliances; then none
 
 
 def test_the_member_list_is_corrected_and_ordered_like_a_scan():

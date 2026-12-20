@@ -4,13 +4,13 @@ A player is one `spelling_key` of the name (the OCR may read the same name with 
 shown with the spelling read most often, after `corrections.py` has fixed the OCR's misreadings and joined a player's
 old and new names (a rename). A player who is not in a day's list has no points for that day (`None`, shown
 as a dash): such a day is left out of the average, not counted as 0. The alliance is the one of the
-player's latest day.
+player's latest day, its full name from the week's `meta.alliances`.
 
-`final` says which days can no longer change: those stored as final, and Saturday from the moment its game day ends
-(02:00 UTC, whatever the clock in Europe says), whenever it was last scanned, because nothing can be read after its reset
-(`closed_days`; `early` lists such a day). So the week is complete and Saturday's duel points count without a scan after it.
-`over` says the week itself has ended (Saturday's game day is over): a week that is over but has a day missing or not
-final is incomplete for good, not in progress.
+`final` says which days can no longer change: those stored as final, and Saturday once its week has closed. A week's
+ranking can still be read on its Sunday and is gone with the next reset (Monday 02:00 UTC, whatever the clock in Europe
+says), so from then on Saturday's last scan is taken as final, whenever it was made (`closed_days`; `early` lists such a
+day). `over` says the week has closed: a week that is over but has a day missing or not final is incomplete for good, not
+in progress.
 
 The daily points and the average are put on a colour scale from the Duel's daily reward phases
 (`config.PHASES`, `config.COLOR_SCALE`): `heat` is 0 (red) at the first anchor's points, 0.5 (amber) at the second's, 1
@@ -32,13 +32,13 @@ from __future__ import annotations
 
 import statistics
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import config as C
 import corrections
 import roster as roster_file
 import weeks
-from store import UNREADABLE, spelling_key
+from store import UNREADABLE, opponent_tag, spelling_key
 
 
 def phase(points: int | None) -> int | None:
@@ -60,14 +60,19 @@ def heat(points: int | None) -> float | None:
     return 1.0
 
 
+def closes(week: dict) -> datetime:
+    """When the week's ranking is gone: at the end of its Sunday."""
+    return weeks.day_end(date.fromisoformat(week["start"]) + timedelta(days=6))
+
+
 def closed_days(week: dict, days: list[str], now: datetime) -> tuple[dict[str, bool], list[str]]:
     """(final, early): which days are final, and which of them only by the closing rule. A day is final once a complete
-    scan of it started after its game day ended; the last day (Saturday) can never be read after that, as the game
-    shows no ranking after its reset, so its last scan is taken as final the moment its game day ends."""
+    scan of it started after its game day ended; once the week has closed, nothing can be read any more, so the last
+    scan of its last day (Saturday) is taken as final."""
     final = {day: week["days"][day]["final"] for day in days}
     early = []
     last = C.DAYS[-1]
-    if last in final and not final[last] and now >= weeks.day_end(date.fromisoformat(week["days"][last]["date"])):
+    if last in final and not final[last] and now >= closes(week):
         final[last] = True
         early.append(last)
     return final, early
@@ -84,6 +89,10 @@ def week_table(
     roster = roster if roster is not None else roster_file.load()
     days = [day for day in C.DAYS if day in week["days"] and week["days"][day]["rows"]]
     players: dict[str, dict] = {}
+    names = {spelling_key(fixes.fix(t)): fixes.fix(name) for t, name in week["meta"].get("alliances", {}).items()}
+
+    def alliance_name(tag: str) -> str:
+        return names.get(spelling_key(tag), tag)
     for day in days:
         for row in fixes.day(week["days"][day]["rows"], week["week"], day):
             # a name the OCR could not read says nothing about who it is: such a card is a player of its own that day
@@ -92,7 +101,6 @@ def week_table(
                 key,
                 {
                     "spellings": Counter(),
-                    "alliance": "",
                     "tag": "",
                     "points": dict.fromkeys(days),
                     "filled": [],
@@ -100,9 +108,9 @@ def week_table(
                 },
             )
             player["spellings"][row["name"]] += 1
-            player["alliance"], player["tag"] = row["alliance"], row["tag"]
+            player["tag"] = row["tag"]
             player["points"][day] = row["points"]
-    mine = (fixes.fix(week["meta"].get("my_alliance", "")), fixes.fix(week["meta"].get("my_tag", "")))
+    mine = fixes.fix(week["meta"].get("my_tag", ""))
     joined: set[str] = set()  # players of the own alliance seen in a ranking but not in the list that applies
     for day in days:
         today = date.fromisoformat(week["days"][day]["date"])
@@ -112,20 +120,19 @@ def week_table(
         joined |= {spelling_key(name) for name in new}
         for key in joined:
             if players[key]["points"][day] is None and fixes.full_member(
-                players[key]["spellings"].most_common(1)[0][0], mine[1], today
+                players[key]["spellings"].most_common(1)[0][0], mine, today
             ):
                 players[key]["points"][day] = 0
                 players[key]["filled"].append(day)
         for member in members:
-            name = fixes.person(fixes.fix(member["name"]), mine[1])
+            name = fixes.person(fixes.fix(member["name"]), mine)
             if name == UNREADABLE:
                 continue  # a member whose name could not be read cannot be matched with anyone
             player = players.setdefault(
                 spelling_key(name),
                 {
                     "spellings": Counter({name: 1}),
-                    "alliance": mine[0],
-                    "tag": mine[1],
+                    "tag": mine,
                     "points": dict.fromkeys(days),
                     "filled": [],
                     "rank": "",
@@ -133,7 +140,7 @@ def week_table(
             )
             player["rank"] = member["rank"]  # the days run in order: the latest list that has the member decides
             listed = date.fromisoformat(snapshot["since"])
-            if player["points"][day] is None and fixes.full_member(name, mine[1], today, listed):
+            if player["points"][day] is None and fixes.full_member(name, mine, today, listed):
                 player["points"][day] = 0
                 player["filled"].append(day)
     table = []
@@ -142,7 +149,7 @@ def week_table(
         table.append(
             {
                 "name": player["spellings"].most_common(1)[0][0],
-                "alliance": player["alliance"],
+                "alliance": alliance_name(player["tag"]),
                 "tag": player["tag"],
                 "alliance_rank": player["rank"],
                 "points": player["points"],
@@ -157,19 +164,21 @@ def week_table(
         table[-1]["phase"] = {key: phase(value) for key, value in shown.items()}
     table.sort(key=lambda entry: (-entry["total"], entry["name"].lower()))
     final, early = closed_days(week, days, now)
+    opponent = spelling_key(opponent_tag(week) or "")
     return {
         "week": week["week"],
         "start": week["start"],
-        "my_alliance": fixes.fix(week["meta"].get("my_alliance", "")),
-        "my_tag": fixes.fix(week["meta"].get("my_tag", "")),
-        "opponent_members": week["meta"].get("opponent_members"),
+        "my_alliance": alliance_name(mine),
+        "my_tag": mine,
+        # an old week's count entered by hand, else the size of the tracker's roster
+        "opponent_members": week["meta"].get("opponent_members") or fixes.sizes.get((week["week"], opponent)),
         "my_server": week["meta"].get("my_server"),
         "opponent_server": week["meta"].get("opponent_server"),
         "days": days,
         "dates": {day: week["days"][day]["date"] for day in days},
         "final": final,
         "early": early,
-        "over": now >= weeks.day_end(weeks.day_date(date.fromisoformat(week["start"]), C.DAYS[-1])),
+        "over": now >= closes(week),
         "captured_at": {day: week["days"][day]["captured_at"] for day in days},
         "phases": list(C.PHASES),
         "scale": [{"color": color, "phase": number, "points": C.PHASES[number - 1]} for color, number in C.COLOR_SCALE],

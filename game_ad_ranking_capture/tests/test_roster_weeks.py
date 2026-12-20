@@ -60,7 +60,7 @@ def test_who_joined_and_who_left_between_two_lists():
 
 def test_the_ranking_hints_that_the_list_is_out_of_date():
     members = [{"name": "Ann", "rank": "R3"}, {"name": "Bob", "rank": "R3"}]
-    mine = ("Mice", "SoIM")
+    mine = "SoIM"
     rows = [
         {"rank": 1, "name": "Ann", "alliance": "Mice", "tag": "SoIM", "points": 9},
         {"rank": 2, "name": "Newbie", "alliance": "Mice", "tag": "SoIM", "points": 8},  # not in the list: joined?

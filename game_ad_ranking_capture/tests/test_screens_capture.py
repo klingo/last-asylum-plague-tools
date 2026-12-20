@@ -263,9 +263,8 @@ def test_a_capture_reads_final_and_live_days_and_skips_what_is_not_there(tmp_pat
     week = store.load("2026-W47", tmp_path)
     assert (week["days"]["mon"]["final"], week["days"]["tue"]["final"]) == (True, False)  # Monday is over, Tuesday runs
     assert week["meta"] == {
-        "opponent_members": None,  # ready to be filled in by hand
+        "alliances": {"SoIM": "Mice"},
         "my_name": "Klingo",
-        "my_alliance": "Mice",
         "my_tag": "SoIM",
         "my_server": 127,
         "opponent_server": 122,
@@ -379,7 +378,7 @@ def test_checks_stop_at_the_first_problem(monkeypatch):
 # -- the viewer
 def week_file(directory: Path) -> None:
     week = store.new_week("2026-W47", date(2026, 11, 16))
-    week["meta"] = {"my_name": "Ann", "my_alliance": "Mice", "my_tag": "SoIM"}
+    week["meta"] = {"my_name": "Ann", "my_tag": "SoIM"}
     rows = [{"rank": 1, "name": "Ann", "alliance": "Mice", "tag": "SoIM", "points": 100}]
     store.put_day(week, "mon", date(2026, 11, 16), rows, datetime(2026, 11, 17, 5, tzinfo=timezone.utc), True, True)
     store.save(week, directory)
@@ -466,22 +465,22 @@ def test_a_scan_that_runs_across_the_reset_is_not_final(tmp_path, monkeypatch):
 
 
 # -- the servers of the Details tab, once per week
-def read(week, today, tmp_path, force=False):
+def read(week, tmp_path, force=False):
     FakeNavigator.opened = []
     messages = []
-    capture.read_servers(FakeNavigator(None, None, None), week, today, force, messages.append, tmp_path)
+    capture.read_servers(FakeNavigator(None, None, None), week, force, messages.append, tmp_path)
     return messages
 
 
 def test_the_servers_are_read_once_per_week_and_again_when_forced(tmp_path):
-    week, tuesday = store.new_week("2026-W47", date(2026, 11, 16)), date(2026, 11, 17)
+    week = store.new_week("2026-W47", date(2026, 11, 16))
     FakeNavigator.details = None
-    assert read(week, tuesday, tmp_path) == ["Servers: #127 (own) against #122."]
+    assert read(week, tmp_path) == ["Servers: #127 (own) against #122."]
     assert (week["meta"]["my_server"], week["meta"]["opponent_server"]) == (127, 122)
     assert not list(tmp_path.glob("*.json"))  # a new week is no file until a day is stored
-    assert read(week, tuesday, tmp_path) == [] and FakeNavigator.opened == []  # known: the game is not touched
+    assert read(week, tmp_path) == [] and FakeNavigator.opened == []  # known: the game is not touched
     FakeNavigator.details = details_words("#130", "#99")
-    assert read(week, tuesday, tmp_path, force=True) and week["meta"]["my_server"] == 130
+    assert read(week, tmp_path, force=True) and week["meta"]["my_server"] == 130
     FakeNavigator.details = None
 
 
@@ -490,21 +489,16 @@ def test_the_servers_of_a_week_that_has_a_file_are_saved_right_away(tmp_path):
     week["meta"]["opponent_members"] = 100
     store.save(week, tmp_path)
     FakeNavigator.details = None
-    read(week, date(2026, 11, 17), tmp_path)
+    read(week, tmp_path)
     assert store.load("2026-W47", tmp_path)["meta"] == {"opponent_members": 100, "my_server": 127, "opponent_server": 122}
-
-
-def test_a_sunday_has_no_servers_to_read(tmp_path):
-    week = store.new_week("2026-W47", date(2026, 11, 16))
-    assert read(week, date(2026, 11, 22), tmp_path) == [] and FakeNavigator.opened == [] and week["meta"] == {"opponent_members": None}
 
 
 def test_servers_that_cannot_be_read_cost_a_message_and_never_the_capture(tmp_path):
     week = store.new_week("2026-W47", date(2026, 11, 16))
     FakeNavigator.details = details_words("#12x", "#122")
-    assert "not found" in read(week, date(2026, 11, 17), tmp_path)[0] and week["meta"] == {"opponent_members": None}
+    assert "not found" in read(week, tmp_path)[0] and week["meta"] == {}
     FakeNavigator.details = screens.NavigationError("The Details tab of the Alliance Duel did not open.")
-    assert read(week, date(2026, 11, 17), tmp_path) == [
+    assert read(week, tmp_path) == [
         "Servers not read: The Details tab of the Alliance Duel did not open."
     ]
     FakeNavigator.details = None

@@ -19,7 +19,7 @@ def write_week(directory, number, days, final=True):
     """Week `number` of 2026 with `days` = {"mon": [(name, points), ...], ...}; the players belong to Mice unless a third item names the alliance."""
     monday = date(2026, 1, 5) + timedelta(weeks=number - 2)
     week = store.new_week(f"2026-W{number:02d}", monday)
-    week["meta"] = {"my_alliance": "Mice", "my_tag": "SoIM"}
+    week["meta"] = {"my_tag": "SoIM", "alliances": {"SoIM": "Mice"}}
     for day, players in days.items():
         rows = [{"rank": rank, **entry(*player)} for rank, player in enumerate(players, 1)]
         store.put_day(week, day, monday, rows, READ if final else monday_noon(monday), final, True)
@@ -116,12 +116,12 @@ def test_a_week_the_member_was_not_there_for_has_no_average(tmp_path):
     assert new["week_heat"]["2026-W46"] is None and new["week_phase"]["2026-W46"] is None
 
 
-def test_saturday_counts_from_its_last_scan_once_its_game_day_is_over_and_no_other_day_does(tmp_path):
-    # Saturday can never be read after its reset, so its scan (taken before it) never becomes final; Friday's, if it
-    # was only read before its reset, could still be read again: it stays out
+def test_saturday_counts_from_its_last_scan_once_the_week_closed_and_no_other_day_does(tmp_path):
+    # once the week has closed, Saturday can never be read again, so a scan taken before its reset never becomes final;
+    # Friday's, if it was only read before its reset, is left out
     write_week(tmp_path, 47, {"mon": [("Ann", PHASE_9)], "fri": [("Ann", 0)], "sat": [("Ann", PHASE_7)]}, final=False)
-    reset = datetime(2026, 11, 22, 2, tzinfo=timezone.utc)  # Saturday's game day ends: 03:00 in Germany in winter
-    during = table(tmp_path, now=reset - timedelta(minutes=1))  # Saturday is still being played: nothing is final yet
+    reset = datetime(2026, 11, 23, 2, tzinfo=timezone.utc)  # Sunday's game day ends: 03:00 in Germany in winter
+    during = table(tmp_path, now=reset - timedelta(minutes=1))  # Saturday can still be read: nothing is final yet
     assert during["players"] == [] and during["days"] == 0
     after = table(tmp_path, now=reset)  # the last scan of Saturday is all there will be
     assert after["days"] == 1

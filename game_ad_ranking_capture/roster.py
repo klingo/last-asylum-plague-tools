@@ -123,18 +123,19 @@ def changes(before: list[dict], after: list[dict]) -> tuple[list[str], list[str]
 
 
 def unlisted(
-    rows: list[dict], members: list[dict], week: str, day: str, fixes: corrections.Corrections, mine: tuple[str, str]
+    rows: list[dict], members: list[dict], week: str, day: str, fixes: corrections.Corrections, mine: str
 ) -> tuple[list[str], list[str]]:
     """(joined, left) as a day's ranking says it about a member list that does not match it: players of the own
-    alliance who are not in the list probably joined; listed members who play for another alliance probably left."""
+    alliance (tag `mine`) who are not in the list probably joined; listed members who play for another alliance
+    probably left."""
     if not members:
         return [], []
-    known = {spelling_key(fixes.person(fixes.fix(m["name"]), mine[1])) for m in members if m["name"] != UNREADABLE}
+    known = {spelling_key(fixes.person(fixes.fix(m["name"]), mine)) for m in members if m["name"] != UNREADABLE}
     joined, left = [], []
     for row in fixes.day(rows, week, day):
         if row["name"] == UNREADABLE:
             continue
-        own = (row["alliance"], row["tag"]) == mine
+        own = row["tag"] == mine
         if own and spelling_key(row["name"]) not in known:
             joined.append(row["name"])
         elif not own and spelling_key(row["name"]) in known:
@@ -143,7 +144,7 @@ def unlisted(
 
 
 def hints(
-    rows: list[dict], members: list[dict], week: str, day: str, fixes: corrections.Corrections, mine: tuple[str, str]
+    rows: list[dict], members: list[dict], week: str, day: str, fixes: corrections.Corrections, mine: str
 ) -> list[str]:
     """What a day's ranking says about a member list that does not match it, as text for the capture's report."""
     joined, left = unlisted(rows, members, week, day, fixes, mine)
