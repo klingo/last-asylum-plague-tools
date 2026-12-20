@@ -43,7 +43,7 @@ Command line (from this folder): `.venv/Scripts/python main.py check | capture [
   skipped (`--force` / "Read final days again" reads them again), so a run only fills in missing and preliminary days.
 - **Reading a list** (`scan.py`, `rows.py`): scroll to the top (fast swipes, several between two looks at the screen, nothing read on the way), read a page, swipe, repeat until two swipes bring nothing new
   (the list ends at the last player with points, at most 200). Pages are merged by rank. The swipe length is measured from
-  where the same cards sit on two pages, so a skipped card is noticed and read again. Ranks 1-3 are medals: they get their
+  where the same cards sit on two pages, so a skipped card is noticed and read again, and so is a single card within a page\n  that was not recognised (its rank is missing: the list is moved and the card read again, twice at most). Ranks 1-3 are medals: they get their
   rank from the card below. The points are the anchor of each row; name, alliance and rank are found around them.
   From about rank 105 on the game shows "Not ranked" instead of a number: those players are read all the same (name, alliance,
   points), placed by a card the earlier pages already read, and numbered by their position in the list, which is by points

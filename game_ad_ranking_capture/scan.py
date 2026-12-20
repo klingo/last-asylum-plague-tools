@@ -5,7 +5,9 @@ one the earlier pages read (same name and points), so a swipe must always leave 
 How far a swipe really moves the list is measured from where the same cards sit on two pages and the next swipe is sized
 by it. A swipe that skipped cards (the next page starts after the last known rank + 1) is undone by a swipe back to just
 above them, a page that cannot be placed is looked at again from the last page that could (and the swipes get shorter from
-then on, so that a known card stays on the next page), so the list is read without gaps. The end
+then on, so that a known card stays on the next page). A single card the OCR missed within a page leaves a hole in the
+ranks: the list is moved so that the card sits elsewhere on the screen and read again, then once more a card the other
+way (the first move has no room at the list's top or end); a rank still missing then is warned about. So the list is read without gaps. The end
 is reached when two swipes in a row bring no new rank on pages that could be read, or at `MAX_ROWS`; a list that
 ends while a skipped page has not been followed by new ranks is not complete (the end was not seen). Rows the OCR was
 unsure about (or had to read with the second engine) are returned with a
@@ -14,7 +16,7 @@ picture of their card, so they can be looked at. Nothing here taps anything but 
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -118,6 +120,7 @@ class Scanner:
         warnings: list[str] = []
         me: dict | None = None
         stalled = recoveries = 0
+        sought: dict[int, int] = {}  # missed rank -> the first move made to read it after all, 0 once both were made
         gain = 1.0  # cards the list really moves per card asked for, measured from where the same cards are
         step = C.SWIPE_ROWS  # cards a swipe asks for; shorter after a page that could not be placed
         drift = 0.0  # cards asked for since the last page that could be placed (negative: back towards the top)
@@ -183,6 +186,20 @@ class Scanner:
             unverified = unverified and not (new and not returning)
             stalled = 0 if new else stalled + (not returning)
             returning = False
+            hole = next((rank for rank in missing_ranks(found.values()) if sought.get(rank) != 0), None)
+            if hole is not None and lowest is not None:
+                self.progress(f"rank {hole} was not read: looking again")
+                first = sought.get(hole)
+                if first is None:  # to the third card of the screen (a card further, if it is there already)
+                    back = sought[hole] = lowest - hole + 2 or 1
+                else:
+                    back, sought[hole] = (-1 if first > 0 else 1), 0
+                back = max(min(back, C.SWIPE_ROWS + 1), -C.SWIPE_ROWS - 1) / gain
+                drift -= back
+                self.swipe(frame, -back)
+                returning = True
+                frame = self.device.settled()
+                continue
             if found and max(found) >= C.MAX_ROWS:
                 complete = True
                 break
@@ -200,7 +217,7 @@ class Scanner:
         return DayScan(rows, me, complete, warnings, [review[rank] for rank in sorted(review)], unreadable)
 
 
-def missing_ranks(rows: list[dict]) -> list[int]:
+def missing_ranks(rows: Iterable[dict]) -> list[int]:
     """The ranks up to the last one that no row has."""
     ranks = {row["rank"] for row in rows}
     return sorted(set(range(1, max(ranks, default=0) + 1)) - ranks)

@@ -1,5 +1,7 @@
 import random
 
+import pytest
+
 import config as C
 import scan
 from helpers import HEIGHT, WIDTH, NoWords, VirtualList
@@ -42,6 +44,37 @@ def test_a_stop_request_returns_what_was_read():
     virtual = VirtualList(60)
     result = scanner(virtual, stop=lambda: virtual.swipes >= 3 and virtual.offset > 5).scan_day()
     assert not result.complete and 0 < len(result.rows) < 60
+
+
+class Missed(VirtualList):
+    """A list whose card `rank` the OCR does not see the first `misses` times it is on the screen."""
+
+    def __init__(self, size, rank, misses, **kwargs):
+        super().__init__(size, **kwargs)
+        self.rank, self.misses = rank, misses
+
+    def read(self, frame, region=None):
+        words = super().read(frame, region)
+        card = next((w for w in words if w.text == f"Player{self.rank}"), None)
+        if card is None or self.misses <= 0:
+            return words
+        self.misses -= 1
+        return [w for w in words if abs((w.y0 + w.y1) / 2 - (card.y0 + card.y1) / 2 - 32) > 60]  # all of that card
+
+
+@pytest.mark.parametrize("size, rank, unnumbered_from", [(40, 20, None), (40, 2, None), (40, 30, 25), (40, 38, None)])
+def test_a_card_missed_within_a_page_is_looked_for_again(size, rank, unnumbered_from):
+    for misses in (1, 2):
+        result = scanner(Missed(size, rank, misses, unnumbered_from=unnumbered_from)).scan_day()
+        assert [row["rank"] for row in result.rows] == list(range(1, size + 1)), misses
+        assert result.complete and result.warnings == [], misses
+
+
+def test_a_card_that_is_never_read_is_given_up_and_warned_about():
+    virtual = Missed(40, 20, 10_000)
+    result = scanner(virtual).scan_day()
+    assert [row["rank"] for row in result.rows] == [rank for rank in range(1, 41) if rank != 20]
+    assert result.complete and result.warnings == ["missing ranks: 20"]
 
 
 def test_check_reports_gaps_and_rising_points():

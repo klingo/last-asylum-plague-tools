@@ -42,7 +42,8 @@ class Ocr:
         if self._engine is None:
             from rapidocr import LangRec, ModelType, OCRVersion, RapidOCR
 
-            params = {"Global.log_level": "error"}
+            # no guessing whether a line is upside down (the game's text never is): it read 9,699,000 as 0006696
+            params = {"Global.log_level": "error", "Global.use_cls": False}
             if self.cyrillic:
                 params |= {
                     "Rec.lang_type": LangRec.CYRILLIC,

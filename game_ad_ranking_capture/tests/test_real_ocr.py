@@ -48,6 +48,17 @@ def test_the_top_of_the_list_is_read_with_ranks_points_names_and_alliances(scann
     assert (page.me.rank, page.me.name, page.me.points) == (28, "Klingo", 15_422_182)
 
 
+def test_a_number_that_looks_like_one_upside_down_is_read_the_right_way_up(scanner):
+    page = scanner.read_page(frame_of("rank_upside_down"))  # 9,699,000 turned by 180 degrees looks like 000,669,6
+    assert [(r.rank, r.points) for r in page.rows] == [
+        (54, 9_819_250),
+        (55, 9_732_100),
+        (56, 9_704_950),
+        (57, 9_699_000),
+        (58, 9_573_849),
+    ]
+
+
 def test_a_cyrillic_name_is_read_by_the_second_engine(scanner):
     page = scanner.read_page(frame_of("rank_cyrillic"))
     assert [(r.rank, r.points) for r in page.rows] == [
