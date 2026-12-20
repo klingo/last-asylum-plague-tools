@@ -320,6 +320,26 @@ def test_suspect_cards_are_listed_with_their_card_key_unless_the_corrections_cov
     assert capture.DayResult("mon", "scanned", 5, True, [], ["a", "b"]).line() == "Mon: 5 rows, 2 to review"
 
 
+def test_a_missed_rank_is_named_in_the_days_line_also_once_the_day_is_final(tmp_path, monkeypatch):
+    class GapScanner(FakeScanner):
+        def scan_day(self):
+            rows = [{"rank": rank, "name": f"P{rank}", "alliance": "Mice", "tag": "SoIM", "points": 10 - rank} for rank in (1, 3)]
+            return DayScan(rows, None, True, [], [])
+
+    monkeypatch.setattr(capture, "Navigator", FakeNavigator)
+    monkeypatch.setattr(capture, "Scanner", GapScanner)
+    monkeypatch.setattr(weeks, "now_utc", lambda: datetime(2026, 11, 18, 5, tzinfo=timezone.utc))
+
+    def line():
+        return capture.run_capture(
+            FakeClockDevice(), days=("mon",), progress=lambda t: None, directory=tmp_path,
+            review_directory=tmp_path / "review", primary=object(), secondary=object(),
+        )[0].line()
+
+    assert line() == "Mon: 2 rows, !! MISSING RANKS: 2"
+    assert line() == "Mon: final, !! MISSING RANKS: 2"
+
+
 def test_final_days_are_skipped_until_forced_and_incomplete_scans_never_replace_complete_ones(tmp_path, monkeypatch):
     monkeypatch.setattr(capture, "Navigator", FakeNavigator)
     monkeypatch.setattr(capture, "Scanner", FakeScanner)

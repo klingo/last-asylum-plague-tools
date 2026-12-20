@@ -200,13 +200,22 @@ class Scanner:
         return DayScan(rows, me, complete, warnings, [review[rank] for rank in sorted(review)], unreadable)
 
 
+def missing_ranks(rows: list[dict]) -> list[int]:
+    """The ranks up to the last one that no row has."""
+    ranks = {row["rank"] for row in rows}
+    return sorted(set(range(1, max(ranks, default=0) + 1)) - ranks)
+
+
+def ranks_text(ranks: list[int]) -> str:
+    return ", ".join(map(str, ranks[:20])) + (" ..." if len(ranks) > 20 else "")
+
+
 def check(rows: list[dict]) -> list[str]:
     """Problems a clean list does not have: a missing rank, points that go up further down."""
     warnings = []
-    ranks = [row["rank"] for row in rows]
-    missing = sorted(set(range(1, max(ranks, default=0) + 1)) - set(ranks))
+    missing = missing_ranks(rows)
     if missing:
-        warnings.append(f"missing ranks: {', '.join(map(str, missing[:20]))}{' ...' if len(missing) > 20 else ''}")
+        warnings.append(f"missing ranks: {ranks_text(missing)}")
     if rows and rows[0]["rank"] != 1:
         warnings.append(f"the list starts at rank {rows[0]['rank']}")
     for above, below in zip(rows, rows[1:]):

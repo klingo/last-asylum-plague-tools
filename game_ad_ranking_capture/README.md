@@ -48,6 +48,8 @@ Command line (from this folder): `.venv/Scripts/python main.py check | capture [
   From about rank 105 on the game shows "Not ranked" instead of a number: those players are read all the same (name, alliance,
   points), placed by a card the earlier pages already read, and numbered by their position in the list, which is by points
   (highest first, the last one has the last rank).
+  A rank no row was read for is named in the day's line of the report (`Thu: 159 rows, !! MISSING RANKS: 81`), also on later
+  runs that skip the day as final; read it again with `--force`, or add the row to the week file by hand.
 - **OCR**: RapidOCR. Latin names and digits are read well; rows with an empty or unsure name are read again with a Cyrillic
   model. A name made of square symbols (`■□■`, the game's stand-in for characters its font lacks) is no text to any
   model: when both engines found no name, the name line is searched for solid and outlined squares (`symbols.py`). Anything

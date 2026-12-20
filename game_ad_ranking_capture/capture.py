@@ -37,7 +37,7 @@ import weeks
 from device import AdbDevice
 from ocr import Ocr
 from members import MemberScan, MemberScanner
-from scan import Scanner
+from scan import Scanner, missing_ranks, ranks_text
 from screens import NavigationError, Navigator, day_tabs, server_numbers
 
 
@@ -49,12 +49,14 @@ class DayResult:
     complete: bool = False
     warnings: list[str] = field(default_factory=list)
     review: list[str] = field(default_factory=list)  # one line per suspect card, see `review_lines`
+    missing: list[int] = field(default_factory=list)  # ranks the stored day has no row for
 
     def line(self) -> str:
         label = C.DAY_LABELS[self.day]
+        gap = f", !! MISSING RANKS: {ranks_text(self.missing)}" if self.missing else ""
         if self.status != "scanned":
-            return f"{label}: {self.status}"
-        text = f"{label}: {self.rows} rows" + ("" if self.complete else " (list not complete)")
+            return f"{label}: {self.status}{gap}"
+        text = f"{label}: {self.rows} rows" + ("" if self.complete else " (list not complete)") + gap
         extra = ([f"{len(self.warnings)} warnings"] if self.warnings else []) + (
             [f"{len(self.review)} to review"] if self.review else []
         )
@@ -209,7 +211,7 @@ def run_capture(
         if should_stop():
             break
         if store.is_final(week, day) and not force:
-            results.append(DayResult(day, "final"))
+            results.append(DayResult(day, "final", missing=missing_ranks(week["days"][day]["rows"])))
         elif navigator.select_day(day, tabs) is None:
             results.append(DayResult(day, "no data yet"))
         else:
@@ -289,7 +291,8 @@ def store_day(
     write_review(week_name, day, scan.review, scan.unreadable, review_directory)  # this scan's pictures, stored or not
     kept = week["days"].get(day)
     if kept and kept["complete"] and not scan.complete:
-        return DayResult(day, "kept", warnings=["an incomplete scan did not replace a complete one", *scan.warnings])
+        warnings = ["an incomplete scan did not replace a complete one", *scan.warnings]
+        return DayResult(day, "kept", warnings=warnings, missing=missing_ranks(kept["rows"]))
     final = scan.complete and weeks.is_final(weeks.day_date(monday, day), started)
     store.put_day(week, day, monday, scan.rows, started, final, scan.complete)
     fixes = corrections.load()
@@ -311,7 +314,13 @@ def store_day(
         if int(line.split(":", 1)[0].removeprefix("rank ")) not in unknown
     ]
     return DayResult(
-        day, "scanned", len(scan.rows), scan.complete, [*scan.warnings, *hints], [*unknown.values(), *suspects]
+        day,
+        "scanned",
+        len(scan.rows),
+        scan.complete,
+        [*scan.warnings, *hints],
+        [*unknown.values(), *suspects],
+        missing_ranks(week["days"][day]["rows"]),
     )
 
 
