@@ -8,8 +8,9 @@ A day becomes final when a complete scan of it *started* after its game day ende
 is not trusted). The file is written after every day, so a stopped or failed run keeps what it already read. Crops of
 the rows the OCR was unsure about go to `review/` and are listed in the report (name as read, reason, card key).
 The servers of the two alliances (`#127`) are read from the Duel's Details tab once per week and kept in the week's
-`meta`; that is best effort (a screen that cannot be read only costs a message). When the days
-are scanned, the two alliances' rosters are read from the tracker (`tracker_roster.py`) unless the week has them already.
+`meta`; that is best effort (a screen that cannot be read only costs a message).
+The two alliances' rosters are read from the tracker (`tracker_roster.py`), unless the week has them already, as soon as
+the first scanned day says who the opponent is and before that day is reported, so no report is made with last week's names.
 Names are corrected before they are written (`corrections.json`, renames, the OCR's names snapped to the rosters): a stored
 day is corrected with what is known, and when the run ends, with the rosters it has just read, every week file and member
 list is corrected again (`apply_files`, also `main.py apply`), so the data files hold no misspelling. A card whose name
@@ -195,6 +196,14 @@ def run_capture(
     if daily:  # the Weekly tab has no day tabs: make sure the Daily one is showing
         device.tap(daily[0].cx, daily[0].cy)
 
+    rosters_asked = False
+
+    def read_rosters() -> None:  # once, when the own tag is known: the opponent's is the other one in the rows
+        nonlocal rosters_asked
+        if not rosters_asked and week["meta"].get("my_tag"):
+            rosters_asked = True
+            tracker_roster.refresh(week_name, week, progress)
+
     results: list[DayResult] = []
     for day in days:
         if should_stop():
@@ -217,6 +226,7 @@ def run_capture(
                     started,
                     review_directory,
                     roster_directory,
+                    read_rosters,
                 )
             )
         progress(results[-1].line())
@@ -272,6 +282,7 @@ def store_day(
     started,
     review_directory: Path,
     roster_directory: Path | None = None,
+    read_rosters: Callable[[], None] = lambda: None,
 ) -> DayResult:
     if not scan.rows:
         return DayResult(day, "empty")
@@ -286,6 +297,9 @@ def store_day(
     if scan.me:  # the own row as it was stored (corrected, spelled like the rest of the alliance)
         stored = next((r for r in week["days"][day]["rows"] if r["rank"] == scan.me["rank"]), scan.me)
         week["meta"].update(my_name=stored["name"], my_tag=stored["tag"])  # keeps what was added by hand
+    read_rosters()
+    fixes = corrections.load()  # with this week's rosters, so the day is stored and reported with their names
+    corrections.apply_week(week, fixes)
     store.save(week, directory)
     members = roster_file.load(roster_directory).members_on(weeks.day_date(monday, day))
     mine = fixes.fix(week["meta"].get("my_tag", ""))

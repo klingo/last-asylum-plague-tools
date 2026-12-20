@@ -358,6 +358,28 @@ def test_a_capture_writes_the_corrected_names_into_the_week_file(tmp_path, monke
     assert written["meta"]["my_name"] == "Kl1ngо"
 
 
+def test_the_first_day_of_a_week_is_reported_with_the_rosters_of_that_week(tmp_path, monkeypatch):
+    monkeypatch.setattr(capture, "Navigator", FakeNavigator)
+    monkeypatch.setattr(capture, "Scanner", FakeScanner)
+    FakeScanner.scans, FakeScanner.complete = [], True
+    own_roster(tmp_path / "tracker", "Someone")  # last week's: the player of the scan has joined since
+    monkeypatch.setattr(C, "TRACKER_DIR", tmp_path / "tracker")
+    monkeypatch.setattr(weeks, "now_utc", lambda: datetime(2026, 11, 24, 5, tzinfo=timezone.utc))  # week 48
+    asked = []
+
+    def get(url):
+        asked.append(url)
+        return alliance_answer(1, "SoIM", "Mice", 127, "Someone", "Kl1ngо")
+
+    monkeypatch.setattr(T, "http_get", get)
+    results = capture.run_capture(
+        FakeClockDevice(), days=("mon",), progress=lambda t: None, directory=tmp_path / "data",
+        review_directory=tmp_path / "review", primary=object(), secondary=object(),
+    )
+    assert results[0].review == [] and len(asked) == 1
+    assert store.load("2026-W48", tmp_path / "data")["days"]["mon"]["rows"][0]["name"] == "Kl1ngо"
+
+
 # -- a name the roster does not have is flagged
 def test_a_name_the_roster_lacks_is_flagged_with_what_it_may_be_unless_it_is_known():
     book = NameBook({"3DD": ["Марри72", "Екатерина1976", "-•Анна•-", "Crazy∼Lady"]})
@@ -551,3 +573,6 @@ def test_a_member_who_left_gets_no_zero_for_the_days_after_and_a_card_is_still_a
     assert again["Noggi"]["points"]["tue"] == 5  # a card on the day she left still counts
     plain = {p["name"]: p for p in aggregate.week_table(week, corrections.Corrections(), members, utc(2026, 11, 20))["players"]}
     assert plain["Noggi"]["points"]["wed"] == 0  # without the tracker's events the list decides, as before
+    later = stored_week(wed=[(1, "Ann", 800)])  # no day left on which she was a member, and no card
+    later["meta"]["my_tag"] = "SoIM"
+    assert [p["name"] for p in aggregate.week_table(later, fixes, members, utc(2026, 11, 20))["players"]] == ["Ann"]

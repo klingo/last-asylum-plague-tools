@@ -146,6 +146,8 @@ def week_table(
     table = []
     for player in players.values():
         values = [points for points in player["points"].values() if points is not None]
+        if not values:
+            continue  # on a member list, but on no card and a member on none of the days (`full_member`)
         table.append(
             {
                 "name": player["spellings"].most_common(1)[0][0],

@@ -106,7 +106,7 @@ alliances are not touched.
 - **Joins and leaves, up to 2026-12-09.** The member list is only read now and then, so a player who left would keep
   getting zeros until the next read. Older files in `data/tracker/` have the own alliance's joins and leaves (`events`),
   and `Corrections.full_member` gives no zero for a day before a join, after a leave, or on the day of either (a member
-  for only a part of a day: how much they could have played is unknown). The day shows `-` and is left out of the average;
+  for only a part of a day: how much they could have played is unknown). The day shows `-` and is left out of the average (a player with no day at all is not in the table);
   points on such a day still count. A member list read after the leave that has the player again wins (they are back).
   They came from the tracker's website, which can't be read any more (the key API has no such route), so **read the member
   list again when someone leaves**. A player the events do not know is judged by the list alone.
@@ -151,8 +151,8 @@ already has cannot be it, so that name is left out; the all-weeks list leaves ou
 that text) or a card key, or put the name under `"known"` when it is right (a leaver). Names of an alliance without a roster
 are not checked, and a `?` is the OCR review's business.
 
-**The data files are written corrected.** A scan corrects each stored day with the rosters it has; when the run ends, after the
-tracker's rosters were read (the opponent's only exist after the first day), every week file and member list is corrected
+**The data files are written corrected.** A scan reads the week's rosters right after its first scanned day (which says who
+the opponent is) and corrects and reports every day with them; when the run ends, every week file and member list is corrected
 again (`apply_files`), so a new week's files are clean as soon as the scan ends. After you edit `corrections.json` (a hand-set
 `?` name, a rename), run `main.py apply` or press **Apply corrections**. The raw OCR text is not kept: the review crops
 (`review/`) are the record of what the card looked like.
@@ -166,8 +166,8 @@ again (`apply_files`), so a new week's files are clean as soon as the scan ends.
   is written into the week's `meta`. The website's own routes, which needed no key, answer a Cloudflare challenge (403).
 - **The key**: the `LAT_API_KEYS` environment variable (one key, or several separated by commas), else the `LAT_API_KEYS`
   line of `../hub/.dev.vars`, so with the hub set up on this computer there is nothing to do. It is only sent to the key API.
-- **When**: once per week and alliance. A capture that stored a day reads the rosters the week does not have yet (the opponent
-  is only known from the first day's rows); **Scan alliance members** and `main.py tracker` read them again (someone joined,
+- **When**: once per week and alliance. A capture that stored a day reads the rosters the week does not have yet, before it
+  reports that day (the opponent is only known from the first day's rows); **Scan alliance members** and `main.py tracker` read them again (someone joined,
   the opponent changed a name). A player who leaves during the week stays in that week's file, and the names of all weeks of an
   alliance are used, so older cards still match.
 - **By hand**: `main.py tracker` needs no emulator. If the opponent is not found (its tag or name was
