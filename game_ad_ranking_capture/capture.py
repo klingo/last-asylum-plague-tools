@@ -22,7 +22,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import cv2
@@ -93,11 +93,17 @@ def roster_lines(week: str, day: str, rows: list[dict], fixes: corrections.Corre
     return lines
 
 
-def unlisted_report(directory: Path, fixes: corrections.Corrections) -> list[str]:
-    """One line per name of the week files that is not in its alliance's roster (see `corrections.unlisted_cards`)."""
+def report_since(today: date | None = None) -> str:
+    """The oldest week the list of unknown names covers (`config.REPORT_WEEKS_BACK`): older ones are settled or given up."""
+    return weeks.week_id((today or weeks.game_date(weeks.now_utc())) - timedelta(weeks=C.REPORT_WEEKS_BACK))
+
+
+def unlisted_report(directory: Path, fixes: corrections.Corrections, since: str) -> list[str]:
+    """One line per name of the week files from `since` on that is not in its alliance's roster (see
+    `corrections.unlisted_cards`)."""
     found: dict[tuple[str, str], list[str]] = {}
     taken: dict[tuple[str, str], set[str]] = {}  # the roster names every one of the text's days already has
-    for name in store.list_weeks(directory):
+    for name in [week for week in store.list_weeks(directory) if week >= since]:
         for (tag, text), cards in corrections.unlisted_cards(store.load(name, directory), fixes).items():
             found.setdefault((tag, text), []).extend(f"{name} {day}" for day, _, _ in cards)
             for _, _, claimed in cards:
@@ -248,9 +254,10 @@ def apply_files(
         changed += count
     if not changed:
         progress("Nothing to correct: the files are as the corrections want them.")
-    unknown = unlisted_report(directory, fixes)
+    since = report_since()
+    unknown = unlisted_report(directory, fixes, since)
     if unknown:
-        progress(f"{len(unknown)} names are not in their alliance's roster (check each: a card key or a rename in")
+        progress(f"{len(unknown)} names since {since} are not in their alliance's roster (check each: a card key or a rename in")
         progress('corrections.json, or "known" when the name is right, e.g. a player who left):')
         for line in unknown:
             progress(f"    ? {line}")

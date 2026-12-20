@@ -70,7 +70,7 @@ Command line (from this folder): `.venv/Scripts/python main.py check | capture [
     of them). Look-alike spellings of OldName match too, and renames can be chained (`"A": "B", "B": "C"`).
 - `members/<year>-W<week>.json`: the alliance's member lists, one file per calendar week (see **Members** below).
 - `tracker/<year>-W<week>.json`: the two alliances' rosters (exact in-game names) from the tracker, one file per calendar week,
-  committed, and the own alliance's joins and leaves (see **Names: the tracker's rosters** and **Members** below).
+  committed, and, in older files, the own alliance's joins and leaves (see **Names: the tracker's rosters** and **Members** below).
 - `review/<week>/<day>/rank-<n>.png` (git-ignored): pictures of the cards the OCR was unsure about, to check by eye.
 
 ## Members: the zero-point days
@@ -99,13 +99,13 @@ alliances are not touched.
   and Tuesday); else the day has no member list and gets no zeros, so weeks before the first list stay as they are.
 - The zeros are worked out when the table is built, never written into the weekly points files: a corrected or backfilled
   list changes the history at once.
-- **The tracker tells who left and joined, and when.** The member list is only read now and then, so a player who left
-  would keep getting zeros until the next read. `tracker_roster.py` reads the own alliance's joins and leaves (`events` in
-  `data/tracker/`, every scan and member scan, the tracker's newest 100, pooled over all weeks) and `Corrections.full_member`
-  gives no zero for a day before a join, after a leave, or on the day of either (a member for only a part of a day: how
-  much they could have played is unknown). The day shows `-` and is left out of the average; points on such a day still
-  count. The tracker notices a move at its next look (about every six hours), so a time is "before this"; the game day
-  turns at 02:00 UTC, so a leave at 00:09 UTC is still the day before. A player the events do not know is judged by the list alone.
+- **Joins and leaves, up to 2026-12-09.** The member list is only read now and then, so a player who left would keep
+  getting zeros until the next read. Older files in `data/tracker/` have the own alliance's joins and leaves (`events`),
+  and `Corrections.full_member` gives no zero for a day before a join, after a leave, or on the day of either (a member
+  for only a part of a day: how much they could have played is unknown). The day shows `-` and is left out of the average;
+  points on such a day still count. A member list read after the leave that has the player again wins (they are back).
+  They came from the tracker's website, which can't be read any more (the key API has no such route), so **read the member
+  list again when someone leaves**. A player the events do not know is judged by the list alone.
 - **The ranking tells when the list is out of date.** After each ranking scan, players of your alliance who are not in the
   list that applies are reported as probably joined, and listed members who appear under another alliance as probably left
   ("Read the member list again"): you do not have to remember to re-scan.
@@ -143,7 +143,7 @@ the roster settles. The member list's names are snapped the same way.
 meant, a leaver, a scrambled name) stays as read. After every day the report lists each card whose name its alliance's roster does not have, with the
 roster names it may be (`? rank 113: "Noggi" (SoIM): not in the tracker's roster, maybe "Nogi99"`; a player another card of that day
 already has cannot be it, so that name is left out; the all-weeks list leaves out the names every one of the text's days has), and **Apply corrections**
-(and the end of every scan) lists them for all weeks. Fix each one in `corrections.json`: `"misread": "Right"` (every card of
+(and the end of every scan) lists them for this week and the two before it (`REPORT_WEEKS_BACK` in `config.py`; older ones are left be). Fix each one in `corrections.json`: `"misread": "Right"` (every card of
 that text) or a card key, or put the name under `"known"` when it is right (a leaver). Names of an alliance without a roster
 are not checked, and a `?` is the OCR review's business.
 
@@ -153,18 +153,21 @@ again (`apply_files`), so a new week's files are clean as soon as the scan ends.
 `?` name, a rename), run `main.py apply` or press **Apply corrections**. The raw OCR text is not kept: the review crops
 (`review/`) are the record of what the card looked like.
 
-- **Where the rosters come from**: `tracker_roster.py` reads the tracker's website routes, which need no key (`tracker_api/`):
-  the alliance's id from the server's alliance board by tag (one request, remembered in the file), then the roster (one
-  request): the own alliance (`my_tag`, `my_server` of the week file) and the opponent (the week's other tag, `opponent_server`).
-  Nothing is sent but those requests.
+- **Where the rosters come from**: `tracker_roster.py` asks the tracker's key API (`tracker_api/`) for each alliance, one
+  request of the key each: the own one (`my_tag`, `my_server` of the week file) and the opponent (the week's other tag,
+  `opponent_server`), by the id an earlier week has, else by server and tag (case-sensitive). A week without server
+  numbers (they are not read on a Sunday) still gets your own alliance, by the id an earlier week has for its tag. The website's own routes,
+  which needed no key, answer a Cloudflare challenge (403).
+- **The key**: the `LAT_API_KEYS` environment variable (one key, or several separated by commas), else the `LAT_API_KEYS`
+  line of `../hub/.dev.vars`, so with the hub set up on this computer there is nothing to do. It is only sent to the key API.
 - **When**: once per week and alliance. A capture that stored a day reads the rosters the week does not have yet (the opponent
   is only known from the first day's rows); **Scan alliance members** and `main.py tracker` read them again (someone joined,
   the opponent changed a name). A player who leaves during the week stays in that week's file, and the names of all weeks of an
   alliance are used, so older cards still match.
-- **By hand**: `main.py tracker` needs no emulator. If the opponent is not found (the server's board does not list it, or the
+- **By hand**: `main.py tracker` needs no emulator. If the opponent is not found (its tag or the
   game's server number was misread), give it: `main.py tracker --opponent 115:3DD` (server and tag), or the tracker's alliance
   id (the number in the alliance page's address).
-- **Best effort**: no network or a changed answer costs a message, never a scan; without a roster nothing is snapped.
+- **Best effort**: no network, no key or a changed answer costs a message, never a scan; without a roster nothing is snapped.
 
 ## Viewer
 

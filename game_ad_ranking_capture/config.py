@@ -15,6 +15,9 @@ VIEWER_FILES = ("index.html", "details.html", "bottom.html", "i18n.js", "compare
 ROSTER_DIR = DATA_DIR / "members"  # the alliance's member lists, one file per calendar week
 TRACKER_DIR = DATA_DIR / "tracker"  # the two alliances' rosters from the tracker, one file per calendar week
 CORRECTIONS = HERE / "corrections.json"  # {"misread name": "right name"}, applied before names are written into the data files
+KEY_FILE = HERE.parent / "hub" / ".dev.vars"  # where the tracker key is read from without a `LAT_API_KEYS` variable
+# the list of names that are not in their alliance's roster covers this game week and so many before it
+REPORT_WEEKS_BACK = 2
 
 PACKAGE = "com.phs.global"  # Last Asylum: Plague
 DEFAULT_SERIAL = "127.0.0.1:5555"  # BlueStacks' usual ADB address (Settings > Advanced > Android Debug Bridge)

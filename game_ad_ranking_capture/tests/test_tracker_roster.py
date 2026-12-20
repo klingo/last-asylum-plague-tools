@@ -1,5 +1,8 @@
 """The tracker's rosters: matching an OCR name to the game's exact one, reading the rosters, using them in the table."""
 
+import io
+import urllib.error
+import urllib.request
 from datetime import date, datetime, timezone
 
 import numpy as np
@@ -59,16 +62,6 @@ def test_fold_ignores_what_the_ocr_cannot_see():
     assert namematch.fold("■□■") == ""
 
 
-def server_board():
-    return {
-        "boards": [
-            {"alliance": False, "rows": [{"id": 5, "name": "Player", "abbr": "3DD"}]},
-            {"alliance": True, "rows": [{"id": 16801749, "name": "Dangerous Doctors", "abbr": "3DD"}]},
-            {"alliance": True, "rows": [{"id": 16801749, "name": "Dangerous Doctors", "abbr": "3DD"}]},
-        ]
-    }
-
-
 def alliance_answer(identifier, tag, name, server, *names):
     return {
         "union_id": identifier,
@@ -80,15 +73,10 @@ def alliance_answer(identifier, tag, name, server, *names):
 
 
 class FakeTracker:
-    """The tracker's two routes; `calls` is what was asked."""
+    """The key API's two alliance routes (by server and tag, the tag case-sensitive, and by id); `calls` is what was asked."""
 
     def __init__(self):
         self.calls = []
-        self.events = [  # 2026-12-09 00:09 UTC is still the game day of Dec 8
-            {"t": 1796774940, "kind": "leave", "nick_name": "Noggi", "nick_then": "Noggi"},
-            {"t": 1796680000, "kind": "join", "nick_name": "RUS26", "nick_then": "Rus26old"},
-            {"t": 1796680001, "kind": "other", "nick_name": "X", "nick_then": "X"},
-        ]
         self.members = {
             16805095: alliance_answer(16805095, "SoIM", "Mice", 127, "Sаurоn", "Bella1401"),
             16801749: alliance_answer(16801749, "3DD", "Dangerous Doctors", 115, "Луффи", "Crazy~Lady"),
@@ -96,20 +84,19 @@ class FakeTracker:
 
     def __call__(self, url):
         self.calls.append(url)
-        if url.endswith("/servers/catalog/115/ranks"):
-            return server_board()
-        if url.endswith("/servers/catalog/127/ranks"):
-            return {"boards": [{"alliance": True, "rows": [{"id": 16805095, "name": "Mice", "abbr": "SoIM"}]}]}
-        if url.endswith("/events?limit=100"):
-            return {"events": self.events, "more": False}
-        if "/alliances/" in url:
-            return self.members[int(url.rsplit("/", 1)[1])]
-        raise AssertionError(url)
+        assert url.startswith(f"{T.API}/alliances/") and url.endswith("?fresh=1"), url
+        path = url.removeprefix(f"{T.API}/alliances/").removesuffix("?fresh=1")
+        if path.isdigit():
+            return self.members[int(path)]
+        for answer in self.members.values():
+            if path == f"{answer['sid']}/{answer['abbr']}":
+                return answer
+        raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
 
 
 def week_with_opponent():
     week = stored_week(mon=[(1, "Sauron", 900), (2, "Luffi", 800)])
-    week["meta"].update(my_tag="SolM", my_server=127, opponent_server=115)  # the OCR's spelling of the own tag
+    week["meta"].update(my_tag="SoIM", my_server=127, opponent_server=115)
     week["days"]["mon"]["rows"][1].update(alliance="Dangerous Doctors", tag="3DD")
     return week
 
@@ -123,12 +110,11 @@ def test_both_rosters_are_read_once_and_a_second_run_asks_nothing(tmp_path):
         ("3DD", 115, 16801749, ["Crazy~Lady", "Луффи"]),
         ("SoIM", 127, 16805095, ["Bella1401", "Sаurоn"]),
     ]
-    asked = len(tracker.calls)
-    assert asked == 5  # a board and a roster for each, and the own alliance's joins and leaves
+    assert len(tracker.calls) == 2  # one request of the key per alliance
     assert T.refresh("2026-W47", week, said.append, directory=tmp_path, get=tracker) is True
-    assert len(tracker.calls) == asked  # nothing asked: the week has both
+    assert len(tracker.calls) == 2  # nothing asked: the week has both
     assert T.refresh("2026-W47", week, said.append, force=True, directory=tmp_path, get=tracker) is True
-    assert len(tracker.calls) == asked + 3  # forced: the ids are known from the file, only the rosters and the events again
+    assert [url.split("/alliances/")[1] for url in tracker.calls[2:]] == ["16805095?fresh=1", "16801749?fresh=1"]  # by the known ids
     assert any("Dangerous Doctors [3DD] #115, 2 names" in line for line in said)
 
 
@@ -147,10 +133,10 @@ def test_the_opponent_can_be_given_by_hand_and_an_earlier_weeks_id_is_reused(tmp
     week = stored_week(mon=[(1, "Sauron", 900)])  # no opponent in the rows, no opponent server
     week["meta"].update(my_tag="SoIM", my_server=127)
     assert T.refresh("2026-W47", week, said.append, opponent="115:3DD", directory=tmp_path, get=tracker)
-    assert any("/alliances/16801749" in url for url in tracker.calls)
+    assert any("/alliances/115/3DD?" in url for url in tracker.calls)
     tracker.calls.clear()
     assert T.refresh("2026-W48", week, said.append, opponent="115:3DD", directory=tmp_path, get=tracker)
-    assert not any("/ranks" in url for url in tracker.calls)  # both ids are known from the week before
+    assert all(url.split("/alliances/")[1].split("?")[0].isdigit() for url in tracker.calls)  # both ids are known from the week before
     assert T.refresh("2026-W49", week, said.append, opponent="16801749", directory=tmp_path, get=tracker)
     assert [a["tag"] for a in T.load_week("2026-W49", tmp_path)["alliances"]] == ["3DD", "SoIM"]
     with pytest.raises(ValueError, match="not SERVER:TAG"):
@@ -167,15 +153,28 @@ def test_what_cannot_be_read_costs_a_message_and_keeps_the_scan_going(tmp_path):
     assert T.refresh("2026-W47", week, said.append, directory=tmp_path, get=offline) is False
     assert any("not read: no network" in line for line in said) and not (tmp_path / "2026-W47.json").exists()
     unknown = FakeTracker()
-    week["meta"]["opponent_server"] = 127  # an alliance that is not on that server's board
+    week["meta"]["opponent_server"] = 127  # the tracker has no such alliance on that server
     said.clear()
     assert T.refresh("2026-W47", week, said.append, directory=tmp_path, get=unknown) is False
-    assert any("3DD on #127 is not on the server's board" in line for line in said)
+    assert any("3DD not read: HTTP Error 404" in line for line in said) and any("case-sensitive" in line for line in said)
     assert [a["tag"] for a in T.load_week("2026-W47", tmp_path)["alliances"]] == ["SoIM"]  # the own roster is kept
     nothing = stored_week(mon=[(1, "Sauron", 900)])
     said.clear()
     assert T.refresh("2026-W47", nothing, said.append, directory=tmp_path / "x", get=unknown) is False
-    assert any("not known yet" in line for line in said)
+    assert any("of your own alliance is not in the week file" in line for line in said)
+
+
+def test_without_server_numbers_the_own_alliance_is_found_by_its_tag_from_an_earlier_week(tmp_path):
+    tracker, said = FakeTracker(), []
+    T.refresh("2026-W47", week_with_opponent(), lambda _: None, directory=tmp_path, get=tracker)
+    week = week_with_opponent()
+    del week["meta"]["my_server"], week["meta"]["opponent_server"]  # a week scanned on its Sunday
+    tracker.calls.clear()
+    assert T.refresh("2026-W48", week, said.append, directory=tmp_path, get=tracker) is False  # not the opponent
+    assert [url.split("/alliances/")[1] for url in tracker.calls] == ["16805095?fresh=1"]
+    assert any("the opponent 3DD is not in the week file" in line for line in said)
+    T.refresh("2026-W48", week, said.append, directory=tmp_path, get=tracker)
+    assert len(tracker.calls) == 1  # the week has the own one
 
 
 def test_the_members_scan_reads_this_weeks_rosters_and_a_new_week_only_the_own_alliance(tmp_path):
@@ -322,7 +321,7 @@ def test_a_player_another_card_of_the_day_has_is_not_suggested(tmp_path):
     tue = capture.roster_lines("2026-W47", "tue", week["days"]["tue"]["rows"], fixes)
     assert 'maybe "Maaike", "Aliskaa"' in tue[1]  # nobody has Aliskaa on Tuesday
     store.save(week, tmp_path / "data")
-    report = capture.unlisted_report(tmp_path / "data", fixes)
+    report = capture.unlisted_report(tmp_path / "data", fixes, "2026-W47")
     assert len(report) == 1 and '"Maaike"' in report[0] and '"Aliskaa"' in report[0]  # free on Tuesday: still a candidate overall
 
 
@@ -336,8 +335,54 @@ def test_the_report_names_every_flagged_card_and_the_known_list_comes_from_the_c
     lines = capture.roster_lines("2026-W47", "mon", week["days"]["mon"]["rows"], fixes)
     assert list(lines) == [2] and 'rank 2: "72" (SoIM): not in the tracker\'s roster' in lines[2] and '2026-W47/mon/2' in lines[2]
     store.save(week, tmp_path / "data")
-    assert capture.unlisted_report(tmp_path / "data", fixes) == ['SoIM "72": 1 cards (2026-W47 mon)']
+    assert capture.unlisted_report(tmp_path / "data", fixes, "2026-W47") == ['SoIM "72": 1 cards (2026-W47 mon)']
     assert corrections.unlisted_cards(week, corrections.Corrections()) == {}  # no roster, nothing flagged
+
+
+def test_the_list_covers_this_week_and_the_two_before_it(tmp_path):
+    fixes = corrections.Corrections(names=NameBook({"SoIM": ["Bella1401"]}))
+    for week_name, name in (("2026-W48", "Old"), ("2026-W49", "Older"), ("2026-W51", "New")):
+        week = stored_week(mon=[(1, name, 900)])
+        week.update(week=week_name)
+        store.save(week, tmp_path)
+    since = capture.report_since(date(2026, 12, 20))  # the Sunday of week 51
+    assert since == "2026-W49" and capture.report_since(date(2027, 1, 4)) == "2026-W52"  # over the new year
+    assert [line.split('"')[1] for line in capture.unlisted_report(tmp_path, fixes, since)] == ["New", "Older"]
+
+
+# -- the key and the request
+REAL_GET = T.http_get  # the tests' own `http_get` is offline (conftest)
+
+
+def test_the_key_comes_from_the_variable_or_the_hubs_file(tmp_path, monkeypatch):
+    assert T.api_keys() == []
+    with pytest.raises(OSError, match="no tracker key"):
+        REAL_GET(f"{T.API}/alliances/1")
+    monkeypatch.setattr(C, "KEY_FILE", tmp_path / ".dev.vars")
+    C.KEY_FILE.write_text('VIEW_PASSWORD=x\nLAT_API_KEYS="one, two"\n', encoding="utf-8")
+    assert T.api_keys() == ["one", "two"]
+    monkeypatch.setenv("LAT_API_KEYS", "three")
+    assert T.api_keys() == ["three"]
+
+
+@pytest.mark.parametrize("status, tried", [(401, ["one", "two"]), (429, ["one", "two"]), (404, ["one"])])
+def test_a_rejected_or_used_up_key_gives_way_to_the_next(monkeypatch, status, tried):
+    monkeypatch.setenv("LAT_API_KEYS", "one,two")
+    used = []
+
+    def urlopen(request, timeout):
+        used.append(request.get_header("X-api-key"))
+        if used[-1] == "one":
+            raise urllib.error.HTTPError(request.full_url, status, "no", None, None)
+        return io.BytesIO(b'{"ok": true}')
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    if status == 404:
+        with pytest.raises(urllib.error.HTTPError):
+            REAL_GET(f"{T.API}/alliances/1")
+    else:
+        assert REAL_GET(f"{T.API}/alliances/1") == {"ok": True}
+    assert used == tried
 
 
 # -- a name the OCR cut short is completed from the roster
@@ -391,30 +436,18 @@ def test_a_scrambled_name_and_a_name_of_symbols_are_completed_only_when_one_free
 
 
 # -- players who joined or left: no zero for the days they were not (fully) members
-def test_the_tracker_says_who_joined_and_left_and_the_files_keep_it_for_every_week(tmp_path):
-    week = week_with_opponent()
-    T.refresh("2026-W47", week, lambda _: None, directory=tmp_path, get=FakeTracker())
-    own = next(a for a in T.load_week("2026-W47", tmp_path)["alliances"] if a["tag"] == "SoIM")
-    assert own["events"] == [  # the name as it was then, the other kinds left out, oldest first
-        {"at": "2026-12-07T21:46:40Z", "kind": "join", "name": "Rus26old"},
-        {"at": "2026-12-09T00:09:00Z", "kind": "leave", "name": "Noggi"},
-    ]
-    assert "events" not in next(a for a in T.load_week("2026-W47", tmp_path)["alliances"] if a["tag"] == "3DD")
+def test_the_stored_joins_and_leaves_stay_when_a_week_is_read_again(tmp_path):
+    week, tracker = week_with_opponent(), FakeTracker()
+    T.refresh("2026-W47", week, lambda _: None, directory=tmp_path, get=tracker)
+    events = [{"at": "2026-12-09T00:09:00Z", "kind": "leave", "name": "Noggi"}]
+    data = T.load_week("2026-W47", tmp_path)
+    next(a for a in data["alliances"] if a["tag"] == "SoIM")["events"] = events
+    T.save_week(data, tmp_path)
+    T.refresh("2026-W47", week, lambda _: None, force=True, directory=tmp_path, get=tracker)
+    assert next(a for a in T.load_week("2026-W47", tmp_path)["alliances"] if a["tag"] == "SoIM")["events"] == events
     moves = T.load_moves(tmp_path)["soim"]
     assert moves[namematch.fold("Noggi")] == [(date(2026, 12, 8), "leave")]  # 00:09 UTC is still Tuesday's game day
     assert T.load_moves(tmp_path / "none") == {}
-
-
-def test_a_week_file_from_before_the_events_gets_them_on_the_next_read(tmp_path):
-    week, tracker = week_with_opponent(), FakeTracker()
-    T.refresh("2026-W47", week, lambda _: None, directory=tmp_path, get=tracker)
-    data = T.load_week("2026-W47", tmp_path)
-    del next(a for a in data["alliances"] if a["tag"] == "SoIM")["events"]
-    T.save_week(data, tmp_path)
-    tracker.calls.clear()
-    T.refresh("2026-W47", week, lambda _: None, directory=tmp_path, get=tracker)
-    assert [url.rsplit("/", 1)[-1] for url in tracker.calls] == ["16805095", "events?limit=100"]  # the own alliance only
-    assert "events" in next(a for a in T.load_week("2026-W47", tmp_path)["alliances"] if a["tag"] == "SoIM")
 
 
 def test_a_member_counts_for_the_days_between_a_join_and_a_leave_and_not_on_those_days_themselves():
@@ -429,6 +462,17 @@ def test_a_member_counts_for_the_days_between_a_join_and_a_leave_and_not_on_thos
     assert counts("Rus", 6, 7, 8) == [False, False, True]  # not yet a member, joining on Monday, a member from Tuesday
     assert counts("Back", 1, 2, 3, 5, 6) == [True, False, False, False, True]  # left, came back
     assert counts("Nobody", 7, 8) == [True, True] and fixes.full_member("Noggi", "3DD", date(2026, 12, 9))  # no event: the list decides
+
+
+def test_a_member_list_read_after_a_leave_says_the_player_is_back():
+    fixes = corrections.Corrections(moves={"soim": {namematch.fold("Noggi"): [(date(2026, 12, 8), "leave")]}})
+
+    def counts(day, listed):
+        return fixes.full_member("Noggi", "SoIM", date(2026, 12, day), date(2026, 12, listed))
+
+    assert counts(14, 14) and counts(16, 14)
+    assert not counts(9, 7) and not counts(8, 8)  # a list from before the leave, or from its day, says nothing new
+    assert not counts(9, 14)  # nor does a later list about the days before it
 
 
 def test_a_member_who_left_gets_no_zero_for_the_days_after_and_a_card_is_still_a_card():

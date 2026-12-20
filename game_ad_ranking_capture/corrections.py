@@ -64,17 +64,21 @@ class Corrections:
         """A day's rows as they are meant: each `row`, then the names the OCR cut short completed (`namematch`)."""
         return self.names.complete([self.row(row, week, day) for row in rows], self.known)
 
-    def full_member(self, name: str, tag: str, day: date) -> bool:
+    def full_member(self, name: str, tag: str, day: date, listed: date | None = None) -> bool:
         """False when the tracker's joins and leaves say the player was not a member for the whole of that game day: before
         the join, after the leave, and on the day of either (a member for a part of the day is given no zero: it is not
-        known how much of it they could have played). No event for the player says True (the member list decides)."""
+        known how much of it they could have played). No event for the player says True (the member list decides), and so
+        does a member list that has the player and was read after the leave (`listed`, the day it is valid from): the
+        player is back, which the events don't say (no new ones come in, see `tracker_roster`)."""
         events = self.moves.get(spelling_key(tag), {}).get(fold(name))
         if not events:
             return True
         past = [event for event in events if event[0] <= day]
         if past:
             moved, kind = past[-1]
-            return kind == "join" and moved < day
+            if kind == "join":
+                return moved < day
+            return listed is not None and moved < listed <= day
         return events[0][1] != "join"  # the first event still to come: a join says the player was not a member yet
 
     def unlisted(self, name: str, tag: str) -> bool:

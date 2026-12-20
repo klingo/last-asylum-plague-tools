@@ -10,6 +10,8 @@ def no_real_data_files(tmp_path, monkeypatch):
     monkeypatch.setattr(C, "CORRECTIONS", tmp_path / "no_corrections.json")
     monkeypatch.setattr(C, "ROSTER_DIR", tmp_path / "no_members")
     monkeypatch.setattr(C, "TRACKER_DIR", tmp_path / "no_tracker")
+    monkeypatch.setattr(C, "KEY_FILE", tmp_path / "no_key")  # nor the tracker key
+    monkeypatch.delenv("LAT_API_KEYS", raising=False)
 
     def offline(url):
         raise OSError("no network in the tests")

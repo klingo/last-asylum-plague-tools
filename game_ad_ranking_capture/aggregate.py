@@ -106,7 +106,8 @@ def week_table(
     joined: set[str] = set()  # players of the own alliance seen in a ranking but not in the list that applies
     for day in days:
         today = date.fromisoformat(week["days"][day]["date"])
-        members = roster.members_on(today)
+        snapshot = roster.snapshot_for(today)
+        members = snapshot["members"] if snapshot else []
         new, _ = roster_file.unlisted(week["days"][day]["rows"], members, week["week"], day, fixes, mine)
         joined |= {spelling_key(name) for name in new}
         for key in joined:
@@ -131,7 +132,8 @@ def week_table(
                 },
             )
             player["rank"] = member["rank"]  # the days run in order: the latest list that has the member decides
-            if player["points"][day] is None and fixes.full_member(name, mine[1], today):
+            listed = date.fromisoformat(snapshot["since"])
+            if player["points"][day] is None and fixes.full_member(name, mine[1], today, listed):
                 player["points"][day] = 0
                 player["filled"].append(day)
     table = []

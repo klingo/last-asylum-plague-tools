@@ -5,22 +5,26 @@
 player leaves during the week (the rosters of a week are merged), and `namematch.NameBook` uses the names of every week
 of an alliance, so a leaver's older cards still match.
 
-The own alliance's entry also has `events`, who joined and left it and when (`/api/alliances/<id>/events`, `{at, kind,
-name}`, the name as it was then; the tracker notices a move at its next look, about every six hours, so a time is
-"before this"). They are pooled over all files; `Corrections.full_member` uses them so that a player who left is not given
-zero points for the days after, see there.
+An older file's entry of the own alliance also has `events`, who joined and left it and when (`{at, kind, name}`, the
+name as it was then). They were read from the tracker's website, which can't be read any more (the key API has no such
+route), so no new ones come in. The stored ones are pooled over all files and kept when a week is read again;
+`Corrections.full_member` uses them so that a player who left is not given zero points for the days after, see there.
 
 Which alliances: the own one (`my_tag` / `my_server` of the week file's `meta`) and the opponent (the other tag in the
-week's rows, `opponent_server`), or the one given by hand (`SERVER:TAG`, or the tracker's alliance id). Their ids come
-from the server's alliance board (`/api/servers/catalog/<server>/ranks`, one request); an alliance seen before keeps its id.
-Both routes are the website's own, without key and quota (`tracker_api/openapi.json`: `getSiteServerRanks`,
-`getSiteAlliance`), so a fetch is two requests per alliance at most. It is best effort: a failure costs a message,
-never a scan. Rosters are read once per week (a week that has an alliance is left alone) unless `force`.
+week's rows, `opponent_server`), or the one given by hand (`SERVER:TAG`, or the tracker's alliance id). The rosters come from the
+tracker's key API (`tracker_api/openapi.json`: `getAllianceByTag`, and `getAlliance` for an id an earlier week has; the
+website's own routes answer a Cloudflare challenge), one request of the key per alliance. The key is `LAT_API_KEYS`
+(`api_keys`). It is best effort: a failure costs a message, never a scan. Rosters are read once per week (a week that
+has an alliance is left alone) unless `force`.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import re
+import urllib.error
+import urllib.parse
 import urllib.request
 from collections import Counter
 from collections.abc import Callable
@@ -33,15 +37,35 @@ import weeks
 from namematch import NameBook, fold
 from store import spelling_key
 
-SITE = "https://lastasylumtracker.com/api"
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+API = "https://api.lastasylumtracker.com/v1"
+USER_AGENT = "last-asylum-ranking-capture/1.0"  # the tracker wants one (a bare client gets a Cloudflare 403)
 Get = Callable[[str], dict]
 
 
+def api_keys() -> list[str]:
+    """The tracker keys (one, or several separated by commas): the `LAT_API_KEYS` environment variable, else the line of
+    that name in the hub's `.dev.vars` (`config.KEY_FILE`, git-ignored)."""
+    text = os.environ.get("LAT_API_KEYS", "")
+    if not text and C.KEY_FILE.exists():
+        line = re.search(r"^[ \t]*LAT_API_KEYS[ \t]*=(.*)$", C.KEY_FILE.read_text(encoding="utf-8-sig"), re.MULTILINE)
+        text = line.group(1).strip().strip("\"'") if line else ""
+    return [key.strip() for key in text.split(",") if key.strip()]
+
+
 def http_get(url: str) -> dict:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    with urllib.request.urlopen(request, timeout=30) as response:  # the tracker wants a normal User-Agent
-        return json.loads(response.read().decode("utf-8"))
+    """One GET of the key API. A key the tracker rejects (401) or finds used up (429) gives way to the next one."""
+    keys = api_keys()
+    if not keys:
+        raise OSError(f"no tracker key: set LAT_API_KEYS, or add that line to {C.KEY_FILE}")
+    for number, key in enumerate(keys, 1):
+        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+        request.add_unredirected_header("X-API-Key", key)  # never passed on to another address
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            if error.code not in (401, 429) or number == len(keys):
+                raise
 
 
 def week_path(week: str, directory: Path | None = None) -> Path:
@@ -112,37 +136,10 @@ def load_moves(directory: Path | None = None) -> dict[str, dict[str, list[tuple[
     return moves
 
 
-def fetch_events(alliance_id: int, get: Get) -> list[dict]:
-    """The alliance's joins and leaves (the newest 100, the most the tracker allows), oldest first, as `{at, kind, name}`; the name is the one the
-    player had then."""
-    data = get(f"{SITE}/alliances/{alliance_id}/events?limit=100")
-    events = [
-        {
-            "at": datetime.fromtimestamp(event["t"], tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "kind": event["kind"],
-            "name": event.get("nick_then") or event["nick_name"],
-        }
-        for event in data["events"]
-        if event["kind"] in ("join", "leave")
-    ]
-    return sorted(events, key=lambda event: (event["at"], event["name"]))  # oldest first, as a stored file keeps them
-
-
-def find_alliance_id(server: int, tag: str, get: Get) -> int | None:
-    """The tracker's id of the alliance with this tag on a server: its alliance boards list every alliance with id and tag."""
-    boards = get(f"{SITE}/servers/catalog/{server}/ranks")["boards"]
-    found = {
-        row["id"]
-        for board in boards
-        if board.get("alliance")
-        for row in board["rows"]
-        if spelling_key(row.get("abbr") or "") == spelling_key(tag)
-    }
-    return found.pop() if len(found) == 1 else None
-
-
-def fetch_roster(alliance_id: int, get: Get) -> dict:
-    data = get(f"{SITE}/alliances/{alliance_id}")
+def fetch_roster(alliance_id: int | None, server: int | None, tag: str | None, get: Get) -> dict:
+    """The alliance by its id, else by server and tag (case-sensitive), looked up live (`fresh`), not from the cache."""
+    path = str(alliance_id) if alliance_id is not None else f"{server}/{urllib.parse.quote(tag, safe='')}"
+    data = get(f"{API}/alliances/{path}?fresh=1")
     return {
         "tag": data["abbr"],
         "name": data["name"],
@@ -176,19 +173,21 @@ def wanted(week: dict, opponent: str | None = None, with_opponent: bool = True) 
     return result
 
 
-def known_id(server: int, tag: str, directory: Path | None = None) -> int | None:
-    """The id an earlier week's file has for this alliance."""
+def known_id(server: int | None, tag: str, directory: Path | None = None) -> int | None:
+    """The id an earlier week's file has for this alliance (`server` None: by the tag alone)."""
     directory = directory or C.TRACKER_DIR
     for path in sorted(directory.glob("*-W*.json"), reverse=True) if directory.exists() else []:
         for alliance in json.loads(path.read_text(encoding="utf-8"))["alliances"]:
-            if alliance["server"] == server and spelling_key(alliance["tag"]) == spelling_key(tag):
+            if server in (None, alliance["server"]) and spelling_key(alliance["tag"]) == spelling_key(tag):
                 return alliance["id"]
     return None
 
 
 def in_file(data: dict, server: int | None, tag: str | None) -> dict | None:
+    """The week's entry of this alliance (`server` None: by the tag alone)."""
     return next(
-        (a for a in data["alliances"] if a["server"] == server and spelling_key(a["tag"]) == spelling_key(tag or "")), None
+        (a for a in data["alliances"] if server in (None, a["server"]) and spelling_key(a["tag"]) == spelling_key(tag or "")),
+        None,
     )
 
 
@@ -208,42 +207,36 @@ def refresh(
     data = load_week(week_name, directory)
     complete = True
     for index, (server, tag, alliance_id) in enumerate(wanted(week, opponent, with_opponent)):
-        own = index == 0  # the alliance whose members the ranking counts: its joins and leaves are read too
-        if alliance_id is None and (not server or not tag):
-            progress("Tracker roster: an alliance's server or tag is not known yet (it is in the week file after a scan).")
+        if alliance_id is None and tag and (server or index == 0):  # the own tag is enough, an earlier week has its id
+            alliance_id = known_id(server, tag, directory)
+        if alliance_id is None and not (server and tag):
+            which = "your own alliance" if index == 0 else f"the opponent {tag or ''}".rstrip()
+            progress(f"Tracker roster: the server or tag of {which} is not in the week file (a scan reads it, not on a Sunday).")
+            if index:
+                progress("By hand: main.py tracker --opponent SERVER:TAG")
             complete = False
             continue
-        have = in_file(data, server, tag)
-        if have and not force and not (own and "events" not in have):
+        if in_file(data, server, tag) and not force:
             continue
         try:
-            alliance_id = alliance_id or known_id(server, tag, directory) or find_alliance_id(server, tag, get)
-            if alliance_id is None:
-                progress(f"Tracker roster: {tag} on #{server} is not on the server's board. Give it by hand: --opponent <alliance id>.")
-                complete = False
-                continue
-            roster = fetch_roster(alliance_id, get)
-            if own:
-                roster["events"] = fetch_events(alliance_id, get)
+            roster = fetch_roster(alliance_id, server, tag, get)
         except (OSError, ValueError, KeyError) as error:  # no network, a changed answer: never stops a scan
             progress(f"Tracker roster of {tag or alliance_id} not read: {error}")
+            if isinstance(error, urllib.error.HTTPError) and error.code == 404:
+                progress("The tracker has no such alliance (the tag is case-sensitive). By hand: --opponent <alliance id>.")
             complete = False
             continue
         have = in_file(data, roster["server"], roster["tag"])
-        if have and not force and not (own and "events" not in have):
+        if have and not force:
             continue  # given by id, and the file has it already
         roster["fetched_at"] = weeks.now_utc().strftime("%Y-%m-%dT%H:%M:%SZ")
         if have:  # the names of the week's earlier reading stay: a player who left is still on the week's cards
             roster["members"] = sorted({*have["members"], *roster["members"]}, key=str.lower)
-            if "events" in roster:
-                roster["events"] = sorted(
-                    {(e["at"], e["kind"], e["name"]) for e in [*have.get("events", []), *roster["events"]]}
-                )
-                roster["events"] = [{"at": at, "kind": kind, "name": name} for at, kind, name in roster["events"]]
+            if "events" in have:
+                roster["events"] = have["events"]
             data["alliances"].remove(have)
         data["alliances"].append(roster)
-        moves = f", {len(roster['events'])} joins and leaves" if "events" in roster else ""
-        progress(f"Tracker roster: {roster['name']} [{roster['tag']}] #{roster['server']}, {len(roster['members'])} names{moves}.")
+        progress(f"Tracker roster: {roster['name']} [{roster['tag']}] #{roster['server']}, {len(roster['members'])} names.")
     data["alliances"].sort(key=lambda a: a["tag"].lower())
     if data["alliances"]:
         save_week(data, directory)
