@@ -27,6 +27,7 @@ ADB_CANDIDATES = (
 )
 STABLE = 0.3  # signature difference below which two frames show the same, settled board
 CHANGED = 0.6  # ... above which the board changed (a tap, a match, a new stage)
+PLAYER_EXE = "HD-Player.exe"  # the process of BlueStacks' windows; their title is the instance's name, any text
 _NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0  # no console window flashing up for every adb call
 GRAB_TIMEOUT = 6.0  # s for one screencap (normally 0.3 s); longer means the connection stalled
 GRAB_TRIES = 3  # attempts per grab, reconnecting in between; the last one restarts the ADB server first
@@ -159,8 +160,24 @@ def set_dpi_aware() -> None:
             pass
 
 
-def emulator_windows(title: str = "BlueStacks") -> list[tuple[int, tuple[int, int, int, int]]]:
-    """(window handle, client area on screen) of every visible top-level window whose title contains `title`."""
+def process_name(pid: int) -> str:
+    """File name of a process' executable, "" if Windows does not tell."""
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.windll.kernel32
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return ""
+    buf, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+    ok = kernel32.QueryFullProcessImageNameW(wintypes.HANDLE(handle), 0, buf, ctypes.byref(size))
+    kernel32.CloseHandle(wintypes.HANDLE(handle))
+    return Path(buf.value).name if ok else ""
+
+
+def emulator_windows() -> list[tuple[int, tuple[int, int, int, int]]]:
+    """(window handle, client area on screen) of every visible top-level BlueStacks window."""
     import ctypes
     from ctypes import wintypes
 
@@ -170,9 +187,9 @@ def emulator_windows(title: str = "BlueStacks") -> list[tuple[int, tuple[int, in
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     def visit(hwnd, _):
         if user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd):
-            buf = ctypes.create_unicode_buffer(256)
-            user32.GetWindowTextW(hwnd, buf, 256)
-            if title.lower() in buf.value.lower():
+            pid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            if process_name(pid.value).lower() == PLAYER_EXE.lower():
                 rect = wintypes.RECT()
                 user32.GetClientRect(hwnd, ctypes.byref(rect))
                 origin = wintypes.POINT(0, 0)
@@ -229,14 +246,14 @@ def find_in(screen_bgr: np.ndarray, frame_bgr: np.ndarray) -> tuple[float, tuple
     return float(score), (x0, y0, x0 + w, y0 + h)
 
 
-def locate_game(frame_bgr: np.ndarray, title: str = "BlueStacks") -> tuple[int, tuple[int, int, int, int]] | None:
+def locate_game(frame_bgr: np.ndarray) -> tuple[int, tuple[int, int, int, int]] | None:
     """(window handle, screen rectangle) where the emulator shows `frame_bgr`, or None if no visible window does.
     The emulator window must not be covered by other windows while this runs."""
     import mss
 
     best = None
     with (getattr(mss, "MSS", None) or mss.mss)() as sct:
-        for hwnd, (x0, y0, x1, y1) in emulator_windows(title):
+        for hwnd, (x0, y0, x1, y1) in emulator_windows():
             shot = np.array(sct.grab({"left": x0, "top": y0, "width": x1 - x0, "height": y1 - y0}))[:, :, :3]
             score, (a, b, c, d) = find_in(np.ascontiguousarray(shot), frame_bgr)
             if score > 0.6 and (best is None or score > best[0]):
