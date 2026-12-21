@@ -4,7 +4,8 @@
   "menu": "Menü",
   "groups": {
     "alliance": "Allianz",
-    "map": "Karte"
+    "map": "Karte",
+    "frozen": "Frozen Era"
   },
   "pages": {
     "duel": {
@@ -42,6 +43,10 @@
     "plunder": {
       "name": "Plünder-Wache",
       "text": "Plünderziele und wo sie jetzt sind, die nächsten zuerst."
+    },
+    "furnace": {
+      "name": "Ofen-Upgrade",
+      "text": "Wann du genug Eisenerz hast, um den Ofen aufzuwerten."
     },
     "arena": {
       "name": "Arena-Vergleich",

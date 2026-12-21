@@ -4,7 +4,8 @@
   "menu": "Menu",
   "groups": {
     "alliance": "Alliance",
-    "map": "Map"
+    "map": "Map",
+    "frozen": "Frozen Era"
   },
   "pages": {
     "duel": {
@@ -42,6 +43,10 @@
     "plunder": {
       "name": "Plunder Watch",
       "text": "Plunder targets and where they are now, nearest first."
+    },
+    "furnace": {
+      "name": "Furnace Upgrade",
+      "text": "When you will have enough Iron Ore to upgrade the Furnace."
     },
     "arena": {
       "name": "Arena Compare",

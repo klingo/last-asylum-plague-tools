@@ -21,6 +21,10 @@ export const NAV = [
             { key: 'plunder', href: '/plunder/', level: 'admin' },
         ],
     },
+    {
+        group: 'frozen',
+        pages: [{ key: 'furnace', href: '/furnace/' }],
+    },
     { key: 'arena', href: '/arena/', level: 'admin' },
     { key: 'admin', href: '/admin/', level: 'admin' },
 ];

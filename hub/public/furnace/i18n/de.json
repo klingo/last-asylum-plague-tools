@@ -1,0 +1,27 @@
+{
+  "header": {
+    "title": "Ofen-Upgrade"
+  },
+  "field": {
+    "have": "Eisenerz, das ich habe",
+    "need": "Eisenerz, das das Upgrade braucht",
+    "rate": "Eisenerz pro Stunde"
+  },
+  "calculate": "Berechnen",
+  "error": {
+    "number": "Gib alle drei Mengen als ganze Zahlen ein."
+  },
+  "result": {
+    "now": "Jetzt",
+    "missing": "Eisenerz fehlt noch",
+    "takes": "Dauer bis dahin",
+    "ready": "Genug um",
+    "enough": "Du hast bereits genug Eisenerz.",
+    "never": "Es fehlen {missing} Eisenerz, und mit 0 pro Stunde hast du sie nie."
+  },
+  "duration": {
+    "h": "{n} Std.",
+    "min": "{n} Min.",
+    "s": "{n} Sek."
+  }
+}

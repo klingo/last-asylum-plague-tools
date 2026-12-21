@@ -25,7 +25,7 @@ tests and `.gitignore`; they share no code. The Python tools run on Windows with
 
 ## Hub
 
-`hub/` serves `/squads/`, `/ranks/` (hidden: `hidden: true` in `public/shell/pages.js` keeps it off the masthead and the home page), `/caravans/` (and `/caravans/visitors`), `/raid/`, `/thieves/`, `/plunder/`, `/arena/`, `/leadership/`, `/admin/` and, behind the
+`hub/` serves `/squads/`, `/ranks/` (hidden: `hidden: true` in `public/shell/pages.js` keeps it off the masthead and the home page), `/caravans/` (and `/caravans/visitors`), `/raid/`, `/thieves/`, `/plunder/`, `/arena/`, `/leadership/`, `/furnace/` (the Furnace Upgrade, under the masthead group "Frozen Era": a public page with no API), `/admin/` and, behind the
 view password, the Alliance Duel at `/duel/` (the viewer of `game_ad_ranking_capture/`, exported into the build). `hub/README.md`
 has the pages, what they show and what their numbers mean, the setup, the layout and the free plan's limits.
 

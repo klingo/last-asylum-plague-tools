@@ -1,0 +1,27 @@
+{
+  "header": {
+    "title": "Furnace Upgrade"
+  },
+  "field": {
+    "have": "Iron Ore I have",
+    "need": "Iron Ore the upgrade needs",
+    "rate": "Iron Ore I get per hour"
+  },
+  "calculate": "Calculate",
+  "error": {
+    "number": "Enter all three amounts as whole numbers."
+  },
+  "result": {
+    "now": "Now",
+    "missing": "Iron Ore still missing",
+    "takes": "Time to get it",
+    "ready": "Enough at",
+    "enough": "You already have enough Iron Ore.",
+    "never": "{missing} Iron Ore are missing, and with 0 per hour you will never have them."
+  },
+  "duration": {
+    "h": "{n} h",
+    "min": "{n} min",
+    "s": "{n} s"
+  }
+}
