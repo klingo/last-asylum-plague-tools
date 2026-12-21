@@ -130,7 +130,7 @@
   "error": {
     "network": "The server could not be reached.",
     "server_not_offered": "This server is not offered here.",
-    "no_raid": "There is no Alliance Duel Raid.",
+    "no_raid": "There is no Alliance Duel Raid today.",
     "unknown_server": "The tracker does not know this server.",
     "pro_required": "The tracker's key has no Pro membership: maps are not available.",
     "keys_used_up": "No request of the tracker's key is left today.",

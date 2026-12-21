@@ -130,7 +130,7 @@
   "error": {
     "network": "Der Server ist nicht erreichbar.",
     "server_not_offered": "Dieser Server wird hier nicht angeboten.",
-    "no_raid": "Es gibt keinen Allianz-Duell-Raid.",
+    "no_raid": "Heute gibt es keinen Allianz-Duell-Raid.",
     "unknown_server": "Der Tracker kennt diesen Server nicht.",
     "pro_required": "Der Schlüssel des Trackers hat keine Pro-Mitgliedschaft: Karten sind nicht verfügbar.",
     "keys_used_up": "Heute ist keine Anfrage des Tracker-Schlüssels mehr übrig.",
