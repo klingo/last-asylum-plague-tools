@@ -183,7 +183,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   `GET /api/caravans/foreigners`). Its map also shows the alliance hives (`hives.js`: at least 15 players of one alliance in a 40 × 40 square that are 40% of it
   (20% for a second base), or more than 30; the numbers were set from five real maps, see the file's header; a dashed box drawn around the
   players with the tag; `hiveRule` comes with the answer so the page's text follows the rule).
-- **Alliance Duel Raid** (`public/raid/index.html` on the caravans' script, `RAID`; `raid.js`, `GET /api/caravans/raid`) is the visitors page for a bubble server of `RAID_SERVERS` (99): level 30, unshielded, at
+- **Alliance Duel Raid** (`public/raid/index.html` on the caravans' script, `RAID`; `raid.js`, `GET /api/caravans/raid`) is the visitors page for a bubble server of `RAID_SERVERS` (99, 106): level 30, unshielded, at
   least 100M power, home server known and not our own; red if of the map's server, yellow if not, plus that map's hives. Our alliance's members there (`allies`: the tag of the stored `me` and home server our own or unknown, any level, power or shield) are blue dots on the map, listed in a table of their own. The page and `/raid` need the **view password**. Only on the game's Saturday (`isRaidDay`):
   any other day the page says there is no raid and the Worker answers `no_raid` (and offers no scan of the server). It is manual first, like the caravans page
   (`manualStart`).

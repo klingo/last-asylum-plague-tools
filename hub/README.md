@@ -177,7 +177,7 @@ the key's day. Our own server is read once for everything its pages show (`layer
 The visitors view has to parse a whole kingdom's `cities` (about 3 MB; `JSON.parse` alone takes 8 to 10 ms in Node, and the free plan allows 10 ms of CPU
 per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/foreigners`, that is why. The raid view parses another server's `cities` the same way.
 
-- **Alliance Duel Raid** (`/raid/`): the visitors page for another server, picked with a bubble (`RAID_SERVERS`, for now 99). It only loads on the
+- **Alliance Duel Raid** (`/raid/`): the visitors page for another server, picked with a bubble (`RAID_SERVERS`, for now 99 and 106). It only loads on the
   game's Saturday (Saturday 02:00 to Sunday 02:00 UTC); on any other day it says that there is no raid, and the Worker refuses to look at the server.
   Listed are the players with a level 30 city, no shield and at least 100'000'000 power who are not from our own server (`src/tools/caravans/raid.js`;
   one whose home server isn't known is left out): red where they are of the selected server, yellow where they are of another, with the map's alliance

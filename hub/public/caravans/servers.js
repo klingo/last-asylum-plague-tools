@@ -17,7 +17,7 @@ export const KEY_GAP_MS = 600_000;
 export const SHORTCUT_SERVERS = [98, 100, 107, 110, 113, 118, 125];
 
 /** The servers with a bubble on the Alliance Duel Raid page: those that can be raided. */
-export const RAID_SERVERS = [99];
+export const RAID_SERVERS = [99, 106];
 
 /** Whether the Alliance Duel Raid is on at a moment (ms): the game's Saturday, i.e. Saturday 02:00 to Sunday 02:00 UTC. */
 export const isRaidDay = (ms) => new Date(ms + SERVER_OFFSET_HOURS * 3_600_000).getUTCDay() === 6;
