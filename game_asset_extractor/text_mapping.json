@@ -2537,6 +2537,27 @@
  "pack_data:packages.heroes_assemble.name": {
   "source": "tables/ActivityDisplay:3002100.name"
  },
+ "pack_data:packages.intel_weekly_pass.name": {
+  "source": "tables/ActivityDisplay:8500202.name"
+ },
+ "pack_data:packages.intel_weekly_pass.tiers.1.choice.names[0]": {
+  "source": "tables/GiftBase:850020111.giftName"
+ },
+ "pack_data:packages.intel_weekly_pass.tiers.1.choice.names[1]": {
+  "source": "tables/GiftBase:850020112.giftName"
+ },
+ "pack_data:packages.intel_weekly_pass.tiers.1.choice.names[2]": {
+  "source": "tables/GiftBase:850020113.giftName"
+ },
+ "pack_data:packages.intel_weekly_pass.tiers.2.choice.names[0]": {
+  "source": "tables/GiftBase:850020111.giftName"
+ },
+ "pack_data:packages.intel_weekly_pass.tiers.2.choice.names[1]": {
+  "source": "tables/GiftBase:850020112.giftName"
+ },
+ "pack_data:packages.intel_weekly_pass.tiers.2.choice.names[2]": {
+  "source": "tables/GiftBase:850020113.giftName"
+ },
  "pack_data:packages.login_rewards.name": {
   "source": "tables/GiftBase:311000001.giftName"
  },

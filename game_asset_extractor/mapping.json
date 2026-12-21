@@ -255,6 +255,23 @@
   "source": "pictures/HurtWar/pic_wl_peitu",
   "synced": "e002d5018705e239b35452bc90635aa6"
  },
+ "events/intel_weekly_pass.webp": {
+  "source": "pictures/Zombie_Activity_BattlePass3/pic_qbzxzk_banner01",
+  "beside": [
+   {
+    "source": "pictures/Zombie_Activity_BattlePass3/pic_qbzxzk_banner02",
+    "focus": [
+     1.0,
+     0.0
+    ]
+   }
+  ],
+  "focus": [
+   0.0,
+   0.0
+  ],
+  "synced": "506fd3c958d61ace713c5b09ed9d3771"
+ },
  "events/kingdom_war.webp": {
   "source": "pictures/ZoneContest/bg_wgdj_01",
   "overlay": {
