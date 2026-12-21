@@ -481,7 +481,7 @@ def main() -> int:
     r.add_argument("--budget", type=float, default=B.LOOK_CAP,
                    help="safety cap (s) for the look-ahead; it normally finishes all its guessed boards long before")
     r.add_argument("--threads", type=int, default=None,
-                   help="CPU threads for the search to the end of the game (default: 16, at most all cores but one)")
+                   help="CPU threads (default: all cores but one for the look-ahead, at most 16 for the search to the end of the game)")
     r.add_argument("--think", type=float, default=3.0,  # benchmark.py: 2-20 s make the same decisions (5-7 % blunders on
                    # the hard ones, all from hidden icons); 3 s keeps a margin
                    help="seconds on top for the search to the end of the game (0 = only the short look-ahead)")

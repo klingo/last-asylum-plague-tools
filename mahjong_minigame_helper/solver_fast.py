@@ -228,8 +228,13 @@ class Board:
 DEFAULT_THREADS = 16  # measured (benchmark.py --throughput, i9-13900K): 1: 4.8, 8: 40, 16: 71, 24: 71, 31: 70 boards/s
 
 
+def all_threads() -> int:
+    return max(1, (os.cpu_count() or 2) - 1)  # one left for the overlay and the vision
+
+
 def default_threads() -> int:
-    return max(1, min(DEFAULT_THREADS, (os.cpu_count() or 2) - 1))  # one left for the overlay and the vision
+    """For the whole-game search, which gains nothing from more than DEFAULT_THREADS."""
+    return min(DEFAULT_THREADS, all_threads())
 
 
 def deepen(tiles, tray, n_kinds, moves, sample_kinds, tray_size, match, budget: float, seed, positions: int,
@@ -542,7 +547,8 @@ def lookahead(board: Board, worlds: list, depth: int, beam: int, wide: int, fina
                          depth, beam, wide, finalists, board.match, board.tray_size, fill, pressure, values, frees)
             out[w] = (values, frees)
 
-    count = min(threads or default_threads(), max(1, len(worlds)))
+    count = min(threads or all_threads(), max(1, len(worlds)))  # (unlike the whole-game search it scales with every core:
+    # the biggest board, 500 guessed boards: 8 threads 18 s, 16: 12.5 s, 24: 10.4 s, 31: 8.9 s on the i9-13900K)
     pool = [threading.Thread(target=work, daemon=True) for _ in range(count)]
     for t in pool:
         t.start()
