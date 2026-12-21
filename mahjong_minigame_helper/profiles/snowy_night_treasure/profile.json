@@ -13,5 +13,5 @@
   "tray_pad": 13,
   "match": 3,
   "grid": [28.91, 5.83, 50.681, 53.665],
-  "notes": {"status": "untrained: colours measured on the first recordings, no icons yet; train it from the recorded games"}
+  "notes": {"source": "colours measured on the first recordings; icons trained on the recordings"}
 }

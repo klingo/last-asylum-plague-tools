@@ -11,6 +11,7 @@
 3. The board's lattice: every stage puts its tiles on the same half-tile lattice, so its pitch and origin are
    learned from the positions of all free tiles (piles and parked cards lie off it and drop out) and saved in
    `profile.json` (`grid`). The advisor then only moves it on a board, instead of fitting it to a few tiles.
+4. A new profile's "untrained" note goes once it has icons (the launcher warns about it until then).
 
 Run `evaluate` before and after to see the effect.
 """
@@ -191,8 +192,10 @@ def train(folders: list[Path], profile: str, workers: int | None = None, log=pri
     else:
         (x0, y0, hx, hy), fit = grid
         p.grid = (x0, y0, hx, hy)
-        G.save(p)
         stats["grid"], stats["grid fit"] = p.grid, fit
         log(f"board lattice: half-tile pitch {hx:.2f} x {hy:.2f} px from ({x0:.1f}, {y0:.1f}); {fit:.0%} of "
             f"{len(corners)} free tiles lie on it within {GRID_NEAR:.0f} px (the rest: piles)")
+    if kinds:
+        p.notes.pop("status", None)
+    G.save(p)
     return stats

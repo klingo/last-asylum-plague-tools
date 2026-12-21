@@ -45,6 +45,24 @@ def test_training_adds_pictures_and_needs_three_tiles_for_a_new_icon():
     assert kinds[-1] == 2 and stats["new icons"] == 1
 
 
+def test_training_drops_the_untrained_note_once_the_profile_has_icons(tmp_path, monkeypatch):
+    from contextlib import nullcontext
+
+    import evaluate
+    import game_profile as G
+
+    monkeypatch.setattr(G, "PROFILES", tmp_path)
+    monkeypatch.setattr(G, "activate", lambda p: None)
+    monkeypatch.setattr(train, "Pool", lambda *a, **k: nullcontext())
+    monkeypatch.setattr(evaluate, "mapped", lambda *a, **k: [])
+    stats = {"new pictures": 0, "new icons": 0, "sightings": 0, "unmatched": 0}
+    G.save(G.Profile("new", notes={"status": "untrained copy"}))
+    for icons, left in (([], {"status": "untrained copy"}), ([picture(50)], {})):
+        monkeypatch.setattr(train, "learn_icons", lambda *a: (icons, list(range(len(icons))), stats))
+        train.train([], "new", log=lambda m: None)
+        assert G.load("new").notes == left
+
+
 def test_memory_does_not_give_one_tiles_icon_to_another_in_the_same_cell():
     """A pile's tiles share the front tile's lattice cell, and stacked layouts put tiles exactly on top of each
     other: the hidden ones must not inherit the icon of the one in front / on top."""
