@@ -1,0 +1,17 @@
+{
+  "pitch": [101.0, 106.7],
+  "tile": [100, 106],
+  "ring": [94, 92],
+  "corner": [3, 3],
+  "icon": [6, 6, 88, 80],
+  "face_free": [213, 217, 219],
+  "face_dim": [123, 126, 126],
+  "lip_dim": [95, 99, 106],
+  "outline_max_v": 112,
+  "tray_color": [107, 24, 33],
+  "tray_slots": 7,
+  "tray_pad": 13,
+  "match": 3,
+  "grid": null,
+  "notes": {"status": "untrained: colours measured on the first recordings, no icons yet; train it from the recorded games"}
+}
