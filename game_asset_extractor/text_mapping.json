@@ -2209,6 +2209,9 @@
  "pack_data:mines.dwarven_mine.name": {
   "source": "tables/ActivityDisplay:4500102.name"
  },
+ "pack_data:packages.awaken_pass.name": {
+  "source": "tables/ActivityDisplay:3002700.name"
+ },
  "pack_data:packages.awaken_shard.name": {
   "source": "language/Mall:daily_tab_3"
  },
