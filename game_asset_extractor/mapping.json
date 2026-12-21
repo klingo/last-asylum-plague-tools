@@ -119,6 +119,10 @@
   "source": "pictures/Zombie_Activity_Recharge/pic_726x346banner_004",
   "synced": "530aa6719e137a654682486c131de6b7"
  },
+ "events/awaken_pass.webp": {
+  "source": "pictures/Era_Rule/pic_s2sd_peitu11",
+  "synced": "0aef56ac6a4d630fda737da6c3e23cc8"
+ },
  "events/black_friday.webp": {
   "source": "pictures/SelfChooseGift1/img_gej_banner_zxlb",
   "synced": "82f7b26b9fc934691f8d96b13bff0dc8"
@@ -153,7 +157,7 @@
    0.5,
    0.262
   ],
-  "synced": "ea911be2ecb3cd458e83b5459dc8d5cf"
+  "synced": "57ef9eb27d8fc805f5149b7f8ec2be98"
  },
  "events/crystal_cluster_valley.webp": {
   "source": "pictures/Zombie_BurningFrostBattlefield/img_rs_banner1",
@@ -221,7 +225,7 @@
     "source": "pictures/Zombie_honorCard1/pic_yz_peitu2"
    }
   ],
-  "synced": "2cd48a60b65e4aad646b14f7ce40e0e6"
+  "synced": "2d9c62156621fe1245879d3dc1d28705"
  },
  "events/falcon_tower_pass.webp": {
   "source": "pictures/Banners/pic_zl_banner1_2",
@@ -241,7 +245,7 @@
  },
  "events/halloween_bazaar.webp": {
   "source": "pictures/Zombie_Act_GoldMarket2/img_wsj_banner_gqjs",
-  "synced": "2f50d16e2522ab40de547d5efbd1e44c"
+  "synced": "1b9a33b3b64a695eba45d96128b46133"
  },
  "events/halloween_cookie.webp": {
   "source": "pictures/Zombie_Activity_Recharge/img_wsj_banner_cz",
@@ -2139,10 +2143,6 @@
   "source": "pictures/LordJobSkillIcon/icon_lzzc_36",
   "synced": "7915ab4e257164c50efc39a5394b6c0c"
  },
- "packages/awaken_pass.webp": {
-  "source": "pictures/Era_Rule/pic_s2sd_peitu11",
-  "synced": "0aef56ac6a4d630fda737da6c3e23cc8"
- },
  "packages/awakening_special_pack.webp": {
   "source": "pictures/BigBg/banner031",
   "synced": "a39f22d6016ef1d7aa3366ca0add2964"
@@ -2179,12 +2179,9 @@
   "source": "pictures/BigBg/banner016",
   "synced": "28af78da04dc5301e414bd9477873642"
  },
- "packages/hero_growth_pack_saturday.webp": {
+ "packages/hero_growth_pack_special.webp": {
   "source": "pictures/BigBg/banner007",
   "synced": "7689e05fe577dd303c83c5d222327fd3"
- },
- "packages/hero_growth_pack_special.webp": {
-  "source": "pictures/BigBg/banner007"
  },
  "packages/hero_promotion_pack.webp": {
   "source": "pictures/BigBg/banner025",
