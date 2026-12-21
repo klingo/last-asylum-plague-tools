@@ -1631,6 +1631,10 @@
   "source": "pictures/Zombie_ItemIcon144/icon_vip",
   "synced": "15608f24e9b80148b3ea412fbe24981e"
  },
+ "items/skill_badge_random_supply.png": {
+  "source": "pictures/Zombie_ItemIcon144/icon_herojinengdiansuijibox",
+  "synced": "9509e6f87ae9b3424450e6e0493b917b"
+ },
  "items/skin_decor/beacon_of_the_era.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_zsw_35",
   "synced": "1c5dd04921bc207f7cf1aebe09d173ec"
@@ -2178,6 +2182,9 @@
  "packages/hero_growth_pack_saturday.webp": {
   "source": "pictures/BigBg/banner007",
   "synced": "7689e05fe577dd303c83c5d222327fd3"
+ },
+ "packages/hero_growth_pack_special.webp": {
+  "source": "pictures/BigBg/banner007"
  },
  "packages/hero_promotion_pack.webp": {
   "source": "pictures/BigBg/banner025",

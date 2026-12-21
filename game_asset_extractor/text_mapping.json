@@ -2080,6 +2080,9 @@
  "pack_data:items.skill_badge.name": {
   "source": "tables/Item:item_HeroSkill_Book.name"
  },
+ "pack_data:items.skill_badge_random_supply.name": {
+  "source": "tables/Item:item_equipment_heroSkillBookRandomBox_1.name"
+ },
  "pack_data:items.speedup.name": {
   "source": "language/Bag:speedup_general"
  },
