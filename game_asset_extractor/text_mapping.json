@@ -2513,6 +2513,9 @@
  "pack_data:packages.hero_growth_pack_saturday.name": {
   "source": "tables/GiftBase:900902435.giftName"
  },
+ "pack_data:packages.hero_growth_pack_special.name": {
+  "source": "tables/GiftBase:900902426.giftName"
+ },
  "pack_data:packages.hero_promotion.name": {
   "source": "tables/GiftBase:900903005.giftName"
  },
@@ -2740,6 +2743,9 @@
  },
  "pack_data:packages.universal_speedup_pack.name": {
   "source": "tables/GiftBase:900904021.giftName"
+ },
+ "pack_data:packages.universal_speedup_pack_weekly.name": {
+  "source": "tables/GiftBase:900902428.giftName"
  },
  "pack_data:packages.ur_blueprint_offer.name": {
   "source": "tables/GiftBase:800011011.giftName"
