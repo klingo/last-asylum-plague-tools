@@ -195,6 +195,8 @@ per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/
   thin outer line is the border where nothing can stand (the playable squares are 1 to 999). The middle is a dark brown square
   (X and Y 448 to 552) with the Royal City's picture on it (`assets/icons/map/royal-city.png`, over X and Y 490 to 510), under a dark
   layer on 200 to 800 and a second one on 400 to 600.
+  The ground follows the game's era: snow-white in the Frozen Era, green in the Era of Revival (`ERA` in `public/shell/map.js`,
+  `'frozen'` or `'revival'`; the colours of both are in `map.css`).
   A caravan is a **cart** (`assets/icons/map/cart_6.png`) with its number from the table (hover: owner and route), a **line** to its destination and a **ring** there.
   A **Golden Train** (an alliance caravan, `kind` 2; top quality like the caravans, listed until it was plundered twice) is the same with `assets/icons/map/train_gold.png`, in gold,
   numbered G1, G2 … in a table of its own below the caravans (with how often it was plundered); both pictures face left and are mirrored where the way leads to the right.
@@ -228,7 +230,7 @@ per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/
 ### Thief Hunt (`/thieves/`)
 
 The rules: `src/tools/thieves/` (`thieves.js`: the row format, the power-to-level table, the three-hour rule; `index.js`: the route).
-Needs the view password, which only reads the kept map (no ring, no automatic scans, no button and no regular re-reading while the page is open: reload it; see "Only with the action password" above); the action password has them. Your base (the white ring) is drawn only for the admin password: the answer carries the alliance tag for everybody
+Needs the view password, which only reads the kept map (no ring, no automatic scans, no button and no regular re-reading while the page is open: reload it; see "Only with the action password" above); the action password has them. Your base (the ring, dark on snow) is drawn only for the admin password: the answer carries the alliance tag for everybody
 who may open the page, and the place of the base for the admin only.
 
 - **The thieves** come from the key API's map (`GET /v1/map/<server>?layers=cities,thieves`, read together with the visitors, the same cache, budget and rules as the
@@ -266,7 +268,7 @@ who may open the page, and the place of the base for the admin only.
   its refresh button). The answer carries the tag (`me.tag`; the admin password also gets the place of the base) outside the shared cache, so a move to another alliance
   follows at the next refresh. Without a refreshed profile nobody is "our own".
 - **The map** is the shared one with the Royal City; a fair thief is `assets/icons/map/thief-leader.png` with its level on it, and your
-  base is the white ring. Pointing at a table row lights up its thief (and the reverse). The icons of the tables are `assets/icons/attack.png` and `waiting.png`. There is **no server to pick**: it is always the home server, the
+  base is the ring (dark on snow, white on green). Pointing at a table row lights up its thief (and the reverse). The icons of the tables are `assets/icons/attack.png` and `waiting.png`. There is **no server to pick**: it is always the home server, the
   kingdom of your own profile as the Plunder Watch last read it (`SERVER` in `wrangler.toml` until it has), so the base and the thieves are on the same map.
 
 ### Plunder Watch (`/plunder/`)
@@ -275,7 +277,7 @@ The rules: `src/tools/plunder/watchlist.js` (the entry, the distance, the sort, 
 `index.js` (what a refresh costs).
 
 - **My base** (`ME`) is refreshed with the targets. **The map** is the same square as the Caravan Finder's, with the base as a
-  white ring and a dot per target of your kingdom, coloured by its resource with the largest share (Grain yellow, Herb green, Timber
+  ring and a dot per target of your kingdom, coloured by its resource with the largest share (Grain yellow, Herb green, Timber
   brown; grey for no share or a tie at the top). A **red ring** marks a player who joined an alliance. Hover a dot for name, place
   and share, click it to jump to the card. Targets of another kingdom aren't on it (a note says how many).
 - **A card per target**, nearest first, or by the share of Grain, Herb or Timber, largest first (the switch above the cards; players

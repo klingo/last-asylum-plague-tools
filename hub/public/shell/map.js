@@ -3,6 +3,10 @@
 // rest is the border line.
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+// The game's era the ground is drawn for: 'frozen' (snow) or 'revival' (green), colours in map.css. The Frozen Era is
+// expected to end around March 2027: set 'revival' then.
+const ERA = 'frozen';
+
 /** The edges of the world as the tracker gives them on every server seen. */
 export const DEFAULT_BOUNDS = Object.freeze({ min: 1, max: 1000 });
 // The grid lines and their labels, in game coordinates; the drawing leaves room for the labels around the square.
@@ -37,7 +41,7 @@ export function createMap(attrs, cityTitle, { min, max } = DEFAULT_BOUNDS) {
     const py = (y) => max - y;
     const width = MARGIN.left + max + MARGIN.right;
     const height = MARGIN.top + max + MARGIN.bottom;
-    const svg = s('svg', { viewBox: `${-MARGIN.left} ${-MARGIN.top} ${width} ${height}`, ...attrs });
+    const svg = s('svg', { viewBox: `${-MARGIN.left} ${-MARGIN.top} ${width} ${height}`, class: `era-${ERA}`, ...attrs });
     const box = (className, left, top, right, bottom) =>
         s('rect', { class: className, x: px(left), y: py(top), width: right - left, height: top - bottom });
     svg.append(s('rect', { class: 'frame', x: 0, y: 0, width: max, height: max }));

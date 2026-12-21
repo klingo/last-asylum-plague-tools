@@ -57,8 +57,8 @@ main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 .map .dot.timber circle { fill: var(--timber); }
 .map .dot.mixed circle { fill: var(--mixed); }
 .map .dot.joined circle { stroke: var(--danger); stroke-width: 4; }
-.map .me .ring { fill: none; stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; }
-.map .me .core { fill: #fff; }
+.map .me .ring { fill: none; stroke: var(--map-mark); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.map .me .core { fill: var(--map-mark); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; }
 .legend-item { white-space: nowrap; }
 .swatch.mixed { background: var(--mixed); }

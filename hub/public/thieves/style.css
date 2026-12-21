@@ -81,8 +81,8 @@ tr.own .name, tr.own .tag, tr.own .where strong { color: var(--own); }
 .map .thief.reserved circle { fill: var(--reserved); stroke: var(--surface-3); stroke-width: 3px; }
 .map .thief.reserved.own circle { fill: var(--own); }
 /* the player's base: the white ring with a dot in it */
-.map .base .ring { fill: none; stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; }
-.map .base .core { fill: #fff; }
+.map .base .ring { fill: none; stroke: var(--map-mark); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.map .base .core { fill: var(--map-mark); }
 /* a row of the table under the pointer lights up its thief and fades the others */
 .map .thief { transition: opacity 0.12s; }
 .map.has-hot .thief { opacity: 0.25; }

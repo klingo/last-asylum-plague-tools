@@ -1,11 +1,15 @@
 /* The ground of a map (map.js); what a page draws on it is styled by the page. */
 .map h2 { font-size: 16px; margin: 0 0 8px; }
+/* The colours of the ground by the game's era (map.js `ERA` puts the class on the drawing): the green of the Era of Revival, the snow of the
+   Frozen Era. Both stay, the game switches back. */
+.map svg { --map-frame: #14201a; --map-frame-line: #2c4535; --map-ground: #1f3a28; --map-zone: rgba(0, 0, 0, 0.14); --map-grid: rgba(255, 255, 255, 0.1); --map-mark: #fff; --map-hive: rgba(242, 193, 78, 0.4); }
+.map svg.era-frozen { --map-frame: #8697a8; --map-frame-line: #6d8093; --map-ground: #b4c0cc; --map-zone: rgba(70, 105, 145, 0.11); --map-grid: rgba(30, 55, 85, 0.18); --map-mark: #17263a; --map-hive: rgba(160, 105, 0, 0.75); }
 /* the border line around the world (X and Y 0 and the top, where nothing can stand), with the playable ground inside it */
-.map .frame { fill: #14201a; stroke: #2c4535; stroke-width: 2; }
-.map .ground { fill: #1f3a28; }
+.map .frame { fill: var(--map-frame); stroke: var(--map-frame-line); stroke-width: 2; }
+.map .ground { fill: var(--map-ground); }
 .map .center { fill: #4a3424; }
-/* the two dark layers over the ground, on 200 to 800 and on 400 to 600: the same translucent black, so the inner square (where
+/* the two darker layers over the ground, on 200 to 800 and on 400 to 600: the same translucent colour, so the inner square (where
    they overlap) is darker (the brown square and the Royal City's picture on it are drawn over them) */
-.map .zone-wide, .map .zone-inner { fill: rgba(0, 0, 0, 0.14); }
-.map .grid { stroke: rgba(255, 255, 255, 0.1); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.map .zone-wide, .map .zone-inner { fill: var(--map-zone); }
+.map .grid { stroke: var(--map-grid); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .map .axis { fill: var(--text-2); font-size: 22px; font-variant-numeric: tabular-nums; }

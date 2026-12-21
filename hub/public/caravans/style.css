@@ -83,7 +83,7 @@ tbody tr:hover, tbody tr.hot { background: var(--surface-3); }
 .map .foreigner.outsider circle { fill: var(--outsider); }
 .map .foreigner.outsider.hot circle { fill: #fde68a; }
 /* an alliance hive: a dashed square where more than N players of an alliance live close together, with the alliance tag above it */
-.map .hive rect { fill: rgba(242, 193, 78, 0.05); stroke: rgba(242, 193, 78, 0.4); stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.map .hive rect { fill: rgba(242, 193, 78, 0.05); stroke: var(--map-hive); stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
 .map .hive text { fill: var(--hive); font-size: 28px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
 .number.shielded { color: #6aa8ff; }
 .number.unshielded, .number.local { color: #ff8a8a; }

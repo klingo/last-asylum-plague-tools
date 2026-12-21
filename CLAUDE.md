@@ -166,7 +166,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   while a scan goes): the site's own "Update Map" button has a cooldown apart from the API key's, so both are to be offered; a scan started there is not ours and isn't followed (the next read shows it).
 - The page draws a map of the world (0 to 1000 both ways, Y upwards: top left X 0 : Y 1000, bottom right X 1000 : Y 0; the user's
   definition). Its edges are the tracker's `bounds` (`bounds.js`, `{ min: 1, max: 1000 }`, sent on in every answer): the playable squares are `min` to
-  `max - 1` (X and Y 1 to 999, checked in the game by the user), `max` and 0 are the border line, drawn darker around the green ground: per caravan a numbered dot, a line to the destination and a ring on it. The dot is `positionAt` (`public/caravans/format.js`): a
+  `max - 1` (X and Y 1 to 999, checked in the game by the user), `max` and 0 are the border line, drawn darker around the ground (its colour follows the game's era: `ERA` in `public/shell/map.js`): per caravan a numbered dot, a line to the destination and a ring on it. The dot is `positionAt` (`public/caravans/format.js`): a
   point on the straight line from start to destination by the elapsed time, an assumption (the data has no position), not checked in the game.
   The map is as wide as the table (side by side from 1060 px), and the row the pointer is on lights up its caravan on the map (`setHot` in `app.js`).
   A row's `kind` (the user's word, not yet seen in data) is `1` for a regular caravan and `2` for a **Golden Train** (alliance caravan): the finder lists the regular ones as
