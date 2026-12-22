@@ -1,7 +1,7 @@
 /** The Furnace Upgrade's arithmetic: what is missing, how long it takes and when. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { furnaceEta, parseAmount } from '../../public/furnace/calc.js';
+import { furnaceEta, parseAmount, parseSaved } from '../../public/furnace/calc.js';
 
 test('the missing ore, the time to get it (rounded up to a second) and the moment it is there', () => {
     assert.deepEqual(furnaceEta({ have: 12_000, need: 50_000, perHour: 1_500, now: 1_000_000 }), {
@@ -29,4 +29,13 @@ test('an amount may be short: k and m, with a point or comma as the decimal poin
 test('an amount may carry thousands separators, nothing else', () => {
     assert.deepEqual(["20'000", '20 000', '20,000', '20.000', ' 20000 ', '0'].map(parseAmount), [20_000, 20_000, 20_000, 20_000, 20_000, 0]);
     assert.deepEqual(['', 'abc', '-5', '1e3', '12x'].map(parseAmount), [null, null, null, null, null]);
+});
+
+test('the saved calculation comes back as it was stored, anything else is nothing', () => {
+    const saved = { have: 12_000, need: 50_000, perHour: 1_500, at: 1_766_000_000_000 };
+    assert.deepEqual(parseSaved(JSON.stringify(saved)), saved);
+    assert.deepEqual(parseSaved(JSON.stringify({ ...saved, extra: 1 })), saved);
+    for (const bad of [null, '', 'x', '{', 'null', '5', '[]', '{}', JSON.stringify({ ...saved, have: -1 }), JSON.stringify({ ...saved, need: 1.5 }), JSON.stringify({ ...saved, perHour: '5' }), JSON.stringify({ ...saved, at: null })]) {
+        assert.equal(parseSaved(bad), null, String(bad));
+    }
 });

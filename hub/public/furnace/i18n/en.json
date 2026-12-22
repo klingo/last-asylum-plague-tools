@@ -8,6 +8,7 @@
     "rate": "Iron Ore I get per hour"
   },
   "calculate": "Calculate",
+  "clear": "Clear",
   "error": {
     "number": "Enter all three amounts as whole numbers."
   },
@@ -16,6 +17,7 @@
     "missing": "Iron Ore still missing",
     "takes": "Time to get it",
     "ready": "Enough at",
+    "readyServer": "Enough at (server time)",
     "enough": "You already have enough Iron Ore.",
     "never": "{missing} Iron Ore are missing, and with 0 per hour you will never have them."
   },

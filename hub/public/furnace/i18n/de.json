@@ -8,6 +8,7 @@
     "rate": "Eisenerz pro Stunde"
   },
   "calculate": "Berechnen",
+  "clear": "Leeren",
   "error": {
     "number": "Gib alle drei Mengen als ganze Zahlen ein."
   },
@@ -16,6 +17,7 @@
     "missing": "Eisenerz fehlt noch",
     "takes": "Dauer bis dahin",
     "ready": "Genug um",
+    "readyServer": "Genug um (Serverzeit)",
     "enough": "Du hast bereits genug Eisenerz.",
     "never": "Es fehlen {missing} Eisenerz, und mit 0 pro Stunde hast du sie nie."
   },

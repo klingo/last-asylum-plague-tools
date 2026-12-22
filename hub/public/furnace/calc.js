@@ -24,3 +24,21 @@ export function furnaceEta({ have, need, perHour, now }) {
     const seconds = Math.ceil((missing / perHour) * 3600);
     return { missing, seconds, readyAt: now + seconds * 1000 };
 }
+
+/**
+ * The inputs and the moment of the last calculation as the page keeps them in localStorage: `{ have, need, perHour, at }`, the
+ * amounts whole numbers of at least 0 and `at` the moment (ms since the epoch) the result was counted from. `null` for text that is
+ * not that (nothing saved, damaged, another shape), so the page starts empty.
+ */
+export function parseSaved(text) {
+    let saved;
+    try {
+        saved = JSON.parse(text);
+    } catch {
+        return null;
+    }
+    if (saved === null || typeof saved !== 'object') return null;
+    const { have, need, perHour, at } = saved;
+    const amount = (n) => Number.isSafeInteger(n) && n >= 0;
+    return amount(have) && amount(need) && amount(perHour) && Number.isFinite(at) ? { have, need, perHour, at } : null;
+}

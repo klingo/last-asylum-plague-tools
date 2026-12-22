@@ -303,9 +303,10 @@ The rules: `src/tools/plunder/watchlist.js` (the entry, the distance, the sort, 
 
 ### Furnace Upgrade (`/furnace/`)
 
-A calculator in the "Frozen Era" group of the masthead, public, with no Worker route, no database and nothing saved. You enter the Iron Ore you have, the Iron Ore the Furnace
+A calculator in the "Frozen Era" group of the masthead, public, with no Worker route and no database. You enter the Iron Ore you have, the Iron Ore the Furnace
 upgrade needs and the Iron Ore you get per hour; one click takes the browser's local time and shows the ore still missing, the time it takes (rounded up to a second) and the local
-day and time you have enough. Amounts may be typed short (`82.5k`, `1.2m`) or with ' , . or space thousands; a field shows its amount as `82'500` once it is left. The arithmetic is `public/furnace/calc.js` (pure, tested).
+day and time you have enough, and the same moment on the game's clock (server time, UTC−2). The three amounts and the moment of the click are kept in the browser's
+`localStorage` (`furnace_last`) and shown again on a reload, counted from that moment, so the finish time stays right; **Clear** empties the fields, the result and that storage. Amounts may be typed short (`82.5k`, `1.2m`) or with ' , . or space thousands; a field shows its amount as `82'500` once it is left. The arithmetic is `public/furnace/calc.js` (pure, tested).
 
 ### Arena Compare (`/arena/`)
 
