@@ -303,45 +303,48 @@ The rules: `src/tools/plunder/watchlist.js` (the entry, the distance, the sort, 
 
 ### Blazing Furnace (`/furnace/`)
 
-A calculator in the "Frozen Era" group of the masthead, public, with no Worker route and no database. Two columns side by side on a wide
-screen (from 1000 px), one under the other on a tablet or phone (the tables lose their Day and Mines columns at 640 px and under).
+A calculator in the "Frozen Era" group of the masthead, public, with no Worker route and no database. One page, answer first, everything **live** (no button):
+the **headline** (level 30 in ..., the local date and time, server time muted, the RES now and at 30, when all mines are maxed, how old the amounts are), the **next
+upgrade**, the **setup** (all inputs), the **Double Exchange** card and the **key dates** (a timeline of now, every RES milestone, level 30 and the mines estimate, with
+"All levels" under it: the table of every level to come; collapsed, one tap away), then one collapsed "What this assumes". On a phone the cards
+follow in that order and a slim bar at the bottom keeps "Level 30 in ..." in view once the headline has scrolled away; from 1000 px the setup is a sticky column of its own
+and the rest the right one. The table loses its Mines column at 640 px and under.
 
-**Next upgrade (left).** Four numbered steps: the
-level of each of the five Iron Ore mines (0 = inactive, 30 at most; every level gives 720 Iron Ore per hour; a checkbox adds the extra 1'400 Iron Ore per hour some players have, of a source not known yet), an optional resource cost
-reduction in percent (one decimal, e.g. `12.5`; the up and down arrow keys move it by 0.5), the Blazing Furnace's current level (1 to 30) and the Iron Ore you have (empty counts as 0;
-`82.5k`, `1.2m` or ' , . space thousands work, shown as `82'500` once the field is left). The Iron Ore the next upgrade needs is the table
+**Setup.** Labelled groups: the five Iron Ore mines (0 = inactive, 30 at most, 720 Iron Ore per hour per level, the total in the heading; a switch adds the extra
+1'400 an hour some players have, **of a source not known yet**, which the page says), the Iron Ore and Charcoal on hand (`82.5k`, `1.2m` or ' , . space thousands work, shown as
+`82'500` once the field is left), the Blazing Furnace level and the cost reduction (percent, one decimal; the up and down arrow keys move it by 0.5), the Charcoal per hour of the
+strongholds (the Alliance Duel and the Survival Battle add a fixed `DAILY_EVENT_CHARCOAL` = 390'000 a day on top, spread evenly over the day; both are listed, with the total per hour) and the
+RES bonuses (Weekly Era Pass +250, Phantom Skin +100). A field that can't be read shows its error under it (`aria-invalid`) and the last good value stays in use.
+
+**Amounts count from when you typed them.** Typing the Iron Ore or Charcoal stores the moment (`furnace_amounts_at`); every date is counted from there, so a reload
+hours later still shows the right dates, a moment that is already past reads "should be there by now" and amounts older than a day get a warning to enter them again. A minute's
+tick and a phone waking up refresh the countdowns.
+
+**Next upgrade.** Its own exact calculation: the current mines and the Iron Ore as they are (no future mine upgrades). The Iron Ore the next upgrade needs is the table
 `UPGRADE_ORE` in `public/furnace/calc.js`, from lastasylum.gg's Blazing Furnace page: **its numbers are rounded** (three significant figures up to
-level 18, two from level 19), replace them with the game's exact values when those are known. The reduction is taken off it and the result rounded
-up, and the step shows the price as you type. One click takes the browser's local time and shows a verdict (how long it takes from now, counted
-down live and refreshed every minute while the page is open, and the local day and time you have enough, also on the game's clock, server time,
-UTC−2), a progress bar and the numbers behind it (base cost, reduction, cost, Iron Ore on hand and missing, production, time). The
-pictures are `public/assets/buildings/2001.png` (the Iron Mine, greyed out at level 0) and `2009_1.png` (the Blazing Furnace).
+level 18, two from level 19), replace them with the game's exact values when those are known. The reduction is taken off it and the result rounded up. The card shows
+the time left, the day and time (local, and the game's clock, server time, UTC−2), a progress bar, and under "Details" base cost, reduction, cost, Iron Ore on hand and missing, production and time.
 
-**Way to level 30 (right).** Uses the left column's mines, reduction, Furnace level and Iron Ore, plus the Charcoal you have and make per hour
-(the Alliance Duel and the Survival Battle add a fixed `DAILY_EVENT_CHARCOAL` = 390'000 a day on top, spread evenly over the day), and updates live as
-any of them changes. It plays the way through hour by hour (`public/furnace/sim.js`, pure, tested; `sim-view.js` draws it) and shows when level 30
-is reached, the Double Exchange card and a table with one row per Furnace level to come (the moment it is reached, with its time, the mines' levels added up, RES) and a last row that estimates when all mines are maxed (when they aren't by level 30, the run goes on with the Charcoal alone; with the exchange ticked the Iron Ore that is left is turned into Charcoal).
-The rules it assumes: the Charcoal buys the lowest mine's next level (all mines cost the same per level, so this is the cheapest +720 Iron Ore per
-hour) and the Iron Ore the Furnace's next level, **upgrades finish the moment they are paid for (build times are ignored: the player is assumed
-to speed them up)**, the same cost reduction applies to Charcoal and Iron Ore, and the mine costs (`MINE_CHARCOAL`, from lastasylum.gg's Iron Mine
-Workshop page: **rounded** like the Furnace's) are the same for all five mines. RES per level (`FURNACE_RES`, from lastasylum.gg) is not a flat
-amount per level; the Weekly Era Pass adds 250 RES and the Phantom Skin 100 when ticked.
+**Key dates and the way to level 30.** `public/furnace/sim.js` (pure, tested) plays the way through hour by hour: the Charcoal buys the lowest mine's next level (all mines cost the
+same per level, so this is the cheapest +720 Iron Ore per hour) and the Iron Ore the Furnace's next level, **upgrades finish the moment they are paid for (build times are ignored: the
+player is assumed to speed them up)**, the same cost reduction applies to Charcoal and Iron Ore, and the mine costs (`MINE_CHARCOAL`, from lastasylum.gg's Iron Mine Workshop page:
+**rounded** like the Furnace's) are the same for all five mines. When the mines aren't maxed by level 30 the run goes on with the Charcoal alone to estimate that. RES per level
+(`FURNACE_RES`, from lastasylum.gg) is not a flat amount per level. A level's zones open at the first Furnace level whose RES is at or above its target (`RES_MILESTONES`: 5'750 Lv.2 zones, 7'750 Lv.3, 9'250 Lv.4, 9'750 Lv.5, 10'250 Lv.6). The first level that reaches one is a line of the timeline and a tinted row of the table; a level can reach two (without the pass, level 30 opens Lv.5 and Lv.6), and the pass and the skin move which level that is.
 
 The **Double Exchange** (the skill's text in the game: "1:2 Era Resource Exchange (Up to {0} Resources) Cooldown: 47.5h") turns up to 25'000
-Iron Ore into 50'000 Charcoal or the other way, every 47.5 hours, the first moment being now. The card under the verdict says whether it is worth it
-(it must save at least `MIN_GAIN_MS`, 30 minutes) and, if so, lists the exchanges to make: each step with its direction, the moments and **why** (Iron Ore into
-Charcoal while the mines are the bottleneck; Charcoal into Iron Ore once more mine levels no longer pay back before level 30, or all mines are maxed), then the finish with and without.
+Iron Ore into 50'000 Charcoal or the other way, every 47.5 hours, the first moment being now. The card says whether it is worth it
+(it must save at least `MIN_GAIN_MS`, 30 minutes, and then shows the saving) and, if so, lists the exchanges to make (direction, how often, from when to when); "Why this plan?"
+gives the reason of each step (Iron Ore into Charcoal while the mines are the bottleneck; Charcoal into Iron Ore once more mine levels no longer pay back before level 30, or all mines are maxed)
+and the finish with and without. The switch on the card decides whether the dates follow the plan.
 `bestExchange` finds the plan by search, not proof: at each of the exchange moments it may choose Iron Ore → Charcoal, Charcoal → Iron Ore or skip; it starts from
 "Iron Ore → Charcoal for the first n moments, then Charcoal → Iron Ore (or nothing)", improves one moment at a time while level 30 comes sooner and drops the exchanges that
 don't matter (checked against trying every combination on a small case in `test/furnace/sim.test.js`; on random cases it matched within a minute in 35 of 36 and was at most 12
-minutes off). It only chooses at the fixed moments (the first now, then every 47.5 hours), not at any time in between. The table follows the plan when "Use Double Exchange" is
-ticked, else the run without. The pictures are `assets/icons/{coal,iron,exchange}.png` and `assets/buildings/pic_city_15.png` (the strongholds that make Charcoal).
+minutes off). It only chooses at the fixed moments (the first now, then every 47.5 hours), not at any time in between.
 
-The amounts, the price and the moment of the click are kept in the browser's `localStorage` (`furnace_last`) and shown again on a reload,
-counted from that moment, so the finish time stays right; **Clear** empties the Iron Ore field and the result. The mine levels
-(`furnace_mines`), the extra production (`furnace_bonus`), the reduction (`furnace_reduction`), the Furnace level (`furnace_level`), the Charcoal
-you have and make (`furnace_coal`, `furnace_coal_rate`) and the options (`furnace_pass`, `furnace_skin`, `furnace_exchange`) are saved apart when a field changes, and Clear
-keeps them. The arithmetic is `public/furnace/calc.js` (the next upgrade) and `sim.js` (the way to level 30), both pure and tested.
+**Code.** `calc.js` (parsers, the next upgrade's arithmetic), `sim.js` (the way to level 30), `store.js` (the state and its `localStorage` keys: `furnace_mines`, `furnace_bonus`,
+`furnace_reduction`, `furnace_level`, `furnace_ore`, `furnace_coal`, `furnace_coal_rate`, `furnace_pass`, `furnace_skin`, `furnace_exchange`, `furnace_amounts_at`; the old
+`furnace_last` is dropped) and `model.js` (what each card shows) are pure and tested; `render.js` draws the cards and `app.js` wires the inputs. Nothing is sent. The pictures are
+`assets/buildings/{2001,2009_1,pic_city_15}.png` (the Iron Mine, greyed out at level 0; the Blazing Furnace; the strongholds that make Charcoal) and `assets/icons/{coal,iron,exchange}.png`.
 
 ### Arena Compare (`/arena/`)
 

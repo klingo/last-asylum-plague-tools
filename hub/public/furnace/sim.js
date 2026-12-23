@@ -32,6 +32,18 @@ export const FURNACE_RES = [
     6_500, 7_000, 7_500, 8_000, 8_500, 9_000, 9_500, 10_250,
 ];
 
+/** The RES targets that unlock the zones of a level: the first Furnace level whose RES is at or above a target unlocks them. */
+export const RES_MILESTONES = [
+    { from: 5_750, zone: 2 },
+    { from: 7_750, zone: 3 },
+    { from: 9_250, zone: 4 },
+    { from: 9_750, zone: 5 },
+    { from: 10_250, zone: 6 },
+];
+
+/** The milestones a RES value reaches coming from `before` (those whose RES lies above `before` and at most `res`), lowest first. */
+export const milestonesReached = (res, before) => RES_MILESTONES.filter(({ from }) => from > before && from <= res);
+
 export const ERA_PASS_RES = 250; // RES the Weekly Era Pass adds
 export const PHANTOM_SKIN_RES = 100; // RES the Phantom Skin adds
 export const DAILY_EVENT_CHARCOAL = 390_000; // Charcoal a day from the Alliance Duel and the Survival Battle together
@@ -205,11 +217,18 @@ export function bestExchange(inputs) {
 /**
  * Everything the page shows: the run without exchange and the best plan (`bestExchange`), the one the table follows (`chosen`: the
  * best plan when `exchange` is on, else the one without, run on until all mines are maxed) and its `rows`, one per Furnace level to
- * come: `{ level, at, mineTotal, res }`; `steps` are the best plan's exchanges (`exchangeSteps`). `pass` and `skin` add their RES.
+ * come: `{ level, at, mineTotal, res, milestones }` (`milestones`: the `RES_MILESTONES` this level reaches first, usually none or one); `steps` are the best plan's exchanges (`exchangeSteps`). `pass` and `skin` add their RES.
  */
 export function analyse(inputs, { pass = false, skin = false, exchange = false } = {}) {
     const { without, best } = bestExchange(inputs);
     const chosen = simulate({ ...inputs, plan: exchange ? best.plan : null, tail: true });
-    const rows = chosen.reached.map(({ level, at, mineTotal }) => ({ level, at, mineTotal, res: resAt(level, { pass, skin }) }));
-    return { without, best, steps: exchangeSteps(best.result.exchanges), chosen, rows, resNow: resAt(inputs.level, { pass, skin }) };
+    const resNow = resAt(inputs.level, { pass, skin });
+    let before = resNow;
+    const rows = chosen.reached.map(({ level, at, mineTotal }) => {
+        const res = resAt(level, { pass, skin });
+        const row = { level, at, mineTotal, res, milestones: milestonesReached(res, before) };
+        before = res;
+        return row;
+    });
+    return { without, best, steps: exchangeSteps(best.result.exchanges), chosen, rows, resNow };
 }

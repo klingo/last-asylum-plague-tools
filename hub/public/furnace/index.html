@@ -10,80 +10,116 @@
 <header>
   <h1 id="title"></h1>
 </header>
-<main class="columns">
-  <div class="column">
-    <h2 class="column-title" data-text="column.next"></h2>
-    <form id="form" novalidate>
-      <section class="step">
-        <h2 id="mines-label" data-text="field.mines"></h2>
-        <p class="hint" data-text="field.minesHint"></p>
-        <div id="mines" class="mines" role="group" aria-labelledby="mines-label"></div>
-        <label class="option"><input id="bonus" name="bonus" type="checkbox"><span id="bonus-label"></span></label>
-        <output id="rate" class="rate"></output>
-      </section>
-      <section class="step row">
-        <div class="what">
-          <h2><label for="reduction" data-text="field.reduction"></label></h2>
-          <p class="hint" data-text="field.reductionHint"></p>
-        </div>
-        <div class="percent"><input id="reduction" name="reduction" type="text" inputmode="decimal" placeholder="0.0" autocomplete="off"></div>
-      </section>
-      <section class="step row">
-        <div class="what">
-          <h2><label for="level" data-text="field.level"></label></h2>
-          <p id="cost" class="hint"></p>
-        </div>
-        <img src="/assets/buildings/2009_1.png" alt="" width="56" height="56">
-        <select id="level" name="level"></select>
-      </section>
-      <section class="step row">
-        <div class="what">
-          <h2><label for="have" data-text="field.have"></label></h2>
-          <p class="hint" data-text="field.haveHint"></p>
-        </div>
-        <img src="/assets/icons/iron.png" alt="" width="56" height="56">
-        <input id="have" name="have" type="text" inputmode="numeric" autocomplete="off">
-      </section>
-      <div class="actions">
-        <button type="submit" id="go" data-text="calculate"></button>
-        <button type="button" id="clear" data-text="clear"></button>
-      </div>
-    </form>
-    <p id="message" class="message" hidden></p>
-    <section id="result" class="result" hidden></section>
+<main class="layout">
+  <div class="top">
+  <section id="headline" class="card headline" aria-live="polite"></section>
+
+  <section id="next" class="card" aria-labelledby="next-title">
+    <h2 id="next-title" class="card-title" data-text="next.title"></h2>
+    <div id="next-body"></div>
+    <details id="next-details" class="disclosure" hidden>
+      <summary data-text="next.details"></summary>
+      <dl id="next-rows" class="rows"></dl>
+    </details>
+  </section>
   </div>
-  <div class="column">
-    <h2 class="column-title" data-text="column.path"></h2>
-    <form id="sim-form" novalidate>
-      <section class="step row">
-        <div class="what">
-          <h2><label for="coal" data-text="sim.coal"></label></h2>
-          <p class="hint" data-text="sim.coalHint"></p>
+
+  <form id="setup" class="card setup" aria-labelledby="setup-title" novalidate>
+    <h2 id="setup-title" class="card-title" data-text="setup.title"></h2>
+
+    <div class="group" role="group" aria-labelledby="mines-title">
+      <div class="group-head"><h3 id="mines-title" class="legend" data-text="setup.mines"></h3><output id="rate" class="sum"></output></div>
+      <div id="mines" class="mines"></div>
+      <label class="switch"><input id="bonus" name="bonus" type="checkbox"><span id="bonus-label"></span><small data-text="setup.bonusNote"></small></label>
+    </div>
+
+    <fieldset>
+      <legend data-text="setup.have"></legend>
+      <div class="pair">
+        <div class="field">
+          <label for="ore" data-text="setup.ore"></label>
+          <span class="control"><img src="/assets/icons/iron.png" alt="" width="28" height="28"><input id="ore" name="ore" type="text" inputmode="numeric" autocomplete="off" placeholder="82.5k" aria-describedby="ore-error"></span>
+          <p id="ore-error" class="error" role="alert" hidden></p>
         </div>
-        <img src="/assets/icons/coal.png" alt="" width="56" height="56">
-        <input id="coal" name="coal" type="text" inputmode="numeric" autocomplete="off">
-      </section>
-      <section class="step row">
-        <div class="what">
-          <h2><label for="coal-rate" data-text="sim.coalRate"></label></h2>
-          <p id="coal-rate-hint" class="hint"></p>
+        <div class="field">
+          <label for="coal" data-text="setup.coal"></label>
+          <span class="control"><img src="/assets/icons/coal.png" alt="" width="28" height="28"><input id="coal" name="coal" type="text" inputmode="numeric" autocomplete="off" placeholder="82.5k" aria-describedby="coal-error"></span>
+          <p id="coal-error" class="error" role="alert" hidden></p>
         </div>
-        <img class="stronghold" src="/assets/buildings/pic_city_15.png" alt="" width="56" height="56">
-        <input id="coal-rate" name="coal-rate" type="text" inputmode="numeric" autocomplete="off">
-      </section>
-      <section class="step">
-        <h2 id="options-label" data-text="sim.options"></h2>
-        <div role="group" aria-labelledby="options-label">
-          <label class="option"><input id="pass" name="pass" type="checkbox"><span id="pass-label"></span></label>
-          <label class="option"><input id="skin" name="skin" type="checkbox"><span id="skin-label"></span></label>
-          <label class="option"><input id="exchange" name="exchange" type="checkbox"><img src="/assets/icons/exchange.png" alt="" width="28" height="28"><span id="exchange-label"></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-text="setup.furnace"></legend>
+      <div class="pair">
+        <div class="field">
+          <label for="level" data-text="setup.level"></label>
+          <span class="control"><img src="/assets/buildings/2009_1.png" alt="" width="28" height="28"><select id="level"></select></span>
         </div>
-      </section>
-    </form>
-    <p id="sim-message" class="message" hidden></p>
-    <section id="sim-result" class="result" hidden></section>
+        <div class="field">
+          <label for="reduction" data-text="setup.reduction"></label>
+          <span class="control suffix"><input id="reduction" name="reduction" type="text" inputmode="decimal" autocomplete="off" placeholder="0.0" aria-describedby="reduction-error"><span class="unit percent" aria-hidden="true"></span></span>
+          <p id="reduction-error" class="error" role="alert" hidden></p>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend data-text="setup.income"></legend>
+      <div class="field">
+        <label for="coal-rate" data-text="setup.strongholds"></label>
+        <span class="control suffix"><img src="/assets/buildings/pic_city_15.png" alt="" width="28" height="28"><input id="coal-rate" name="coal-rate" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-describedby="coal-rate-error"><span class="unit" aria-hidden="true" data-text="setup.perHour"></span></span>
+        <p id="coal-rate-error" class="error" role="alert" hidden></p>
+      </div>
+      <dl id="income" class="rows"></dl>
+    </fieldset>
+
+    <fieldset>
+      <legend data-text="setup.options"></legend>
+      <div class="chips">
+        <label class="chip"><input id="pass" name="pass" type="checkbox"><span id="pass-label"></span></label>
+        <label class="chip"><input id="skin" name="skin" type="checkbox"><span id="skin-label"></span></label>
+      </div>
+    </fieldset>
+  </form>
+
+  <div class="rest">
+  <section id="exchange" class="card" aria-labelledby="exchange-title" hidden>
+    <div class="card-head">
+      <h2 id="exchange-title" class="card-title"><img src="/assets/icons/exchange.png" alt="" width="28" height="28"><span data-text="exchange.title"></span></h2>
+      <span id="exchange-badge" class="badge"></span>
+    </div>
+    <div id="exchange-body"></div>
+    <label class="switch"><input id="exchange-use" name="exchange-use" type="checkbox"><span data-text="exchange.use"></span></label>
+    <details id="why" class="disclosure">
+      <summary data-text="exchange.why"></summary>
+      <div id="why-body" class="why-body"></div>
+    </details>
+  </section>
+
+  <section id="road" class="card" aria-labelledby="road-title" hidden>
+    <h2 id="road-title" class="card-title" data-text="road.title"></h2>
+    <ol id="timeline" class="timeline"></ol>
+    <details id="levels" class="disclosure">
+      <summary data-text="road.levels"></summary>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col" data-text="road.level"></th><th scope="col" data-text="road.date"></th><th scope="col" class="wide" data-text="road.minesCol"></th><th scope="col" data-text="road.res"></th></tr></thead>
+          <tbody id="levels-body"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <section id="assumptions" class="card quiet">
+    <details class="disclosure">
+      <summary data-text="assumptions.title"></summary>
+      <ul id="assumptions-list" class="notes"></ul>
+    </details>
+  </section>
   </div>
 </main>
+<a id="sticky" class="sticky-bar" href="#headline" aria-hidden="true" tabindex="-1" hidden></a>
 <script type="module" src="/shell/nav.js"></script>
 <script type="module" src="app.js"></script>
 </body></html>

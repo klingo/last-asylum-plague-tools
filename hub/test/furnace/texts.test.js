@@ -12,8 +12,8 @@ const groups = Object.keys(english).filter((key) => typeof english[key] === 'obj
 
 test('every text key the page scripts and the HTML use is in the English dictionary', () => {
     const used = new Set();
-    for (const file of ['app.js', 'sim-view.js']) {
-        for (const [, key] of read(file).matchAll(new RegExp(`'((?:${groups})\\.[\\w.]+|calculate|clear)'`, 'g'))) used.add(key);
+    for (const file of ['app.js', 'render.js']) {
+        for (const [, key] of read(file).matchAll(new RegExp(`'((?:${groups})\\.[\\w.]+)'`, 'g'))) used.add(key);
     }
     for (const [, key] of read('index.html').matchAll(/data-text="([\w.]+)"/g)) used.add(key);
     assert.ok(used.size > 40);

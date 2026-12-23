@@ -86,25 +86,3 @@ export function furnaceEta({ have, need, perHour, now }) {
     const seconds = Math.ceil((missing / perHour) * 3600);
     return { missing, seconds, readyAt: now + seconds * 1000 };
 }
-
-/**
- * The inputs and the moment of the last calculation as the page keeps them in localStorage: `{ have, need, base, reduction, level,
- * perHour, at }`: the amounts whole numbers of at least 0 (`base` the upgrade's cost before the reduction, `need` after it), the
- * `reduction` a percentage from 0 to 99.9, the Furnace `level` one that has an upgrade, and `at` the moment (ms since the epoch) the
- * result was counted from. `null` for text that is not that (nothing saved, damaged, another shape), so the page starts empty.
- */
-export function parseSaved(text) {
-    let saved;
-    try {
-        saved = JSON.parse(text);
-    } catch {
-        return null;
-    }
-    if (saved === null || typeof saved !== 'object') return null;
-    const { have, need, base, reduction, level, perHour, at } = saved;
-    const amount = (n) => Number.isSafeInteger(n) && n >= 0;
-    const valid =
-        amount(have) && amount(need) && amount(base) && amount(perHour) && Number.isFinite(at) &&
-        Number.isFinite(reduction) && reduction >= 0 && reduction < 100 && Number.isInteger(level) && upgradeOre(level) !== null;
-    return valid ? { have, need, base, reduction, level, perHour, at } : null;
-}

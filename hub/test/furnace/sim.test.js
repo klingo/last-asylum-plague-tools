@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_FURNACE_LEVEL, MAX_MINE_LEVEL, orePerHour } from '../../public/furnace/calc.js';
-import { DAILY_EVENT_CHARCOAL, EXCHANGE, FURNACE_RES, HORIZON_DAYS, MIN_GAIN_MS, MINE_CHARCOAL, analyse, bestExchange, exchangeSteps, resAt, simulate } from '../../public/furnace/sim.js';
+import { DAILY_EVENT_CHARCOAL, EXCHANGE, FURNACE_RES, HORIZON_DAYS, MIN_GAIN_MS, MINE_CHARCOAL, RES_MILESTONES, analyse, bestExchange, exchangeSteps, milestonesReached, resAt, simulate } from '../../public/furnace/sim.js';
 
 const NOW = Date.UTC(2026, 11, 23);
 const HOUR = 3_600_000;
@@ -182,4 +182,21 @@ test('the page view follows the options: the table of the best plan with the exc
     assert.deepEqual([plain.rows.at(-1).res, withExchange.rows.at(-1).res, withExchange.resNow], [10_250, 10_600, 6_000 + 350]);
     assert.ok(plain.rows.every((row, i) => i === 0 || (row.at >= plain.rows[i - 1].at && row.mineTotal >= plain.rows[i - 1].mineTotal)));
     assert.ok(plain.steps.length > 0 && plain.chosen.minesMaxedAt > plain.chosen.finishedAt, 'the mines are estimated to be maxed after level 30');
+});
+
+test('the RES milestones: a level reaches those whose RES it passes, from Lv.2 to Lv.6 zones', () => {
+    assert.deepEqual(RES_MILESTONES.map(({ zone }) => zone), [2, 3, 4, 5, 6]);
+    const zones = (res, before) => milestonesReached(res, before).map(({ zone }) => zone);
+    assert.deepEqual([[5_749, 5_500], [5_750, 5_500], [6_100, 5_600], [6_100, 5_750]].map(([res, before]) => zones(res, before)), [[], [2], [2], []]);
+    assert.deepEqual(zones(10_250, 9_500), [5, 6], 'one level can reach two');
+    assert.deepEqual(zones(100, 0), []);
+});
+
+test('the table marks the level that first reaches each milestone, with or without the pass and the skin', () => {
+    const early = { ...base, mines: [10, 10, 10, 10, 10], level: 22, ore: 100_000, coal: 0, coalPerHour: 0, reduction: 0 };
+    const marked = (options) => analyse(early, options).rows.filter((row) => row.milestones.length > 0).map((row) => [row.level, row.res, row.milestones.map(({ zone }) => zone)]);
+    assert.deepEqual(marked({}), [[26, 8_000, [3]], [29, 9_500, [4]], [30, 10_250, [5, 6]]]);
+    assert.deepEqual(marked({ pass: true }), [[25, 7_750, [3]], [28, 9_250, [4]], [29, 9_750, [5]], [30, 10_500, [6]]]);
+    assert.deepEqual(marked({ skin: true }), [[26, 8_100, [3]], [29, 9_600, [4]], [30, 10_350, [5, 6]]]);
+    assert.deepEqual(marked({ pass: true, skin: true }), [[25, 7_850, [3]], [28, 9_350, [4]], [29, 9_850, [5]], [30, 10_600, [6]]]);
 });

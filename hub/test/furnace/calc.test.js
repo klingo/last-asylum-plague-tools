@@ -1,7 +1,7 @@
 /** The Blazing Furnace's next-upgrade arithmetic: what is missing, how long it takes and when. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BONUS_ORE_PER_HOUR, MAX_FURNACE_LEVEL, MAX_MINE_LEVEL, MINE_COUNT, UPGRADE_ORE, furnaceEta, orePerHour, parseAmount, parseFurnaceLevel, parseMines, parsePercent, parseSaved, reducedCost, stepPercent, upgradeOre } from '../../public/furnace/calc.js';
+import { BONUS_ORE_PER_HOUR, MAX_FURNACE_LEVEL, MAX_MINE_LEVEL, MINE_COUNT, UPGRADE_ORE, furnaceEta, orePerHour, parseAmount, parseFurnaceLevel, parseMines, parsePercent, reducedCost, stepPercent, upgradeOre } from '../../public/furnace/calc.js';
 
 test('every mine level gives 720 Iron Ore per hour, an inactive mine (0) none', () => {
     assert.equal(orePerHour([0, 0, 0, 0, 0]), 0);
@@ -77,13 +77,4 @@ test('an amount may be short: k and m, with a point or comma as the decimal poin
 test('an amount may carry thousands separators, nothing else', () => {
     assert.deepEqual(["20'000", '20 000', '20,000', '20.000', ' 20000 ', '0'].map(parseAmount), [20_000, 20_000, 20_000, 20_000, 20_000, 0]);
     assert.deepEqual(['', 'abc', '-5', '1e3', '12x'].map(parseAmount), [null, null, null, null, null]);
-});
-
-test('the saved calculation comes back as it was stored, anything else is nothing', () => {
-    const saved = { have: 12_000, need: 511_000, base: 584_000, reduction: 12.5, level: 13, perHour: 10_800, at: 1_766_000_000_000 };
-    assert.deepEqual(parseSaved(JSON.stringify(saved)), saved);
-    assert.deepEqual(parseSaved(JSON.stringify({ ...saved, extra: 1 })), saved);
-    for (const bad of [null, '', 'x', '{', 'null', '5', '[]', '{}', JSON.stringify({ ...saved, have: -1 }), JSON.stringify({ ...saved, need: 1.5 }), JSON.stringify({ ...saved, perHour: '5' }), JSON.stringify({ ...saved, at: null }), JSON.stringify({ ...saved, base: undefined }), JSON.stringify({ ...saved, reduction: 100 }), JSON.stringify({ ...saved, reduction: -1 }), JSON.stringify({ ...saved, level: 30 }), JSON.stringify({ ...saved, level: 0 }), JSON.stringify({ have: 1, need: 2, perHour: 3, at: 4 })]) {
-        assert.equal(parseSaved(bad), null, String(bad));
-    }
 });
