@@ -127,6 +127,22 @@
   "source": "pictures/Zombie_FullPreparing/pic_qmbz_bg2",
   "synced": "bb6ceb2ab6fe3c95eaf8f30b2c43747b"
  },
+ "events/blessing_wheel.webp": {
+  "source": "pictures/Zombie_MagicBox/pic_zp_bg",
+  "overlay": {
+   "source": "pictures/Zombie_MagicBox/pic_zp_zhuanpan",
+   "scale": 0.96,
+   "at": [
+    0.5,
+    0.5
+   ]
+  },
+  "focus": [
+   0.5,
+   0.958
+  ],
+  "synced": "f232759dfa2e144eaed7da66cf4aa94b"
+ },
  "events/canyon_conquest.webp": {
   "source": "pictures/Zombie_AllianceFlagCapture/pic_xgzfz_bg",
   "overlay": {

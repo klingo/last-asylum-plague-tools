@@ -251,6 +251,9 @@
  "events:events.blades_out.name": {
   "source": "tables/ActivityDisplay:45001051.name"
  },
+ "events:events.blessing_wheel.name": {
+  "source": "tables/ActivityDisplay:2900201.name"
+ },
  "events:events.canyon_conquest.name": {
   "source": "tables/ActivityDisplay:10102011.name"
  },
