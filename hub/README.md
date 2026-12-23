@@ -303,10 +303,21 @@ The rules: `src/tools/plunder/watchlist.js` (the entry, the distance, the sort, 
 
 ### Furnace Upgrade (`/furnace/`)
 
-A calculator in the "Frozen Era" group of the masthead, public, with no Worker route and no database. You enter the Iron Ore you have, the Iron Ore the Furnace
-upgrade needs and the Iron Ore you get per hour; one click takes the browser's local time and shows the ore still missing, the time it takes (rounded up to a second) and the local
-day and time you have enough, and the same moment on the game's clock (server time, UTC−2). The three amounts and the moment of the click are kept in the browser's
-`localStorage` (`furnace_last`) and shown again on a reload, counted from that moment, so the finish time stays right; **Clear** empties the fields, the result and that storage. Amounts may be typed short (`82.5k`, `1.2m`) or with ' , . or space thousands; a field shows its amount as `82'500` once it is left. The arithmetic is `public/furnace/calc.js` (pure, tested).
+A calculator in the "Frozen Era" group of the masthead, public, with no Worker route and no database. It asks in four numbered steps: the
+level of each of the five Iron Ore mines (0 = inactive, 30 at most; every level gives 720 Iron Ore per hour; a checkbox adds the extra 1'400 Iron Ore per hour some players have, of a source not known yet), an optional resource cost
+reduction in percent (one decimal, e.g. `12.5`), the Blazing Furnace's current level (1 to 30) and the Iron Ore you have (empty counts as 0;
+`82.5k`, `1.2m` or ' , . space thousands work, shown as `82'500` once the field is left). The Iron Ore the next upgrade needs is the table
+`UPGRADE_ORE` in `public/furnace/calc.js`, from lastasylum.gg's Blazing Furnace page: **its numbers are rounded** (three significant figures up to
+level 18, two from level 19), replace them with the game's exact values when those are known. The reduction is taken off it and the result rounded
+up, and the step shows the price as you type. One click takes the browser's local time and shows a verdict (how long it takes from now, counted
+down live and refreshed every minute while the page is open, and the local day and time you have enough, also on the game's clock, server time,
+UTC−2), a progress bar and the numbers behind it (base cost, reduction, cost, Iron Ore on hand and missing, production, time). The
+pictures are `public/assets/buildings/2001.png` (the Iron Mine, greyed out at level 0) and `2009_1.png` (the Blazing Furnace).
+
+The amounts, the price and the moment of the click are kept in the browser's `localStorage` (`furnace_last`) and shown again on a reload,
+counted from that moment, so the finish time stays right; **Clear** empties the Iron Ore field and the result. The mine levels
+(`furnace_mines`), the extra production (`furnace_bonus`), the reduction (`furnace_reduction`) and the Furnace level (`furnace_level`) are saved apart when a field changes, and Clear
+keeps them. The arithmetic is `public/furnace/calc.js` (pure, tested).
 
 ### Arena Compare (`/arena/`)
 

@@ -12,19 +12,40 @@
 </header>
 <main>
   <form id="form" novalidate>
-    <label for="have" id="have-label"></label>
-    <input id="have" name="have" type="text" inputmode="numeric" autocomplete="off">
-    <label for="need" id="need-label"></label>
-    <input id="need" name="need" type="text" inputmode="numeric" autocomplete="off">
-    <label for="rate" id="rate-label"></label>
-    <input id="rate" name="rate" type="text" inputmode="numeric" autocomplete="off">
+    <section class="step">
+      <h2 id="mines-label" data-text="field.mines"></h2>
+      <p class="hint" data-text="field.minesHint"></p>
+      <div id="mines" class="mines" role="group" aria-labelledby="mines-label"></div>
+      <label class="bonus"><input id="bonus" name="bonus" type="checkbox"><span id="bonus-label"></span></label>
+      <output id="rate" class="rate"></output>
+    </section>
+    <section class="step">
+      <h2><label for="reduction" data-text="field.reduction"></label></h2>
+      <p class="hint" data-text="field.reductionHint"></p>
+      <div class="percent"><input id="reduction" name="reduction" type="text" inputmode="decimal" placeholder="0.0" autocomplete="off"></div>
+    </section>
+    <section class="step">
+      <h2><label for="level" data-text="field.level"></label></h2>
+      <div class="furnace-step">
+        <img src="/assets/buildings/2009_1.png" alt="" width="88" height="88">
+        <div>
+          <select id="level" name="level"></select>
+          <p id="cost" class="cost"></p>
+        </div>
+      </div>
+    </section>
+    <section class="step">
+      <h2><label for="have" data-text="field.have"></label></h2>
+      <p class="hint" data-text="field.haveHint"></p>
+      <input id="have" name="have" type="text" inputmode="numeric" autocomplete="off">
+    </section>
     <div class="actions">
-      <button type="submit" id="go"></button>
-      <button type="button" id="clear"></button>
+      <button type="submit" id="go" data-text="calculate"></button>
+      <button type="button" id="clear" data-text="clear"></button>
     </div>
   </form>
   <p id="message" class="message" hidden></p>
-  <dl id="result" class="result" hidden></dl>
+  <section id="result" class="result" hidden></section>
 </main>
 <script type="module" src="/shell/nav.js"></script>
 <script type="module" src="app.js"></script>

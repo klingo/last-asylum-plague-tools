@@ -3,25 +3,51 @@
     "title": "Ofen-Upgrade"
   },
   "field": {
+    "mines": "Eisenerz-Minen",
+    "minesHint": "Wähle die Stufe jeder Mine, 0 wenn sie inaktiv ist. Jede Stufe bringt 720 Eisenerz pro Stunde.",
+    "mine": "Mine {n}",
+    "mineRate": "+{n}/Std.",
+    "bonus": "Zusätzliche Produktion: +{n} Eisenerz pro Stunde",
+    "rate": "Gesamt: {n} Eisenerz pro Stunde",
+    "reduction": "Ressourcenkosten-Reduktion (optional)",
+    "reductionHint": "Dein Bonus in Prozent, z. B. 12.5. Leer lassen, wenn du keinen hast.",
+    "level": "Stufe des Blazing Furnace",
+    "max": "max.",
+    "cost": "Upgrade auf Stufe {to} kostet {cost} Eisenerz",
+    "costReduced": "Upgrade auf Stufe {to}: {base} − {percent}% = {cost} Eisenerz",
+    "maxLevel": "Höchste Stufe erreicht: kein weiteres Upgrade.",
     "have": "Eisenerz, das ich habe",
-    "need": "Eisenerz, das das Upgrade braucht",
-    "rate": "Eisenerz pro Stunde"
+    "haveHint": "Leer lassen für 0. Kurzformen wie 82.5k funktionieren."
   },
   "calculate": "Berechnen",
   "clear": "Leeren",
   "error": {
-    "number": "Gib alle drei Mengen als ganze Zahlen ein."
+    "maxLevel": "Stufe {level} ist die höchste Stufe: es gibt kein Upgrade mehr.",
+    "number": "Gib das Eisenerz, das du hast, als ganze Zahl ein oder lass das Feld leer.",
+    "percent": "Gib die Kostenreduktion in Prozent ein, unter 100 und mit höchstens einer Nachkommastelle, z. B. 12.5."
   },
   "result": {
-    "now": "Jetzt",
-    "missing": "Eisenerz fehlt noch",
-    "takes": "Dauer bis dahin",
-    "ready": "Genug um",
-    "readyServer": "Genug um (Serverzeit)",
+    "readyIn": "Fertig in {time}",
+    "readyNow": "Jetzt fertig ✓",
+    "serverTime": "Serverzeit: {when}",
     "enough": "Du hast bereits genug Eisenerz.",
-    "never": "Es fehlen {missing} Eisenerz, und mit 0 pro Stunde hast du sie nie."
+    "surplus": "{n} mehr als nötig",
+    "never": "Stelle mindestens eine Mine über Stufe 0: ohne Produktion kommen die fehlenden {missing} Eisenerz nie an.",
+    "progress": "{have} von {need} · {percent}%",
+    "levels": "Upgrade",
+    "levelsValue": "Stufe {from} → {to}",
+    "baseCost": "Grundkosten",
+    "reduction": "Kostenreduktion",
+    "cost": "Benötigtes Eisenerz",
+    "have": "Eisenerz vorhanden",
+    "missing": "Eisenerz fehlt noch",
+    "production": "Produktion",
+    "perHour": "{n} / Std.",
+    "takes": "Dauer bis dahin",
+    "calculatedAt": "Berechnet {local} · Serverzeit {server}"
   },
   "duration": {
+    "d": "{n} T",
     "h": "{n} Std.",
     "min": "{n} Min.",
     "s": "{n} Sek."

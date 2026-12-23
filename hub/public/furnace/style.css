@@ -9,35 +9,87 @@
   --text: #e6e6e6;
   --text-2: #9c9c9c;
   --link: #6aa0d8;
+  --good: #4cc37a;
+  --warn: #c9a227;
+  --glow: #ff9a47;
 }
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
 main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 
-#form { display: grid; gap: 6px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
-#form label { color: var(--text-2); font-size: 12px; font-weight: 600; margin-top: 6px; }
-#form label:first-child { margin-top: 0; }
-#form input { font: inherit; font-size: 16px; color: var(--text); background: var(--surface-3); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; text-align: right; font-variant-numeric: tabular-nums; }
-#form input:focus-visible { outline: 2px solid var(--link); outline-offset: -1px; }
-#form .actions { display: flex; gap: 8px; margin-top: 12px; }
-#form button { font: inherit; font-weight: 600; color: var(--text); background: #27486c; border: 1px solid var(--link); border-radius: 6px; padding: 9px 14px; cursor: pointer; }
-#form button:hover { background: #2f5882; }
-#form #go { flex: 1; }
-#form #clear { background: var(--surface-3); border-color: var(--line); }
-#form #clear:hover { background: var(--line); }
-#form button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+/* the four steps, numbered by the counter */
+#form { counter-reset: step; }
+.step { counter-increment: step; display: grid; gap: 6px; margin-bottom: 10px; padding: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; }
+.step h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
+.step h2::before { content: counter(step); flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #27486c; border: 1px solid var(--link); font-size: 12px; }
+.hint { margin: 0; color: var(--text-2); font-size: 12px; }
 
-.message { margin: 14px 0 0; color: #c9a227; }
+.step select, .step input { font: inherit; font-size: 16px; color: var(--text); background: var(--surface-3); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-width: 0; font-variant-numeric: tabular-nums; }
+.step input { text-align: right; }
+.step select:focus-visible, .step input:focus-visible { outline: 2px solid var(--link); outline-offset: -1px; }
 
-/* the answer: a row per fact, the time it is ready on top of all */
-.result { margin: 14px 0 0; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.result > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-.result > div:last-child { border-bottom: 0; }
-.result dt { color: var(--text-2); }
-.result dd { margin: 0; text-align: right; }
-.result .ready { background: var(--surface-3); font-size: 16px; font-weight: 600; }
-.result .ready dt { color: var(--text); }
+/* step 1: a tile per mine, a mine at level 0 greyed out */
+.mines { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 4px; }
+.mine { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.mine img { width: 100%; max-width: 64px; height: auto; aspect-ratio: 1; transition: filter 0.15s, opacity 0.15s; }
+.mine select { width: 100%; padding: 6px 2px; }
+.mine .mine-rate { color: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.mine.off img { filter: grayscale(1); opacity: 0.35; }
+.bonus { display: flex; align-items: center; gap: 8px; margin-top: 4px; cursor: pointer; }
+.step .bonus input { width: 18px; height: 18px; padding: 0; accent-color: var(--link); }
+.rate { margin-top: 4px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* step 2: the percent sign sits right of the field */
+.percent { display: flex; align-items: center; gap: 6px; }
+.percent input { flex: 1; }
+.percent::after { content: "%"; color: var(--text-2); font-size: 16px; }
+
+/* step 3: the furnace, the level and what the next upgrade costs */
+.furnace-step { display: flex; align-items: center; gap: 12px; }
+.furnace-step img { flex: none; width: 88px; height: 88px; }
+.furnace-step > div { flex: 1; display: grid; gap: 6px; min-width: 0; }
+.cost { margin: 0; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+.actions { display: flex; gap: 8px; }
+.actions button { font: inherit; font-weight: 600; color: var(--text); background: #27486c; border: 1px solid var(--link); border-radius: 6px; padding: 10px 14px; cursor: pointer; }
+.actions button:hover { background: #2f5882; }
+.actions #go { flex: 1; }
+.actions #clear { background: var(--surface-3); border-color: var(--line); }
+.actions #clear:hover { background: var(--line); }
+.actions button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.message { margin: 14px 0 0; color: var(--warn); }
+
+/* the answer: the verdict first, then how far along you are and the numbers behind it */
+.result { margin: 14px 0 0; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-variant-numeric: tabular-nums; }
+.verdict { display: flex; align-items: center; gap: 14px; padding: 14px; background: var(--surface-3); border-bottom: 1px solid var(--line); }
+.verdict img { flex: none; width: 72px; height: 72px; transition: filter 0.3s; }
+.verdict .title { font-size: 22px; font-weight: 700; line-height: 1.2; }
+.verdict .when { margin-top: 4px; font-size: 16px; font-weight: 600; }
+.verdict .server { color: var(--text-2); }
+.verdict.ready { border-left: 4px solid var(--good); }
+.verdict.ready .title { color: var(--good); }
+.verdict.ready img { filter: drop-shadow(0 0 10px var(--glow)) drop-shadow(0 0 22px var(--glow)); }
+.verdict.warn { border-left: 4px solid var(--warn); }
+.verdict.warn .title { color: var(--warn); font-size: 16px; }
+.verdict.warn img { filter: grayscale(1); opacity: 0.6; }
+
+.progress { padding: 12px 14px 4px; }
+.bar { height: 10px; background: var(--surface-3); border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.bar > div { height: 100%; background: var(--link); }
+.verdict.ready ~ .progress .bar > div { background: var(--good); }
+.progress p { margin: 6px 0 0; color: var(--text-2); text-align: right; }
+
+.breakdown { margin: 0; padding: 6px 0; }
+.breakdown > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 14px; }
+.breakdown dt { color: var(--text-2); }
+.breakdown dd { margin: 0; text-align: right; }
+.stamp { margin: 0; padding: 8px 14px 12px; color: var(--text-2); font-size: 12px; }
 
 @media (max-width: 640px) {
   body { font-size: 13px; }
   main { padding: 10px; }
+  .step { padding: 12px; }
+  .furnace-step img { width: 72px; height: 72px; }
+  .verdict img { width: 56px; height: 56px; }
+  .verdict .title { font-size: 19px; }
 }
