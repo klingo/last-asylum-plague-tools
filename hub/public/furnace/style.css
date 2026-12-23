@@ -16,16 +16,24 @@
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
 main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 
-/* the four steps, numbered by the counter */
-#form { counter-reset: step; }
+/* the two columns (the next upgrade, the way to level 30): side by side on a wide screen, else one under the other, each at most as wide as a phone page */
+.columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; counter-reset: step; }
+.column { min-width: 0; }
+.column-title { margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 17px; }
+@media (min-width: 1000px) {
+  :root { --page-width: 1080px; }
+  .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 28px; }
+}
+
+/* the steps, numbered by the counter (one count over both columns) */
 .step { counter-increment: step; display: grid; gap: 6px; margin-bottom: 10px; padding: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; }
 .step h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
 .step h2::before { content: counter(step); flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #27486c; border: 1px solid var(--link); font-size: 12px; }
 .hint { margin: 0; color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
 
-/* steps 2 to 4: one row each, the question on the left and a short field on the right */
+/* a row step: the question on the left and a short field on the right */
 .step.row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
-.step.row > img { flex: none; width: 56px; height: 56px; }
+.step.row > img { flex: none; width: 56px; height: 56px; object-fit: contain; }
 .step.row .what { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .step.row select { flex: none; width: 84px; }
 .step.row input { flex: none; width: 120px; }
@@ -42,11 +50,12 @@ main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 .mine select { width: 100%; padding: 6px 2px; }
 .mine .mine-rate { color: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
 .mine.off img { filter: grayscale(1); opacity: 0.35; }
-.bonus { display: flex; align-items: center; gap: 8px; margin-top: 4px; cursor: pointer; }
-.step .bonus input { width: 18px; height: 18px; padding: 0; accent-color: var(--link); }
+.option { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; }
+.option img { flex: none; width: 28px; height: 28px; }
+.step .option input { flex: none; width: 20px; height: 20px; padding: 0; accent-color: var(--link); }
 .rate { margin-top: 4px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 
-/* step 2: the percent sign sits right of the field */
+/* the reduction: the percent sign sits right of the field */
 .percent { flex: none; display: flex; align-items: center; gap: 6px; }
 .percent::after { content: "%"; color: var(--text-2); font-size: 16px; }
 
@@ -86,13 +95,48 @@ main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 .breakdown dd { margin: 0; text-align: right; }
 .stamp { margin: 0; padding: 8px 14px 12px; color: var(--text-2); font-size: 12px; }
 
+/* the way to level 30: the Double Exchange card and the table of the levels */
+.exchange { display: grid; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--line); }
+.exchange h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
+.exchange h3 img { width: 28px; height: 28px; }
+.exchange p { margin: 0; color: var(--text-2); }
+.exchange .headline { color: var(--text); font-weight: 600; }
+.exchange .note { font-size: 12px; }
+.badge { margin-left: auto; padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-3); color: var(--text-2); font-size: 12px; font-weight: 600; }
+.badge.good { border-color: var(--good); color: var(--good); }
+.plan { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.flow { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; background: var(--surface-3); border: 1px solid var(--line); border-radius: 6px; }
+.flow .pair { flex: none; display: flex; align-items: center; gap: 2px; padding-top: 2px; color: var(--text-2); }
+.flow .pair img { width: 28px; height: 28px; }
+.flow .timing { font-variant-numeric: tabular-nums; }
+.flow .why { margin-top: 2px; color: var(--text-2); font-size: 12px; }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.compare > div { padding: 8px 10px; background: var(--surface-3); border: 1px solid var(--line); border-radius: 6px; }
+.compare dt { color: var(--text-2); font-size: 12px; }
+.compare dd { margin: 2px 0 0; font-weight: 600; }
+.compare .better { border-color: var(--good); }
+.compare .better dd { color: var(--good); }
+.path { width: 100%; border-collapse: collapse; border-top: 1px solid var(--line); }
+.path th, .path td { padding: 5px 8px; text-align: right; white-space: nowrap; }
+.path th { background: var(--surface-3); color: var(--text-2); font-size: 12px; font-weight: 600; }
+.path th:first-child, .path td:first-child { padding-left: 14px; text-align: left; }
+.path th:last-child, .path td:last-child { padding-right: 14px; }
+.path tbody tr:nth-child(even) { background: var(--surface-3); }
+.path tr.last td { color: var(--good); font-weight: 700; }
+.path tr.estimate td { padding: 8px 14px; text-align: left; white-space: normal; color: var(--text-2); font-style: italic; border-top: 1px solid var(--line); }
+
 @media (max-width: 640px) {
   body { font-size: 13px; }
   main { padding: 10px; }
+  .columns { gap: 18px; }
   .step { padding: 12px; }
   .step.row { padding: 10px 12px; }
   .step.row > img { width: 44px; height: 44px; }
   .step.row input { width: 104px; }
+  .option { min-height: 40px; }
   .verdict img { width: 56px; height: 56px; }
   .verdict .title { font-size: 19px; }
+  .compare { grid-template-columns: 1fr; }
+  .path .wide { display: none; }
+  .path th, .path td { padding: 5px 6px; }
 }

@@ -1,6 +1,10 @@
 {
   "header": {
-    "title": "Furnace Upgrade"
+    "title": "Blazing Furnace"
+  },
+  "column": {
+    "next": "Next upgrade",
+    "path": "Way to level 30"
   },
   "field": {
     "mines": "Iron Ore mines",
@@ -45,6 +49,55 @@
     "perHour": "{n} / h",
     "takes": "Time to get it",
     "calculatedAt": "Calculated {local} · server time {server}"
+  },
+  "sim": {
+    "coal": "Charcoal I have",
+    "coalHint": "Leave empty for 0. Short forms like 82.5k work.",
+    "coalRate": "Charcoal per hour",
+    "coalRateHint": "Your own sources, e.g. strongholds. The Alliance Duel and the Survival Battle add {n} a day on top.",
+    "options": "Options",
+    "pass": "Weekly Era Pass: +{n} RES",
+    "skin": "Phantom Skin: +{n} RES",
+    "exchange": "Use Double Exchange",
+    "done": "The Blazing Furnace is already at level {max}.",
+    "never": "Level {max} is more than a year away with this production.",
+    "reachedIn": "Level {max} in {time}",
+    "resAtMax": "{n} RES at level {max}",
+    "resNow": "RES now",
+    "resNowValue": "{n} (level {level})",
+    "income": "Charcoal income",
+    "incomeValue": "{n} / h ({events} / h from the events)",
+    "minesRow": "All mines at {total}/{total}: about {when} (estimate)",
+    "minesNever": "All mines at {total}/{total}: not within a year",
+    "table": {
+      "level": "Level",
+      "date": "Date",
+      "mines": "Mines",
+      "res": "RES"
+    },
+    "countedFrom": "Counted from {local} · server time {server}"
+  },
+  "exchange": {
+    "title": "Double Exchange",
+    "badgeWorth": "Worth it",
+    "badgeNot": "Not worth it",
+    "worth": "Using it brings level 30 {time} sooner. Make these exchanges:",
+    "notWorth": "Don't use it for this: no way of exchanging reaches level {max} even {min} minutes sooner.",
+    "dirCoal": "Iron Ore → Charcoal",
+    "dirOre": "Charcoal → Iron Ore",
+    "switch": "Then switch to {direction}",
+    "onOne": "once, on {from}",
+    "onMany": {
+      "one": "{n} exchange, {from} to {to}",
+      "other": "{n} exchanges, {from} to {to}"
+    },
+    "whyCoal": "The mines are still the bottleneck: Charcoal buys mine levels sooner, and their extra Iron Ore makes up for what you give up.",
+    "whyOre": "More mine levels would no longer pay back before level {max}, and the Furnace needs Iron Ore now.",
+    "whyOreMaxed": "All mines are maxed, so Charcoal buys nothing more: turn it into Iron Ore.",
+    "without": "Without the exchange",
+    "with": "With these exchanges",
+    "method": "How it is worked out: every {hours} h you may turn up to {give} of one resource into {get} of the other (the first moment is now). For each moment the page tries Iron Ore → Charcoal, Charcoal → Iron Ore and skipping, and keeps the plan that reaches level 30 first.",
+    "off": "Not counted in the table below: tick “Use Double Exchange”."
   },
   "duration": {
     "d": "{n} d",

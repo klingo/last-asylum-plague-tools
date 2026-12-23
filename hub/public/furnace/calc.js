@@ -1,4 +1,4 @@
-// The Furnace Upgrade's arithmetic (pure, no DOM): the Iron Ore per hour of the player's mines, the Iron Ore the Blazing Furnace's
+// The Blazing Furnace's next-upgrade arithmetic (pure, no DOM): the Iron Ore per hour of the player's mines, the Iron Ore the Blazing Furnace's
 // next upgrade needs (less the player's resource cost reduction) and when it will be there.
 
 export const MAX_FURNACE_LEVEL = 30; // the Blazing Furnace's level runs from 1 to this

@@ -1,6 +1,10 @@
 {
   "header": {
-    "title": "Ofen-Upgrade"
+    "title": "Blazing Furnace"
+  },
+  "column": {
+    "next": "Nächstes Upgrade",
+    "path": "Weg zu Stufe 30"
   },
   "field": {
     "mines": "Eisenerz-Minen",
@@ -45,6 +49,55 @@
     "perHour": "{n} / Std.",
     "takes": "Dauer bis dahin",
     "calculatedAt": "Berechnet {local} · Serverzeit {server}"
+  },
+  "sim": {
+    "coal": "Holzkohle, die ich habe",
+    "coalHint": "Leer lassen für 0. Kurzformen wie 82.5k funktionieren.",
+    "coalRate": "Holzkohle pro Stunde",
+    "coalRateHint": "Deine eigenen Quellen, z. B. Strongholds. Das Allianz-Duell und der Survival Battle bringen {n} pro Tag dazu.",
+    "options": "Optionen",
+    "pass": "Weekly Era Pass: +{n} RES",
+    "skin": "Phantom Skin: +{n} RES",
+    "exchange": "Double Exchange nutzen",
+    "done": "Der Blazing Furnace ist bereits auf Stufe {max}.",
+    "never": "Stufe {max} ist mit dieser Produktion mehr als ein Jahr entfernt.",
+    "reachedIn": "Stufe {max} in {time}",
+    "resAtMax": "{n} RES auf Stufe {max}",
+    "resNow": "RES jetzt",
+    "resNowValue": "{n} (Stufe {level})",
+    "income": "Holzkohle-Einkommen",
+    "incomeValue": "{n} / Std. ({events} / Std. aus den Events)",
+    "minesRow": "Alle Minen auf {total}/{total}: etwa {when} (Schätzung)",
+    "minesNever": "Alle Minen auf {total}/{total}: nicht innerhalb eines Jahres",
+    "table": {
+      "level": "Stufe",
+      "date": "Datum",
+      "mines": "Minen",
+      "res": "RES"
+    },
+    "countedFrom": "Gerechnet ab {local} · Serverzeit {server}"
+  },
+  "exchange": {
+    "title": "Double Exchange",
+    "badgeWorth": "Lohnt sich",
+    "badgeNot": "Lohnt sich nicht",
+    "worth": "Damit erreichst du Stufe 30 {time} früher. Tausche so:",
+    "notWorth": "Nutze ihn dafür nicht: Kein Tauschplan erreicht Stufe {max} auch nur {min} Minuten früher.",
+    "dirCoal": "Eisenerz → Holzkohle",
+    "dirOre": "Holzkohle → Eisenerz",
+    "switch": "Dann wechseln auf {direction}",
+    "onOne": "einmal, am {from}",
+    "onMany": {
+      "one": "{n} Tausch, vom {from} bis {to}",
+      "other": "{n} Tausche, vom {from} bis {to}"
+    },
+    "whyCoal": "Die Minen sind noch der Engpass: Holzkohle bringt Minenstufen früher, und deren zusätzliches Eisenerz gleicht aus, was du abgibst.",
+    "whyOre": "Weitere Minenstufen würden sich vor Stufe {max} nicht mehr lohnen, der Ofen braucht jetzt Eisenerz.",
+    "whyOreMaxed": "Alle Minen sind maximal: Holzkohle kauft nichts mehr, mach sie zu Eisenerz.",
+    "without": "Ohne Tausch",
+    "with": "Mit diesen Tauschvorgängen",
+    "method": "So wird gerechnet: Alle {hours} Std. kannst du bis zu {give} einer Ressource in {get} der anderen tauschen (der erste Zeitpunkt ist jetzt). Für jeden dieser Zeitpunkte probiert die Seite Eisenerz → Holzkohle, Holzkohle → Eisenerz und Auslassen und behält den Plan, der Stufe 30 zuerst erreicht.",
+    "off": "In der Tabelle unten nicht eingerechnet: setze den Haken bei „Double Exchange nutzen“."
   },
   "duration": {
     "d": "{n} T",

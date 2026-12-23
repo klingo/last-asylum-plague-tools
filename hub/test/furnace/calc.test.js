@@ -1,4 +1,4 @@
-/** The Furnace Upgrade's arithmetic: what is missing, how long it takes and when. */
+/** The Blazing Furnace's next-upgrade arithmetic: what is missing, how long it takes and when. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BONUS_ORE_PER_HOUR, MAX_FURNACE_LEVEL, MAX_MINE_LEVEL, MINE_COUNT, UPGRADE_ORE, furnaceEta, orePerHour, parseAmount, parseFurnaceLevel, parseMines, parsePercent, parseSaved, reducedCost, stepPercent, upgradeOre } from '../../public/furnace/calc.js';
