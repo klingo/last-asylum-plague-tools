@@ -123,6 +123,10 @@
   "source": "pictures/SelfChooseGift1/img_gej_banner_zxlb",
   "synced": "82f7b26b9fc934691f8d96b13bff0dc8"
  },
+ "events/blades_out.webp": {
+  "source": "pictures/Zombie_FullPreparing/pic_qmbz_bg2",
+  "synced": "bb6ceb2ab6fe3c95eaf8f30b2c43747b"
+ },
  "events/canyon_conquest.webp": {
   "source": "pictures/Zombie_AllianceFlagCapture/pic_xgzfz_bg",
   "overlay": {
@@ -204,8 +208,8 @@
   "synced": "c000fb2dd01159637dd5b9d7a06e92de"
  },
  "events/epigraph_pass.webp": {
-  "source": "pictures/Zombie_Activity_BattlePass2/pic_zl_banner1_13",
-  "synced": "5ae0f85a86c251a0c4f2f379a8f21d16"
+  "source": "pictures/Banners/pic_zl_banner1_13",
+  "synced": "5732a2669d6ec2a04322c85e5c96e225"
  },
  "events/exclusive_weapon.webp": {
   "source": "pictures/Banners/pic_zl_banner1_2",
@@ -248,8 +252,8 @@
   "synced": "1a73ea2617d98dbd58c66ee7d31ae124"
  },
  "events/heroes_assemble.webp": {
-  "source": "pictures/Zombie_Activity_BattlePass2/pic_zl_banner1_12",
-  "synced": "5b96534d25b2005822e7474bd70b3323"
+  "source": "pictures/Banners/pic_zl_banner1_12",
+  "synced": "cd7639aa1ea00dc2c38ef5649fb18b6f"
  },
  "events/hunt_battle.webp": {
   "source": "pictures/HurtWar/pic_wl_peitu",
@@ -329,8 +333,8 @@
   "synced": "fc8edc5ea1c880b4d8286107c2c24600"
  },
  "events/ravens_might.webp": {
-  "source": "pictures/Zombie_Activity_BattlePass2/pic_zl_banner1_10",
-  "synced": "f43c11a3594cc7396b4851a3f29bc747"
+  "source": "pictures/Banners/pic_zl_banner1_10",
+  "synced": "40a0a1630207ecdbc33cf81bd3b3cfb3"
  },
  "events/recluse_merchant.webp": {
   "source": "pictures/MiddleAges_HermitMerchant/img_yssr_banner_01",
@@ -461,8 +465,8 @@
   "synced": "a121c001766048fb40a24c334dc5b285"
  },
  "events/tempered_arms.webp": {
-  "source": "pictures/Zombie_Activity_BattlePass2/pic_zl_banner1_11",
-  "synced": "0eba4f7ffc175e89a950e0599c405a65"
+  "source": "pictures/Banners/pic_zl_banner1_11",
+  "synced": "620e0ca0e0134cbb0913b7943348e08b"
  },
  "events/thief_hunt.webp": {
   "source": "pictures/Zombie_Act_WorldBoss/pic_sslx_haibao",

@@ -1031,6 +1031,9 @@
  "lord_specialty:lords.handyman.talents[efficient_gathering].name": {
   "source": "tables/LordJobSkill:1025.name"
  },
+ "lord_specialty:lords.handyman.talents[first_aid_expert].description": {
+  "source": "tables/LordJobSkill:1026.desc"
+ },
  "lord_specialty:lords.handyman.talents[first_aid_expert].name": {
   "source": "tables/LordJobSkill:1026.name"
  },
@@ -1129,6 +1132,9 @@
  },
  "lord_specialty:lords.handyman.talents[solid_defense].name": {
   "source": "tables/LordJobSkill:1020.name"
+ },
+ "lord_specialty:lords.handyman.talents[support_boost].description": {
+  "source": "tables/LordJobSkill:1024.desc"
  },
  "lord_specialty:lords.handyman.talents[support_boost].name": {
   "source": "tables/LordJobSkill:1024.name"
@@ -1235,6 +1241,9 @@
  "lord_specialty:lords.legion_commander.talents[rally_guardian].name": {
   "source": "tables/LordJobSkill:2020.name"
  },
+ "lord_specialty:lords.legion_commander.talents[rally_vanguard].description": {
+  "source": "tables/LordJobSkill:2024.desc"
+ },
  "lord_specialty:lords.legion_commander.talents[rally_vanguard].name": {
   "source": "tables/LordJobSkill:2024.name"
  },
@@ -1256,8 +1265,14 @@
  "lord_specialty:lords.legion_commander.talents[return_now].name": {
   "source": "tables/LordJobSkill:2001.name"
  },
+ "lord_specialty:lords.legion_commander.talents[riot_squad].description": {
+  "source": "tables/LordJobSkill:2025.desc"
+ },
  "lord_specialty:lords.legion_commander.talents[riot_squad].name": {
   "source": "tables/LordJobSkill:2025.name"
+ },
+ "lord_specialty:lords.legion_commander.talents[super_frenzy].description": {
+  "source": "tables/LordJobSkill:2023.desc"
  },
  "lord_specialty:lords.legion_commander.talents[super_frenzy].name": {
   "source": "tables/LordJobSkill:2023.name"
@@ -1316,17 +1331,50 @@
  "lord_specialty:season.name": {
   "source": "tables/AgeConfig:2.ageName"
  },
+ "lord_specialty:season.talents[blazing_overload].description": {
+  "source": "tables/LordJobSkill:3206.desc"
+ },
  "lord_specialty:season.talents[blazing_overload].name": {
   "source": "tables/LordJobSkill:3206.name"
+ },
+ "lord_specialty:season.talents[builders_inspiration_i].description": {
+  "source": "tables/LordJobSkill:3202.desc"
  },
  "lord_specialty:season.talents[builders_inspiration_i].name": {
   "source": "tables/LordJobSkill:3202.name"
  },
+ "lord_specialty:season.talents[combat_exp_ii].description": {
+  "source": "tables/LordJobSkill:3201.desc"
+ },
  "lord_specialty:season.talents[combat_exp_ii].name": {
   "source": "tables/LordJobSkill:3201.name"
  },
+ "lord_specialty:season.talents[cooling_mine].description": {
+  "source": "tables/LordJobSkill:3209.desc"
+ },
+ "lord_specialty:season.talents[cooling_mine].name": {
+  "source": "tables/LordJobSkill:3209.name"
+ },
+ "lord_specialty:season.talents[double_exchange].description": {
+  "source": "tables/LordJobSkill:3203.desc"
+ },
  "lord_specialty:season.talents[double_exchange].name": {
   "source": "tables/LordJobSkill:3203.name"
+ },
+ "lord_specialty:season.talents[ice_bomb].description": {
+  "source": "tables/LordJobSkill:3208.desc"
+ },
+ "lord_specialty:season.talents[ice_bomb].name": {
+  "source": "tables/LordJobSkill:3208.name"
+ },
+ "lord_specialty:season.talents[incendiary_bomb].description": {
+  "source": "tables/LordJobSkill:3204.desc"
+ },
+ "lord_specialty:season.talents[incendiary_bomb].name": {
+  "source": "tables/LordJobSkill:3204.name"
+ },
+ "lord_specialty:season.talents[shared_warmth].name": {
+  "source": "tables/LordJobSkill:3207.name"
  },
  "lord_specialty:season.talents[specialty_insight].name": {
   "source": "tables/LordJobSkill:3205.name"
