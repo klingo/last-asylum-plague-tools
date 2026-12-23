@@ -19,24 +19,26 @@
       <label class="bonus"><input id="bonus" name="bonus" type="checkbox"><span id="bonus-label"></span></label>
       <output id="rate" class="rate"></output>
     </section>
-    <section class="step">
-      <h2><label for="reduction" data-text="field.reduction"></label></h2>
-      <p class="hint" data-text="field.reductionHint"></p>
+    <section class="step row">
+      <div class="what">
+        <h2><label for="reduction" data-text="field.reduction"></label></h2>
+        <p class="hint" data-text="field.reductionHint"></p>
+      </div>
       <div class="percent"><input id="reduction" name="reduction" type="text" inputmode="decimal" placeholder="0.0" autocomplete="off"></div>
     </section>
-    <section class="step">
-      <h2><label for="level" data-text="field.level"></label></h2>
-      <div class="furnace-step">
-        <img src="/assets/buildings/2009_1.png" alt="" width="88" height="88">
-        <div>
-          <select id="level" name="level"></select>
-          <p id="cost" class="cost"></p>
-        </div>
+    <section class="step row">
+      <div class="what">
+        <h2><label for="level" data-text="field.level"></label></h2>
+        <p id="cost" class="hint"></p>
       </div>
+      <img src="/assets/buildings/2009_1.png" alt="" width="56" height="56">
+      <select id="level" name="level"></select>
     </section>
-    <section class="step">
-      <h2><label for="have" data-text="field.have"></label></h2>
-      <p class="hint" data-text="field.haveHint"></p>
+    <section class="step row">
+      <div class="what">
+        <h2><label for="have" data-text="field.have"></label></h2>
+        <p class="hint" data-text="field.haveHint"></p>
+      </div>
       <input id="have" name="have" type="text" inputmode="numeric" autocomplete="off">
     </section>
     <div class="actions">

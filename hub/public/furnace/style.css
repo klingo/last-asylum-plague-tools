@@ -21,7 +21,15 @@ main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 .step { counter-increment: step; display: grid; gap: 6px; margin-bottom: 10px; padding: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; }
 .step h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
 .step h2::before { content: counter(step); flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #27486c; border: 1px solid var(--link); font-size: 12px; }
-.hint { margin: 0; color: var(--text-2); font-size: 12px; }
+.hint { margin: 0; color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* steps 2 to 4: one row each, the question on the left and a short field on the right */
+.step.row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.step.row > img { flex: none; width: 56px; height: 56px; }
+.step.row .what { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.step.row select { flex: none; width: 84px; }
+.step.row input { flex: none; width: 120px; }
+.step.row .percent input { width: 84px; }
 
 .step select, .step input { font: inherit; font-size: 16px; color: var(--text); background: var(--surface-3); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-width: 0; font-variant-numeric: tabular-nums; }
 .step input { text-align: right; }
@@ -39,15 +47,8 @@ main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 .rate { margin-top: 4px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* step 2: the percent sign sits right of the field */
-.percent { display: flex; align-items: center; gap: 6px; }
-.percent input { flex: 1; }
+.percent { flex: none; display: flex; align-items: center; gap: 6px; }
 .percent::after { content: "%"; color: var(--text-2); font-size: 16px; }
-
-/* step 3: the furnace, the level and what the next upgrade costs */
-.furnace-step { display: flex; align-items: center; gap: 12px; }
-.furnace-step img { flex: none; width: 88px; height: 88px; }
-.furnace-step > div { flex: 1; display: grid; gap: 6px; min-width: 0; }
-.cost { margin: 0; color: var(--text-2); font-variant-numeric: tabular-nums; }
 
 .actions { display: flex; gap: 8px; }
 .actions button { font: inherit; font-weight: 600; color: var(--text); background: #27486c; border: 1px solid var(--link); border-radius: 6px; padding: 10px 14px; cursor: pointer; }
@@ -89,7 +90,9 @@ main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
   body { font-size: 13px; }
   main { padding: 10px; }
   .step { padding: 12px; }
-  .furnace-step img { width: 72px; height: 72px; }
+  .step.row { padding: 10px 12px; }
+  .step.row > img { width: 44px; height: 44px; }
+  .step.row input { width: 104px; }
   .verdict img { width: 56px; height: 56px; }
   .verdict .title { font-size: 19px; }
 }
