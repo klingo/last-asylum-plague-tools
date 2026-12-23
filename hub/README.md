@@ -305,7 +305,7 @@ The rules: `src/tools/plunder/watchlist.js` (the entry, the distance, the sort, 
 
 A calculator in the "Frozen Era" group of the masthead, public, with no Worker route and no database. It asks in four numbered steps: the
 level of each of the five Iron Ore mines (0 = inactive, 30 at most; every level gives 720 Iron Ore per hour; a checkbox adds the extra 1'400 Iron Ore per hour some players have, of a source not known yet), an optional resource cost
-reduction in percent (one decimal, e.g. `12.5`), the Blazing Furnace's current level (1 to 30) and the Iron Ore you have (empty counts as 0;
+reduction in percent (one decimal, e.g. `12.5`; the up and down arrow keys move it by 0.5), the Blazing Furnace's current level (1 to 30) and the Iron Ore you have (empty counts as 0;
 `82.5k`, `1.2m` or ' , . space thousands work, shown as `82'500` once the field is left). The Iron Ore the next upgrade needs is the table
 `UPGRADE_ORE` in `public/furnace/calc.js`, from lastasylum.gg's Blazing Furnace page: **its numbers are rounded** (three significant figures up to
 level 18, two from level 19), replace them with the game's exact values when those are known. The reduction is taken off it and the result rounded

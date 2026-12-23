@@ -26,6 +26,9 @@ export function parsePercent(text) {
     return /^\d{1,2}(?:[.,]\d)?$/.test(typed) ? Number(typed.replace(',', '.')) : null;
 }
 
+/** A reduction moved up or down (`direction` 1 or −1) by half a percent, kept within 0 to 99.9. */
+export const stepPercent = (percent, direction) => Math.min(99.9, Math.max(0, Math.round(percent * 10 + direction * 5) / 10));
+
 /** The cost after the reduction (percent, one decimal at most), rounded up so that the page never promises an upgrade too early. */
 export const reducedCost = (base, percent) => Math.ceil((base * (1000 - Math.round(percent * 10))) / 1000);
 

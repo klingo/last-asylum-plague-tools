@@ -1,5 +1,6 @@
 // The Furnace Upgrade, in four steps: the levels of the five Iron Ore mines (one dropdown each, 0 = inactive, 720 Iron Ore per hour
-// per level; a checkbox adds the extra 1'400 an hour some players have), an optional resource cost reduction (percent), the level of the Blazing Furnace (1 to 30; the Iron Ore of its next
+// per level; a checkbox adds the extra 1'400 an hour some players have), an optional resource cost reduction (percent, the arrow
+// keys move it by 0.5), the level of the Blazing Furnace (1 to 30; the Iron Ore of its next
 // upgrade is a table in calc.js, less the reduction) and the Iron Ore you have (may stay empty: 0). One button takes the local time
 // of that moment and shows a verdict (ready in ..., counted from now and refreshed every minute while the page is open, with the
 // moment on the local clock and on the game's, server time), a progress bar and the numbers behind it (calc.js).
@@ -27,6 +28,7 @@ import {
     parsePercent,
     parseSaved,
     reducedCost,
+    stepPercent,
     upgradeOre,
 } from './calc.js';
 
@@ -208,6 +210,13 @@ el('bonus').addEventListener('change', () => {
 const savedReduction = parsePercent(localStorage.getItem(REDUCTION_KEY) ?? '') ?? 0;
 el('reduction').value = savedReduction > 0 ? savedReduction.toFixed(1) : '';
 el('reduction').addEventListener('input', showCost);
+el('reduction').addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    el('reduction').value = stepPercent(reduction() ?? 0, event.key === 'ArrowUp' ? 1 : -1).toFixed(1);
+    el('reduction').dispatchEvent(new Event('input'));
+    el('reduction').dispatchEvent(new Event('change'));
+});
 el('reduction').addEventListener('change', () => {
     const percent = reduction();
     if (percent === null) return;

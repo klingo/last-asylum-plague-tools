@@ -1,7 +1,7 @@
 /** The Furnace Upgrade's arithmetic: what is missing, how long it takes and when. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BONUS_ORE_PER_HOUR, MAX_FURNACE_LEVEL, MAX_MINE_LEVEL, MINE_COUNT, UPGRADE_ORE, furnaceEta, orePerHour, parseAmount, parseFurnaceLevel, parseMines, parsePercent, parseSaved, reducedCost, upgradeOre } from '../../public/furnace/calc.js';
+import { BONUS_ORE_PER_HOUR, MAX_FURNACE_LEVEL, MAX_MINE_LEVEL, MINE_COUNT, UPGRADE_ORE, furnaceEta, orePerHour, parseAmount, parseFurnaceLevel, parseMines, parsePercent, parseSaved, reducedCost, stepPercent, upgradeOre } from '../../public/furnace/calc.js';
 
 test('every mine level gives 720 Iron Ore per hour, an inactive mine (0) none', () => {
     assert.equal(orePerHour([0, 0, 0, 0, 0]), 0);
@@ -32,6 +32,10 @@ test('the upgrade table has an upgrade for every Furnace level but the highest, 
 test('a cost reduction is a percentage below 100 with one decimal at most, nothing typed is none', () => {
     assert.deepEqual(['12.5', '12,5', ' 12.5% ', '12.5 %', '5', '0', '0.0', '99.9', '', '  '].map(parsePercent), [12.5, 12.5, 12.5, 12.5, 5, 0, 0, 99.9, 0, 0]);
     assert.deepEqual(['100', '12.55', '-1', '.5', '5.', 'abc', '1e1', '12%%', '123'].map(parsePercent), [null, null, null, null, null, null, null, null, null]);
+});
+
+test('the arrow keys move a reduction by half a percent, within 0 to 99.9', () => {
+    assert.deepEqual([stepPercent(0, 1), stepPercent(12.3, 1), stepPercent(12.5, -1), stepPercent(0.3, -1), stepPercent(0, -1), stepPercent(99.5, 1), stepPercent(99.9, 1)], [0.5, 12.8, 12, 0, 0, 99.9, 99.9]);
 });
 
 test('the reduced cost is rounded up to a whole Iron Ore', () => {
