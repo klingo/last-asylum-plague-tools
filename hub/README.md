@@ -358,7 +358,7 @@ plans what **our alliance takes next and what it abandons** by clicking tiles:
   tracker's list has no entry for the tile.
 - **The rules**: at most **6 cities and 4 strongholds held** at once, at most **3 cities and 2 strongholds taken** in the plan, a take must **touch a held tile or an earlier take**
   (diagonals count). A tile marked to be abandoned counts as a neighbour only while we are below the limit of its kind; at the limit it has to go first. The plan list shows each
-  step with its reason; the boxes show held now → after the plan and the takes against the daily limits. **Not checked**: that the territory stays connected after an abandon,
+  step with its reason, **in the order to carry them out**: a take at the limit comes after the abandon that makes room for it; the boxes show held now → after the plan and the takes against the daily limits. **Not checked**: that the territory stays connected after an abandon,
   the days a level opens, RES.
 - **Save** stores the plan and the hand-made owners for everybody (another admin's newer save is refused: "saved elsewhere"); **Undo** goes back to the saved state; **Clear** empties the plan.
 - **The map is updated by a click only**: the update box ("Update map", action or admin password) starts one scan; nothing scans by itself on this page. The tracker lists the

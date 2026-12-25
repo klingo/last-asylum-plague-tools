@@ -52,15 +52,29 @@ test('at 4 strongholds held a take of a stronghold is refused until one is relea
     assert.deepEqual(outcome(run(['812:337'], [], four)), ['held_limit']);
     const released = run(['812:337'], ['962:187'], four);
     assert.deepEqual(outcome(released), ['ok', 'ok']);
-    assert.equal(released.actions[0].releaseFirst, '962:187');
+    assert.equal(released.actions[1].releaseFirst, '962:187');
     assert.deepEqual([released.held, released.after], [{ city: 0, stronghold: 4 }, { city: 0, stronghold: 4 }]);
     assert.deepEqual(outcome(run(['812:337'], ['962:337', '887:412'], four)), ['ok', 'ok', 'ok']); // the first release of the kind is the one that is used
-    assert.equal(run(['812:337'], ['962:337', '887:412'], four).actions[0].releaseFirst, '962:337');
+    assert.equal(run(['812:337'], ['962:337', '887:412'], four).actions[1].releaseFirst, '962:337');
     // a release of the other kind makes no room
     const cities = held(['962:337', '887:262', '887:412', '962:187', '962:262', '962:412', '962:112', '887:337', '887:187', '812:262']);
     assert.deepEqual(outcome(run(['812:412'], [], cities)), ['held_limit']); // 6 cities held (C1 C1 C1 C2 C2 C3)
     assert.deepEqual(outcome(run(['812:412'], ['962:187'], cities)), ['held_limit', 'ok']);
-    assert.equal(run(['812:412'], ['962:112'], cities).actions[0].releaseFirst, '962:112');
+    assert.equal(run(['812:412'], ['962:112'], cities).actions[1].releaseFirst, '962:112');
+});
+
+test('the actions come in the order to carry them out: a take at the limit follows the release that makes room for it', () => {
+    const four = held(['962:337', '887:262', '887:412', '962:187']);
+    const result = run(['812:337', '812:187'], ['962:337', '962:187'], four); // 4 of 4 strongholds: take 2, release 2
+    assert.deepEqual(
+        result.actions.map((action) => `${action.type}:${action.id}`),
+        ['release:962:337', 'take:812:337', 'release:962:187', 'take:812:187'],
+    );
+    assert.deepEqual(outcome(result), ['ok', 'ok', 'ok', 'ok']);
+    assert.deepEqual([result.actions[1].releaseFirst, result.actions[3].releaseFirst], ['962:337', '962:187']);
+    // a release nothing waits for stays behind the takes, in its own order
+    const below = run(['887:112'], ['962:187'], held(['962:337', '887:262', '962:187']));
+    assert.deepEqual(below.actions.map((action) => action.type), ['take', 'release']);
 });
 
 test('a tile marked for release counts as a neighbour only below the limit; at the limit it is released first and no longer counts', () => {
@@ -77,7 +91,7 @@ test('a refused take changes nothing: the release it would have needed stays pen
     const four = held(['962:337', '887:262', '887:412', '962:187']);
     const result = run(['887:112', '812:337'], ['962:187'], four); // the first is refused (not adjacent after the release), the second then uses the release
     assert.deepEqual(outcome(result), ['not_adjacent', 'ok', 'ok']);
-    assert.equal(result.actions[1].releaseFirst, '962:187');
+    assert.equal(result.actions[2].releaseFirst, '962:187');
 });
 
 test('a mark the map has overtaken is nothing to do and counts for nothing', () => {

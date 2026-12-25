@@ -70,7 +70,8 @@ const countsOf = (ids) => ({ city: countKind(ids, 'city'), stronghold: countKind
 
 /**
  * Walks the plan against the rules. Returns `{ actions, held, after, taken }`:
- *  - `actions`, the takes in their order and then the releases, each `{ type, id, ok, reason?, via?, releaseFirst? }`: `reason` is `already_held` /
+ *  - `actions`, in the order to carry them out: the takes in their order, each preceded by the release that makes room for it (its `releaseFirst`), then the other
+ *    releases, each `{ type, id, ok, reason?, via?, releaseFirst? }`: `reason` is `already_held` /
  *    `not_held` (the map moved on: nothing to do, not counted), `daily_limit`, `held_limit` or `not_adjacent` where a take can't be; `via` the neighbour
  *    a take rests on, `releaseFirst` the tile that has to be released before it to make room;
  *  - `held` and `after`, how many cities and strongholds are held now and once the whole plan is done, `taken` how many the plan takes.
@@ -124,7 +125,20 @@ export function evaluate({ take, release }, owners, tag) {
         if (held.has(id)) results.set(`release:${id}`, { type: 'release', id, ok: true });
         current.delete(id);
     }
-    const actions = [...take.map((id) => results.get(`take:${id}`)), ...release.map((id) => results.get(`release:${id}`))];
+    // a take at the limit comes after the release that frees its place: that release moves up in front of it
+    const actions = [];
+    const listed = new Set();
+    const push = (type, id) => {
+        if (listed.has(`${type}:${id}`)) return;
+        listed.add(`${type}:${id}`);
+        actions.push(results.get(`${type}:${id}`));
+    };
+    for (const id of take) {
+        const { releaseFirst } = results.get(`take:${id}`);
+        if (releaseFirst !== undefined) push('release', releaseFirst);
+        push('take', id);
+    }
+    for (const id of release) push('release', id);
     return { actions, held: countsOf(held), after: countsOf(current), taken };
 }
 
@@ -134,7 +148,7 @@ export function candidates(state, owners, tag) {
     const marked = new Set([...state.take, ...state.release]);
     return TILES.filter((tile) => isTakeable(tile) && !held.has(tile.id) && !marked.has(tile.id)).filter((tile) => {
         const { actions } = evaluate({ take: [...state.take, tile.id], release: state.release }, owners, tag);
-        return actions[state.take.length].ok;
+        return actions.find((action) => action.type === 'take' && action.id === tile.id).ok;
     }).map((tile) => tile.id);
 }
 
@@ -150,7 +164,7 @@ export function toggle(state, owners, tag, id) {
     if (heldBy(owners, tag).has(id)) return { state: { ...state, release: [...state.release, id] } };
     const next = { ...state, take: [...state.take, id] };
     const { actions } = evaluate(next, owners, tag);
-    const added = actions[next.take.length - 1];
+    const added = actions.find((action) => action.type === 'take' && action.id === id);
     return added.ok ? { state: next } : { refused: added.reason };
 }
 

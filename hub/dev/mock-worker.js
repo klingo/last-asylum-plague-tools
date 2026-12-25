@@ -11,6 +11,7 @@
  *    three days (the real job, on the mock servers), so that the World ranks page has data and a history at once, and the Squad ranking gets
  *    40 made-up players with 30 days of squads (`mockSquads`, written straight into the database as the job would have: the tracker's player
  *    routes stay down, so the job itself finds nothing to read);
+ *  - `--var MOCK_NO_TERRITORIES:1` makes the map's `mechs` list empty, as the live tracker's was for server 127 (the Territory Plan then has only hand-made owners);
  *  - the command line starts it with `SERVER` = 88, a made-up key (the map is a key API route) and a database of its own
  *    (`.wrangler/mock`), so the normal `npm run dev` is not touched. The passwords are the ones of `.dev.vars`.
  *
@@ -26,6 +27,7 @@ import { mapAt, mockRanks, mockScans, mockServers } from './mock-map.js';
 import { mockSquads } from './mock-squads.js';
 
 const realFetch = globalThis.fetch;
+let noTerritories = false; // `MOCK_NO_TERRITORIES`: the tracker lists no territories (set from the environment on each request)
 let daysAgo = 0; // the day the world rank sweep is being seeded for: this many days back
 const scans = mockScans();
 const respond = ({ status, body }) => Response.json(body, { status });
@@ -36,6 +38,7 @@ function keyApi(url, method) {
     if (map && method === 'GET') {
         const kid = Number(map[1]); // every server shows the fixture's map, under its own number, its residents (but our alliance's) as that server's
         const answer = { ...mapAt(fixture, now, url.searchParams.get('layers') ?? '', scans.scanAge(kid, now, fixture.age_sec)), server: kid };
+        if (noTerritories && answer.mechs) answer.mechs = [];
         if (answer.cities) answer.cities = answer.cities.map((city) => (city.home_server === fixture.server && city.alliance_tag !== 'AP3X' ? { ...city, home_server: kid } : city));
         return Response.json(answer);
     }
@@ -82,10 +85,12 @@ async function seed(env) {
 
 export default {
     async fetch(request, env) {
+        noTerritories = Boolean(env.MOCK_NO_TERRITORIES);
         await seed(env);
         return worker.fetch(request, env);
     },
     async scheduled(event, env, ctx) {
+        noTerritories = Boolean(env.MOCK_NO_TERRITORIES);
         await seed(env);
         return worker.scheduled(event, env, ctx);
     },

@@ -132,7 +132,7 @@ function renderCell(owners, results) {
 }
 
 function onSelect(tile) {
-    state.selected = tile.id;
+    state.selected = state.selected === tile.id ? null : tile.id; // a second click on the framed tile lets go of it (and, for the admin, still does what a click does)
     state.notice = null;
     if (state.canEdit && tile.kind !== 'royal') {
         if (state.mode === 'owners') {
