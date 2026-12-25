@@ -10,7 +10,7 @@
   },
   "tile": {
     "city": "Stadt",
-    "stronghold": "Festung",
+    "stronghold": "Bollwerk",
     "royal": "Königsstadt",
     "level": "Lv.{level}",
     "res": "{n} RES",
@@ -89,13 +89,13 @@
   },
   "stats": {
     "cities": "Gehaltene Städte",
-    "strongholds": "Gehaltene Festungen",
+    "strongholds": "Gehaltene Bollwerke",
     "taken": "Im Plan eingenommen",
     "held_value": "{now} → {after} / {max}",
-    "taken_value": "{cities} / {citiesMax} Städte · {strongholds} / {strongholdsMax} Festungen"
+    "taken_value": "{cities} / {citiesMax} Städte · {strongholds} / {strongholdsMax} Bollwerke"
   },
   "rules": {
-    "note": "Limits: 6 Städte und 4 Festungen gleichzeitig gehalten, 3 Städte und 2 Festungen pro Tag eingenommen. Eine Einnahme muss ein Gebiet berühren, das wir halten oder vorher einnehmen (Diagonalen zählen). Ein zum Aufgeben markiertes Gebiet zählt nur als Nachbar, solange wir unter dem Limit sind."
+    "note": "Limits: 6 Städte und 4 Bollwerke gleichzeitig gehalten, 3 Städte und 2 Bollwerke pro Tag eingenommen. Eine Einnahme muss ein Gebiet berühren, das wir halten oder vorher einnehmen (Diagonalen zählen). Ein zum Aufgeben markiertes Gebiet zählt nur als Nachbar, solange wir unter dem Limit sind."
   },
   "reason": {
     "not_adjacent": "Kein Gebiet, das wir halten oder vorher einnehmen, berührt es.",
