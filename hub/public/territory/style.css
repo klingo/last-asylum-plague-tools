@@ -55,9 +55,13 @@ button[aria-pressed='true'] { border-color: var(--link); background: var(--surfa
 /* the steps of the plan: a tab each, the admin's add / remove / implemented beside them */
 .steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
 .steps .tab { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; }
-.steps .count { color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .steps .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
 .steps .gap { flex: 1 1 auto; }
+.steps .when { color: var(--text-2); font-size: 12px; }
+.step-date { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -2px 0 10px; }
+.step-date[hidden] { display: none; }
+.step-date label { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 12px; }
+.step-date input { background: var(--surface-2); color: var(--text); border: 1px solid #444; border-radius: 4px; padding: 4px 8px; font: inherit; }
 .steps .sure { border-color: var(--warn); color: var(--warn); }
 
 /* the limits */

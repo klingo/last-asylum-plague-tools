@@ -4,7 +4,7 @@
 //  - `owners` is who holds a tile by hand (`{ "x:y": TAG }`), a fallback for what the tracker's map doesn't say (`ownersOf`: a tile the tracker's
 //    map lists is always the tracker's);
 //  - `steps` is the plan, a list of 1 to `MAX_STEPS` steps, each `{ take, release }`: what our alliance means to take next, in the order the admin
-//    chose it, and what it means to give up. Step 1 starts from the owners as they are now, step 2 from them with step 1 done, step 3 with steps 1 and
+//    chose it, and what it means to give up, and an optional `date` ("YYYY-MM-DD", the day it is meant to be carried out; only a note: the rules don't use it). Step 1 starts from the owners as they are now, step 2 from them with step 1 done, step 3 with steps 1 and
 //    2 done, and so on (`chain`, `foundation`). "Implemented" (`implement`) makes step 1 true in the hand-made owners and drops it.
 //    A document saved before the steps, `{ version, owners, take, release }`, is read as step 1 (`validState`).
 //
@@ -31,14 +31,18 @@ export const emptyState = () => ({ version: 0, owners: {}, steps: [emptyStep(), 
 /** A tile id that is a tile of the map that can be taken. */
 const takeableId = (id) => typeof id === 'string' && tileById(id) !== undefined && isTakeable(tileById(id));
 
-/** A step as it is kept, or null: lists of takeable tiles without repeats, no tile both taken and released. */
+/** Whether a text is a real calendar day, "YYYY-MM-DD". */
+const validDate = (text) => typeof text === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(text) && new Date(`${text}T00:00:00Z`).toJSON()?.slice(0, 10) === text;
+
+/** A step as it is kept, or null: lists of takeable tiles without repeats, no tile both taken and released, a real day or none. */
 function validStep(step) {
     if (!step || typeof step !== 'object') return null;
-    const { take, release } = step;
+    const { take, release, date } = step;
+    if (date !== undefined && date !== null && !validDate(date)) return null;
     if (!Array.isArray(take) || !Array.isArray(release) || take.length > MAX_MARKS || release.length > MAX_MARKS) return null;
     const ids = [...take, ...release];
     if (!ids.every(takeableId) || new Set(ids).size !== ids.length) return null;
-    return { take: [...take], release: [...release] };
+    return { take: [...take], release: [...release], ...(date ? { date } : {}) };
 }
 
 /**
@@ -231,6 +235,12 @@ export const addStep = (state) => (state.steps.length >= MAX_STEPS ? state : { .
 export const removeLastStep = (state) => (state.steps.length <= 1 ? state : { ...state, steps: state.steps.slice(0, -1) });
 /** The state keeping the steps up to `index`: what changing an earlier step does to the ones after it. */
 export const truncateSteps = (state, index) => ({ ...state, steps: state.steps.slice(0, index + 1) });
+/** The step with its day set ("YYYY-MM-DD"), or, for an empty text, without one. */
+export const withDate = (step, date) => {
+    const { date: _old, ...rest } = step;
+    return date ? { ...rest, date } : rest;
+};
+
 /** The state with step `index` replaced. */
 export const setStep = (state, index, step) => ({ ...state, steps: state.steps.map((other, i) => (i === index ? step : other)) });
 

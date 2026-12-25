@@ -77,7 +77,10 @@
     "later_two": "шаги {a} и {b}",
     "later_range": "шаги с {a} по {b}",
     "change_confirm": "Изменить и удалить следующие шаги",
-    "change_cancel": "Отмена"
+    "change_cancel": "Отмена",
+    "date_label": "Запланировано на",
+    "date_clear": "Убрать дату",
+    "date_view": "Запланировано на {date}"
   },
   "plan": {
     "title": "План",

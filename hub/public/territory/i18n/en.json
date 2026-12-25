@@ -77,7 +77,10 @@
     "later_two": "Steps {a} and {b}",
     "later_range": "Steps {a} to {b}",
     "change_confirm": "Change and delete later steps",
-    "change_cancel": "Cancel"
+    "change_cancel": "Cancel",
+    "date_label": "Planned for",
+    "date_clear": "Remove the date",
+    "date_view": "Planned for {date}"
   },
   "plan": {
     "title": "Plan",

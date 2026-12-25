@@ -58,6 +58,15 @@ test('a stored document that is broken reads as an empty state', async () => {
     assert.deepEqual((await call(env, '/api/territory/state')).body.state, { version: 0, owners: {}, steps: [none, none, none] });
 });
 
+test('a step keeps its day through a save; a day that is not one is refused', async () => {
+    const doc = { version: 0, owners: {}, steps: [{ take: ['887:412'], release: [], date: '2026-12-28' }, { take: [], release: [] }] };
+    const saved = await call(env, '/api/territory/state', { method: 'PUT', body: { state: doc } });
+    assert.equal(saved.body.state.steps[0].date, '2026-12-28');
+    assert.equal((await call(env, '/api/territory/state')).body.state.steps[0].date, '2026-12-28');
+    const bad = await call(env, '/api/territory/state', { method: 'PUT', body: { state: { ...doc, version: 1, steps: [{ ...doc.steps[0], date: '2026-13-01' }] } } });
+    assert.deepEqual([bad.status, bad.body], [400, { error: 'invalid' }]);
+});
+
 test('a plan saved before the steps reads as step 1 (and a save in that shape is still accepted)', async () => {
     const none = { take: [], release: [] };
     await putDoc(env.DB, 'territory', 'state', { version: 5, owners: { '962:337': 'SOIM' }, take: ['887:262'], release: [] });

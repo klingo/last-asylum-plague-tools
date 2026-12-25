@@ -1,6 +1,7 @@
 // The Territory Plan page: the territorial map of our own server in Frozen Era, drawn like the community planner's (FLOK, "Kingdom Plan", see render.js), with
 // who holds each city and stronghold and what our alliance plans to take next and to give up, in steps: the plan is a list of steps (tabs, 1 to MAX_STEPS), each
 // its own takes and releases on top of the steps before it (`chain` in plan.js); "Implemented" on step 1 makes it true in the hand-made owners and moves the others down.
+// Every step may have a day it is planned for (a note, shown on its tab and above its plan).
 // Changing a step whose later steps have something planned asks first and deletes them. Messages show in the column beside the map, above the plan.
 //
 // Who holds a tile comes from the tracker's map (`GET /api/territory/map`, the `mechs` list, kept and refreshed like the other map pages) and, for the tiles the
@@ -19,7 +20,7 @@ import { ageTier, mapAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { ALLIANCES, tagKey } from './alliances.js';
 import { DAILY_LIMIT, HELD_LIMIT, TARGET_ZONE, TILES, tileById } from './grid.js';
-import { MAX_STEPS, addStep, candidates, chain, emptyState, implement, ownersOf, paint, removeLastStep, setStep, toggle, truncateSteps } from './plan.js';
+import { MAX_STEPS, addStep, candidates, chain, emptyState, implement, ownersOf, paint, removeLastStep, setStep, toggle, truncateSteps, withDate } from './plan.js';
 import { drawMap } from './render.js';
 
 /** How often the ages are drawn again (ms). */
@@ -83,6 +84,11 @@ const currentChain = () => chain(baseOwners(), state.draft.steps, state.me);
 const apiIds = () => new Set((state.map?.tiles ?? []).map((tile) => tile.id));
 const isDirty = () => JSON.stringify([state.draft.owners, state.draft.steps]) !== JSON.stringify([state.saved.owners, state.saved.steps]);
 const stepMarks = (step) => step.take.length + step.release.length;
+/** A day "YYYY-MM-DD" in the page's language, local, e.g. "Mon, Dec 28" (`short`: without the weekday). */
+const formatDay = (day, short) => {
+    const [year, month, date] = day.split('-').map(Number);
+    return new Date(year, month - 1, date).toLocaleDateString(state.lang, short ? { day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+};
 
 /** "City Lv.4 · X: 737 · Y: 337 · SOIM · Herb +15%", as the community planner words a tile. */
 function labelOf(tile, owner) {
@@ -276,14 +282,13 @@ function renderSteps(links) {
     bar.replaceChildren();
     const { steps } = state.draft;
     links.forEach((link, i) => {
-        const marks = stepMarks(steps[i]);
         const broken = link.evaluation.actions.some((action) => !action.ok);
         bar.append(
             h(
                 'button',
                 { type: 'button', className: 'tab', 'aria-pressed': String(i === state.stepIndex), onclick: () => selectStep(i) },
                 t('steps.tab', { n: i + 1 }),
-                marks ? h('span', { className: 'count' }, String(marks)) : null,
+                steps[i].date ? h('span', { className: 'when' }, formatDay(steps[i].date, true)) : null,
                 broken ? h('span', { className: 'dot', title: t('steps.broken') }) : null,
             ),
         );
@@ -305,6 +310,24 @@ function renderSteps(links) {
         const sure = state.armed === 'remove';
         bar.append(h('button', { type: 'button', className: sure ? 'sure' : '', onclick: () => (stepMarks(currentStep()) > 0 && !sure ? arm('remove') : removeStep()) }, t(sure ? 'steps.sure' : 'steps.remove')));
     }
+}
+
+/** The day the shown step is planned for: an input for the admin with the editor open, text for everybody else (nothing where there is none). */
+function renderStepDate() {
+    const box = el('step-date');
+    box.replaceChildren();
+    const { date } = currentStep();
+    if (state.canEdit) {
+        const input = h('input', { type: 'date', value: date ?? '', onchange: () => setDate(input.value) });
+        box.append(h('label', {}, t('steps.date_label'), input));
+        if (date) box.append(h('button', { type: 'button', title: t('steps.date_clear'), 'aria-label': t('steps.date_clear'), onclick: () => setDate('') }, '✕'));
+    } else if (date) box.append(h('span', { className: 'muted' }, t('steps.date_view', { date: formatDay(date) })));
+    box.hidden = box.childElementCount === 0;
+}
+
+function setDate(day) {
+    state.draft = setStep(state.draft, state.stepIndex, withDate(currentStep(), day));
+    render();
 }
 
 function selectStep(index) {
@@ -407,6 +430,7 @@ function render() {
     renderToolbar();
     renderEditBar();
     renderSteps(links);
+    renderStepDate();
     renderCell(owners, released, results);
     renderPlan(evaluation);
     mapUpdate.render();
@@ -424,7 +448,7 @@ function removeMark(action) {
 
 function clearPlan() {
     state.notice = null;
-    changeStep({ take: [], release: [] });
+    changeStep({ ...currentStep(), take: [], release: [] }); // the day stays
     render();
 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_STEPS, addStep, candidates, chain, emptyState, evaluate, foundation, implement, ownersOf, paint, removeLastStep, setStep, toggle, truncateSteps, validState } from '../../public/territory/plan.js';
+import { MAX_STEPS, addStep, withDate, candidates, chain, emptyState, evaluate, foundation, implement, ownersOf, paint, removeLastStep, setStep, toggle, truncateSteps, validState } from '../../public/territory/plan.js';
 
 // The east edge of the map (X across, Y up), kinds and levels as the grid has them:
 //   Y 412   C5:662  S4:737  C3:812  S2:887  C1:962
@@ -175,6 +175,17 @@ test('the state is checked before it is kept: tiles that can be taken, listed al
     ];
     for (const doc of bad) assert.equal(validState(doc), null, JSON.stringify(doc));
     assert.equal(validState({ ...good, steps: Array.from({ length: MAX_STEPS }, () => step) }).steps.length, MAX_STEPS);
+});
+
+test('a step may have a day it is planned for: a real calendar day, kept with the step, moved along by "Implemented"', () => {
+    const doc = { version: 1, owners: {}, steps: [{ take: ['887:262'], release: [], date: '2026-12-28' }, { take: [], release: [] }, { take: [], release: [], date: null }] };
+    const kept = validState(doc);
+    assert.deepEqual(kept.steps.map((step) => step.date), ['2026-12-28', undefined, undefined]); // no day: no field
+    for (const date of ['2026-02-30', '28.12.2026', '2026-12-28T10:00', 20261228, '']) assert.equal(validState({ ...doc, steps: [{ ...doc.steps[0], date }] }), null, String(date));
+    assert.deepEqual(withDate(plan(['887:262']), '2026-12-29'), { take: ['887:262'], release: [], date: '2026-12-29' });
+    assert.deepEqual(withDate({ ...plan(), date: '2026-12-29' }, ''), plan());
+    const moved = implement({ ...kept, steps: [{ take: [], release: [], date: '2026-12-28' }, { take: [], release: [], date: '2026-12-30' }] }, held(START), ME);
+    assert.deepEqual(moved.steps, [{ take: [], release: [], date: '2026-12-30' }, plan()]);
 });
 
 test('a document saved before the steps ({ take, release }) is step 1 of three', () => {

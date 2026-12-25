@@ -362,6 +362,8 @@ plans what **our alliance takes next and what it abandons** by clicking tiles:
   be removed). Changing a step whose later steps have something planned asks first and **deletes the later steps** if confirmed. **Implemented** (step 1's tab, two clicks) says step 1
   is done in the game: its takes become ours and its abandons nobody's in the hand-made owners (a tile the tracker lists keeps the tracker's owner until the next scan), the other steps move down,
   an empty step is added at the end, and it is saved at once with the editor staying open. A plan saved before the steps becomes step 1.
+  Each step may have a **planned date** (the admin sets it with a date field under the tabs, with the editor open): a note for the alliance, shown on the tab and, for viewers, as "Planned for ...".
+  It has no effect on the rules or the order of the steps, stays when the plan is cleared, and moves along with its step on Implemented.
 - **Messages** ("limit reached", "saved elsewhere", the question before a change deletes later steps) show in the column beside the map, above the plan; on a phone between the map and the plan.
 - **The rules** (per step): at most **6 cities and 4 strongholds held** at once, at most **3 cities and 2 strongholds taken** in the step, a take must **touch a held tile or an earlier take**
   (diagonals count). A tile marked to be abandoned counts as a neighbour only while we are below the limit of its kind; at the limit it has to go first. The plan list shows each
