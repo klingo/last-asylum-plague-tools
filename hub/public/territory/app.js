@@ -25,7 +25,7 @@ const REDRAW_MS = 15_000;
 
 // map: the last answer of /api/territory/map (null until loaded or where it failed); loadedAt: when it came (the browser's clock); mapError: what the Worker
 // answered when the map could not be loaded; saved / draft: the state as saved and as it is being edited; me: our alliance's tag; kid: our server;
-// canEdit: the admin password; mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
+// isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
 // tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way
 const state = {
     lang: 'en',
@@ -36,6 +36,7 @@ const state = {
     draft: emptyState(),
     me: '',
     kid: null,
+    isAdmin: false,
     canEdit: false,
     mode: 'plan',
     paintTag: '',
@@ -147,6 +148,22 @@ function onSelect(tile) {
     render();
 }
 
+/** Opens or closes the editor (admin only): closed, the page is the view-only one, with an "Edit plan" button apart from the map. */
+function setEditing(on) {
+    state.canEdit = state.isAdmin && on;
+    state.selected = null;
+    state.notice = null;
+    render();
+}
+
+/** The button that opens the editor again, beside the plan (the admin's only, while the editor is closed). */
+function renderEditBar() {
+    const bar = el('edit-bar');
+    bar.replaceChildren();
+    bar.hidden = !state.isAdmin || state.canEdit;
+    if (!bar.hidden) bar.append(h('button', { type: 'button', onclick: () => setEditing(true) }, t('actions.edit')));
+}
+
 function renderToolbar() {
     const bar = el('toolbar');
     bar.replaceChildren();
@@ -181,6 +198,7 @@ function renderToolbar() {
             h('button', { type: 'button', disabled: !dirty || state.saving, onclick: save }, t('actions.save')),
             h('button', { type: 'button', disabled: !dirty || state.saving, onclick: loadState }, t('actions.undo')),
             h('button', { type: 'button', disabled: state.draft.take.length + state.draft.release.length === 0, onclick: clearPlan }, t('actions.clear')),
+            h('button', { type: 'button', disabled: dirty || state.saving, onclick: () => setEditing(false) }, t('actions.close')),
             dirty ? h('span', { className: 'dirty' }, t('actions.unsaved')) : null,
         ),
     );
@@ -198,7 +216,7 @@ function renderPlan(evaluation) {
     const box = el('plan');
     box.replaceChildren();
     if (actions.length === 0) {
-        box.append(h('p', { className: 'muted' }, state.canEdit ? t('plan.empty') : t('plan.read_only')));
+        box.append(h('p', { className: 'muted' }, state.canEdit ? t('plan.empty') : state.isAdmin ? t('plan.nothing') : t('plan.read_only')));
         return;
     }
     box.append(
@@ -216,13 +234,13 @@ function renderPlan(evaluation) {
                     { className: action.ok ? '' : 'invalid' },
                     h('span', { className: `tag ${action.ok ? action.type : 'invalid'}` }, t(`plan.${action.type}`)),
                     h('span', { className: 'what' }, shortLabel(tile)),
-                    h('button', { type: 'button', className: 'needs-admin', title: t('actions.remove'), 'aria-label': `${t('actions.remove')}: ${shortLabel(tile)}`, onclick: () => removeMark(action) }, '✕'),
+                    state.canEdit ? h('button', { type: 'button', title: t('actions.remove'), 'aria-label': `${t('actions.remove')}: ${shortLabel(tile)}`, onclick: () => removeMark(action) }, '✕') : null,
                     why.length ? h('span', { className: 'why' }, why.join(' · ')) : null,
                 );
             }),
         ),
     );
-    if (!state.canEdit) box.append(h('p', { className: 'muted small' }, t('plan.read_only')));
+    if (!state.isAdmin) box.append(h('p', { className: 'muted small' }, t('plan.read_only')));
 }
 
 /** Everything the page shows, from the state. */
@@ -255,6 +273,7 @@ function render() {
     renderMessage();
     renderAge();
     renderToolbar();
+    renderEditBar();
     renderCell(owners, results);
     renderPlan(evaluation);
     mapUpdate.render();
@@ -297,6 +316,8 @@ async function save() {
         state.saved = body.state;
         state.draft = structuredClone(body.state);
         state.notice = null;
+        state.canEdit = false; // a saved plan closes the editor
+        state.selected = null;
     } else state.notice = { text: errorText(body) };
     render();
 }
@@ -326,7 +347,8 @@ async function start() {
     t = texts.t;
     document.documentElement.lang = state.lang;
     const [auth, site] = await Promise.all([authAnswer(), siteConfig()]);
-    state.canEdit = auth.body.level === 'admin';
+    state.isAdmin = auth.body.level === 'admin';
+    state.canEdit = state.isAdmin;
     state.kid = Number.isInteger(Number(site.server)) && Number(site.server) > 0 ? Number(site.server) : null;
     mapUpdate = createMapUpdate({ box: el('update'), t, kid: () => state.kid, freshLeft: scanGapLeft, reload: loadMap, manualOnly: true });
     render();

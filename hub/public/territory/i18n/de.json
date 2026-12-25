@@ -56,11 +56,14 @@
     "clear": "Plan leeren",
     "unsaved": "Ungespeicherte Änderungen",
     "saved": "Gespeichert",
-    "remove": "Entfernen"
+    "remove": "Entfernen",
+    "edit": "Plan bearbeiten",
+    "close": "Editor schliessen"
   },
   "plan": {
     "title": "Plan",
     "empty": "Noch nichts geplant. Klicke ein Gebiet an, um es einzunehmen, oder eines von uns, um es aufzugeben.",
+    "nothing": "Nichts geplant.",
     "read_only": "Nur der Admin kann den Plan ändern.",
     "take": "EINNEHMEN",
     "release": "AUFGEBEN",

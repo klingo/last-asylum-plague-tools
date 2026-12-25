@@ -56,11 +56,14 @@
     "clear": "Clear plan",
     "unsaved": "Unsaved changes",
     "saved": "Saved",
-    "remove": "Remove"
+    "remove": "Remove",
+    "edit": "Edit plan",
+    "close": "Close editor"
   },
   "plan": {
     "title": "Plan",
     "empty": "Nothing planned yet. Click a tile to plan taking it, or one of ours to plan giving it up.",
+    "nothing": "Nothing planned.",
     "read_only": "Only the admin can change the plan.",
     "take": "TAKE",
     "release": "RELEASE",
