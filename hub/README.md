@@ -220,7 +220,7 @@ per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/
   "after the home server"). With the action password (or the admin's) there is also an **"Update map"** button once the wait is over: the same scan a little early, never against the kingdom's wait or the
   keys' slots. The tracker seems to reuse its map answers for about 30 seconds (not documented, seen once), so the first read after a scan can still be the old map (it is read from the job's `map_url` first, whose shape the logs will show): then the page waits (up to 10 minutes) and asks again every 35 seconds
   until the map shows it. A scan somebody else started (the tracker's own site, other API users) shows within a minute of a page being open (a map older than 5 minutes is read again every minute);
-  a job nobody follows is given up after 3 minutes. **Everybody always has "Update on the site"** next to it: a link to the
+  a job nobody follows is given up after 3 minutes. **The admin always has "Update on the site"** next to it (the tracker's own map update is for its Pro members only, so the others don't see it, and a box with nothing else in it is hidden for them): a link to the
   tracker's own map page, whose "Update Map" button has a cooldown of its own, apart from the key's, so both can be used (a scan started there is not followed
   here; the new map shows once the kept view is renewed).
 - **The table**, soonest first: the number on the map, **Arrives** (a countdown, below it the arrival as server time and in the

@@ -2,9 +2,9 @@
 // scan is doing, and the button that starts one early. The state is read from /api/caravans/update (see src/tools/caravans/index.js): every poll
 // with the action password tells the Worker that somebody is watching this server, which is what makes it start the scans by itself (and follow their jobs), so a
 // page that is open is a page that is kept up to date; a hidden tab doesn't poll. Without it (`auto: false` in the answer) nothing is
-// scanned for the visitor: no ring, no button, no more polls, only the link to the tracker's own site. The button (`needs-action`: only the action password and the admin
-// password see it) is `POST /api/caravans/update`: the same scan a little early, never against the kingdom's wait or the keys' slots. Everybody always
-// gets a link to the tracker's own map page (`tracker-link`), where its own "Update Map" button may be tried: its cooldown is not the API key's, so both
+// scanned for the visitor: no ring, no button, no more polls, only the link to the tracker's own site (which only the admin sees, see below: the box is then hidden for the others). The button (`needs-action`: only the action password and the admin
+// password see it) is `POST /api/caravans/update`: the same scan a little early, never against the kingdom's wait or the keys' slots. The admin
+// also gets a link to the tracker's own map page (`tracker-link`, `needs-admin`: the tracker's own map update is for its Pro members only), where its own "Update Map" button may be tried: its cooldown is not the API key's, so both
 // can be used. A scan started there is not one of ours (the page doesn't follow it; the new map shows once the kept view is renewed). When a scan has ended
 // (the Worker says when: `doneAt`) the page loads its map again. The texts are the page's own (`update.*`, `error.*` in its i18n/<language>.json); the
 // look is map-update.css, the ring is map-countdown.js.
@@ -69,15 +69,16 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload, manualStart = 
         await load(); // the scan is followed from here: quickly while it goes
     }
 
-    /** The box: the ring and what it says, the button while a scan may be asked for (only the action password sees it), and always the link to the tracker's own map page. */
+    /** The box: the ring and what it says, the button while a scan may be asked for (only the action password sees it), and, for the admin only, the link to the tracker's own map page. */
     function render() {
         box.replaceChildren();
         lastFrame = null;
         const server = kid();
         box.hidden = !server;
+        box.classList.remove('link-only');
         if (!server) return;
         const url = mapUrl(server);
-        const link = url ? h('a', { className: 'tracker-link', href: url, target: '_blank', rel: 'noopener noreferrer', title: t('update.link_title') }, t('update.link')) : null;
+        const link = url ? h('a', { className: 'tracker-link needs-admin', href: url, target: '_blank', rel: 'noopener noreferrer', title: t('update.link_title') }, t('update.link')) : null;
         const actions = h('div', { className: 'update-actions' });
         const text = h('div', { className: 'update-text' }, h('span', { className: 'muted' }, t('update.label')), caption, actions);
         const { update } = state;
@@ -85,6 +86,7 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload, manualStart = 
             caption.className = 'muted';
             caption.textContent = update?.auto === false ? '' : update === undefined ? '…' : t('update.unavailable'); // being read, or not readable (nothing for a visitor without the action password)
             actions.append(...(link ? [link] : []));
+            box.classList.add('link-only'); // nothing but the admin's link: the others see no box (map-update.css)
             return box.append(text);
         }
         const kind = updateKind(update, lockedSec());
