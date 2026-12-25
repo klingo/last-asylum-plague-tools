@@ -1,0 +1,67 @@
+/* The page: dark, like the tools' other pages; the map's card and tiles are the community planner's (FLOK) look. */
+:root {
+    --page-width: 1180px;
+    color-scheme: dark;
+    --surface: #1b1d22;
+    --surface-2: #23262d;
+    --surface-3: #14161a;
+    --line: #2c2f37;
+    --text: #e6e6e6;
+    --text-2: #9c9c9c;
+    --link: #6aa0d8;
+    --warn: #c9a227;
+    --bad: #f08080;
+    /* the map card, as FLOK draws it */
+    --map-card: #142334;
+    --map-border: #30465b;
+    --map-stat: #0e1a29;
+}
+body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
+main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
+.muted { color: var(--text-2); }
+.small { font-size: 12px; }
+.notice { margin: 10px 0 0; color: var(--warn); }
+button { background: var(--surface-2); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 6px 12px; font: inherit; cursor: pointer; }
+button:hover:not(:disabled), button:focus-visible { border-color: var(--link); outline: none; }
+button:disabled { opacity: 0.5; cursor: default; }
+button[aria-pressed='true'] { border-color: var(--link); background: var(--surface-3); }
+
+/* the map beside the plan from 940 px, the plan under the map below that */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 14px; align-items: start; }
+@media (min-width: 940px) {
+    .layout { grid-template-columns: minmax(0, 700px) minmax(300px, 1fr); }
+}
+.card { background: var(--map-card); border: 1px solid var(--map-border); border-radius: 14px; padding: 12px; min-width: 0; }
+.card-title { margin: 0 0 8px; font-size: 18px; }
+.map { width: 100%; height: auto; display: block; }
+.map g { cursor: pointer; }
+.map g:focus { outline: none; }
+.stat { background: var(--map-stat); border-radius: 8px; padding: 10px 12px; margin-top: 8px; min-height: 1.4em; overflow-wrap: anywhere; }
+
+/* the admin's tools: the edit mode, the palette, save / undo */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; }
+.toolbar[hidden] { display: none; }
+.toolbar .group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.toolbar .label { color: var(--text-2); font-size: 12px; }
+.palette button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid #111e2c; }
+.dirty { color: var(--warn); font-size: 12px; }
+
+/* the limits */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.stats .stat { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.stats .stat span { color: var(--text-2); font-size: 12px; }
+.stats .stat strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.stats .stat.full strong { color: var(--warn); }
+
+/* the plan: what to take and give up, in the order of the plan */
+.actions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.actions li { background: var(--map-stat); border-radius: 8px; padding: 8px 10px; display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: baseline; }
+.actions li .what { font-variant-numeric: tabular-nums; }
+.actions li .why { grid-column: 2 / 3; color: var(--text-2); font-size: 12px; }
+.actions li.invalid .why { color: var(--bad); }
+.actions li button { grid-column: 3; grid-row: 1; padding: 0 8px; line-height: 1.6; }
+.tag { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; border-radius: 4px; padding: 2px 6px; }
+.tag.take { background: #3a2c12; color: #f5ae50; }
+.tag.release { background: #3b1d1d; color: var(--bad); }
+.tag.invalid { background: #3b1d1d; color: var(--bad); }

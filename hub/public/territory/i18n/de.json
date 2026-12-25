@@ -1,0 +1,146 @@
+{
+  "header": {
+    "title": "Gebietsplan"
+  },
+  "map": {
+    "title": "Gebietskarte",
+    "label": "Gebietskarte des Königreichs",
+    "north": "NORDEN",
+    "select": "Wähle ein Gebiet auf der Karte."
+  },
+  "tile": {
+    "city": "Stadt",
+    "stronghold": "Festung",
+    "royal": "Königsstadt",
+    "level": "Lv.{level}",
+    "res": "{n} RES",
+    "buff": "{type} +{bonus}%",
+    "free": "Niemand hält es",
+    "from_api": "gehalten von {tag}, vom Tracker",
+    "by_hand": "gehalten von {tag}, von Hand gesetzt"
+  },
+  "buff": {
+    "Timber": "Holz",
+    "Grain": "Getreide",
+    "Herb": "Kräuter",
+    "Gathering": "Sammeln",
+    "Healing": "Heilung",
+    "Construction": "Bau",
+    "Training": "Training",
+    "Research": "Forschung"
+  },
+  "summary": {
+    "scan": "Kartenscan vor {age}",
+    "scan_title": "Wie alt der letzte Scan der Karte durch den Tracker ist: die Besitzer sind nur so aktuell.",
+    "read": "Vom Tracker gelesen vor {age}",
+    "read_now": "Gerade eben vom Tracker gelesen",
+    "read_title": "Diese Seite verwendet das Gelesene eine Weile weiter, um das Anfragelimit des Trackers zu schonen (5 Minuten); es kann also älter sein als der Scan selbst. Ein fertiger Scan erneuert es sofort.",
+    "scan_unknown": "Scanzeit unbekannt"
+  },
+  "source": {
+    "rows": "Der Tracker listet {n} der {all} Gebiete; bei den anderen stehen die von Hand gesetzten Besitzer.",
+    "none": "Der Tracker listet für diesen Server noch keine Gebiete. Die gezeigten Besitzer sind die von Hand gesetzten."
+  },
+  "mode": {
+    "label": "Bearbeiten",
+    "plan": "Einnahmen und Aufgaben planen",
+    "owners": "Besitzer von Hand setzen"
+  },
+  "palette": {
+    "label": "Das Gebiet geben an",
+    "nobody": "Niemanden"
+  },
+  "actions": {
+    "save": "Speichern",
+    "undo": "Änderungen verwerfen",
+    "clear": "Plan leeren",
+    "unsaved": "Ungespeicherte Änderungen",
+    "saved": "Gespeichert",
+    "remove": "Entfernen"
+  },
+  "plan": {
+    "title": "Plan",
+    "empty": "Noch nichts geplant. Klicke ein Gebiet an, um es einzunehmen, oder eines von uns, um es aufzugeben.",
+    "read_only": "Nur der Admin kann den Plan ändern.",
+    "take": "EINNEHMEN",
+    "release": "AUFGEBEN",
+    "via": "Neben {id}",
+    "release_first": "{id} zuerst aufgeben (Limit erreicht)"
+  },
+  "stats": {
+    "cities": "Gehaltene Städte",
+    "strongholds": "Gehaltene Festungen",
+    "taken": "Im Plan eingenommen",
+    "held_value": "{now} → {after} / {max}",
+    "taken_value": "{cities} / {citiesMax} Städte · {strongholds} / {strongholdsMax} Festungen"
+  },
+  "rules": {
+    "note": "Limits: 6 Städte und 4 Festungen gleichzeitig gehalten, 3 Städte und 2 Festungen pro Tag eingenommen. Eine Einnahme muss ein Gebiet berühren, das wir halten oder vorher einnehmen (Diagonalen zählen). Ein zum Aufgeben markiertes Gebiet zählt nur als Nachbar, solange wir unter dem Limit sind."
+  },
+  "reason": {
+    "not_adjacent": "Kein Gebiet, das wir halten oder vorher einnehmen, berührt es.",
+    "held_limit": "Limit erreicht: gib zuerst eines dieser Art auf.",
+    "daily_limit": "Das Tageslimit dieser Art ist erreicht.",
+    "already_held": "Schon unseres: nichts zu tun.",
+    "not_held": "Wir halten es nicht mehr: nichts zu tun.",
+    "royal": "Die Königsstadt kann hier nicht eingenommen werden."
+  },
+  "notice": {
+    "api_owned": "Der Tracker listet dieses Gebiet, sein Besitzer kann also nicht von Hand gesetzt werden."
+  },
+  "update": {
+    "label": "Karten-Update",
+    "ring_next": "bis zum nächsten Update",
+    "ring_behind_home": "bis zum nächsten Update",
+    "ring_manual": "die Karte wird nur aktualisiert, wenn du den Knopf drückst",
+    "ring_manual_wait": "bis das nächste Update möglich ist",
+    "ring_starting": "Update startet…",
+    "ring_running": "Karte wird aktualisiert…",
+    "queued": "wartet, Platz {position}",
+    "queued_plain": "wartet",
+    "paused": "pausiert",
+    "outage": "Spielausfall, später erneut versuchen",
+    "budget": "die Kartenabrufe von heute sind aufgebraucht",
+    "button": "Karte aktualisieren",
+    "button_title": "Fordert beim Tracker sofort einen neuen Scan der Karte dieses Servers an (etwa 30 Sekunden). Diese Seite lädt die neue Karte, wenn der Scan fertig ist; sie startet nie von selbst einen Scan.",
+    "link": "Auf der Seite aktualisieren",
+    "link_title": "Öffnet die Karte des Trackers in einem neuen Tab, wo dessen eigener „Update Map“-Knopf den Server ebenfalls scannen kann: Er hat eine eigene Sperrzeit, getrennt vom Knopf hier. Diese Seite zeigt die neue Karte, sobald ihre gespeicherte Kopie erneuert wird.",
+    "unavailable": "Status nicht verfügbar"
+  },
+  "stale": {
+    "budget": "Die Kartenabrufe von heute sind aufgebraucht: Das ist die zuletzt gespeicherte Karte.",
+    "busy": "Ein anderer Besucher lädt gerade die neuere Karte: Das ist die zuletzt gespeicherte Karte.",
+    "failed": "Die Karte des Trackers konnte nicht geladen werden: Das ist die zuletzt gespeicherte Karte.",
+    "pending": "Ein neuer Scan ist gerade fertig, aber seine Karte ist noch nicht bereit: Du siehst noch die ältere. Du musst nichts tun, diese Seite lädt die neue von selbst."
+  },
+  "error": {
+    "network": "Der Server war nicht erreichbar.",
+    "unknown_server": "Der Tracker kennt diesen Server nicht.",
+    "pro_required": "Der Schlüssel des Trackers hat keine Pro-Mitgliedschaft: Karten sind nicht verfügbar.",
+    "keys_used_up": "Heute ist keine Anfrage des Tracker-Schlüssels mehr übrig.",
+    "tracker_limit": "Das Anfragelimit des Trackers ist erreicht. Versuche es später noch einmal.",
+    "upstream_failed": "Die Karte des Trackers konnte nicht geladen werden. Versuche es später noch einmal.",
+    "upstream_changed": "Die Karte des Trackers hat ein neues Format: diese Seite braucht ein Update.",
+    "map_budget_used": "Die Kartenabrufe dieser Seite sind für heute aufgebraucht. Versuche es morgen noch einmal.",
+    "map_busy": "Die Karte wird gerade geladen. Versuche es gleich noch einmal.",
+    "not_configured": "Der Worker hat keine gültige SERVER-Einstellung (wrangler.toml).",
+    "invalid": "Der Plan konnte nicht gespeichert werden: er ist ungültig.",
+    "stale": "Der Plan wurde inzwischen anderswo gespeichert. „Änderungen verwerfen“ lädt den gespeicherten.",
+    "not_found": "Nicht gefunden.",
+    "generic": "Etwas ist schiefgelaufen ({error})."
+  },
+  "age": {
+    "min": {
+      "one": "{n} Min.",
+      "other": "{n} Min."
+    },
+    "hour": {
+      "one": "{n} Std.",
+      "other": "{n} Std."
+    },
+    "day": {
+      "one": "{n} Tag",
+      "other": "{n} Tagen"
+    }
+  }
+}

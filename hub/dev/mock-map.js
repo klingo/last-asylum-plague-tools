@@ -8,6 +8,20 @@ const KINGDOM_GAP_MS = 300_000;
 // A mock scan's phases, in seconds after it was asked: queued, logging in, scanning, saving, done.
 const SCAN_PHASES = [4, 8, 26, 30];
 
+/** A few territories for the Territory Plan, made up (the live `mechs` list was empty when this was written, so the row shape is assumed): x, y, holder's tag, level. */
+const MOCK_TERRITORIES = [
+    [962, 337, 'SoIM', 1],
+    [887, 337, 'SoIM', 2],
+    [962, 412, 'SoIM', 1],
+    [887, 412, 'SoIM', 2],
+    [962, 187, 'WLV', 1],
+    [887, 262, 'WLV', 2],
+    [812, 262, 'FLOK', 3],
+    [737, 337, 'NSK', 4],
+    [962, 662, 'VCS', 1],
+    [37, 187, 'VXTR', 1],
+];
+
 /**
  * The fixture as `GET /v1/map/88?layers=` answers it at `nowMs`: only the layers asked for (a comma list; none means all, `alliances` comes with
  * `cities`), the tracker's own clock at `nowMs` and every thief's and caravan's time moved by the age of the fixture. `scanAgeSec` is how old
@@ -27,6 +41,7 @@ export function mapAt(fixture, nowMs, layers = '', scanAgeSec = fixture.age_sec)
     };
     if (asked.includes('cities')) Object.assign(map, { cities: fixture.cities, alliances: fixture.alliances });
     if (asked.includes('thieves')) map.thieves = fixture.thieves.map((t) => ({ ...t, leaves_at: t.leaves_at + delta, protected_until: t.protected_until + delta }));
+    if (asked.includes('mechs')) map.mechs = MOCK_TERRITORIES.map(([x, y, tag, level]) => ({ name: 'Territory', level, x, y, state: 'occupied', alliance: { id: 1, tag, name: 'Made-up ' + tag, server: fixture.server } }));
     if (asked.includes('caravans')) map.caravans = fixture.caravans.map((c) => ({ ...c, departed_at: c.departed_at + delta, arrives_at: c.arrives_at + delta }));
     return map;
 }

@@ -48,6 +48,10 @@
       "name": "Blazing Furnace",
       "text": "When the next upgrade is affordable and how long the way to level 30 takes."
     },
+    "territory": {
+      "name": "Territory Plan",
+      "text": "Who holds each city and stronghold, and which ones SoIM takes and gives up next within the game's limits."
+    },
     "arena": {
       "name": "Arena Compare",
       "text": "My arena teams and Raven against other players: skills, gear and Raven."

@@ -48,6 +48,10 @@
       "name": "Glühender Ofen",
       "text": "Wann das nächste Upgrade bezahlbar ist und wie lange der Weg zu Stufe 30 dauert."
     },
+    "territory": {
+      "name": "Gebietsplan",
+      "text": "Wer welche Stadt und Festung hält und welche SoIM als Nächstes einnimmt und aufgibt, im Rahmen der Spielregeln."
+    },
     "arena": {
       "name": "Arena-Vergleich",
       "text": "Meine Arena-Teams und mein Rabe im Vergleich mit anderen Spielern: Skills, Ausrüstung und Rabe."

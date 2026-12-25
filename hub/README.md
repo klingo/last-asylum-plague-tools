@@ -172,7 +172,7 @@ numbers come from; `foreigners.js`; `map.js`: the map's envelope and clock; `upd
 since 2026-12). One request of the key per look, whatever the layers, so the public pages are built to ask as little as possible: only the offered
 servers are ever looked at, a view is kept until a newer map can exist (the map's own scan plus five minutes, never under 30 seconds after a read; a map already older than that is read again after a minute while somebody looks; a caravan is on the road for only about 14; and it ends early when a scan of the server was seen to finish), of several looks
 at once one reads the map, and looks and scans together have a budget of their own per day (`MAP_DAILY_BUDGET`, 1000), so that nobody can use up
-the key's day. Our own server is read once for everything its pages show (`layers=cities,thieves`: Visitors and Thief Hunt are always the same scan, one request); a caravan server for its caravans. Used up, or if the tracker fails, the pages show the last map that was kept with a note. The admin page shows the day's count.
+the key's day. Our own server is read once for everything its pages show (`layers=cities,thieves,mechs`: Visitors, Thief Hunt and the Territory Plan are always the same scan, one request); a caravan server for its caravans. Used up, or if the tracker fails, the pages show the last map that was kept with a note. The admin page shows the day's count.
 
 The visitors view has to parse a whole kingdom's `cities` (about 3 MB; `JSON.parse` alone takes 8 to 10 ms in Node, and the free plan allows 10 ms of CPU
 per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/foreigners`, that is why. The raid view parses another server's `cities` the same way.
@@ -248,7 +248,7 @@ who may open the page, and the place of the base for the admin only.
   the table and on the map; the summary then says "n of m". 5 and 100 leave nothing out, and a choice that would leave the range empty
   is greyed out. The choice is kept in the browser. A thief whose level isn't known is never hidden.
 - **The map update** is the caravans page's countdown ring (`public/shell/map-update.js`), with the "Update map" button for the action password.
-  The home server is the one the Worker scans first, and its map is read once for the thieves and the visitors together (`layers=cities,thieves`), so this page and Alliances & Visitors always show the same
+  The home server is the one the Worker scans first, and its map is read once for the thieves, the visitors and the territories together (`layers=cities,thieves,mechs`), so this page and Alliances & Visitors always show the same
   scan. When it has seen a scan end it loads the thieves again.
 - **The head start of the action password**: with the view password a thief's place, owner and tag (ours too) come only once it has been fair game for
   15 minutes (`REVEAL_DELAY_MS`); its level, power and times show as usual. The Worker leaves them out of the answer (`withholdRecent`), the page shows
@@ -345,6 +345,24 @@ minutes off). It only chooses at the fixed moments (the first now, then every 47
 `furnace_reduction`, `furnace_level`, `furnace_ore`, `furnace_coal`, `furnace_coal_rate`, `furnace_pass`, `furnace_skin`, `furnace_exchange`, `furnace_amounts_at`; the old
 `furnace_last` is dropped) and `model.js` (what each card shows) are pure and tested; `render.js` draws the cards and `app.js` wires the inputs. Nothing is sent. The pictures are
 `assets/buildings/{2001,2009_1,pic_city_15}.png` (the Iron Mine, greyed out at level 0; the Blazing Furnace; the strongholds that make Charcoal) and `assets/icons/{coal,iron,exchange}.png`.
+
+### Territory Plan (`/territory/`)
+
+In the "Frozen Era" group of the masthead; the view password sees it, the admin password edits. The **territorial map** of the home server (13 by 13 tiles around the Royal City,
+cities and strongholds alternating, north up) drawn like the community planner's: the level shades, the alliance colours with their tag and `C1` / `SH2`, X and Y axes. The admin
+plans what **our alliance takes next and what it abandons** by clicking tiles:
+
+- **Plan mode** (default): a tile nobody on our side holds becomes a **take** (dashed outline in our colour, numbered in the order of the clicks), a tile we hold an **abandon** (dashed
+  red outline with a cross); a second click removes the mark. A tile the rules refuse isn't marked and the reason is shown.
+- **Owners mode**: pick an alliance (or "Nobody") and click tiles to set their owner by hand, any tile, any alliance. A hand-made owner has a dotted edge. It is used only where the
+  tracker's list has no entry for the tile.
+- **The rules**: at most **6 cities and 4 strongholds held** at once, at most **3 cities and 2 strongholds taken** in the plan, a take must **touch a held tile or an earlier take**
+  (diagonals count). A tile marked to be abandoned counts as a neighbour only while we are below the limit of its kind; at the limit it has to go first. The plan list shows each
+  step with its reason; the boxes show held now → after the plan and the takes against the daily limits. **Not checked**: that the territory stays connected after an abandon,
+  the days a level opens, RES.
+- **Save** stores the plan and the hand-made owners for everybody (another admin's newer save is refused: "saved elsewhere"); **Undo** goes back to the saved state; **Clear** empties the plan.
+- **The map is updated by a click only**: the update box ("Update map", action or admin password) starts one scan; nothing scans by itself on this page. The tracker lists the
+  territories in its `mechs` layer, which was empty on server 127 on 2026-12-25, so until it carries rows every owner is hand-made.
 
 ### Arena Compare (`/arena/`)
 

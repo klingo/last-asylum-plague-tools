@@ -1,0 +1,83 @@
+// The territorial map as an SVG (drawing only: what it draws is decided by app.js). It is the community planner's map (FLOK, "Kingdom Plan") drawn the
+// same way: a 580 by 585 view, tiles of 40 by 40 centred on `x = 63 + c * 40`, `y = 44 + r * 40`, the level shades for tiles nobody holds, the alliance colour
+// with its tag and `C1` / `SH2` for a held one, the axis numbers and NORTH, a white frame on the selected tile, and the planned takes as a dashed
+// outline in the alliance's colour. What this planner adds is a darkened, crossed-out tile with a red dashed outline for a planned release, a number badge on a planned take, a red solid
+// outline for a mark the rules refuse, a faint outline on the tiles a take would be valid on, and a dotted edge on a tile whose owner was set by hand.
+import { colorOf } from './alliances.js';
+import { COORDS, SIZE, TILES } from './grid.js';
+
+const NS = 'http://www.w3.org/2000/svg';
+/** The fill of a tile nobody holds, by level (index = level - 1), and the Royal City's. */
+const SHADES = ['#1c3145', '#253e53', '#304c62', '#3c5a70', '#486b80', '#597e90'];
+const ROYAL = '#8eacb8';
+const RED = '#f08080';
+
+/** An SVG element with attributes and children (text or nodes). */
+export function s(tag, attrs = {}, ...children) {
+    const node = document.createElementNS(NS, tag);
+    for (const [key, value] of Object.entries(attrs)) if (value !== undefined && value !== null) node.setAttribute(key, value);
+    node.append(...children);
+    return node;
+}
+
+const cx = (c) => 63 + c * 40;
+const cy = (r) => 44 + r * 40;
+const outline = (r, c, size, attrs) => s('rect', { x: cx(c) - size / 2, y: cy(r) - size / 2, width: size, height: size, fill: 'none', 'stroke-width': 2, 'pointer-events': 'none', ...attrs });
+
+/**
+ * The map's SVG. `view`: `{ owners, take, release, results, candidates, selected, ourTag, label, onSelect }`:
+ *  - `owners`: `{ id: { tag, source } }` (plan.js `ownersOf`), `take` / `release` the planned ids in their order, `results` the `evaluate` answers by
+ *    `type:id`, `candidates` a set of ids to outline faintly, `selected` the id of the framed tile;
+ *  - `label(tile, owner)` is the tile's text (its `aria-label` and tooltip), `onSelect(tile)` what a click or Enter / Space on a tile does.
+ */
+export function drawMap(view, { aria, north }) {
+    const svg = s('svg', { class: 'map', viewBox: '0 0 580 585', role: 'img', 'aria-label': aria });
+    for (const tile of TILES) {
+        const { r, c } = tile;
+        const owner = view.owners[tile.id];
+        const label = view.label(tile, owner);
+        const g = s('g', { tabindex: 0, role: 'button', 'aria-label': label, 'data-id': tile.id });
+        const fill = owner ? colorOf(owner.tag) : tile.kind === 'royal' ? ROYAL : SHADES[tile.level - 1];
+        g.append(s('rect', { x: cx(c) - 20, y: cy(r) - 20, width: 40, height: 40, fill, stroke: '#111e2c' }));
+        if (owner?.source === 'hand') g.append(outline(r, c, 36, { stroke: '#102030', 'stroke-width': 1, 'stroke-dasharray': '1 3' }));
+        const mine = owner && owner.tag === view.ourTag;
+        const text = tile.kind === 'royal' ? 'R' : owner ? owner.tag : tile.kind === 'city' ? String(tile.level) : '◆';
+        g.append(s('text', { x: cx(c), y: cy(r) + 3, 'text-anchor': 'middle', fill: owner ? '#102030' : '#e0edf7', 'font-size': owner ? 10 : 12, 'font-weight': 700 }, text));
+        if (owner) g.append(s('text', { x: cx(c), y: cy(r) + 14, 'text-anchor': 'middle', fill: '#102030', 'font-size': 8 }, `${tile.kind === 'city' ? 'C' : 'SH'}${tile.level}`));
+        const takeAt = view.take.indexOf(tile.id);
+        const releaseAt = view.release.indexOf(tile.id);
+        const mark = takeAt >= 0 ? view.results.get(`take:${tile.id}`) : releaseAt >= 0 ? view.results.get(`release:${tile.id}`) : null;
+        if (mark) {
+            const color = mark.ok ? (takeAt >= 0 ? colorOf(view.ourTag) : RED) : RED;
+            if (mark.ok && releaseAt >= 0) {
+                // a planned release is darkened and crossed out over the whole tile: red on the alliance colour alone is hard to see
+                g.append(s('rect', { x: cx(c) - 20, y: cy(r) - 20, width: 40, height: 40, fill: '#16191e', 'fill-opacity': 0.55, 'pointer-events': 'none' }));
+                g.append(outline(r, c, 36, { stroke: RED, 'stroke-width': 3, 'stroke-dasharray': '4 3' }));
+                g.append(s('path', { d: `M${cx(c) - 13} ${cy(r) - 13}L${cx(c) + 13} ${cy(r) + 13}M${cx(c) + 13} ${cy(r) - 13}L${cx(c) - 13} ${cy(r) + 13}`, stroke: RED, 'stroke-width': 2.5, 'stroke-linecap': 'round', fill: 'none', 'pointer-events': 'none' }));
+            } else {
+                g.append(outline(r, c, 36, { stroke: color, 'stroke-dasharray': mark.ok ? '4 3' : undefined }));
+                const badge = takeAt >= 0 ? String(takeAt + 1) : '✕';
+                g.append(s('circle', { cx: cx(c) + 12, cy: cy(r) - 12, r: 6, fill: color, 'pointer-events': 'none' }));
+                g.append(s('text', { x: cx(c) + 12, y: cy(r) - 9, 'text-anchor': 'middle', fill: '#16191e', 'font-size': 9, 'font-weight': 700, 'pointer-events': 'none' }, badge));
+            }
+        } else if (view.candidates?.has(tile.id) && !mine) {
+            g.append(outline(r, c, 34, { stroke: '#e0edf7', 'stroke-opacity': 0.35, 'stroke-width': 1 }));
+        }
+        g.append(s('title', {}, label));
+        g.append(s('rect', { x: cx(c) - 19, y: cy(r) - 19, width: 38, height: 38, fill: 'none', stroke: '#fff', 'stroke-width': 3, 'pointer-events': 'none', visibility: view.selected === tile.id ? 'visible' : 'hidden' }));
+        const select = () => view.onSelect(tile);
+        g.addEventListener('click', select);
+        g.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            select();
+        });
+        svg.append(g);
+    }
+    COORDS.forEach((value, i) => {
+        svg.append(s('text', { x: cx(i), y: 561, 'text-anchor': 'middle', fill: '#a7bdcf', 'font-size': 9 }, String(value)));
+        svg.append(s('text', { x: 38, y: cy(SIZE - 1 - i) + 3, 'text-anchor': 'end', fill: '#a7bdcf', 'font-size': 9 }, String(value)));
+    });
+    svg.append(s('text', { x: 303, y: 14, 'text-anchor': 'middle', fill: '#a7bdcf', 'font-size': 10 }, north));
+    return svg;
+}

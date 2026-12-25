@@ -25,11 +25,11 @@ const STARTABLE = new Set(['ready', 'failed']);
  * The page's update box. `t(key, vars)`: its texts; `kid()`: the displayed server (nothing while no map is shown: the box is hidden then);
  * `freshLeft()`: the seconds the tracker still refuses a scan of it because the map was scanned less than five minutes ago, by anybody (the map's own scan time
  * tells, nothing to ask); `reload(kid)`: loads that server's map again and says whether it did (false where a search was running). Returns `{ render, load,
- * reset, stop }`: `manualStart` is for the Pumpkin Caravans and Alliance Duel Raid pages, whose server is only updated by itself after a first scan by hand (the button): until then (and again
+ * reset, stop }`: `manualOnly` is for the Territory Plan, whose map is only ever updated by the button: its polls say `auto=0`, so they follow a scan but never mark the server as watched or start one; `manualStart` is for the Pumpkin Caravans and Alliance Duel Raid pages, whose server is only updated by itself after a first scan by hand (the button): until then (and again
  * once another server is shown, `reset`) the polls do not ask for automatic updates and the ring says so; the home pages are automatic from the first visit. `render` draws the box, `load` reads the state and looks again soon (call it after every map shown and when the tab is back), `reset` forgets what is
  * known (another server is shown), `stop` ends the polling (the map could not be loaded). The ring counts down on its own, every second.
  */
-export function createMapUpdate({ box, t, kid, freshLeft, reload, manualStart = false }) {
+export function createMapUpdate({ box, t, kid, freshLeft, reload, manualStart = false, manualOnly = false }) {
     // update: the last state (with `fetchedAt`), null where it could not be read, undefined while not read yet; doneAt: the scan end the page has loaded the
     // map for (null: none seen yet); timer: the next look; starting: the start request is on its way; startError: why the last start was refused
     const state = { update: undefined, doneAt: null, timer: 0, starting: false, startError: null, armed: false };
@@ -113,7 +113,7 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload, manualStart = 
             state.timer = setTimeout(load, ms);
         };
         if (document.hidden) return later(IDLE_MS);
-        const { status, body } = await api('GET', `/api/caravans/update?kid=${server}${!manualStart || state.armed ? '&auto=1' : ''}`);
+        const { status, body } = await api('GET', `/api/caravans/update?kid=${server}${manualOnly ? '&auto=0' : !manualStart || state.armed ? '&auto=1' : ''}`);
         if (kid() !== server) return; // another server was looked up meanwhile: its own look follows
         if (status !== 200) {
             state.update = null;

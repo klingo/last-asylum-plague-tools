@@ -70,3 +70,11 @@ test('the mock servers and boards are what the world rank sweep reads: it finish
     assert.equal(boards.power.rows.length, 100);
     assert.ok(boards.power.rows[0][4] > 1, 'stronger servers are ahead of its best player');
 });
+
+test('the mock map lists made-up territories only when `mechs` is asked for, and the Territory Plan reads them', async () => {
+    const { findTerritories } = await import('../../src/tools/territory/territory.js');
+    assert.equal(mapAt(FIXTURE, NOW).mechs, undefined);
+    const found = findTerritories(mapAt(FIXTURE, NOW, 'cities,thieves,mechs'), NOW);
+    assert.equal(found.total, 10);
+    assert.equal(found.tiles.filter((t) => t.tag === 'SOIM').length, 4);
+});

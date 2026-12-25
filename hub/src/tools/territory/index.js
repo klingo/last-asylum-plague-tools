@@ -1,0 +1,46 @@
+/**
+ * The Territory Plan, shown by `public/territory/`: who holds each city and stronghold of the home server's Frozen Era map, and what our alliance
+ * plans to take next and to give up (the rules: `public/territory/plan.js`).
+ *
+ * Two parts. The map: `GET /api/territory/map` is the home view of the shared map read (`HOME_VIEW` in `../caravans/index.js`, the layer `mechs`,
+ * kept and refreshed like the Thief Hunt's and the Visitors', so it costs no request of its own; a scan is started with the button of
+ * `shell/map-update.js`). The state: one document, `documents` 'territory' / 'state' = `{ version, owners, take, release }`, with `owners` the holders
+ * the admin set by hand for the tiles the tracker's map doesn't list (while the tracker's `mechs` list is empty that is all of them) and
+ * `take` / `release` the plan. Everyone with the view password reads it; only the admin password writes it: `PUT /state` with the whole document
+ * and the `version` it was read at (409 `stale` when it was saved elsewhere meanwhile, as the leadership draft does).
+ *
+ * Routes below `/api/territory`: `GET /map`, `GET /state` (`{ state, alliance }`, our alliance being `ALLIANCE` of wrangler.toml) and `PUT /state { state }`.
+ */
+import { ADMIN, VIEW } from '../../auth.js';
+import { homeServer } from '../../base.js';
+import { getDoc, putDoc } from '../../db.js';
+import { fail, json } from '../../http.js';
+import { HOME_VIEW, handleView } from '../caravans/index.js';
+import { emptyState, validState } from '../../../public/territory/plan.js';
+
+export const levelFor = (method) => (method === 'PUT' ? ADMIN : VIEW);
+
+/** The stored document; before the first save, or if the stored one is broken, an empty one. */
+const stored = async (env) => validState(await getDoc(env.DB, 'territory', 'state')) ?? emptyState();
+
+async function save(request, env) {
+    const body = await request.json().catch(() => null);
+    const state = validState(body?.state);
+    if (!state) return fail('invalid', 400);
+    const current = await stored(env);
+    if (state.version !== current.version) return fail('stale', 409);
+    const saved = { ...state, version: current.version + 1 };
+    await putDoc(env.DB, 'territory', 'state', saved);
+    return json({ state: saved });
+}
+
+/** `/api/territory/<path>`. */
+export async function handle(request, env, path, now = new Date()) {
+    if (request.method === 'GET' && path === '/map') {
+        const kid = await homeServer(env);
+        return kid === null ? fail('not_configured', 500) : handleView('territory', HOME_VIEW, kid, env, now);
+    }
+    if (request.method === 'GET' && path === '/state') return json({ state: await stored(env), alliance: env.ALLIANCE });
+    if (request.method === 'PUT' && path === '/state') return save(request, env);
+    return fail('not_found', 404);
+}

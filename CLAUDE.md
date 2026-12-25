@@ -25,7 +25,7 @@ tests and `.gitignore`; they share no code. The Python tools run on Windows with
 
 ## Hub
 
-`hub/` serves `/squads/`, `/ranks/` (hidden: `hidden: true` in `public/shell/pages.js` keeps it off the masthead and the home page), `/caravans/` (and `/caravans/visitors`), `/raid/`, `/thieves/`, `/plunder/`, `/arena/`, `/leadership/`, `/furnace/` (the Blazing Furnace, under the masthead group "Frozen Era": a public page with no API), `/admin/` and, behind the
+`hub/` serves `/squads/`, `/ranks/` (hidden: `hidden: true` in `public/shell/pages.js` keeps it off the masthead and the home page), `/caravans/` (and `/caravans/visitors`), `/raid/`, `/thieves/`, `/plunder/`, `/arena/`, `/leadership/`, `/furnace/` (the Blazing Furnace, under the masthead group "Frozen Era": a public page with no API), `/territory/` (the Territory Plan, same group), `/admin/` and, behind the
 view password, the Alliance Duel at `/duel/` (the viewer of `game_ad_ranking_capture/`, exported into the build). `hub/README.md`
 has the pages, what they show and what their numbers mean, the setup, the layout and the free plan's limits.
 
@@ -130,11 +130,11 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   (pure: `parseKid`, `findCaravans`, `CARAVAN_QUALITY` / `CARAVAN_PLUNDERED`, `TRAIN_KIND` / `TRAIN_PLUNDERED_LIMIT`, `viewDueAt`), `foreigners.js`, `hives.js`, `bounds.js`, `map.js` (the
   envelope, the clock and the lenient row readers), `update.js` (the scan's state), `auto.js` (pure: when the Worker scans by itself) and `usage.js` (the day's map budget). The views of a map all go
   through `handleView` (the thieves too), so the cache, the lease and the budget are the same. **Our own server's map is read once for everything its pages show**
-  (`HOME_VIEW`: `layers=cities,thieves`, parsed once, kept as `view:foreigners:<kid>` and `view:thieves:<kid>` with the same time, so Visitors and Thief Hunt are always one scan
+  (`HOME_VIEW`: `layers=cities,thieves,mechs`, parsed once, kept as `view:foreigners:<kid>`, `view:thieves:<kid>` and `view:territory:<kid>` with the same time, so Visitors, Thief Hunt and the Territory Plan are always one scan
   and one request; a Thieves request can now be the one that pays the ~3 MB parse: watch Observability for CPU exceeded on `/api/thieves/list`, and if it happens let only the request that sees a scan `done` read it); a bubble server is read for `caravans` (`LIST_VIEW`).
 - **The data is the key API's `GET /v1/map/<server>?layers=`** (a **Pro** key; the website's own `/api/map` answers 403 since 2026-12), in the shape of
   `tracker_api/openapi.json` (`getMap`): named fields, times in Unix seconds, `scanned_at` and `age_sec` (their sum is the tracker's own "now", `serverMs`).
-  Each look is **one request of the key** whatever the layers (we ask for `caravans` or `cities,thieves`, never `resources` or `mechs`), and a map is
+  Each look is **one request of the key** whatever the layers (we ask for `caravans` or `cities,thieves,mechs`, never `resources`), and a map is
   several MB (the visitors view parses about 3 MB of `cities`: the free plan's 10 ms CPU is thin there; watch Observability). **The `caravans` and `thieves`
   lists were EMPTY on every server when this was written (their events were off), so the shape of their rows (`owner`, `found_by`, `from`, `to`) is read
   leniently and not checked against real data**: say so where it matters, replace the fixture's rows with a real answer when an event runs, and run
@@ -235,6 +235,22 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   may carry the absolute amounts held; `ratioFromAmounts` turns them into the share and only that is stored. It is set
   once and read-only afterwards, by the user's decision: no route changes it (to correct it, remove and add the player again).
   The resource icons are `public/assets/icons/<grain|herb|timber|vip>.png`, added by the user (a resource gets a colour swatch while its file is missing).
+
+### Territory Plan (`src/tools/territory/`, `public/territory/`)
+
+- A page of the "Frozen Era" group for the home server's 13 by 13 territory grid (cities and strongholds around the Royal City): the map is drawn like the community
+  planner's (FLOK, same SVG measures and alliance colours; only the game's structure was taken from it, never its plans), and the admin plans which tiles **our alliance
+  (`ALLIANCE`) takes next and which it abandons**. The rules (`public/territory/plan.js`, pure, shared by the page and tests): at most 6 cities + 4 strongholds held at once,
+  at most 3 cities + 2 strongholds taken in the plan (it is one day's batch), a take must touch (diagonals count) a held tile or an earlier take; a tile marked for
+  abandoning counts as a neighbour only while below the held limit of its kind, at the limit the abandon happens first. Not enforced: staying connected after an abandon, level unlock days, RES.
+  No Fire Crystals, Charcoal, buff sums or day slider, by the user's decision.
+- **Owners** = the tracker's `mechs` layer (`findTerritories`; read with the home map in `HOME_VIEW`, no extra request) where it lists a tile, else the admin's hand-made owner
+  (any tile to any alliance: "Owners" mode). `mechs` was EMPTY on server 127 on 2026-12-25 and its row shape is a guess (`tracker_api/openapi.json`, `MapMech`), so the
+  hand-made owners carry the page until the tracker fills it; check the reader against the first real rows.
+- **Access:** view password sees (`GET /map`, `GET /state`), admin edits (`PUT /state`, version-checked: 409 `stale`). State: `documents` 'territory' / 'state'
+  (`{ version, owners, take, release }`).
+- **The map is only updated by a click**: the page's update box uses `createMapUpdate({ manualOnly: true })`, whose polls send `auto=0`, so they follow a scan but never mark the
+  server as watched and never start one (the normal poll of the home server with the action password does, on every other page).
 
 ### Arena Compare (`src/tools/arena/`, `public/arena/`)
 

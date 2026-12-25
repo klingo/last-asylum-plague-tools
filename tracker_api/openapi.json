@@ -258,7 +258,7 @@
           "Map"
         ],
         "summary": "A server's map, by layer (Pro)",
-        "description": "One kingdom's map as the tracker last scanned it (`scanned_at`, Unix seconds; `age_sec` is how old that is as it answers), by layer. **Needs a Pro key** (an active Patreon membership of the tracker): any other key gets `403 pro_required` and is not charged. Every call is one request of the key's day, whatever `layers` is. `layers` is a comma list of `cities` (which brings `alliances`), `resources`, `thieves`, `caravans`, `mechs`, `royal_city`; the default is all of them, and a full kingdom is several MB (about 15'000 cities: 3 MB for `cities` alone, 0.5 MB gzipped), so ask for what is needed. The tools use `cities`, `thieves` and `caravans`. `x0`, `y0`, `x1`, `y1` keep only what lies in that box. A kingdom is scanned every 6 hours and whenever somebody runs `postMapUpdate`. An unknown server answers `404 unknown_server`. **Not documented, observed once (2026-12-12): the answer seemed to be reused for about 30 seconds** (the response said `cache-control: private, max-age=30`, which only addresses clients; two reads 21 s apart had the same `age_sec`). The tracker's docs say nothing of caching on the map routes and nothing of how soon a finished scan shows in the map (they say only: when the job is `done`, read its `map_url`). So a map read right after a scan finished may still be the old one: check `scanned_at` against the scan and ask again later (the hub does, `scanMissing`), and read the job's `map_url` once (the hub does, if it is an address of this API's own map: `scanMapPath`).\n\nWhat was seen and what was not: the envelope, `cities`, `alliances` and `bounds` are real answers (server 88, 2026-12-12). The `thieves` and `caravans` lists were EMPTY on every server asked (98, 100, 107, 110, 127, 88: their events were off), so the rows of those two are written from the docs' field names only (`x-meaning: inferred`: the shape of `owner`, `found_by`, `from` and `to` is a guess, which the hub's readers `src/tools/caravans/map.js` accept leniently). `resources`, `mechs` and `royal_city` were never asked for. This replaces the website's `/api/map`, which answers 403 to everybody but the website since 2026-12.",
+        "description": "One kingdom's map as the tracker last scanned it (`scanned_at`, Unix seconds; `age_sec` is how old that is as it answers), by layer. **Needs a Pro key** (an active Patreon membership of the tracker): any other key gets `403 pro_required` and is not charged. Every call is one request of the key's day, whatever `layers` is. `layers` is a comma list of `cities` (which brings `alliances`), `resources`, `thieves`, `caravans`, `mechs`, `royal_city`; the default is all of them, and a full kingdom is several MB (about 15'000 cities: 3 MB for `cities` alone, 0.5 MB gzipped), so ask for what is needed. The tools use `cities`, `thieves`, `caravans` and `mechs`. `x0`, `y0`, `x1`, `y1` keep only what lies in that box. A kingdom is scanned every 6 hours and whenever somebody runs `postMapUpdate`. An unknown server answers `404 unknown_server`. **Not documented, observed once (2026-12-12): the answer seemed to be reused for about 30 seconds** (the response said `cache-control: private, max-age=30`, which only addresses clients; two reads 21 s apart had the same `age_sec`). The tracker's docs say nothing of caching on the map routes and nothing of how soon a finished scan shows in the map (they say only: when the job is `done`, read its `map_url`). So a map read right after a scan finished may still be the old one: check `scanned_at` against the scan and ask again later (the hub does, `scanMissing`), and read the job's `map_url` once (the hub does, if it is an address of this API's own map: `scanMapPath`).\n\nWhat was seen and what was not: the envelope, `cities`, `alliances` and `bounds` are real answers (server 88, 2026-12-12). The `thieves` and `caravans` lists were EMPTY on every server asked (98, 100, 107, 110, 127, 88: their events were off), so the rows of those two are written from the docs' field names only (`x-meaning: inferred`: the shape of `owner`, `found_by`, `from` and `to` is a guess, which the hub's readers `src/tools/caravans/map.js` accept leniently). `mechs` was asked for on server 127 (2026-12-25) and was EMPTY, so its rows are written from the docs' field names only (`MapMech`, `x-meaning: inferred`), like the two above; `royal_city` was asked for there and answered with the Royal City and its holding alliance. `resources` was never asked for. The hub's Territory Plan reads `mechs` and works as soon as the list carries rows (`src/tools/territory/territory.js`). This replaces the website's `/api/map`, which answers 403 to everybody but the website since 2026-12.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Server"
@@ -357,7 +357,8 @@
                   "layers": [
                     "cities",
                     "thieves",
-                    "caravans"
+                    "caravans",
+                    "mechs"
                   ],
                   "cities": [
                     {
@@ -410,6 +411,20 @@
                       "found_by": {
                         "name": "ExamplePlayer",
                         "alliance_tag": "EXMP"
+                      }
+                    }
+                  ],
+                  "mechs": [
+                    {
+                      "name": "Stronghold",
+                      "level": 2,
+                      "x": 887,
+                      "y": 337,
+                      "state": "occupied",
+                      "alliance": {
+                        "id": 20000001,
+                        "tag": "EXMP",
+                        "name": "Example Alliance"
                       }
                     }
                   ],
@@ -482,7 +497,8 @@
         "x-cost": 1,
         "x-freshness": "As old as the tracker's last scan of the kingdom (`scanned_at`): every 6 hours, and whenever somebody runs `postMapUpdate`.",
         "x-used-by": [
-          "hub/src/tools/caravans/index.js#handleView"
+          "hub/src/tools/caravans/index.js#handleView",
+          "hub/src/tools/territory/territory.js#findTerritories"
         ]
       }
     },
@@ -1962,15 +1978,17 @@
           },
           "mechs": {
             "type": "array",
-            "items": {},
-            "x-meaning": "unknown",
-            "description": "Never asked for. The docs: `name`, `level`, `x`, `y`, `state`, `hp`, `max_hp`, `npc_troops`, `alliance`, `protected_until`, `fight_at`, `first_occupied_by`."
+            "items": {
+              "$ref": "#/components/schemas/MapMech"
+            },
+            "x-meaning": "inferred",
+            "description": "The Frozen Era territories (cities and strongholds of the 13 by 13 grid around the Royal City), or whatever the tracker means by `mechs`. EMPTY on server 127 on 2026-12-25 although the grid is in play there; the tracker's author was asked to fill it."
           },
           "royal_city": {
             "type": "object",
             "additionalProperties": true,
             "x-meaning": "unknown",
-            "description": "Never asked for. The docs: the Royal City at 500, 500 with its holding `alliance` and the `king`."
+            "description": "The Royal City at 500, 500 with its holding `alliance` and the `king` (asked for on server 127 on 2026-12-25: an object; the hub does not use it)."
           }
         }
       },
@@ -2092,6 +2110,52 @@
             "description": "How many of its players are on this map."
           }
         }
+      },
+      "MapMech": {
+        "type": "object",
+        "description": "One territory on the map. Written from the docs (`name`, `level`, `x`, `y`, `state`, `hp`, `max_hp`, `npc_troops`, `alliance`, `protected_until`, `fight_at`, `first_occupied_by`); the list was empty when this was written, so the shape of `alliance` (an object with the tag as here, or the tag alone) is a guess. The hub's reader `src/tools/territory/territory.js` accepts both, plus `alliance_tag`, and puts a row on the grid tile nearest to `x`, `y`.",
+        "required": [
+          "x",
+          "y"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The territory's name.",
+            "x-meaning": "inferred"
+          },
+          "level": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Its level.",
+            "x-meaning": "inferred"
+          },
+          "x": {
+            "type": "integer",
+            "description": "Place."
+          },
+          "y": {
+            "type": "integer",
+            "description": "Place."
+          },
+          "state": {
+            "type": "string",
+            "description": "Whether somebody holds it (`occupied`) or not: the values are a guess.",
+            "x-meaning": "inferred"
+          },
+          "alliance": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "The holding alliance (`id`, `tag`, `name`), null while nobody holds it.",
+            "x-meaning": "inferred"
+          }
+        },
+        "additionalProperties": true
       },
       "MapThief": {
         "type": "object",

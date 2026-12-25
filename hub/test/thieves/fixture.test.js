@@ -56,5 +56,5 @@ test("the Worker's answer for the map: the home server's thieves, with the allia
     assert.equal(friend.body.serverMs, SERVER_MS);
     const owner = await call(env, '/api/thieves/list', { password: ADMIN });
     assert.deepEqual(owner.body.me, { nick: 'Klingo', tag: 'AP3X', kid: 88, x: 500, y: 450 });
-    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/88?layers=cities,thieves']); // one request, the second look was kept
+    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/88?layers=cities,thieves,mechs']); // one request, the second look was kept
 });

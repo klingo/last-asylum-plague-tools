@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import { getDoc, putDoc } from '../../src/db.js';
+import { findTerritories } from '../../src/tools/territory/territory.js';
+import { ACTION, ADMIN, VIEW, call, isolate, makeEnv, mapApi } from '../helpers.js';
+
+isolate();
+
+const NOW = Date.now();
+/** The home map as the Worker reads it (`layers=cities,thieves,mechs`); `mechs` is the territory list. */
+const mapOf = (mechs, extra = {}) => ({ server: 127, scanned_at: NOW / 1000 - 300, age_sec: 300, bounds: { min: 1, max: 1000 }, layers: ['cities', 'thieves', 'mechs'], cities: [], alliances: [], thieves: [], mechs, ...extra });
+/** A row of `mechs` (the shape the docs' field names suggest: the list was empty when this was written). */
+const row = (x, y, tag, extra = {}) => ({ name: 'x', level: 1, x, y, state: 'occupied', alliance: tag === undefined ? null : { id: 1, tag, name: 'Some Alliance', server: 127 }, ...extra });
+
+let env;
+beforeEach(() => {
+    env = makeEnv();
+});
+
+test('the map and the state need the view password; saving needs the admin password; nothing else exists', async () => {
+    mapApi({ maps: { 127: mapOf([]) } });
+    for (const path of ['/api/territory/map', '/api/territory/state']) {
+        for (const [password, status] of [[null, 401], [VIEW, 200], [ACTION, 200], [ADMIN, 200]]) assert.equal((await call(env, path, { password })).status, status, `${path} ${password}`);
+    }
+    const state = { version: 0, owners: {}, take: [], release: [] };
+    for (const [password, status] of [[null, 401], [VIEW, 403], [ACTION, 403], [ADMIN, 200]]) assert.equal((await call(env, '/api/territory/state', { method: 'PUT', body: { state }, password })).status, status, String(password));
+    assert.equal((await call(env, '/api/territory/other')).status, 404);
+    assert.equal((await call(env, '/api/territory/map', { method: 'POST' })).status, 404);
+});
+
+test('the state starts empty and names our alliance (ALLIANCE of wrangler.toml); a save keeps it, moves the version on and is read back', async () => {
+    const first = await call(env, '/api/territory/state', { password: VIEW });
+    assert.deepEqual(first.body, { state: { version: 0, owners: {}, take: [], release: [] }, alliance: 'SoIM' });
+    const doc = { version: 0, owners: { '887:262': 'flok' }, take: ['887:412'], release: ['962:337'] };
+    const saved = await call(env, '/api/territory/state', { method: 'PUT', body: { state: doc } });
+    assert.deepEqual(saved.body.state, { version: 1, owners: { '887:262': 'FLOK' }, take: ['887:412'], release: ['962:337'] });
+    assert.deepEqual((await call(env, '/api/territory/state', { password: VIEW })).body.state, saved.body.state);
+});
+
+test('a state saved from an older version is refused (409), so the admin never overwrites a newer save; a broken one is refused (400)', async () => {
+    const doc = { version: 0, owners: {}, take: [], release: [] };
+    await call(env, '/api/territory/state', { method: 'PUT', body: { state: doc } });
+    const stale = await call(env, '/api/territory/state', { method: 'PUT', body: { state: { ...doc, take: ['887:262'] } } });
+    assert.deepEqual([stale.status, stale.body], [409, { error: 'stale' }]);
+    const next = await call(env, '/api/territory/state', { method: 'PUT', body: { state: { ...doc, version: 1, take: ['887:262'] } } });
+    assert.equal(next.body.state.version, 2);
+    for (const state of [{ ...doc, version: 2, take: ['500:500'] }, { ...doc, version: 2, owners: { '887:262': 'nope!' } }, null, 'x']) {
+        assert.deepEqual([(await call(env, '/api/territory/state', { method: 'PUT', body: { state } })).status, (await call(env, '/api/territory/state', { method: 'PUT', body: { state } })).body], [400, { error: 'invalid' }]);
+    }
+    assert.equal((await call(env, '/api/territory/state', { method: 'PUT' })).status, 400);
+});
+
+test('a stored document that is broken reads as an empty state', async () => {
+    await putDoc(env.DB, 'territory', 'state', { version: 'x' });
+    assert.deepEqual((await call(env, '/api/territory/state')).body.state, { version: 0, owners: {}, take: [], release: [] });
+});
+
+test("the map is the home server's `mechs` list: one row per tile with its holder, read in the one request the home pages share", async () => {
+    const api = mapApi({ maps: { 127: mapOf([row(962, 337, 'SoIM'), row(887, 262, 'FLOK'), row(812, 337, undefined), row(500, 500, 'SoIM')]) } });
+    const answer = await call(env, '/api/territory/map', { password: VIEW });
+    assert.equal(answer.status, 200);
+    assert.deepEqual(answer.body.tiles, [{ id: '962:337', tag: 'SOIM' }, { id: '887:262', tag: 'FLOK' }, { id: '812:337', tag: '' }]); // the Royal City is not a tile to hold
+    assert.deepEqual([answer.body.kid, answer.body.total], [127, 4]);
+    assert.ok(answer.body.scanAt < answer.body.serverMs);
+    assert.deepEqual(api.calls.map((c) => [c.method, c.path]), [['GET', '/v1/map/127?layers=cities,thieves,mechs']]);
+    await call(env, '/api/thieves/list', { password: ACTION });
+    await call(env, '/api/caravans/foreigners?kid=127', { password: null });
+    assert.equal(api.calls.length, 1, 'the territories, the thieves and the visitors are one scan');
+});
+
+test('while the tracker lists no territories (the list is empty) the map has none, and says so', async () => {
+    mapApi({ maps: { 127: mapOf([]) } });
+    const answer = await call(env, '/api/territory/map', { password: VIEW });
+    assert.deepEqual([answer.status, answer.body.tiles, answer.body.total], [200, [], 0]);
+});
+
+test('a map without a `mechs` list, or whose rows lie on no tile, is a changed format (502)', async () => {
+    mapApi({ maps: { 127: mapOf(undefined) } });
+    const missing = await call(env, '/api/territory/map', { password: VIEW });
+    assert.deepEqual([missing.status, missing.body], [502, { error: 'upstream_changed' }]);
+    const other = makeEnv();
+    mapApi({ maps: { 127: mapOf([{ weird: true }, { x: 456, y: 456, alliance: null }]) } });
+    assert.equal((await call(other, '/api/territory/map', { password: VIEW })).status, 502);
+});
+
+test('the update poll with auto=0 follows a scan but never marks the server as watched or starts one; the usual poll of the home server does', async () => {
+    const api = mapApi({ jobs: { 7: { status: 'scanning', progress_pct: 40 } } });
+    const manual = await call(env, '/api/caravans/update?kid=127&auto=0', { password: ACTION });
+    assert.deepEqual([manual.status, manual.body.manual, manual.body.nextAutoSec, manual.body.job, manual.body.auto], [200, true, null, null, true]);
+    assert.deepEqual(api.calls, []);
+    assert.equal(await getDoc(env.DB, 'map', 'watch'), null);
+    const usual = await call(env, '/api/caravans/update?kid=127', { password: ACTION });
+    assert.equal(usual.body.manual, false);
+    assert.deepEqual(api.calls.filter((c) => c.method === 'POST').map((c) => c.path), ['/v1/map/127/update']);
+    // once a scan goes, the manual poll still follows it (the job is free)
+    const following = await call(env, '/api/caravans/update?kid=127&auto=0', { password: ACTION });
+    assert.equal(following.body.job.status, 'scanning');
+});
+
+test('the button still starts a scan with the action password, as on every map page', async () => {
+    const api = mapApi({});
+    assert.equal((await call(env, '/api/caravans/update?kid=127', { method: 'POST', password: VIEW })).status, 403);
+    const started = await call(env, '/api/caravans/update?kid=127', { method: 'POST', password: ACTION });
+    assert.equal(started.status, 200);
+    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/127/update']);
+});
+
+test('a row is read leniently: the holder as an object with a tag, a plain tag or `alliance_tag`; a place between two tiles is the nearer; no holder is nobody', () => {
+    const found = findTerritories(
+        mapOf([
+            { x: 962, y: 337, alliance: { tag: 'soim' } },
+            { x: 887, y: 262, alliance: 'flok' },
+            { x: 812, y: 337, alliance_tag: 'NSK' },
+            { x: 800, y: 340 }, // between: the nearer tile again, this row wins
+            { x: 737, y: 337, alliance: null },
+            { x: 1, y: 1 }, // snaps to a corner tile
+            { x: 500, y: 500, alliance: { tag: 'SoIM' } },
+            null,
+        ]),
+        NOW,
+    );
+    assert.deepEqual(found.tiles, [{ id: '962:337', tag: 'SOIM' }, { id: '887:262', tag: 'FLOK' }, { id: '812:337', tag: '' }, { id: '737:337', tag: '' }, { id: '37:37', tag: '' }]);
+    assert.equal(found.total, 8);
+    assert.equal(findTerritories(null), null);
+    assert.equal(findTerritories({ mechs: 'x' }), null);
+});

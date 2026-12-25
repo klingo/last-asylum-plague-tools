@@ -9,8 +9,8 @@
  *
  * The maps come from the tracker's key API (`GET /v1/map/<server>?layers=...`, a Pro key, one request of the key each time,
  * a few MB for the cities), of which only the filtered answer is kept: the raw map would cost more CPU to store than a free
- * Worker has. Our own server is read in one request for everything its pages show (`HOME_VIEW`: the visitors and the thieves, `layers=cities,thieves`),
- * so Visitors and Thief Hunt are always the same map; a bubble server is read for its caravans (`LIST_VIEW`), a raid server for its cities (`raidView`). The pages are public, so they must
+ * Worker has. Our own server is read in one request for everything its pages show (`HOME_VIEW`: the visitors, the thieves and the territories,
+ * `layers=cities,thieves,mechs`), so Visitors, Thief Hunt and the Territory Plan are always the same map; a bubble server is read for its caravans (`LIST_VIEW`), a raid server for its cities (`raidView`). The pages are public, so they must
  * not decide what the key is spent on:
  *  - only the offered servers (`public/caravans/servers.js`) are looked at, anything else is `server_not_offered` before a cache or
  *    the tracker is touched; nothing is asked of the tracker for a request that can be answered from what is kept;
@@ -22,7 +22,8 @@
  *
  * Scans: while somebody has a map page open its poll of `GET /update` marks the server as watched (auto.js), and that same request starts the
  * next scan when one is due: the kingdom's 5 minutes are over, a key's 10 minutes (the slots) are over, the budget has room. Nothing is scanned while nobody
- * watches, and a request starts no more than that, so don't add a way around it. Only a poll with the action password counts as watching and may start a scan
+ * watches, and a request starts no more than that, so don't add a way around it. A poll with `auto=0` (the Territory Plan, which only updates by a click) follows the job
+ * but neither counts as watching nor starts a scan. Only a poll with the action password counts as watching and may start a scan
  * (a public visitor's poll is answered with `auto: false`, and the page then polls no more and shows only the link to the tracker's own site). The button (`POST /update`, the action password) starts the same
  * scan a little early, never against the kingdom's wait or the key's slot. Anybody's poll follows the job (`GET /v1/map/jobs/<id>` is free) and moves
  * the stored state on.
@@ -40,6 +41,7 @@ import { ARM_MS, WATCH_MS, WATCH_WRITE_MS, firstSlot, kingdomLeftMs, lastScanOf,
 import { findCaravans, parseKid, viewDueAt } from './caravans.js';
 import { findForeigners } from './foreigners.js';
 import { findRaidTargets } from './raid.js';
+import { findTerritories } from '../territory/territory.js';
 import { findThieves } from '../thieves/thieves.js';
 import { API_REUSE_MS, afterJob, afterStart, emptyState, isActive, keyWait, pollDelayMs, publicState, scanMapPath, scanMissing, settle } from './update.js';
 import { callsLeft, countCall, readUsage } from './usage.js';
@@ -60,11 +62,12 @@ const LIST_VIEW = {
 };
 export const HOME_VIEW = {
     group: 'home',
-    layers: 'cities,thieves',
-    builds: { foreigners: findForeigners, thieves: findThieves },
+    layers: 'cities,thieves,mechs',
+    builds: { foreigners: findForeigners, thieves: findThieves, territory: findTerritories },
     log: {
         foreigners: (found) => `${found.players.length} players from another server of ${found.total}`,
         thieves: (found) => `${found.thieves.length} thieves of ${found.total} on the map`,
+        territory: (found) => `${found.tiles.length} territories of ${found.total} rows`,
     },
 };
 
@@ -77,7 +80,7 @@ const raidView = (home, tag) => ({
 });
 
 /** Every view a map is kept as: any `view:<name>:<kid>` tells about the kingdom's last scan. */
-const VIEW_NAMES = ['list', 'foreigners', 'thieves', 'raid'];
+const VIEW_NAMES = ['list', 'foreigners', 'thieves', 'territory', 'raid'];
 
 const stateKey = (kid) => `view:update:${kid}`;
 
@@ -234,7 +237,9 @@ async function handleUpdate(request, env, kid, home, now) {
     // Our own server is watched by every poll. A caravan or raid server only by the polls of a page that asks for it (`auto=1`) after somebody started a scan of it by hand
     // (the button arms it, and the page then polls with `auto=1`, which keeps it armed): a page that has just opened it, or changed to it, is manual.
     const wantsAuto = new URL(request.url).searchParams.get('auto') === '1';
-    const automatic = viewer && (kid === home || !get || (wantsAuto && nowMs - (armed[kid] ?? 0) < ARM_MS));
+    // A page that only ever updates its map by a click (the Territory Plan, `auto=0`) follows the scan but neither marks the server as watched nor starts a scan itself.
+    const manualOnly = get && new URL(request.url).searchParams.get('auto') === '0';
+    const automatic = viewer && !manualOnly && (kid === home || !get || (wantsAuto && nowMs - (armed[kid] ?? 0) < ARM_MS));
     if (automatic && (!get || nowMs - (watching[kid] ?? 0) >= WATCH_WRITE_MS)) {
         watching[kid] = nowMs;
         for (const other of Object.keys(watching)) if (nowMs - watching[other] >= WATCH_MS * 10) delete watching[other];
@@ -266,7 +271,7 @@ async function handleUpdate(request, env, kid, home, now) {
             if (state.job?.status === 'done' && isActive(stored)) console.log(`scan job ${state.job.id} of server ${kid} is done, map_url: ${state.job.mapUrl ?? 'none'}`); // what the tracker calls it, for the next one who reads the logs
             servers[kid].busy = isActive(state);
         }
-        const pick = slot && viewer ? pickScan({ servers, home, slotAt: slot.at, nowMs }) : null;
+        const pick = slot && viewer && !manualOnly ? pickScan({ servers, home, slotAt: slot.at, nowMs }) : null;
         if (pick !== null && (await claimLease(env.DB, 'lease:scan', SCAN_LEASE_MS, now))) {
             const target = pick === kid ? state : settle(found.get(stateKey(pick))?.body ?? emptyState(), nowMs);
             const started = await startScan(env, pick, { state: target, slots, slot, usage, now });

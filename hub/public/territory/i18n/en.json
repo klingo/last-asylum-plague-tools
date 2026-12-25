@@ -1,0 +1,146 @@
+{
+  "header": {
+    "title": "Territory Plan"
+  },
+  "map": {
+    "title": "Territorial map",
+    "label": "Territorial map of the kingdom",
+    "north": "NORTH",
+    "select": "Select a territory on the map."
+  },
+  "tile": {
+    "city": "City",
+    "stronghold": "Stronghold",
+    "royal": "Royal City",
+    "level": "Lv.{level}",
+    "res": "{n} RES",
+    "buff": "{type} +{bonus}%",
+    "free": "Nobody holds it",
+    "from_api": "held by {tag}, from the tracker",
+    "by_hand": "held by {tag}, set by hand"
+  },
+  "buff": {
+    "Timber": "Timber",
+    "Grain": "Grain",
+    "Herb": "Herb",
+    "Gathering": "Gathering",
+    "Healing": "Healing",
+    "Construction": "Construction",
+    "Training": "Training",
+    "Research": "Research"
+  },
+  "summary": {
+    "scan": "Map scan {age} ago",
+    "scan_title": "How old the tracker's last scan of the map is: the owners are only as fresh as this.",
+    "read": "Read from the tracker {age} ago",
+    "read_now": "Read from the tracker just now",
+    "read_title": "This site reuses what it read for a while to spare the tracker's request limit (5 minutes), so it can be older than the scan itself. A finished scan renews it at once.",
+    "scan_unknown": "Scan time unknown"
+  },
+  "source": {
+    "rows": "The tracker lists {n} of the {all} territories; the others show the owners set by hand.",
+    "none": "The tracker lists no territories for this server yet. The owners shown are the ones set by hand."
+  },
+  "mode": {
+    "label": "Edit",
+    "plan": "Plan takes and releases",
+    "owners": "Set owners by hand"
+  },
+  "palette": {
+    "label": "Give the tile to",
+    "nobody": "Nobody"
+  },
+  "actions": {
+    "save": "Save",
+    "undo": "Undo changes",
+    "clear": "Clear plan",
+    "unsaved": "Unsaved changes",
+    "saved": "Saved",
+    "remove": "Remove"
+  },
+  "plan": {
+    "title": "Plan",
+    "empty": "Nothing planned yet. Click a tile to plan taking it, or one of ours to plan giving it up.",
+    "read_only": "Only the admin can change the plan.",
+    "take": "TAKE",
+    "release": "RELEASE",
+    "via": "Next to {id}",
+    "release_first": "Release {id} first (limit reached)"
+  },
+  "stats": {
+    "cities": "Cities held",
+    "strongholds": "Strongholds held",
+    "taken": "Taken in the plan",
+    "held_value": "{now} → {after} / {max}",
+    "taken_value": "{cities} / {citiesMax} cities · {strongholds} / {strongholdsMax} strongholds"
+  },
+  "rules": {
+    "note": "Limits: 6 cities and 4 strongholds held at once, 3 cities and 2 strongholds taken per day. A take must touch a tile we hold or take before it (diagonals count). A tile marked for release counts as a neighbour only while we are below the limit."
+  },
+  "reason": {
+    "not_adjacent": "No tile we hold, or take before it, touches it.",
+    "held_limit": "Limit reached: release one of this kind first.",
+    "daily_limit": "The daily limit of this kind is reached.",
+    "already_held": "Already ours: nothing to do.",
+    "not_held": "We no longer hold it: nothing to do.",
+    "royal": "The Royal City can't be taken here."
+  },
+  "notice": {
+    "api_owned": "The tracker lists this tile, so its owner can't be set by hand."
+  },
+  "update": {
+    "label": "Map update",
+    "ring_next": "until the next update",
+    "ring_behind_home": "until the next update",
+    "ring_manual": "the map only updates when you press the button",
+    "ring_manual_wait": "until the next update is possible",
+    "ring_starting": "starting the update…",
+    "ring_running": "updating the map…",
+    "queued": "waiting, place {position}",
+    "queued_plain": "waiting",
+    "paused": "paused",
+    "outage": "game outage, try again later",
+    "budget": "today's map calls are used up",
+    "button": "Update map",
+    "button_title": "Asks the tracker for a fresh scan of this server's map now (about 30 seconds). This page loads the new map when the scan is done; it never starts a scan by itself.",
+    "link": "Update on the site",
+    "link_title": "Opens the tracker's map in a new tab, where its own “Update Map” button can scan the server as well: that has its own cooldown, apart from the button here. This page shows the new map once its kept copy is renewed.",
+    "unavailable": "status not available"
+  },
+  "stale": {
+    "budget": "Today's map calls are used up: this is the last map that was kept.",
+    "busy": "Another visitor is loading the newer map right now: this is the last map that was kept.",
+    "failed": "The tracker's map could not be loaded: this is the last map that was kept.",
+    "pending": "A new scan has just finished, but its map isn't ready yet: you still see the older one. Nothing to do, this page loads the new one by itself."
+  },
+  "error": {
+    "network": "The server could not be reached.",
+    "unknown_server": "The tracker does not know this server.",
+    "pro_required": "The tracker's key has no Pro membership: maps are not available.",
+    "keys_used_up": "No request of the tracker's key is left today.",
+    "tracker_limit": "The tracker's request limit is reached. Try again later.",
+    "upstream_failed": "The tracker's map could not be loaded. Try again later.",
+    "upstream_changed": "The tracker's map has a new format: this page needs an update.",
+    "map_budget_used": "Today's map calls of this site are used up. Try again tomorrow.",
+    "map_busy": "The map is being loaded right now. Try again in a moment.",
+    "not_configured": "The Worker has no valid SERVER setting (wrangler.toml).",
+    "invalid": "The plan could not be saved: it is not valid.",
+    "stale": "The plan was saved elsewhere meanwhile. “Undo changes” loads the saved one.",
+    "not_found": "Not found.",
+    "generic": "Something went wrong ({error})."
+  },
+  "age": {
+    "min": {
+      "one": "{n} min",
+      "other": "{n} min"
+    },
+    "hour": {
+      "one": "{n} h",
+      "other": "{n} h"
+    },
+    "day": {
+      "one": "{n} day",
+      "other": "{n} days"
+    }
+  }
+}
