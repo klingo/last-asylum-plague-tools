@@ -18,7 +18,7 @@ import { KINGDOM_GAP_MS } from '../caravans/servers.js';
 import { ageTier, mapAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { ALLIANCES, tagKey } from './alliances.js';
-import { DAILY_LIMIT, HELD_LIMIT, TILES, tileById } from './grid.js';
+import { DAILY_LIMIT, HELD_LIMIT, TARGET_ZONE, TILES, tileById } from './grid.js';
 import { MAX_STEPS, addStep, candidates, chain, emptyState, implement, ownersOf, paint, removeLastStep, setStep, toggle, truncateSteps } from './plan.js';
 import { drawMap } from './render.js';
 
@@ -88,6 +88,7 @@ const stepMarks = (step) => step.take.length + step.release.length;
 function labelOf(tile, owner) {
     const parts = [tile.kind === 'royal' ? t('tile.royal') : `${t(`tile.${tile.kind}`)} ${t('tile.level', { level: tile.level })}`, `X: ${tile.x}`, `Y: ${tile.y}`];
     if (owner) parts.push(owner.tag);
+    if (TARGET_ZONE.has(tile.id)) parts.push(t('tile.target'));
     if (tile.kind === 'city') parts.push(t('tile.buff', { type: t(`buff.${tile.buff.type}`), bonus: tile.buff.bonus }));
     if (tile.kind === 'stronghold') parts.push(t('tile.res', { n: tile.res.toLocaleString(state.lang) }));
     return parts.join(' · ');
@@ -377,6 +378,7 @@ function render() {
     el('map-title').textContent = t('map.title');
     el('plan-title').textContent = t('plan.title');
     el('rules').textContent = t('rules.note');
+    el('legend').textContent = t('map.legend');
     const links = currentChain();
     state.stepIndex = Math.min(state.stepIndex, links.length - 1);
     const { owners, released, evaluation } = links[state.stepIndex];

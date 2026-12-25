@@ -6,7 +6,8 @@
     "title": "Gebietskarte",
     "label": "Gebietskarte des Königreichs",
     "north": "NORDEN",
-    "select": "Wähle ein Gebiet auf der Karte."
+    "select": "Wähle ein Gebiet auf der Karte.",
+    "legend": "Gelber Stern: die Zone, die wir am Ende halten wollen."
   },
   "tile": {
     "city": "Stadt",
@@ -19,7 +20,8 @@
     "from_api": "gehalten von {tag}, vom Tracker",
     "by_hand": "gehalten von {tag}, von Hand gesetzt",
     "from_step": "gehalten von {tag}, nach Schritt {n}",
-    "released_in": "in Schritt {n} aufgegeben"
+    "released_in": "in Schritt {n} aufgegeben",
+    "target": "Zielzone"
   },
   "buff": {
     "Timber": "Holz",

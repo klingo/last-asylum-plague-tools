@@ -6,7 +6,8 @@
     "title": "Territorial map",
     "label": "Territorial map of the kingdom",
     "north": "NORTH",
-    "select": "Select a territory on the map."
+    "select": "Select a territory on the map.",
+    "legend": "Yellow star: the zone we want to hold in the end."
   },
   "tile": {
     "city": "City",
@@ -19,7 +20,8 @@
     "from_api": "held by {tag}, from the tracker",
     "by_hand": "held by {tag}, set by hand",
     "from_step": "held by {tag}, after Step {n}",
-    "released_in": "given up in Step {n}"
+    "released_in": "given up in Step {n}",
+    "target": "target zone"
   },
   "buff": {
     "Timber": "Timber",

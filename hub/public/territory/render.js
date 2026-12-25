@@ -2,15 +2,16 @@
 // same way: a 580 by 585 view, tiles of 40 by 40 centred on `x = 63 + c * 40`, `y = 44 + r * 40`, the level shades for tiles nobody holds, the alliance colour
 // with its tag and `C1` / `SH2` for a held one, the axis numbers and NORTH, a white frame on the selected tile, and the planned takes as a dashed
 // outline in the alliance's colour. What this planner adds is a darkened, crossed-out tile with a red dashed outline for a planned release, a number badge on a planned take, a red solid
-// outline for a mark the rules refuse, a faint outline on the tiles a take would be valid on, and a dotted edge on a tile whose owner was set by hand, and a faded tile where the alliance only holds it after an earlier step of the plan, and a faint cross on a tile an earlier step gives up.
+// outline for a mark the rules refuse, a faint outline on the tiles a take would be valid on, and a dotted edge on a tile whose owner was set by hand, and a faded tile where the alliance only holds it after an earlier step of the plan, a faint cross on a tile an earlier step gives up, and a small yellow star in the top left corner of the tiles of the zone we aim to hold in the end (`TARGET_ZONE`), the tile's colour untouched.
 import { colorOf } from './alliances.js';
-import { COORDS, SIZE, TILES } from './grid.js';
+import { COORDS, SIZE, TARGET_ZONE, TILES } from './grid.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 /** The fill of a tile nobody holds, by level (index = level - 1), and the Royal City's. */
 const SHADES = ['#1c3145', '#253e53', '#304c62', '#3c5a70', '#486b80', '#597e90'];
 const ROYAL = '#8eacb8';
 const RED = '#f08080';
+const STAR = '#ffd66b';
 
 /** An SVG element with attributes and children (text or nodes). */
 export function s(tag, attrs = {}, ...children) {
@@ -67,6 +68,7 @@ export function drawMap(view, { aria, north }) {
         } else if (view.candidates?.has(tile.id) && !mine) {
             g.append(outline(r, c, 34, { stroke: '#e0edf7', 'stroke-opacity': 0.35, 'stroke-width': 1 }));
         }
+        if (TARGET_ZONE.has(tile.id)) g.append(s('text', { x: cx(c) - 14, y: cy(r) - 9, 'text-anchor': 'middle', fill: STAR, stroke: '#102030', 'stroke-width': 1, 'paint-order': 'stroke', 'font-size': 13, 'font-weight': 700, 'pointer-events': 'none' }, '★')); // the zone we aim to hold: a small star in the corner (the take badge is in the other one)
         g.append(s('title', {}, label));
         g.append(s('rect', { x: cx(c) - 19, y: cy(r) - 19, width: 38, height: 38, fill: 'none', stroke: '#fff', 'stroke-width': 3, 'pointer-events': 'none', visibility: view.selected === tile.id ? 'visible' : 'hidden' }));
         const select = () => view.onSelect(tile);

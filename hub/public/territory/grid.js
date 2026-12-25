@@ -17,6 +17,9 @@ const MIDDLE = (SIZE - 1) / 2;
 export const HELD_LIMIT = Object.freeze({ city: 6, stronghold: 4 });
 export const DAILY_LIMIT = Object.freeze({ city: 3, stronghold: 2 });
 
+/** The zone our alliance aims to hold in the end, the user's list (the map draws a small star on these tiles): ids "x:y". */
+export const TARGET_ZONE = Object.freeze(new Set(['587:500', '587:262', '662:412', '662:337', '737:587', '737:500', '737:412', '737:337', '812:412', '812:262']));
+
 /** The RES a stronghold of each level needs (index = level - 1). */
 export const RES = Object.freeze([3000, 6000, 8000, 9500, 10000, 10500]);
 

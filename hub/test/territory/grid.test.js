@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ALLIANCES, colorOf, isListed, tagKey } from '../../public/territory/alliances.js';
-import { COORDS, DAILY_LIMIT, HELD_LIMIT, SIZE, TILES, isTakeable, neighbours, tileAt, tileAtCell, tileById } from '../../public/territory/grid.js';
+import { COORDS, DAILY_LIMIT, HELD_LIMIT, SIZE, TARGET_ZONE, TILES, isTakeable, neighbours, tileAt, tileAtCell, tileById } from '../../public/territory/grid.js';
 
 test('the map is 13 by 13: 84 cities and 84 strongholds around the Royal City in the middle, as the community planner has it', () => {
     assert.equal(TILES.length, SIZE * SIZE);
@@ -59,4 +59,9 @@ test('the alliances have the planner\'s colours, a tag matches without regard to
     assert.deepEqual([isListed('soim'), isListed('XYZ'), isListed('')], [true, false, false]);
     assert.equal(colorOf('XYZ'), colorOf('xyz'));
     assert.match(colorOf('XYZ'), /^#[0-9a-f]{6}$/);
+});
+
+test('the target zone is ten tiles of the map that can be taken', () => {
+    assert.equal(TARGET_ZONE.size, 10);
+    for (const id of TARGET_ZONE) assert.ok(tileById(id) && isTakeable(tileById(id)), id);
 });
