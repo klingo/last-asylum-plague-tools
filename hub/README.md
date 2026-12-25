@@ -368,7 +368,7 @@ plans what **our alliance takes next and what it abandons** by clicking tiles:
   step with its reason, **in the order to carry them out**: a take at the limit comes after the abandon that makes room for it; the boxes show held now → after the plan and the takes against the daily limits. **Not checked**: that the territory stays connected after an abandon,
   the days a level opens, RES.
 - **Save** stores the plan and the hand-made owners for everybody (another admin's newer save is refused: "saved elsewhere"); **Undo** goes back to the saved state; **Clear** empties the plan. A save **closes the editor**, as does **Close editor** (not while there are unsaved changes): the admin then sees the page as everybody else does, with an **Edit plan** button beside the plan to open it again.
-- **The map is updated by a click only**: the update box ("Update map", action or admin password) starts one scan; nothing scans by itself on this page. The tracker lists the
+- **The map is updated by a click only**: the update box ("Update map", action or admin password; **for now only the admin sees the box**, viewers see only "Map scan ... ago", until the tracker lists the territories: `needs-admin` on `#update` in `public/territory/index.html`) starts one scan; nothing scans by itself on this page. The tracker lists the
   territories in its `mechs` layer, which was empty on server 127 on 2026-12-25, so until it carries rows every owner is hand-made.
 
 ### Arena Compare (`/arena/`)
