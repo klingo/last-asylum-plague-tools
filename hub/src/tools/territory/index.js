@@ -1,12 +1,12 @@
 /**
  * The Territory Plan, shown by `public/territory/`: who holds each city and stronghold of the home server's Frozen Era map, and what our alliance
- * plans to take next and to give up (the rules: `public/territory/plan.js`).
+ * plans to take next and to give up, in steps (the rules: `public/territory/plan.js`).
  *
  * Two parts. The map: `GET /api/territory/map` is the home view of the shared map read (`HOME_VIEW` in `../caravans/index.js`, the layer `mechs`,
  * kept and refreshed like the Thief Hunt's and the Visitors', so it costs no request of its own; a scan is started with the button of
- * `shell/map-update.js`). The state: one document, `documents` 'territory' / 'state' = `{ version, owners, take, release }`, with `owners` the holders
+ * `shell/map-update.js`). The state: one document, `documents` 'territory' / 'state' = `{ version, owners, steps }`, with `owners` the holders
  * the admin set by hand for the tiles the tracker's map doesn't list (while the tracker's `mechs` list is empty that is all of them) and
- * `take` / `release` the plan. Everyone with the view password reads it; only the admin password writes it: `PUT /state` with the whole document
+ * `steps` the plan, 1 to 10 steps of `{ take, release }`, one on top of the other (a document saved before the steps, `{ take, release }`, reads as step 1). Everyone with the view password reads it; only the admin password writes it: `PUT /state` with the whole document
  * and the `version` it was read at (409 `stale` when it was saved elsewhere meanwhile, as the leadership draft does).
  *
  * Routes below `/api/territory`: `GET /map`, `GET /state` (`{ state, alliance }`, our alliance being `ALLIANCE` of wrangler.toml) and `PUT /state { state }`.

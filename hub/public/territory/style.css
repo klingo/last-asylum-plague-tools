@@ -20,11 +20,16 @@ body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surfac
 main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 .muted { color: var(--text-2); }
 .small { font-size: 12px; }
-.notice { margin: 10px 0 0; color: var(--warn); }
+.notice { padding: 8px 12px; border: 1px solid var(--warn); border-radius: 8px; background: var(--map-stat); color: var(--warn); overflow-wrap: anywhere; }
+.notice .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 button { background: var(--surface-2); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 6px 12px; font: inherit; cursor: pointer; }
 button:hover:not(:disabled), button:focus-visible { border-color: var(--link); outline: none; }
 button:disabled { opacity: 0.5; cursor: default; }
 button[aria-pressed='true'] { border-color: var(--link); background: var(--surface-3); }
+
+/* the messages and the plan card: a column of their own beside the map, under it on a phone */
+.side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.side .notice[hidden] { display: none; }
 
 /* the map beside the plan from 940 px, the plan under the map below that */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 14px; align-items: start; }
@@ -46,6 +51,14 @@ button[aria-pressed='true'] { border-color: var(--link); background: var(--surfa
 .palette button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; }
 .swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid #111e2c; }
 .dirty { color: var(--warn); font-size: 12px; }
+
+/* the steps of the plan: a tab each, the admin's add / remove / implemented beside them */
+.steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.steps .tab { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; }
+.steps .count { color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.steps .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+.steps .gap { flex: 1 1 auto; }
+.steps .sure { border-color: var(--warn); color: var(--warn); }
 
 /* the limits */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 10px; }

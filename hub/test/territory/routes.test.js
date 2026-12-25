@@ -22,7 +22,7 @@ test('the map and the state need the view password; saving needs the admin passw
     for (const path of ['/api/territory/map', '/api/territory/state']) {
         for (const [password, status] of [[null, 401], [VIEW, 200], [ACTION, 200], [ADMIN, 200]]) assert.equal((await call(env, path, { password })).status, status, `${path} ${password}`);
     }
-    const state = { version: 0, owners: {}, take: [], release: [] };
+    const state = { version: 0, owners: {}, steps: [{ take: [], release: [] }] };
     for (const [password, status] of [[null, 401], [VIEW, 403], [ACTION, 403], [ADMIN, 200]]) assert.equal((await call(env, '/api/territory/state', { method: 'PUT', body: { state }, password })).status, status, String(password));
     assert.equal((await call(env, '/api/territory/other')).status, 404);
     assert.equal((await call(env, '/api/territory/map', { method: 'POST' })).status, 404);
@@ -30,21 +30,23 @@ test('the map and the state need the view password; saving needs the admin passw
 
 test('the state starts empty and names our alliance (ALLIANCE of wrangler.toml); a save keeps it, moves the version on and is read back', async () => {
     const first = await call(env, '/api/territory/state', { password: VIEW });
-    assert.deepEqual(first.body, { state: { version: 0, owners: {}, take: [], release: [] }, alliance: 'SoIM' });
-    const doc = { version: 0, owners: { '887:262': 'flok' }, take: ['887:412'], release: ['962:337'] };
+    const none = { take: [], release: [] };
+    assert.deepEqual(first.body, { state: { version: 0, owners: {}, steps: [none, none, none] }, alliance: 'SoIM' });
+    const doc = { version: 0, owners: { '887:262': 'flok' }, steps: [{ take: ['887:412'], release: ['962:337'] }, { take: ['887:262'], release: [] }] };
     const saved = await call(env, '/api/territory/state', { method: 'PUT', body: { state: doc } });
-    assert.deepEqual(saved.body.state, { version: 1, owners: { '887:262': 'FLOK' }, take: ['887:412'], release: ['962:337'] });
+    assert.deepEqual(saved.body.state, { version: 1, owners: { '887:262': 'FLOK' }, steps: doc.steps });
     assert.deepEqual((await call(env, '/api/territory/state', { password: VIEW })).body.state, saved.body.state);
 });
 
 test('a state saved from an older version is refused (409), so the admin never overwrites a newer save; a broken one is refused (400)', async () => {
-    const doc = { version: 0, owners: {}, take: [], release: [] };
+    const doc = { version: 0, owners: {}, steps: [{ take: [], release: [] }] };
+    const withTake = (take) => [{ take, release: [] }];
     await call(env, '/api/territory/state', { method: 'PUT', body: { state: doc } });
-    const stale = await call(env, '/api/territory/state', { method: 'PUT', body: { state: { ...doc, take: ['887:262'] } } });
+    const stale = await call(env, '/api/territory/state', { method: 'PUT', body: { state: { ...doc, steps: withTake(['887:262']) } } });
     assert.deepEqual([stale.status, stale.body], [409, { error: 'stale' }]);
-    const next = await call(env, '/api/territory/state', { method: 'PUT', body: { state: { ...doc, version: 1, take: ['887:262'] } } });
+    const next = await call(env, '/api/territory/state', { method: 'PUT', body: { state: { ...doc, version: 1, steps: withTake(['887:262']) } } });
     assert.equal(next.body.state.version, 2);
-    for (const state of [{ ...doc, version: 2, take: ['500:500'] }, { ...doc, version: 2, owners: { '887:262': 'nope!' } }, null, 'x']) {
+    for (const state of [{ ...doc, version: 2, steps: withTake(['500:500']) }, { ...doc, version: 2, steps: [] }, { ...doc, version: 2, owners: { '887:262': 'nope!' } }, null, 'x']) {
         assert.deepEqual([(await call(env, '/api/territory/state', { method: 'PUT', body: { state } })).status, (await call(env, '/api/territory/state', { method: 'PUT', body: { state } })).body], [400, { error: 'invalid' }]);
     }
     assert.equal((await call(env, '/api/territory/state', { method: 'PUT' })).status, 400);
@@ -52,7 +54,16 @@ test('a state saved from an older version is refused (409), so the admin never o
 
 test('a stored document that is broken reads as an empty state', async () => {
     await putDoc(env.DB, 'territory', 'state', { version: 'x' });
-    assert.deepEqual((await call(env, '/api/territory/state')).body.state, { version: 0, owners: {}, take: [], release: [] });
+    const none = { take: [], release: [] };
+    assert.deepEqual((await call(env, '/api/territory/state')).body.state, { version: 0, owners: {}, steps: [none, none, none] });
+});
+
+test('a plan saved before the steps reads as step 1 (and a save in that shape is still accepted)', async () => {
+    const none = { take: [], release: [] };
+    await putDoc(env.DB, 'territory', 'state', { version: 5, owners: { '962:337': 'SOIM' }, take: ['887:262'], release: [] });
+    assert.deepEqual((await call(env, '/api/territory/state')).body.state, { version: 5, owners: { '962:337': 'SOIM' }, steps: [{ take: ['887:262'], release: [] }, none, none] });
+    const saved = await call(env, '/api/territory/state', { method: 'PUT', body: { state: { version: 5, owners: {}, take: ['887:412'], release: [] } } });
+    assert.deepEqual(saved.body.state.steps[0], { take: ['887:412'], release: [] });
 });
 
 test("the map is the home server's `mechs` list: one row per tile with its holder, read in the one request the home pages share", async () => {

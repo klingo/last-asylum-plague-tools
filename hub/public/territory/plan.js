@@ -1,13 +1,16 @@
 // The territory planner's state and the game's rules for it (pure, no DOM: the page, the Worker and the tests use it).
 //
-// The state is one document, `{ version, owners, take, release }`:
+// The state is one document, `{ version, owners, steps }`:
 //  - `owners` is who holds a tile by hand (`{ "x:y": TAG }`), a fallback for what the tracker's map doesn't say (`ownersOf`: a tile the tracker's
 //    map lists is always the tracker's);
-//  - `take` is what our alliance means to take next, in the order the admin chose it; `release` what it means to give up.
+//  - `steps` is the plan, a list of 1 to `MAX_STEPS` steps, each `{ take, release }`: what our alliance means to take next, in the order the admin
+//    chose it, and what it means to give up. Step 1 starts from the owners as they are now, step 2 from them with step 1 done, step 3 with steps 1 and
+//    2 done, and so on (`chain`, `foundation`). "Implemented" (`implement`) makes step 1 true in the hand-made owners and drops it.
+//    A document saved before the steps, `{ version, owners, take, release }`, is read as step 1 (`validState`).
 //
 // The rules (`evaluate`) are the game's, as the user gave them:
 //  - at most `HELD_LIMIT` (6 cities and 4 strongholds) are held at once, and at most `DAILY_LIMIT` (3 cities and 2 strongholds) are taken in a game
-//    day, which the plan is the next one of;
+//    day, which a step is the batch of;
 //  - a take must touch (diagonals count) a tile we hold, or one the plan takes before it;
 //  - a tile marked for release counts as a neighbour only while we are below the limit of its kind: at the limit a release of that kind has to
 //    happen first (it is done right before the take that needs the room, and no longer counts as a neighbour).
@@ -16,32 +19,47 @@
 import { tagKey } from './alliances.js';
 import { DAILY_LIMIT, HELD_LIMIT, TILES, isTakeable, neighbours, tileById } from './grid.js';
 
-/** The longest a list of a document may be (the rules refuse far fewer: this only keeps a broken document out). */
+/** The longest a list of a step may be (the rules refuse far fewer: this only keeps a broken document out). */
 const MAX_MARKS = 30;
+/** The most steps a plan may have. */
+export const MAX_STEPS = 10;
 
-export const emptyState = () => ({ version: 0, owners: {}, take: [], release: [] });
+const emptyStep = () => ({ take: [], release: [] });
+/** A new document: nothing held by hand, three empty steps. */
+export const emptyState = () => ({ version: 0, owners: {}, steps: [emptyStep(), emptyStep(), emptyStep()] });
 
 /** A tile id that is a tile of the map that can be taken. */
 const takeableId = (id) => typeof id === 'string' && tileById(id) !== undefined && isTakeable(tileById(id));
 
+/** A step as it is kept, or null: lists of takeable tiles without repeats, no tile both taken and released. */
+function validStep(step) {
+    if (!step || typeof step !== 'object') return null;
+    const { take, release } = step;
+    if (!Array.isArray(take) || !Array.isArray(release) || take.length > MAX_MARKS || release.length > MAX_MARKS) return null;
+    const ids = [...take, ...release];
+    if (!ids.every(takeableId) || new Set(ids).size !== ids.length) return null;
+    return { take: [...take], release: [...release] };
+}
+
 /**
- * The document as it is kept, or null where it isn't one: a version, owners that are takeable tiles with an alliance tag (made upper case), and
- * lists of takeable tiles without repeats, no tile both taken and released.
+ * The document as it is kept, or null where it isn't one: a version, owners that are takeable tiles with an alliance tag (made upper case), and 1 to
+ * `MAX_STEPS` steps (a tile may come up in several steps: taken in one, released in a later one). The older `{ take, release }` is step 1 of three.
  */
 export function validState(doc) {
     if (!doc || typeof doc !== 'object' || !Number.isInteger(doc.version) || doc.version < 0) return null;
-    const { owners, take, release } = doc;
+    const { owners } = doc;
     if (!owners || typeof owners !== 'object' || Array.isArray(owners)) return null;
-    if (!Array.isArray(take) || !Array.isArray(release) || take.length > MAX_MARKS || release.length > MAX_MARKS) return null;
+    const given = Array.isArray(doc.steps) ? doc.steps : Array.isArray(doc.take) ? [{ take: doc.take, release: doc.release }, emptyStep(), emptyStep()] : null;
+    if (!given || given.length < 1 || given.length > MAX_STEPS) return null;
+    const steps = given.map(validStep);
+    if (steps.includes(null)) return null;
     const cleaned = {};
     for (const [id, tag] of Object.entries(owners)) {
         const key = typeof tag === 'string' ? tagKey(tag) : '';
         if (!takeableId(id) || !/^[A-Z0-9]{1,12}$/.test(key)) return null;
         cleaned[id] = key;
     }
-    const ids = [...take, ...release];
-    if (!ids.every(takeableId) || new Set(ids).size !== ids.length) return null;
-    return { version: doc.version, owners: cleaned, take: [...take], release: [...release] };
+    return { version: doc.version, owners: cleaned, steps };
 }
 
 /**
@@ -142,30 +160,94 @@ export function evaluate({ take, release }, owners, tag) {
     return { actions, held: countsOf(held), after: countsOf(current), taken };
 }
 
-/** The ids of the tiles a new take, added after the ones already planned, would be valid on (tiles we don't hold and haven't marked). */
-export function candidates(state, owners, tag) {
+/** The ids of the tiles a new take, added after the ones already planned in `step`, would be valid on (tiles we don't hold and haven't marked). */
+export function candidates(step, owners, tag) {
     const held = heldBy(owners, tag);
-    const marked = new Set([...state.take, ...state.release]);
+    const marked = new Set([...step.take, ...step.release]);
     return TILES.filter((tile) => isTakeable(tile) && !held.has(tile.id) && !marked.has(tile.id)).filter((tile) => {
-        const { actions } = evaluate({ take: [...state.take, tile.id], release: state.release }, owners, tag);
+        const { actions } = evaluate({ take: [...step.take, tile.id], release: step.release }, owners, tag);
         return actions.find((action) => action.type === 'take' && action.id === tile.id).ok;
     }).map((tile) => tile.id);
 }
 
 /**
- * What a click on a tile does to the plan: `{ state }` with the new state, or `{ refused }` with why it can't (a reason of `evaluate`, or `royal`).
- * A marked tile is unmarked; a tile we hold is marked for release; any other is marked to be taken if the rules allow it as the last take.
+ * What a click on a tile does to a step (`owners`: who holds what at the start of that step): `{ step }` with the new step, or `{ refused }` with why it
+ * can't (a reason of `evaluate`, or `royal`). A marked tile is unmarked; a tile we hold is marked for release; any other is marked to be taken if the
+ * rules allow it as the last take.
  */
-export function toggle(state, owners, tag, id) {
+export function toggle(step, owners, tag, id) {
     const tile = tileById(id);
     if (!tile || !isTakeable(tile)) return { refused: 'royal' };
-    if (state.take.includes(id)) return { state: { ...state, take: state.take.filter((other) => other !== id) } };
-    if (state.release.includes(id)) return { state: { ...state, release: state.release.filter((other) => other !== id) } };
-    if (heldBy(owners, tag).has(id)) return { state: { ...state, release: [...state.release, id] } };
-    const next = { ...state, take: [...state.take, id] };
+    if (step.take.includes(id)) return { step: { ...step, take: step.take.filter((other) => other !== id) } };
+    if (step.release.includes(id)) return { step: { ...step, release: step.release.filter((other) => other !== id) } };
+    if (heldBy(owners, tag).has(id)) return { step: { ...step, release: [...step.release, id] } };
+    const next = { ...step, take: [...step.take, id] };
     const { actions } = evaluate(next, owners, tag);
     const added = actions.find((action) => action.type === 'take' && action.id === id);
-    return added.ok ? { state: next } : { refused: added.reason };
+    return added.ok ? { step: next } : { refused: added.reason };
+}
+
+/** The owners once a step is done: its takes are ours (`source: 'step'`, `step` its index), the tiles it releases nobody's. Actions the rules refuse change nothing. */
+function applyStep(step, owners, tag, index) {
+    const evaluation = evaluate(step, owners, tag);
+    const next = { ...owners };
+    for (const action of evaluation.actions) {
+        if (!action.ok) continue;
+        if (action.type === 'take') next[action.id] = { tag: tagKey(tag), source: 'step', step: index };
+        else delete next[action.id];
+    }
+    return { evaluation, owners: next };
+}
+
+/**
+ * Every step on its foundation: `[{ owners, released, evaluation }]`, `owners` being who holds what when the step starts (the owners given, with the steps
+ * before it done), `released` the tiles an earlier step gave up and nobody has taken since (`{ id: index of that step }`) and `evaluation` the step's
+ * `evaluate` answer on them.
+ */
+export function chain(owners, steps, tag) {
+    const out = [];
+    let current = owners;
+    let gone = {};
+    steps.forEach((step, index) => {
+        const done = applyStep(step, current, tag, index);
+        out.push({ owners: current, released: gone, evaluation: done.evaluation });
+        gone = { ...gone };
+        for (const action of done.evaluation.actions) {
+            if (!action.ok) continue;
+            if (action.type === 'release') gone[action.id] = index;
+            else delete gone[action.id];
+        }
+        current = done.owners;
+    });
+    return out;
+}
+
+/** Who holds what when step `index` starts. */
+export const foundation = (owners, steps, index, tag) => chain(owners, steps.slice(0, index + 1), tag)[index].owners;
+
+/** The state with an empty step added at the end (as it is where there are `MAX_STEPS` already). */
+export const addStep = (state) => (state.steps.length >= MAX_STEPS ? state : { ...state, steps: [...state.steps, emptyStep()] });
+/** The state without its last step (as it is where there is only one). A step in between is never removed. */
+export const removeLastStep = (state) => (state.steps.length <= 1 ? state : { ...state, steps: state.steps.slice(0, -1) });
+/** The state keeping the steps up to `index`: what changing an earlier step does to the ones after it. */
+export const truncateSteps = (state, index) => ({ ...state, steps: state.steps.slice(0, index + 1) });
+/** The state with step `index` replaced. */
+export const setStep = (state, index, step) => ({ ...state, steps: state.steps.map((other, i) => (i === index ? step : other)) });
+
+/**
+ * "Implemented": step 1 has been done in the game. Its ok takes become ours and its ok releases nobody's in the hand-made owners (where the tracker lists
+ * a tile its row still wins, until the next scan), step 1 is dropped, the later steps move down and an empty one is added at the end, so there are as many
+ * steps as before. `owners` is who holds what now (`ownersOf`).
+ */
+export function implement(state, owners, tag) {
+    const [first, ...rest] = state.steps;
+    const hand = { ...state.owners };
+    for (const action of evaluate(first, owners, tag).actions) {
+        if (!action.ok) continue;
+        if (action.type === 'take') hand[action.id] = tagKey(tag);
+        else delete hand[action.id];
+    }
+    return { ...state, owners: hand, steps: [...rest, emptyStep()] };
 }
 
 /** The state with a tile given to an alliance by hand (`tag` an alliance's tag), or, for an empty tag, left to nobody. */

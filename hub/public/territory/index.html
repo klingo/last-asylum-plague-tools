@@ -13,7 +13,6 @@
 </header>
 <main>
   <div id="app">
-    <p id="message" class="notice" hidden></p>
     <section id="update" class="update" hidden></section>
     <section id="age"></section>
     <div class="layout">
@@ -23,13 +22,17 @@
         <div id="map"></div>
         <div id="cell" class="stat" aria-live="polite"></div>
       </section>
-      <section id="plan-card" class="card">
-        <h2 id="plan-title" class="card-title"></h2>
-        <div id="edit-bar" class="toolbar needs-admin" hidden></div>
-        <div id="stats" class="stats"></div>
-        <div id="plan"></div>
-        <p id="rules" class="muted small"></p>
-      </section>
+      <div class="side">
+        <div id="message" class="notice" hidden></div>
+        <section id="plan-card" class="card">
+          <h2 id="plan-title" class="card-title"></h2>
+          <div id="edit-bar" class="toolbar needs-admin" hidden></div>
+          <div id="steps" class="steps"></div>
+          <div id="stats" class="stats"></div>
+          <div id="plan"></div>
+          <p id="rules" class="muted small"></p>
+        </section>
+      </div>
     </div>
   </div>
 </main>

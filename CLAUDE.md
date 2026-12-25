@@ -240,8 +240,10 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 
 - A page of the "Frozen Era" group for the home server's 13 by 13 territory grid (cities and strongholds around the Royal City): the map is drawn like the community
   planner's (FLOK, same SVG measures and alliance colours; only the game's structure was taken from it, never its plans), and the admin plans which tiles **our alliance
-  (`ALLIANCE`) takes next and which it abandons**. The rules (`public/territory/plan.js`, pure, shared by the page and tests): at most 6 cities + 4 strongholds held at once,
-  at most 3 cities + 2 strongholds taken in the plan (it is one day's batch), a take must touch (diagonals count) a held tile or an earlier take; a tile marked for
+  (`ALLIANCE`) takes next and which it abandons**, in **steps**: the state is `{ version, owners, steps: [{ take, release }] }` (1 to 10 steps; a document without `steps` reads as step 1), step n
+  rests on the owners with steps 1 to n-1 done (`chain` / `foundation`), "Implemented" (`implement`) applies step 1 to the hand-made owners and moves the others down, changing a step
+  with later marked steps asks and deletes them, only the last step can be removed. The rules (`public/territory/plan.js`, pure, shared by the page and tests), per step: at most 6 cities + 4 strongholds held at once,
+  at most 3 cities + 2 strongholds taken in the step (it is one day's batch), a take must touch (diagonals count) a held tile or an earlier take; a tile marked for
   abandoning counts as a neighbour only while below the held limit of its kind, at the limit the abandon happens first. Not enforced: staying connected after an abandon, level unlock days, RES.
   No Fire Crystals, Charcoal, buff sums or day slider, by the user's decision.
 - **Owners** = the tracker's `mechs` layer (`findTerritories`; read with the home map in `HOME_VIEW`, no extra request) where it lists a tile, else the admin's hand-made owner

@@ -17,7 +17,9 @@
     "buff": "{type} +{bonus}%",
     "free": "Niemand hält es",
     "from_api": "gehalten von {tag}, vom Tracker",
-    "by_hand": "gehalten von {tag}, von Hand gesetzt"
+    "by_hand": "gehalten von {tag}, von Hand gesetzt",
+    "from_step": "gehalten von {tag}, nach Schritt {n}",
+    "released_in": "in Schritt {n} aufgegeben"
   },
   "buff": {
     "Timber": "Holz",
@@ -60,10 +62,25 @@
     "edit": "Plan bearbeiten",
     "close": "Editor schliessen"
   },
+  "steps": {
+    "tab": "Schritt {n}",
+    "add": "Schritt hinzufügen",
+    "remove": "Schritt entfernen",
+    "sure": "Sicher? Nochmals klicken",
+    "broken": "Etwas in diesem Schritt funktioniert nicht mehr",
+    "implemented": "Umgesetzt",
+    "implemented_title": "Schritt 1 ist im Spiel erledigt: seine Einnahmen gehören uns, seine Aufgaben niemandem, die anderen Schritte rücken nach und am Ende kommt ein neuer leerer Schritt.",
+    "change_asks": "Eine Änderung an Schritt {n} löscht {later}. Fortfahren?",
+    "later_one": "Schritt {n}",
+    "later_two": "die Schritte {a} und {b}",
+    "later_range": "die Schritte {a} bis {b}",
+    "change_confirm": "Ändern und spätere Schritte löschen",
+    "change_cancel": "Abbrechen"
+  },
   "plan": {
     "title": "Plan",
-    "empty": "Noch nichts geplant. Klicke ein Gebiet an, um es einzunehmen, oder eines von uns, um es aufzugeben.",
-    "nothing": "Nichts geplant.",
+    "empty": "In diesem Schritt ist noch nichts geplant. Klicke ein Gebiet an, um es einzunehmen, oder eines von uns, um es aufzugeben.",
+    "nothing": "In diesem Schritt ist nichts geplant.",
     "read_only": "Nur der Admin kann den Plan ändern.",
     "take": "EINNEHMEN",
     "release": "AUFGEBEN",

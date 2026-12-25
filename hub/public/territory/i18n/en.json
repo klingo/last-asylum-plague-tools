@@ -17,7 +17,9 @@
     "buff": "{type} +{bonus}%",
     "free": "Nobody holds it",
     "from_api": "held by {tag}, from the tracker",
-    "by_hand": "held by {tag}, set by hand"
+    "by_hand": "held by {tag}, set by hand",
+    "from_step": "held by {tag}, after Step {n}",
+    "released_in": "given up in Step {n}"
   },
   "buff": {
     "Timber": "Timber",
@@ -60,10 +62,25 @@
     "edit": "Edit plan",
     "close": "Close editor"
   },
+  "steps": {
+    "tab": "Step {n}",
+    "add": "Add a step",
+    "remove": "Remove step",
+    "sure": "Sure? Click again",
+    "broken": "Something in this step no longer works",
+    "implemented": "Implemented",
+    "implemented_title": "Step 1 is done in the game: its takes become ours and its releases nobody's, the other steps move down and a new empty step is added at the end.",
+    "change_asks": "Changing Step {n} deletes {later}. Continue?",
+    "later_one": "Step {n}",
+    "later_two": "Steps {a} and {b}",
+    "later_range": "Steps {a} to {b}",
+    "change_confirm": "Change and delete later steps",
+    "change_cancel": "Cancel"
+  },
   "plan": {
     "title": "Plan",
-    "empty": "Nothing planned yet. Click a tile to plan taking it, or one of ours to plan giving it up.",
-    "nothing": "Nothing planned.",
+    "empty": "Nothing planned in this step yet. Click a tile to plan taking it, or one of ours to plan giving it up.",
+    "nothing": "Nothing planned in this step.",
     "read_only": "Only the admin can change the plan.",
     "take": "TAKE",
     "release": "RELEASE",

@@ -1,5 +1,7 @@
 // The Territory Plan page: the territorial map of our own server in Frozen Era, drawn like the community planner's (FLOK, "Kingdom Plan", see render.js), with
-// who holds each city and stronghold and what our alliance plans to take next and to give up.
+// who holds each city and stronghold and what our alliance plans to take next and to give up, in steps: the plan is a list of steps (tabs, 1 to MAX_STEPS), each
+// its own takes and releases on top of the steps before it (`chain` in plan.js); "Implemented" on step 1 makes it true in the hand-made owners and moves the others down.
+// Changing a step whose later steps have something planned asks first and deletes them. Messages show in the column beside the map, above the plan.
 //
 // Who holds a tile comes from the tracker's map (`GET /api/territory/map`, the `mechs` list, kept and refreshed like the other map pages) and, for the tiles the
 // tracker doesn't list, from the owners the admin set by hand (the state's `owners`): while the tracker's list is empty, that is every tile. The map is
@@ -17,7 +19,7 @@ import { ageTier, mapAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { ALLIANCES, tagKey } from './alliances.js';
 import { DAILY_LIMIT, HELD_LIMIT, TILES, tileById } from './grid.js';
-import { candidates, emptyState, evaluate, ownersOf, paint, toggle } from './plan.js';
+import { MAX_STEPS, addStep, candidates, chain, emptyState, implement, ownersOf, paint, removeLastStep, setStep, toggle, truncateSteps } from './plan.js';
 import { drawMap } from './render.js';
 
 /** How often the ages are drawn again (ms). */
@@ -26,7 +28,8 @@ const REDRAW_MS = 15_000;
 // map: the last answer of /api/territory/map (null until loaded or where it failed); loadedAt: when it came (the browser's clock); mapError: what the Worker
 // answered when the map could not be loaded; saved / draft: the state as saved and as it is being edited; me: our alliance's tag; kid: our server;
 // isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
-// tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way
+// tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown; pending: an edit of an earlier step that
+// waits for the admin's yes (`{ index, step }`: it would delete the later steps); armed: the button (`implement` / `remove`) that was clicked once and waits for the second click
 const state = {
     lang: 'en',
     map: null,
@@ -41,6 +44,9 @@ const state = {
     mode: 'plan',
     paintTag: '',
     selected: null,
+    stepIndex: 0,
+    pending: null,
+    armed: null,
     notice: null,
     saving: false,
     busy: false,
@@ -71,9 +77,12 @@ const serverNow = () => (state.map ? state.map.serverMs + (Date.now() - state.lo
 const scanGapLeft = () => (state.map?.scanAt == null ? 0 : Math.max(0, (state.map.scanAt + KINGDOM_GAP_MS - serverNow()) / 1000));
 
 /** Who holds each tile now: the tracker's rows, else the owners set by hand. */
-const currentOwners = () => ownersOf(state.map?.tiles ?? [], state.draft.owners);
+const baseOwners = () => ownersOf(state.map?.tiles ?? [], state.draft.owners);
+/** Every step on its foundation (plan.js `chain`). */
+const currentChain = () => chain(baseOwners(), state.draft.steps, state.me);
 const apiIds = () => new Set((state.map?.tiles ?? []).map((tile) => tile.id));
-const isDirty = () => JSON.stringify([state.draft.owners, state.draft.take, state.draft.release]) !== JSON.stringify([state.saved.owners, state.saved.take, state.saved.release]);
+const isDirty = () => JSON.stringify([state.draft.owners, state.draft.steps]) !== JSON.stringify([state.saved.owners, state.saved.steps]);
+const stepMarks = (step) => step.take.length + step.release.length;
 
 /** "City Lv.4 · X: 737 · Y: 337 · SOIM · Herb +15%", as the community planner words a tile. */
 function labelOf(tile, owner) {
@@ -89,10 +98,28 @@ const shortLabel = (tile) => `${t(`tile.${tile.kind}`)} ${t('tile.level', { leve
 
 // ---- drawing ----------------------------------------------------------------------------------------------------
 
+/** "Step 3", "Steps 3 and 4" or "Steps 3 to 5" for the steps after the one at `index`. */
+function laterSteps(index) {
+    const first = index + 2;
+    const last = state.draft.steps.length;
+    if (last === first) return t('steps.later_one', { n: first });
+    return t(last === first + 1 ? 'steps.later_two' : 'steps.later_range', { a: first, b: last });
+}
+
+/** The note above the plan: the question of a pending edit with its two buttons, else the last notice or the map's error. */
 function renderMessage() {
     const node = el('message');
+    node.replaceChildren();
+    if (state.pending) {
+        node.append(
+            h('div', {}, t('steps.change_asks', { n: state.pending.index + 1, later: laterSteps(state.pending.index) })),
+            h('div', { className: 'buttons' }, h('button', { type: 'button', onclick: confirmPending }, t('steps.change_confirm')), h('button', { type: 'button', onclick: cancelPending }, t('steps.change_cancel'))),
+        );
+        node.hidden = false;
+        return;
+    }
     const text = state.mapError ? errorText(state.mapError) : (state.notice?.text ?? '');
-    node.textContent = text;
+    node.append(text);
     node.hidden = !text;
 }
 
@@ -119,7 +146,7 @@ function renderAge() {
 }
 
 /** The framed tile's line under the map: its label, who holds it and how, and what the plan says of it. */
-function renderCell(owners, results) {
+function renderCell(owners, released, results) {
     const node = el('cell');
     node.replaceChildren();
     const tile = state.selected && tileById(state.selected);
@@ -127,7 +154,9 @@ function renderCell(owners, results) {
     const owner = owners[tile.id];
     node.append(h('div', {}, labelOf(tile, owner)));
     if (tile.kind === 'royal') return;
-    node.append(h('div', { className: 'muted small' }, owner ? t(owner.source === 'api' ? 'tile.from_api' : 'tile.by_hand', { tag: owner.tag }) : t('tile.free')));
+    const how = { api: 'tile.from_api', hand: 'tile.by_hand', step: 'tile.from_step' };
+    const free = released[tile.id] !== undefined ? t('tile.released_in', { n: released[tile.id] + 1 }) : t('tile.free');
+    node.append(h('div', { className: 'muted small' }, owner ? t(how[owner.source], { tag: owner.tag, n: (owner.step ?? 0) + 1 }) : free));
     const mark = results.get(`take:${tile.id}`) ?? results.get(`release:${tile.id}`);
     if (mark) node.append(h('div', { className: 'small' }, `${t(`plan.${mark.type}`)}${mark.ok ? '' : ` · ${t(`reason.${mark.reason}`)}`}`));
 }
@@ -135,17 +164,51 @@ function renderCell(owners, results) {
 function onSelect(tile) {
     state.selected = state.selected === tile.id ? null : tile.id; // a second click on the framed tile lets go of it (and, for the admin, still does what a click does)
     state.notice = null;
+    state.pending = null;
     if (state.canEdit && tile.kind !== 'royal') {
         if (state.mode === 'owners') {
             if (apiIds().has(tile.id)) state.notice = { text: t('notice.api_owned') };
             else state.draft = paint(state.draft, tile.id, state.paintTag);
         } else {
-            const result = toggle(state.draft, currentOwners(), state.me, tile.id);
-            if (result.state) state.draft = result.state;
+            const result = toggle(currentStep(), currentChain()[state.stepIndex].owners, state.me, tile.id);
+            if (result.step) changeStep(result.step);
             else state.notice = { text: t(`reason.${result.refused}`) };
         }
     }
     render();
+}
+
+const currentStep = () => state.draft.steps[state.stepIndex];
+
+/** The edit of the shown step: made at once, unless later steps have something planned: they rest on this one and go, so that waits for the admin's yes. */
+function changeStep(step) {
+    if (state.draft.steps.slice(state.stepIndex + 1).some((later) => stepMarks(later) > 0)) state.pending = { index: state.stepIndex, step };
+    else state.draft = setStep(state.draft, state.stepIndex, step);
+}
+
+function confirmPending() {
+    const { index, step } = state.pending;
+    state.draft = setStep(truncateSteps(state.draft, index), index, step);
+    state.pending = null;
+    render();
+}
+
+function cancelPending() {
+    state.pending = null;
+    render();
+}
+
+/** A button's first click arms it for 4 seconds (it then asks "Sure?"), the second one does it. */
+let armTimer = null;
+function arm(kind) {
+    clearTimeout(armTimer);
+    state.armed = kind;
+    armTimer = setTimeout(() => ((state.armed = null), render()), 4000);
+    render();
+}
+function disarm() {
+    clearTimeout(armTimer);
+    state.armed = null;
 }
 
 /** Opens or closes the editor (admin only): closed, the page is the view-only one, with an "Edit plan" button apart from the map. */
@@ -153,6 +216,8 @@ function setEditing(on) {
     state.canEdit = state.isAdmin && on;
     state.selected = null;
     state.notice = null;
+    state.pending = null;
+    disarm();
     render();
 }
 
@@ -170,7 +235,7 @@ function renderToolbar() {
     bar.hidden = !state.canEdit;
     if (!state.canEdit) return;
     const mode = (name) =>
-        h('button', { type: 'button', 'aria-pressed': String(state.mode === name), onclick: () => ((state.mode = name), (state.notice = null), render()) }, t(`mode.${name}`));
+        h('button', { type: 'button', 'aria-pressed': String(state.mode === name), onclick: () => ((state.mode = name), (state.notice = null), (state.pending = null), render()) }, t(`mode.${name}`));
     bar.append(h('div', { className: 'group' }, h('span', { className: 'label' }, t('mode.label')), mode('plan'), mode('owners')));
     if (state.mode === 'owners') {
         const chip = (tag, text, color) =>
@@ -197,11 +262,73 @@ function renderToolbar() {
             { className: 'group' },
             h('button', { type: 'button', disabled: !dirty || state.saving, onclick: save }, t('actions.save')),
             h('button', { type: 'button', disabled: !dirty || state.saving, onclick: loadState }, t('actions.undo')),
-            h('button', { type: 'button', disabled: state.draft.take.length + state.draft.release.length === 0, onclick: clearPlan }, t('actions.clear')),
+            h('button', { type: 'button', disabled: stepMarks(currentStep()) === 0, onclick: clearPlan }, t('actions.clear')),
             h('button', { type: 'button', disabled: dirty || state.saving, onclick: () => setEditing(false) }, t('actions.close')),
             dirty ? h('span', { className: 'dirty' }, t('actions.unsaved')) : null,
         ),
     );
+}
+
+/** The step tabs (everybody) and, for the admin with the editor open, adding a step, "Implemented" on step 1 and removing the last step. */
+function renderSteps(links) {
+    const bar = el('steps');
+    bar.replaceChildren();
+    const { steps } = state.draft;
+    links.forEach((link, i) => {
+        const marks = stepMarks(steps[i]);
+        const broken = link.evaluation.actions.some((action) => !action.ok);
+        bar.append(
+            h(
+                'button',
+                { type: 'button', className: 'tab', 'aria-pressed': String(i === state.stepIndex), onclick: () => selectStep(i) },
+                t('steps.tab', { n: i + 1 }),
+                marks ? h('span', { className: 'count' }, String(marks)) : null,
+                broken ? h('span', { className: 'dot', title: t('steps.broken') }) : null,
+            ),
+        );
+    });
+    if (!state.canEdit) return;
+    if (steps.length < MAX_STEPS) bar.append(h('button', { type: 'button', className: 'tab', title: t('steps.add'), 'aria-label': t('steps.add'), onclick: addNewStep }, '+'));
+    bar.append(h('span', { className: 'gap' }));
+    if (state.stepIndex === 0 && stepMarks(steps[0]) > 0) {
+        const sure = state.armed === 'implement';
+        bar.append(
+            h(
+                'button',
+                { type: 'button', className: sure ? 'sure' : '', title: t('steps.implemented_title'), disabled: state.saving, onclick: () => (sure ? runImplemented() : arm('implement')) },
+                t(sure ? 'steps.sure' : 'steps.implemented'),
+            ),
+        );
+    }
+    if (state.stepIndex === steps.length - 1 && steps.length > 1) {
+        const sure = state.armed === 'remove';
+        bar.append(h('button', { type: 'button', className: sure ? 'sure' : '', onclick: () => (stepMarks(currentStep()) > 0 && !sure ? arm('remove') : removeStep()) }, t(sure ? 'steps.sure' : 'steps.remove')));
+    }
+}
+
+function selectStep(index) {
+    state.stepIndex = index;
+    state.pending = null;
+    state.notice = null;
+    disarm();
+    render();
+}
+
+function addNewStep() {
+    state.draft = addStep(state.draft);
+    selectStep(state.draft.steps.length - 1);
+}
+
+function removeStep() {
+    state.draft = removeLastStep(state.draft);
+    selectStep(state.draft.steps.length - 1);
+}
+
+/** "Implemented": step 1 is done in the game; its takes and releases go into the hand-made owners, the other steps move down. Saved at once, the editor stays open. */
+async function runImplemented() {
+    disarm();
+    const next = implement(state.draft, baseOwners(), state.me);
+    if (await persist(next)) selectStep(state.draft.steps.length - 1);
 }
 
 function renderPlan(evaluation) {
@@ -250,19 +377,22 @@ function render() {
     el('map-title').textContent = t('map.title');
     el('plan-title').textContent = t('plan.title');
     el('rules').textContent = t('rules.note');
-    const owners = currentOwners();
-    const evaluation = evaluate(state.draft, owners, state.me);
+    const links = currentChain();
+    state.stepIndex = Math.min(state.stepIndex, links.length - 1);
+    const { owners, released, evaluation } = links[state.stepIndex];
+    const step = currentStep();
     const results = new Map(evaluation.actions.map((action) => [`${action.type}:${action.id}`, action]));
     const editingPlan = state.canEdit && state.mode === 'plan';
     el('map').replaceChildren(
         drawMap(
             {
                 owners,
+                released,
                 ourTag: state.me,
-                take: state.draft.take,
-                release: state.draft.release,
+                take: step.take,
+                release: step.release,
                 results,
-                candidates: editingPlan ? new Set(candidates(state.draft, owners, state.me)) : null,
+                candidates: editingPlan ? new Set(candidates(step, owners, state.me)) : null,
                 selected: state.selected,
                 label: labelOf,
                 onSelect,
@@ -274,7 +404,8 @@ function render() {
     renderAge();
     renderToolbar();
     renderEditBar();
-    renderCell(owners, results);
+    renderSteps(links);
+    renderCell(owners, released, results);
     renderPlan(evaluation);
     mapUpdate.render();
 }
@@ -283,14 +414,15 @@ function render() {
 
 function removeMark(action) {
     const list = action.type === 'take' ? 'take' : 'release';
-    state.draft = { ...state.draft, [list]: state.draft[list].filter((id) => id !== action.id) };
+    const step = currentStep();
     state.notice = null;
+    changeStep({ ...step, [list]: step[list].filter((id) => id !== action.id) });
     render();
 }
 
 function clearPlan() {
-    state.draft = { ...state.draft, take: [], release: [] };
     state.notice = null;
+    changeStep({ take: [], release: [] });
     render();
 }
 
@@ -303,22 +435,32 @@ async function loadState() {
         state.me = tagKey(body.alliance);
         state.paintTag ||= state.me;
         state.notice = null;
+        state.pending = null;
+        state.stepIndex = Math.min(state.stepIndex, body.state.steps.length - 1);
     } else if (status !== 401) state.notice = { text: errorText(body) };
     render();
 }
 
-async function save() {
+/** Saves a document (409 where it was saved elsewhere meanwhile). True where it was kept; the page then shows what the Worker kept. */
+async function persist(doc) {
     state.saving = true;
     render();
-    const { status, body } = await api('PUT', '/api/territory/state', { state: state.draft });
+    const { status, body } = await api('PUT', '/api/territory/state', { state: doc });
     state.saving = false;
     if (status === 200) {
         state.saved = body.state;
         state.draft = structuredClone(body.state);
         state.notice = null;
-        state.canEdit = false; // a saved plan closes the editor
-        state.selected = null;
+        state.pending = null;
     } else state.notice = { text: errorText(body) };
+    render();
+    return status === 200;
+}
+
+async function save() {
+    if (!(await persist(state.draft))) return;
+    state.canEdit = false; // a saved plan closes the editor
+    state.selected = null;
     render();
 }
 

@@ -356,7 +356,14 @@ plans what **our alliance takes next and what it abandons** by clicking tiles:
   red outline with a cross); a second click removes the mark. A tile the rules refuse isn't marked and the reason is shown.
 - **Owners mode**: pick an alliance (or "Nobody") and click tiles to set their owner by hand, any tile, any alliance. A hand-made owner has a dotted edge. It is used only where the
   tracker's list has no entry for the tile.
-- **The rules**: at most **6 cities and 4 strongholds held** at once, at most **3 cities and 2 strongholds taken** in the plan, a take must **touch a held tile or an earlier take**
+- **Steps**: the plan is a list of **steps** (tabs "Step 1", "Step 2", ..., up to 10; everybody can switch between them), each with its own takes and abandons. **Step 1 starts from
+  the map as it is, step 2 from the map with step 1 done, step 3 with steps 1 and 2 done**, and so on; the map shows the selected step (tiles that are ours only after an earlier step
+  are faded), a red dot on a tab means something in that step no longer works. The admin adds a step with **+** and removes the **last** step with "Remove step" (a step in between can't
+  be removed). Changing a step whose later steps have something planned asks first and **deletes the later steps** if confirmed. **Implemented** (step 1's tab, two clicks) says step 1
+  is done in the game: its takes become ours and its abandons nobody's in the hand-made owners (a tile the tracker lists keeps the tracker's owner until the next scan), the other steps move down,
+  an empty step is added at the end, and it is saved at once with the editor staying open. A plan saved before the steps becomes step 1.
+- **Messages** ("limit reached", "saved elsewhere", the question before a change deletes later steps) show in the column beside the map, above the plan; on a phone between the map and the plan.
+- **The rules** (per step): at most **6 cities and 4 strongholds held** at once, at most **3 cities and 2 strongholds taken** in the step, a take must **touch a held tile or an earlier take**
   (diagonals count). A tile marked to be abandoned counts as a neighbour only while we are below the limit of its kind; at the limit it has to go first. The plan list shows each
   step with its reason, **in the order to carry them out**: a take at the limit comes after the abandon that makes room for it; the boxes show held now → after the plan and the takes against the daily limits. **Not checked**: that the territory stays connected after an abandon,
   the days a level opens, RES.

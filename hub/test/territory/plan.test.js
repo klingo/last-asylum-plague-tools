@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { candidates, emptyState, evaluate, ownersOf, paint, toggle, validState } from '../../public/territory/plan.js';
+import { MAX_STEPS, addStep, candidates, chain, emptyState, evaluate, foundation, implement, ownersOf, paint, removeLastStep, setStep, toggle, truncateSteps, validState } from '../../public/territory/plan.js';
 
 // The east edge of the map (X across, Y up), kinds and levels as the grid has them:
 //   Y 412   C5:662  S4:737  C3:812  S2:887  C1:962
@@ -11,7 +11,7 @@ import { candidates, emptyState, evaluate, ownersOf, paint, toggle, validState }
 const ME = 'SOIM';
 /** Who holds what: the ids SoIM holds, and others `{ id: tag }`, as the map has them from the hand-made owners. */
 const held = (ids, others = {}) => ownersOf([], { ...Object.fromEntries(ids.map((id) => [id, ME])), ...others });
-const plan = (take = [], release = []) => ({ ...emptyState(), take, release });
+const plan = (take = [], release = []) => ({ take, release });
 const run = (take, release, owners) => evaluate(plan(take, release), owners, ME);
 /** `ok` or the reason, per action in the order of the plan (takes first). */
 const outcome = (result) => result.actions.map((action) => (action.ok ? 'ok' : action.reason));
@@ -118,14 +118,14 @@ test('a click marks a tile to take, or one of ours to release, or removes its ma
     let state = plan();
     const click = (id) => {
         const result = toggle(state, owners, ME, id);
-        if (result.state) state = result.state;
+        if (result.step) state = result.step;
         return result;
     };
     click('887:262');
     assert.deepEqual(state.take, ['887:262']);
     click('962:337');
     assert.deepEqual([state.take, state.release], [['887:262'], ['962:337']]);
-    assert.deepEqual(click('887:262').state.take, []); // unmarked
+    assert.deepEqual(click('887:262').step.take, []); // unmarked
     assert.deepEqual(click('812:187').refused, 'not_adjacent');
     assert.deepEqual(click('500:500').refused, 'royal');
     assert.deepEqual(state.take, []);
@@ -152,9 +152,10 @@ test("the tracker's rows are the owners of the tiles they list; any other tile h
     assert.deepEqual(ownersOf(null, null), {});
 });
 
-test('the state is checked before it is kept: tiles that can be taken, listed alliances\' tags, no tile twice', () => {
-    const good = { version: 3, owners: { '962:337': 'soim' }, take: ['887:262'], release: ['962:187'] };
-    assert.deepEqual(validState(good), { version: 3, owners: { '962:337': 'SOIM' }, take: ['887:262'], release: ['962:187'] });
+test('the state is checked before it is kept: tiles that can be taken, listed alliances\' tags, no tile twice in a step, 1 to ${MAX_STEPS} steps', () => {
+    const good = { version: 3, owners: { '962:337': 'soim' }, steps: [{ take: ['887:262'], release: ['962:187'] }, { take: ['887:262'], release: [] }] };
+    assert.deepEqual(validState(good), { version: 3, owners: { '962:337': 'SOIM' }, steps: good.steps }); // a tile may come up in several steps
+    const step = good.steps[0];
     const bad = [
         null,
         { ...good, version: -1 },
@@ -163,13 +164,79 @@ test('the state is checked before it is kept: tiles that can be taken, listed al
         { ...good, owners: { '500:500': 'SOIM' } }, // the Royal City
         { ...good, owners: { '1:1': 'SOIM' } },
         { ...good, owners: { '962:337': 'bad tag!' } },
-        { ...good, take: ['500:500'] },
-        { ...good, take: ['887:262', '887:262'] },
-        { ...good, take: ['887:262'], release: ['887:262'] },
-        { ...good, take: Array.from({ length: 31 }, () => '887:262') },
-        { ...good, release: 'x' },
+        { ...good, steps: [] },
+        { ...good, steps: Array.from({ length: MAX_STEPS + 1 }, () => step) },
+        { ...good, steps: [null] },
+        { ...good, steps: [{ ...step, take: ['500:500'] }] },
+        { ...good, steps: [{ ...step, take: ['887:262', '887:262'] }] },
+        { ...good, steps: [{ take: ['887:262'], release: ['887:262'] }] },
+        { ...good, steps: [{ ...step, take: Array.from({ length: 31 }, () => '887:262') }] },
+        { ...good, steps: [{ ...step, release: 'x' }] },
     ];
     for (const doc of bad) assert.equal(validState(doc), null, JSON.stringify(doc));
+    assert.equal(validState({ ...good, steps: Array.from({ length: MAX_STEPS }, () => step) }).steps.length, MAX_STEPS);
+});
+
+test('a document saved before the steps ({ take, release }) is step 1 of three', () => {
+    const old = { version: 2, owners: {}, take: ['887:262'], release: ['962:187'] };
+    assert.deepEqual(validState(old), { version: 2, owners: {}, steps: [{ take: ['887:262'], release: ['962:187'] }, plan(), plan()] });
+    assert.equal(validState({ version: 2, owners: {}, take: ['500:500'], release: [] }), null);
+    assert.equal(emptyState().steps.length, 3);
+});
+
+test('each step rests on the steps before it: the owners at its start are the owners with the earlier steps done, refused actions left out', () => {
+    const owners = held(START);
+    const steps = [plan(['887:262', '812:337'], []), plan(['812:187'], ['962:337']), plan(['962:187'], [])];
+    const links = chain(owners, steps, ME);
+    assert.deepEqual(links.map((link) => outcome(link.evaluation)), [['ok', 'ok'], ['ok', 'ok'], ['ok']]); // step 2 rests on 887:262 (taken in step 1)
+    assert.equal(links[0].owners['887:262'], undefined);
+    assert.deepEqual(links[1].owners['887:262'], { tag: ME, source: 'step', step: 0 });
+    assert.deepEqual(links[1].owners['962:337'], { tag: ME, source: 'hand' });
+    assert.equal(links[2].owners['962:337'], undefined); // released in step 2
+    assert.deepEqual(foundation(owners, steps, 2, ME), links[2].owners);
+    // a step the rules refuse changes nothing for the next one: 812:187 needs 887:262 or a neighbour of it
+    const broken = chain(owners, [plan(['812:187'], []), plan(['887:112'], [])], ME);
+    assert.deepEqual(outcome(broken[0].evaluation), ['not_adjacent']);
+    assert.equal(broken[1].owners['812:187'], undefined);
+    // the daily limit is per step: three strongholds in a day are too many, one in each of three steps are fine
+    assert.deepEqual(outcome(run(['887:262', '887:412', '812:337'], [], owners)), ['ok', 'ok', 'daily_limit']);
+    assert.deepEqual(chain(owners, [plan(['887:262']), plan(['887:412']), plan(['812:337'])], ME).map((link) => outcome(link.evaluation)), [['ok'], ['ok'], ['ok']]);
+});
+
+test('the tiles an earlier step gives up are listed for the steps after it, until somebody takes them again', () => {
+    const owners = held(['962:337', '887:412']);
+    const links = chain(owners, [plan([], ['887:412']), plan([], []), plan(['887:412'], []), plan([], [])], ME);
+    assert.deepEqual(links.map((link) => link.released), [{}, { '887:412': 0 }, { '887:412': 0 }, {}]);
+    assert.deepEqual(chain(owners, [plan(['812:187'], ['887:412']), plan()], ME)[1].released, { '887:412': 0 }); // a refused take changes nothing
+});
+
+test('"Implemented": step 1 goes into the hand-made owners and the other steps move down, an empty one at the end', () => {
+    const owners = held(START);
+    const state = { version: 4, owners: { '962:337': 'SOIM', '812:187': 'FLOK' }, steps: [plan(['887:262'], ['962:337']), plan(['812:337'], []), plan(['812:187'], [])] };
+    const done = implement(state, owners, ME);
+    assert.deepEqual(done.owners, { '887:262': 'SOIM', '812:187': 'FLOK' }); // the take is ours, the release is gone, the rest untouched
+    assert.deepEqual(done.steps, [plan(['812:337'], []), plan(['812:187'], []), plan()]);
+    assert.equal(done.version, 4);
+    // the new step 1 starts where the old step 2 started
+    assert.deepEqual(outcome(evaluate(done.steps[0], ownersOf([], done.owners), ME)), ['ok']);
+    // a refused action of step 1 is not made true
+    const refused = implement({ ...state, steps: [plan(['812:187'], []), plan()] }, owners, ME);
+    assert.deepEqual(refused.owners, state.owners);
+    assert.equal(implement({ ...state, steps: [plan(['887:262'])] }, owners, ME).steps.length, 1);
+});
+
+test('steps are added up to the limit, only the last one is removed, and changing an earlier one keeps the steps up to it', () => {
+    let state = emptyState();
+    state = addStep(state);
+    assert.equal(state.steps.length, 4);
+    for (let i = 0; i < 20; i += 1) state = addStep(state);
+    assert.equal(state.steps.length, MAX_STEPS);
+    let few = { ...emptyState(), steps: [plan(['887:262']), plan(['812:337']), plan(['812:187'])] };
+    assert.deepEqual(removeLastStep(few).steps, [plan(['887:262']), plan(['812:337'])]);
+    assert.equal(removeLastStep({ ...few, steps: [plan()] }).steps.length, 1);
+    assert.deepEqual(truncateSteps(few, 1).steps, few.steps.slice(0, 2));
+    few = setStep(few, 0, plan(['962:412']));
+    assert.deepEqual(few.steps.map((step) => step.take), [['962:412'], ['812:337'], ['812:187']]);
 });
 
 test('giving a tile to an alliance by hand, or to nobody', () => {
