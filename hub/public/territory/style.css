@@ -66,6 +66,7 @@ button[aria-pressed='true'] { border-color: var(--link); background: var(--surfa
 .stats .stat span { color: var(--text-2); font-size: 12px; }
 .stats .stat strong { font-size: 18px; font-variant-numeric: tabular-nums; }
 .stats .stat.full strong { color: var(--warn); }
+.stats .stat.wide { grid-column: 1 / -1; }
 
 /* the plan: what to take and give up, in the order of the plan */
 .actions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

@@ -333,12 +333,12 @@ async function runImplemented() {
 
 function renderPlan(evaluation) {
     const { actions, held, after, taken } = evaluation;
-    const stat = (label, value, full) => h('div', { className: `stat${full ? ' full' : ''}` }, h('span', {}, label), h('strong', {}, value));
+    const stat = (label, value, full, wide) => h('div', { className: `stat${full ? ' full' : ''}${wide ? ' wide' : ''}` }, h('span', {}, label), h('strong', {}, value));
     const heldText = (kind) => t('stats.held_value', { now: held[kind], after: after[kind], max: HELD_LIMIT[kind] });
     el('stats').replaceChildren(
         stat(t('stats.cities'), heldText('city'), after.city >= HELD_LIMIT.city),
         stat(t('stats.strongholds'), heldText('stronghold'), after.stronghold >= HELD_LIMIT.stronghold),
-        stat(t('stats.taken'), t('stats.taken_value', { cities: taken.city, citiesMax: DAILY_LIMIT.city, strongholds: taken.stronghold, strongholdsMax: DAILY_LIMIT.stronghold }), false),
+        stat(t('stats.taken'), t('stats.taken_value', { cities: taken.city, citiesMax: DAILY_LIMIT.city, strongholds: taken.stronghold, strongholdsMax: DAILY_LIMIT.stronghold }), false, true),
     );
     const box = el('plan');
     box.replaceChildren();
