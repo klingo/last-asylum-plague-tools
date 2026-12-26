@@ -146,7 +146,7 @@ export async function handleView(name, group, kid, env, now) {
     // a map is a Pro read: only the keys that have not answered `pro_required` today (the scans' list), unless none is left (then any, so that the failure says why)
     const proKeys = usableKeys(keysOf(env).length, env.MAP_KEYS, storedSlots?.notPro, today(now));
     const [result] = await askApi(env, [scanPath ?? `/v1/map/${kid}?layers=${group.layers}`], { fresh: false, keep: false, only: proKeys.length ? proKeys : undefined, now });
-    if (result?.status === 403) await putDoc(env.DB, 'map', 'slots', { nextAt: {}, ...storedSlots, notPro: withNotPro(storedSlots?.notPro, result.keyIndex, now) });
+    if (lacksPro(result)) await putDoc(env.DB, 'map', 'slots', { nextAt: {}, ...storedSlots, notPro: withNotPro(storedSlots?.notPro, result.keyIndex, now) });
     let failure;
     if (result?.ok) {
         const context = group.context ? await group.context(env) : undefined;
@@ -183,6 +183,9 @@ export async function viewAfterScan(name, group, kid, env, now) {
 // ---- scans ------------------------------------------------------------------------------------------------------
 
 const today = (now) => now.toISOString().slice(0, 10);
+
+/** The key's answer says it has no Pro membership (a 403 `pro_required`; any other 403 is not held against the key). */
+const lacksPro = (result) => result?.status === 403 && errorCodeOf(result.body) === 'pro_required';
 
 /** `notPro` (the keys that answered `pro_required` today) with key `index` added. */
 const withNotPro = (notPro, index, now) => ({ day: today(now), keys: [...new Set([...(notPro?.day === today(now) ? notPro.keys : []), index])] });
@@ -227,7 +230,7 @@ async function startScan(env, kid, { state, slots, slot, usage, now }) {
     const result = await sendApi(env, 'POST', `/v1/map/${kid}/update`, { now, only: slot.key });
     const next = result && afterStart(result.status, result.body, nowMs, state);
     const nextSlots = { ...slots, nextAt: { ...slots.nextAt } };
-    if (result?.status === 403) {
+    if (lacksPro(result)) {
         nextSlots.notPro = withNotPro(nextSlots.notPro, result.keyIndex, now);
     }
     const wait = result ? keyWait(result.status, result.body, nowMs) : null;
