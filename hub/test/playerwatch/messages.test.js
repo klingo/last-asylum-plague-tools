@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { STALE_MINUTES, alertLine, allianceLine, chunkLines, formatAge, listChangeLines, moveLine, privateBotLine, renameLine, serverTime, stalledLine, toTelegramHtml, welcomeLines } from '../../src/tools/playerwatch/messages.js';
+import { STALE_MINUTES, alertLine, allianceLine, chunkLines, formatAge, listChangeLines, moveLine, privateBotLine, renameLine, serverTime, toTelegramHtml, welcomeLines } from '../../src/tools/playerwatch/messages.js';
 
 const NOW = new Date('2026-12-26T12:15:00Z');
 const entry = (extra = {}) => ({ nick: 'QueenSirox', tag: 'STBF', x: 537, y: 422, kid: 127, power: 189_599_950, shielded: false, scanAt: NOW.getTime() - 20 * 60_000, ...extra });
@@ -40,11 +40,10 @@ test('what changed in the list: players added or removed, switched off or on; no
     assert.equal(listChangeLines(list(true, { 1: 'Anna' }), list(true, { 1: 'Renamed label' })), null);
 });
 
-test('the greeting, the private bot line, the stalled warning, the server time and the ages', () => {
+test('the greeting, the private bot line, the server time and the ages', () => {
     assert.deepEqual(welcomeLines({ kid: 127, active: true, players: [{ nick: 'Anna', tag: 'STBF' }, { nick: 'Bob', tag: '' }] }).slice(3), ['Watching on K127:', '• **Anna** [STBF]', '• **Bob**']);
     assert.deepEqual(welcomeLines({ kid: 127, active: false, players: [] }).slice(3), ['Watching on K127 (switched off):', '• nobody yet']);
     assert.equal(privateBotLine(5), 'Private bot. Your chat id is 5: ask the owner to add it to TELEGRAM_CHAT_ID.');
-    assert.match(stalledLine(NOW.getTime() - 100 * 60_000, NOW), /^⚠️ Player Watch: no new map scan for 100 min,/);
     assert.equal(serverTime(new Date('2026-12-26T01:30:00Z')), '23:30 ST');
     assert.deepEqual([formatAge(NOW.getTime() - 138 * 60_000, NOW), formatAge(NOW.getTime() - 27 * 3_600_000, NOW), formatAge(null, NOW)], ['138 min', '1 d 3 h', null]);
 });

@@ -16,7 +16,6 @@
  *   listChangeLines  📋 the watch list was changed, or switched off / on
  *   welcomeLines     🏴 the greeting of /start
  *   privateBotLine   the answer to /start from a chat that is not allowed
- *   stalledLine      ⚠️ no new map came in for a long time (nothing can be told without one)
  *   testLine         ✅ the admin's test message
  */
 
@@ -88,11 +87,6 @@ export function welcomeLines({ kid, active, players }) {
 /** What a chat that is not in `TELEGRAM_CHAT_ID` gets for /start: its id, to hand to the owner. */
 export function privateBotLine(chat) {
     return `Private bot. Your chat id is ${chat}: ask the owner to add it to TELEGRAM_CHAT_ID.`;
-}
-
-/** The warning that no new map came in for a long time: nothing can be told while the scans don't come. */
-export function stalledLine(scanAt, now) {
-    return `⚠️ ${NAME}: no new map scan for ${formatAge(scanAt, now)}, so nothing can be told. Check the keys and the map budget on the admin page.`;
 }
 
 /** The admin's test message. */

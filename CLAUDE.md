@@ -217,7 +217,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 
 - A list of players (set by the admin, by name or uid; only the uid is kept after the first lookup, so a rename is followed) that the Worker watches
   and reports to Discord / Telegram: shield dropped (or open when first seen), moved (shielded or not), renamed, alliance changed (also to or from none),
-  plus list changes and a stall warning. The page shows the same on a map (red unshielded, blue shielded). The view password sees it, the admin edits
+  plus list changes (nothing technical: a stalled map is only logged). The page shows the same on a map (red unshielded, blue shielded). The view password sees it, the admin edits
   (`levelFor`: `GET /state` view, `POST /telegram` public with its own secret, the rest admin). Channels are Cloudflare secrets only (`DISCORD_WEBHOOK_URL`,
   `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`, each optional, comma-separated): never in D1 or the repository, and the page only shows counts.
 - **The cron runs every minute** (`* * * * *`): even minutes the old daily jobs, odd minutes `playerwatch.tick`, so the two never share a run's limits.

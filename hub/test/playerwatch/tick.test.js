@@ -177,19 +177,23 @@ test('a player the home map does not list is read from the profile, at most once
     assert.match(posts[1], /^✏️ \*\*Eve\*\* renamed to \*\*Eva\*\* \[XYZ\]/);
 });
 
-test('no new map for a long time is told, once, and again after hours; a new map ends it', async () => {
+test('no new map for a long time is only logged, once, and again after hours: nothing technical goes to the channels', async () => {
+    const logged = [];
+    const real = console.error;
+    console.error = (line) => logged.push(line);
     await setList([['111', 'Anna']]);
     await at(0, [city(111, 'Anna', 500, 400, true)]);
     api.maps[127] = mapOf(T0, [city(111, 'Anna', 500, 400, true)]); // a map that stays at its old scan
     await at(50);
-    assert.equal(posts.length, 0);
+    assert.equal(logged.length, 0);
     await at(100);
-    assert.equal(posts.length, 1);
-    assert.match(posts[0], /^⚠️ Player Watch: no new map scan for 101 min/);
+    assert.match(logged[0], /no new map scan for 101 min/);
     await at(110);
-    assert.equal(posts.length, 1);
+    assert.equal(logged.length, 1);
     await at(100 + 6 * 60);
-    assert.equal(posts.length, 2);
+    console.error = real;
+    assert.equal(logged.length, 2);
+    assert.equal(posts.length, 0);
 });
 
 test('a page poll and the cron share the scan: a started scan is not started twice', async () => {

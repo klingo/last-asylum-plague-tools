@@ -16,8 +16,8 @@
  * What is told: an alert when a player is unshielded at the first sighting (whoever is open when the watch starts or when they are added is told once) or
  * drops their shield; every move, shielded or not (not at the alert, which has the new place); a rename; an alliance change. When no channel takes the
  * lines (all fail), the players with news stay as they were, so it comes again at the next tick; with no channel set at all nothing waits. A changed
- * list (players added or removed, switched on or off) is told once, as a diff against the list the channels were last told about. No new map for
- * `STALL_MS` is told too, every `STALL_REPEAT_MS`: an alarm that stops is worse than none.
+ * list (players added or removed, switched on or off) is told once, as a diff against the list the channels were last told about. Nothing technical goes to
+ * the channels: no new map for `STALL_MS` is only logged (every `STALL_REPEAT_MS`), for Observability and the admin page.
  *
  * Levels: the view password sees the page (`GET /state`: the list, the readings, the map; the admin also gets how many channels are set up, never the
  * secrets); everything that changes it is the admin's (`POST /players`, `DELETE /players/<uid>`, `PUT /active`, `POST /test`). `POST /telegram` is
@@ -34,14 +34,14 @@ import { HOME_VIEW, scanForWatch, viewAfterScan } from '../caravans/index.js';
 import { parseQuery } from '../plunder/watchlist.js';
 import { detectChanges, readingOfPlayer, readingOfProfile } from './detect.js';
 import { MAX_PLAYERS, isWatching, loadDocs, readList } from './list.js';
-import { alertLine, allianceLine, chunkLines, listChangeLines, moveLine, privateBotLine, renameLine, stalledLine, testLine, toTelegramHtml, welcomeLines } from './messages.js';
+import { alertLine, allianceLine, chunkLines, listChangeLines, moveLine, privateBotLine, renameLine, testLine, toTelegramHtml, welcomeLines } from './messages.js';
 import { channelCount, channelSummary, notify, postTelegram, readChannels } from './notify.js';
 
 /** A player who isn't on the home map is read from their profile at most this often (ms). */
 export const MISSING_RECHECK_MS = 60 * 60_000;
 /** The profiles one tick reads at most (the Worker's 50 requests per run are shared with the scan and the posts). */
 const LOOKUPS_PER_TICK = 10;
-/** No new map for this long is told, again after `STALL_REPEAT_MS`. */
+/** No new map for this long is logged, again after `STALL_REPEAT_MS`. */
 export const STALL_MS = 90 * 60_000;
 const STALL_REPEAT_MS = 6 * 3_600_000;
 /** A tick holds this lease, so two overlapping runs don't tell the same news twice. */
@@ -160,11 +160,12 @@ async function run(env, now) {
     for (const uid of Object.keys(state.players)) if (!(uid in list.players)) delete state.players[uid];
     for (const uid of Object.keys(state.checked)) if (!(uid in list.players)) delete state.checked[uid];
 
-    // 6. No new map for a long time: said, and said again after a while.
+    // 6. No new map for a long time: logged (never posted: the channels are for the players' news), and again after a while.
     const lastGood = state.scanAt ?? state.since;
     if (nowMs - lastGood < STALL_MS) state.stalledAt = null;
     else if (state.stalledAt === null || nowMs - state.stalledAt >= STALL_REPEAT_MS) {
-        if (await send([stalledLine(lastGood, now)])) state.stalledAt = nowMs;
+        console.error(`Player Watch: no new map scan for ${Math.round((nowMs - lastGood) / 60_000)} min: check the keys and the map budget`);
+        state.stalledAt = nowMs;
     }
 
     await save();
