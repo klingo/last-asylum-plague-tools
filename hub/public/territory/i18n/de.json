@@ -72,7 +72,7 @@
     "sure": "Sicher? Nochmals klicken",
     "broken": "Etwas in diesem Schritt funktioniert nicht mehr",
     "implemented": "Umgesetzt",
-    "implemented_title": "Schritt 1 ist im Spiel erledigt: seine Einnahmen gehören uns, seine Aufgaben niemandem, die anderen Schritte rücken nach und am Ende kommt ein neuer leerer Schritt.",
+    "implemented_title": "Schritt 1 ist im Spiel erledigt: seine Einnahmen gehören uns, seine Aufgaben niemandem, die anderen Schritte rücken nach und der Plan hat einen Schritt weniger.",
     "change_asks": "Eine Änderung an Schritt {n} löscht {later}. Fortfahren?",
     "later_one": "Schritt {n}",
     "later_two": "die Schritte {a} und {b}",

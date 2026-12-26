@@ -185,7 +185,7 @@ test('a step may have a day it is planned for: a real calendar day, kept with th
     assert.deepEqual(withDate(plan(['887:262']), '2026-12-29'), { take: ['887:262'], release: [], date: '2026-12-29' });
     assert.deepEqual(withDate({ ...plan(), date: '2026-12-29' }, ''), plan());
     const moved = implement({ ...kept, steps: [{ take: [], release: [], date: '2026-12-28' }, { take: [], release: [], date: '2026-12-30' }] }, held(START), ME);
-    assert.deepEqual(moved.steps, [{ take: [], release: [], date: '2026-12-30' }, plan()]);
+    assert.deepEqual(moved.steps, [{ take: [], release: [], date: '2026-12-30' }]);
 });
 
 test('a document saved before the steps ({ take, release }) is step 1 of three', () => {
@@ -221,19 +221,19 @@ test('the tiles an earlier step gives up are listed for the steps after it, unti
     assert.deepEqual(chain(owners, [plan(['812:187'], ['887:412']), plan()], ME)[1].released, { '887:412': 0 }); // a refused take changes nothing
 });
 
-test('"Implemented": step 1 goes into the hand-made owners and the other steps move down, an empty one at the end', () => {
+test('"Implemented": step 1 goes into the hand-made owners and the other steps move down, one step less (a lone step leaves an empty one)', () => {
     const owners = held(START);
     const state = { version: 4, owners: { '962:337': 'SOIM', '812:187': 'FLOK' }, steps: [plan(['887:262'], ['962:337']), plan(['812:337'], []), plan(['812:187'], [])] };
     const done = implement(state, owners, ME);
     assert.deepEqual(done.owners, { '887:262': 'SOIM', '812:187': 'FLOK' }); // the take is ours, the release is gone, the rest untouched
-    assert.deepEqual(done.steps, [plan(['812:337'], []), plan(['812:187'], []), plan()]);
+    assert.deepEqual(done.steps, [plan(['812:337'], []), plan(['812:187'], [])]);
     assert.equal(done.version, 4);
     // the new step 1 starts where the old step 2 started
     assert.deepEqual(outcome(evaluate(done.steps[0], ownersOf([], done.owners), ME)), ['ok']);
     // a refused action of step 1 is not made true
     const refused = implement({ ...state, steps: [plan(['812:187'], []), plan()] }, owners, ME);
     assert.deepEqual(refused.owners, state.owners);
-    assert.equal(implement({ ...state, steps: [plan(['887:262'])] }, owners, ME).steps.length, 1);
+    assert.deepEqual(implement({ ...state, steps: [plan(['887:262'])] }, owners, ME).steps, [plan()]);
 });
 
 test('steps are added up to the limit, only the last one is removed, and changing an earlier one keeps the steps up to it', () => {

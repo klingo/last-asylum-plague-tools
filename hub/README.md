@@ -374,7 +374,7 @@ plans what **our alliance takes next and what it abandons** by clicking tiles:
   are faded), a red dot on a tab means something in that step no longer works. The admin adds a step with **+** and removes the **last** step with "Remove step" (a step in between can't
   be removed). In front of the steps is a **Current** tab that is always there and can't be removed: the map as it is now with no step applied (nothing to plan on it; "Owners mode" still sets owners there). Changing a step whose later steps have something planned asks first and **deletes the later steps** if confirmed. **Implemented** (step 1's tab, two clicks) says step 1
   is done in the game: its takes become ours and its abandons nobody's in the hand-made owners (a tile the tracker lists keeps the tracker's owner until the next scan), the other steps move down,
-  an empty step is added at the end, and it is saved at once with the editor staying open. A plan saved before the steps becomes step 1.
+  so the plan has one step less (a plan with only that step keeps one empty step), and it is saved at once with the editor staying open. A plan saved before the steps becomes step 1.
   Each step may have a **planned date** (the admin sets it with a date field under the tabs, with the editor open): a note for the alliance, shown on the tab and, for viewers, as "Planned for ...".
   It has no effect on the rules or the order of the steps, stays when the plan is cleared, and moves along with its step on Implemented.
 - **Messages** ("limit reached", "saved elsewhere", the question before a change deletes later steps) show in the column beside the map, above the plan; on a phone between the map and the plan.

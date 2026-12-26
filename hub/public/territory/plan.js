@@ -246,8 +246,8 @@ export const setStep = (state, index, step) => ({ ...state, steps: state.steps.m
 
 /**
  * "Implemented": step 1 has been done in the game. Its ok takes become ours and its ok releases nobody's in the hand-made owners (where the tracker lists
- * a tile its row still wins, until the next scan), step 1 is dropped, the later steps move down and an empty one is added at the end, so there are as many
- * steps as before. `owners` is who holds what now (`ownersOf`).
+ * a tile its row still wins, until the next scan), step 1 is dropped and the later steps move down, so there is one step less (a plan with only that step keeps an
+ * empty one: a plan has at least one). `owners` is who holds what now (`ownersOf`).
  */
 export function implement(state, owners, tag) {
     const [first, ...rest] = state.steps;
@@ -257,7 +257,7 @@ export function implement(state, owners, tag) {
         if (action.type === 'take') hand[action.id] = tagKey(tag);
         else delete hand[action.id];
     }
-    return { ...state, owners: hand, steps: [...rest, emptyStep()] };
+    return { ...state, owners: hand, steps: rest.length > 0 ? rest : [emptyStep()] };
 }
 
 /** The state with a tile given to an alliance by hand (`tag` an alliance's tag), or, for an empty tag, left to nobody. */
