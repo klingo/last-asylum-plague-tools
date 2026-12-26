@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { claimLease } from '../../src/tracker/cache.js';
-import { handle } from '../../src/tools/caravans/index.js';
+import { handle, scanForWatch } from '../../src/tools/caravans/index.js';
 import { putDoc } from '../../src/db.js';
 import { ACTION, ADMIN, VIEW, call, isolate, makeEnv, mapApi } from '../helpers.js';
 
@@ -633,4 +633,18 @@ test('a map is read only with a key that has Pro: MAP_KEYS limits it, and a key 
     const next = await look(both, 'GET', '/foreigners?kid=127', at(1)); // k1 is out for the day
     assert.equal(next.status, 200);
     assert.deepEqual(reads(api), ['k1', 'k2']);
+});
+
+test('Player Watch\'s scan is followed in the same run while it takes (waitMs), and left to the next run without waiting', async () => {
+    const jobs = (api) => api.calls.filter((c) => c.path === '/v1/map/jobs/7').length;
+    const waited = [];
+    const api = mapApi({ jobs: { 7: { status: 'done', progress_pct: 100 } } });
+    await scanForWatch(env, 127, at(0), { waitMs: 60_000, sleep: async (ms) => waited.push(ms) });
+    assert.deepEqual(posts(api), [['/v1/map/127/update', 'lap_test']]);
+    assert.equal(jobs(api), 1); // seen done after one wait
+    assert.equal(waited.length, 1);
+
+    const lazy = mapApi({ jobs: { 7: { status: 'done', progress_pct: 100 } } });
+    await scanForWatch(makeEnv(), 127, at(0), { waitMs: 0 });
+    assert.equal(jobs(lazy), 0); // not followed: the next run does it
 });

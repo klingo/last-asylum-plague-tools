@@ -220,7 +220,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   plus list changes (nothing technical: a stalled map is only logged). The page shows the same on a map (red unshielded, blue shielded). The view password sees it, the admin edits
   (`levelFor`: `GET /state` view, `POST /telegram` public with its own secret, the rest admin). Channels are Cloudflare secrets only (`DISCORD_WEBHOOK_URL`,
   `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`, each optional, comma-separated): never in D1 or the repository, and the page only shows counts.
-- **The cron runs every minute** (`* * * * *`): even minutes the old daily jobs, odd minutes `playerwatch.tick`, so the two never share a run's limits.
+- **The cron runs every minute** (`* * * * *`): a daily job takes its own (even) minute, every other minute is `playerwatch.tick`, so the two never share a run's limits. A tick waits up to 50 s for the scan it started (20 to 40 s) and reads the map in the same run.
 - **Position and shield exist only as of the tracker's last map scan** (`?fresh=1` doesn't change them), so Player Watch starts the home server's scans
   itself (`scanForWatch` in `caravans/index.js`: the page polls' slots, kingdom gap, map budget and leases; one Pro key gives a reading about every 10 minutes,
   two about 5, about 288 of `MAP_DAILY_BUDGET` a day) and reads the `playerwatch` build of `HOME_VIEW` (`findWatched`, the watched uids come from `context`), so any look at the

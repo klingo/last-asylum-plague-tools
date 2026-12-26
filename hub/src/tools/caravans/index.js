@@ -241,7 +241,8 @@ async function startScan(env, kid, { state, slots, slot, usage, now }) {
         return { failure: result?.ok ? fail('upstream_changed', 502) : trackerFailure('update', kid, result) };
     }
     await Promise.all([writeCache(env.DB, [[stateKey(kid), next]], now), putDoc(env.DB, 'map', 'slots', nextSlots)]);
-    console.log(`scan of server ${kid} started with key ${slot.key}, job ${next.job?.id ?? 'none'} (${result.status})`);
+    const fresh = result.body?.fresh === true ? `, fresh: the tracker allows the next scan in ${result.body.next_update_after_sec ?? '?'} s` : '';
+    console.log(`scan of server ${kid} started with key ${slot.key}, job ${next.job?.id ?? 'none'} (${result.status}${fresh})`);
     return { state: next, slots: nextSlots };
 }
 
@@ -277,15 +278,22 @@ async function stepScans(env, kid, home, { looked, state, slots, usage, canScan,
 
 /**
  * The scans Player Watch's cron makes (`../playerwatch/index.js`): the home server's job is followed and its next scan started when one is due, by the rules of a page's poll
- * (the kingdom's 5 minutes, the keys' slots, the day's map budget, the leases), with the home server watched whether a page is open or not.
+ * (the kingdom's 5 minutes, the keys' slots, the day's map budget, the leases), with the home server watched whether a page is open or not. A scan it started
+ * is followed for up to `waitMs` (the cron's run waits for the 20 to 40 seconds the tracker needs, so the map can be read at once).
  */
-export async function scanForWatch(env, home, now) {
+export async function scanForWatch(env, home, now, { waitMs = 0, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
     const nowMs = now.getTime();
     const [usage, storedSlots] = await Promise.all([readUsage(env, now), getDoc(env.DB, 'map', 'slots')]);
     const slots = { nextAt: {}, notPro: null, ...storedSlots };
     const looked = await overview(env, home, home, {}, slots, usage, true, now);
     const stored = looked.found.get(stateKey(home))?.body ?? emptyState();
-    const { state } = await stepScans(env, home, home, { looked, state: settle(stored, nowMs), slots, usage, canScan: true, now });
+    let { state } = await stepScans(env, home, home, { looked, state: settle(stored, nowMs), slots, usage, canScan: true, now });
+    // a scan takes 20 to 40 seconds: followed in this run (waiting costs no CPU, and job polls are free) so its map is read at once, not at some later run
+    const began = Date.now();
+    while (isActive(state) && Date.now() - began < waitMs) {
+        await sleep(Math.max(pollDelayMs(state.job), 2000));
+        ({ state } = await stepScans(env, home, home, { looked, state, slots, usage, canScan: false, now: new Date(nowMs + Date.now() - began) }));
+    }
     if (state !== stored) await writeCache(env.DB, [[stateKey(home), state]], now);
 }
 

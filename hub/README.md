@@ -281,7 +281,7 @@ The rules: `src/tools/playerwatch/` (`detect.js` what counts as news, `messages.
 - **The map** is the shared one: a red dot is a player without a shield, a blue dot one with it. The table beside it says where, how strong and how old the reading is.
 - **Where the readings come from:** a position and a shield are only as new as the tracker's last scan of the game map (`?fresh=1` doesn't change that), so while the switch is on the Worker starts the home server's scans itself, within the key's slots (one Pro key: a reading about every 10 minutes, two keys: about 5) and the map budget (about 288 of the day's 1000). This is the one case where a map is scanned while nobody has a page open. A player in another kingdom is read from their profile, at most once an hour.
 - **The messages** (Discord and / or Telegram): ⚔️ unshielded (or open when first seen), 📍 moved, ✏️ renamed, 🚪 / 🤝 alliance left or joined, 📋 list changed. Nothing technical is ever posted (a stalled map is only logged). News no channel could take is sent again at the next reading.
-- **Setup:** the secrets in "Set up", then the Telegram webhook. The page shows only how many channels are set up, never their values. The cron now fires every minute: even minutes do the old jobs, odd minutes this watch.
+- **Setup:** the secrets in "Set up", then the Telegram webhook. The page shows only how many channels are set up, never their values. The cron fires every minute: a daily job takes its own minute, every other minute is this watch, which waits for the scan it started and reads the map at once.
 
 ### Plunder Watch (`/plunder/`)
 

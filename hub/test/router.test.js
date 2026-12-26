@@ -124,15 +124,13 @@ test('the time of a firing picks the job: Plunder at 02:30, the cache clean-up a
     assert.equal((await getDoc(env.DB, 'runs', 'cleanup')).ok, true);
     assert.equal(await getDoc(env.DB, 'runs', 'arena'), null);
     assert.deepEqual(await at('02:32'), []); // the own base of a full Plunder Watch list: this one has room
-    env.DB.queries = 0;
     for (const time of ['02:00', '02:28', '02:42', '02:58']) assert.deepEqual(await at(time), [], time);
-    assert.equal(env.DB.queries, 0);
     for (const time of ['03:00', '05:30', '07:58']) assert.deepEqual(await at(time), [], time); // the world rank sweep's window: paused
     assert.equal(await getDoc(env.DB, 'ranks', 'job'), null);
     assert.deepEqual(await at('09:00'), ['/v1/alliances/127/SoIM']);
     assert.equal((await getDoc(env.DB, 'squads', 'job')).phase, 'failed'); // an empty roster saves nothing
     assert.deepEqual(await at('21:00'), ['/v1/alliances/127/SoIM']);
-    // the odd minutes are Player Watch's, which does nothing while it is switched off: no squad part, no daily job
+    // the other firings are Player Watch's, which does nothing while it is switched off: no squad part, no daily job
     for (const time of ['02:31', '02:41', '09:01', '21:59', '13:07']) assert.deepEqual(await at(time), [], time);
     assert.equal((await getDoc(env.DB, 'squads', 'job')).slot, '2026-12-08T21'); // the 09:01 firing didn't move it
 });

@@ -1,7 +1,7 @@
 /**
  * The hub's one cron and what each firing does. A free account has 5 cron triggers for all its Workers, so the hub takes
- * one: every minute, and the time of the firing picks the job. The odd minutes are Player Watch's (`tick`, which makes its own scans and posts, and
- * does nothing while it is switched off); the even ones, during the 02:00, 09:00 and 21:00 UTC hours only, are the daily jobs, so the two never share
+ * one: every minute, and the time of the firing picks the job. A daily job takes its (even) minute, during the 02:00, 09:00 and 21:00 UTC hours only; every
+ * other firing is Player Watch's (`tick`, which makes its own scans and posts, and does nothing while it is switched off), so the two never share
  * a run's 50 requests and 50 queries (`SCHEDULE`, which the admin page shows too):
  *
  *   02:30          the Plunder Watch's refresh
@@ -53,11 +53,12 @@ const cleanUp = async (env, now) => {
 
 export async function runCron(now, env) {
     const time = now.toISOString().slice(11, 16);
-    if (now.getUTCMinutes() % 2 === 1) return playerwatch.tick(env, now);
-    // the squad snapshot takes the whole hour it starts in, a part per firing
-    if (SCHEDULE.squads.some((start) => start.slice(0, 2) === time.slice(0, 2))) return squadsTick(env, now);
-    if (SCHEDULE.plunder.includes(time)) return recorded(env, 'plunder', now, plunder.refreshAll);
-    if (time === PLUNDER_BASE) return plunder.refreshBase(env, now);
-    if (SCHEDULE.cleanup.includes(time)) return recorded(env, 'cleanup', now, cleanUp);
-    return undefined;
+    if (now.getUTCMinutes() % 2 === 0) {
+        // the squad snapshot takes the whole hour it starts in, a part per firing
+        if (SCHEDULE.squads.some((start) => start.slice(0, 2) === time.slice(0, 2))) return squadsTick(env, now);
+        if (SCHEDULE.plunder.includes(time)) return recorded(env, 'plunder', now, plunder.refreshAll);
+        if (time === PLUNDER_BASE) return plunder.refreshBase(env, now);
+        if (SCHEDULE.cleanup.includes(time)) return recorded(env, 'cleanup', now, cleanUp);
+    }
+    return playerwatch.tick(env, now); // every other firing
 }

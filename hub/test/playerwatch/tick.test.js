@@ -53,7 +53,7 @@ const seen = () => getDoc(env.DB, 'playerwatch', 'seen');
 /** Runs a tick at `n` minutes after T0 against the map `cities` (the map is scanned a minute before). */
 async function at(n, cities) {
     if (cities) api.maps[127] = mapOf(minutes(n), cities);
-    await tick(env, minutes(n));
+    await tick(env, minutes(n), { waitMs: 0 });
 }
 
 beforeEach(() => {

@@ -8,7 +8,7 @@
  * change that), so the Worker makes the scans: while Player Watch is switched on, the home server counts as watched (`scanForWatch` in
  * `../caravans/index.js`: the same slots, kingdom gap, day's map budget and leases as a page's poll; one scan per key every 10 minutes, so a single Pro key
  * gives a reading about every 10 minutes, two about every 5) and its map is read once per scan for everything the home pages show; the watched players
- * are the `playerwatch` view of that read (`HOME_VIEW`), which every look at the home map keeps. The cron (`tick`, every other minute: cron.js) follows the scan, takes the
+ * are the `playerwatch` view of that read (`HOME_VIEW`), which every look at the home map keeps. The cron (`tick`, every minute that is no daily job's: cron.js) follows the scan, takes the
  * new view when its scan is newer than the last one handled and compares each player with the last reading. Players are followed by their `uid`
  * (added by name or id; the profile is read once), so a rename doesn't lose them. A player the home map doesn't list (in another kingdom now) is read from
  * their profile instead, at most once an hour (`MISSING_RECHECK_MS`), which is as old as the tracker's last scan of that player (`scanAt` of the reading says).
@@ -42,6 +42,8 @@ export const MISSING_RECHECK_MS = 60 * 60_000;
 /** The profiles one tick reads at most (the Worker's 50 requests per run are shared with the scan and the posts). */
 const LOOKUPS_PER_TICK = 10;
 /** No new map for this long is logged, again after `STALL_REPEAT_MS`. */
+/** How long a run waits for the scan it started (the tracker takes 20 to 40 seconds): the map is then read in the same run. */
+const SCAN_WAIT_MS = 50_000;
 export const STALL_MS = 90 * 60_000;
 const STALL_REPEAT_MS = 6 * 3_600_000;
 /** A tick holds this lease, so two overlapping runs don't tell the same news twice. */
@@ -58,20 +60,20 @@ const signatureOf = (list) => ({ active: Boolean(list.active), players: Object.f
 // ---- the tick ---------------------------------------------------------------------------------------------------
 
 /**
- * One run of the cron (every other minute): tells a changed list, makes the scan (`scanForWatch`), takes the home map's view of the watched players when it
+ * One run of the cron (every minute that is no daily job's): tells a changed list, makes the scan (`scanForWatch`), takes the home map's view of the watched players when it
  * is newer than the last one handled, reads the players the map doesn't list from their profiles, compares every reading with the one before and posts what
  * changed. Everything it keeps is the 'seen' document.
  */
-export async function tick(env, now = new Date()) {
+export async function tick(env, now = new Date(), { waitMs = SCAN_WAIT_MS } = {}) {
     if (!(await claimLease(env.DB, 'lease:playerwatch', TICK_LEASE_MS, now))) return;
     try {
-        await run(env, now);
+        await run(env, now, waitMs);
     } finally {
         await releaseLease(env.DB, 'lease:playerwatch');
     }
 }
 
-async function run(env, now) {
+async function run(env, now, waitMs) {
     const nowMs = now.getTime();
     const { list, seen } = await loadDocs(env);
     const state = { ...seen, players: { ...seen.players }, checked: { ...seen.checked } };
@@ -109,7 +111,7 @@ async function run(env, now) {
     }
 
     // 2. The scan, and the home map's view of the players when a scan finished that it doesn't have yet.
-    await scanForWatch(env, home, now);
+    await scanForWatch(env, home, now, { waitMs });
     const view = await viewAfterScan('playerwatch', HOME_VIEW, home, env, now);
     const viewAt = view ? (view.scanAt ?? view.serverMs) : null;
     const listed = Object.keys(list.players);
