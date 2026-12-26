@@ -50,7 +50,7 @@ const state = {
     mode: 'plan',
     paintTag: '',
     selected: null,
-    stepIndex: 0,
+    stepIndex: CURRENT,
     pending: null,
     armed: null,
     notice: null,
