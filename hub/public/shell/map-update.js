@@ -23,7 +23,7 @@ const STARTABLE = new Set(['ready', 'failed']);
 
 /**
  * The page's update box. `t(key, vars)`: its texts; `kid()`: the displayed server (nothing while no map is shown: the box is hidden then);
- * `freshLeft()`: the seconds the tracker still refuses a scan of it because the map was scanned less than five minutes ago, by anybody (the map's own scan time
+ * `freshLeft()`: the seconds the tracker still refuses a scan of it because the map was scanned less than ten minutes ago, by anybody (the map's own scan time
  * tells, nothing to ask); `reload(kid)`: loads that server's map again and says whether it did (false where a search was running). Returns `{ render, load,
  * reset, stop }`: `manualOnly` is for the Territory Plan, whose map is only ever updated by the button: its polls say `auto=0`, so they follow a scan but never mark the server as watched or start one; `manualStart` is for the Pumpkin Caravans and Alliance Duel Raid pages, whose server is only updated by itself after a first scan by hand (the button): until then (and again
  * once another server is shown, `reset`) the polls do not ask for automatic updates and the ring says so; the home pages are automatic from the first visit. `render` draws the box, `load` reads the state and looks again soon (call it after every map shown and when the tab is back), `reset` forgets what is

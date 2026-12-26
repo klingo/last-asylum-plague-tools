@@ -98,7 +98,7 @@ const localTime = (ms) => new Intl.DateTimeFormat(state.lang, { timeStyle: 'shor
 /** The server's clock now: its clock when the answer came, plus the time that has passed here since. */
 const serverNow = () => state.data.serverMs + (Date.now() - state.loadedAt);
 
-/** Seconds until the tracker takes a new scan of the displayed server: it refuses one while the map was scanned less than five minutes ago, by anybody. */
+/** Seconds until the tracker takes a new scan of the displayed server: it refuses one while the map was scanned less than ten minutes ago, by anybody. */
 const scanGapLeft = () => (state.data?.scanAt == null ? 0 : Math.max(0, (state.data.scanAt + KINGDOM_GAP_MS - serverNow()) / 1000));
 
 const place = ({ x, y }) => t('thief.place', { x, y });

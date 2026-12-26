@@ -16,10 +16,10 @@ test('the keys that may scan: all, or those of MAP_KEYS, less the ones that had 
     assert.deepEqual(usableKeys(0, undefined, null, '2026-12-14'), []);
 });
 
-test('more keys shorten the interval, down to the kingdom\'s five minutes and no further', () => {
+test('more keys do not shorten the interval: the kingdom\'s ten minutes are the floor, as long as a key\'s own gap', () => {
     assert.deepEqual([0, 1, 2, 3, 5].map(intervalMs), [KEY_GAP_MS, KEY_GAP_MS, KINGDOM_GAP_MS, KINGDOM_GAP_MS, KINGDOM_GAP_MS]);
     assert.equal(KEY_GAP_MS, 600_000);
-    assert.equal(KINGDOM_GAP_MS, 300_000);
+    assert.equal(KINGDOM_GAP_MS, 600_000);
 });
 
 test('the first slot is the key that may scan soonest; a key that never scanned is free', () => {
@@ -28,11 +28,11 @@ test('the first slot is the key that may scan soonest; a key that never scanned 
     assert.equal(firstSlot([], {}), null);
 });
 
-test('the kingdom is free five minutes after its newest scan, by the map clock, which runs on since the view was read', () => {
+test('the kingdom is free ten minutes after its newest scan, by the map clock, which runs on since the view was read', () => {
     const view = { body: { scanAt: NOW - 120_000, serverMs: NOW }, fetchedAt: NOW }; // scanned two minutes before it was read
-    assert.equal(kingdomLeftMs([view], NOW), 180_000);
-    assert.equal(kingdomLeftMs([view], NOW + 60_000), 120_000);
-    assert.equal(kingdomLeftMs([view], NOW + 400_000), 0); // over
+    assert.equal(kingdomLeftMs([view], NOW), 480_000);
+    assert.equal(kingdomLeftMs([view], NOW + 60_000), 420_000);
+    assert.equal(kingdomLeftMs([view], NOW + 700_000), 0); // over
     assert.equal(kingdomLeftMs([{ body: { scanAt: null }, fetchedAt: NOW }], NOW), 0);
     assert.equal(kingdomLeftMs([], NOW), 0);
     assert.equal(lastScanOf([view, { body: { scanAt: NOW - 1000 }, fetchedAt: NOW }, { body: {}, fetchedAt: NOW }]), NOW - 1000);

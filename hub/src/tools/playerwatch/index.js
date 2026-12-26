@@ -6,8 +6,8 @@
  *
  * Where the data comes from: a player's position and shield are only as new as the tracker's last scan of the game map (a profile's `?fresh=1` doesn't
  * change that), so the Worker makes the scans: while Player Watch is switched on, the home server counts as watched (`scanForWatch` in
- * `../caravans/index.js`: the same slots, kingdom gap, day's map budget and leases as a page's poll; one scan per key every 10 minutes, so a single Pro key
- * gives a reading about every 10 minutes, two about every 5) and its map is read once per scan for everything the home pages show; the watched players
+ * `../caravans/index.js`: the same slots, kingdom gap, day's map budget and leases as a page's poll; one scan per key every 10 minutes and the tracker takes a kingdom only every 10 minutes, so a reading about every 10 minutes; with `PLAYERWATCH_API_KEY` set its scans, map reads and
+ * profile lookups use that key alone) and its map is read once per scan for everything the home pages show; the watched players
  * are the `playerwatch` view of that read (`HOME_VIEW`), which every look at the home map keeps. The cron (`tick`, every minute that is no daily job's: cron.js) follows the scan, takes the
  * new view when its scan is newer than the last one handled and compares each player with the last reading. Players are followed by their `uid`
  * (added by name or id; the profile is read once), so a rename doesn't lose them. A player the home map doesn't list (in another kingdom now) is read from
@@ -29,7 +29,7 @@ import { putDoc } from '../../db.js';
 import { fail, json } from '../../http.js';
 import { claimLease, releaseLease } from '../../tracker/cache.js';
 import { askApi } from '../../tracker/index.js';
-import { keysOf } from '../../tracker/keys.js';
+import { keysOf, watchKeyIndex } from '../../tracker/keys.js';
 import { HOME_VIEW, scanForWatch, viewAfterScan } from '../caravans/index.js';
 import { parseQuery } from '../plunder/watchlist.js';
 import { detectChanges, readingOfPlayer, readingOfProfile } from './detect.js';
@@ -42,6 +42,9 @@ export const MISSING_RECHECK_MS = 60 * 60_000;
 /** The profiles one tick reads at most (the Worker's 50 requests per run are shared with the scan and the posts). */
 const LOOKUPS_PER_TICK = 10;
 /** No new map for this long is logged, again after `STALL_REPEAT_MS`. */
+/** The keys Player Watch's lookups may use: its own key where it has one, else any (undefined). */
+const ownKeys = (env) => (watchKeyIndex(env) === null ? undefined : [watchKeyIndex(env)]);
+
 /** How long a run waits for the scan it started (the tracker takes 20 to 40 seconds): the map is then read in the same run. */
 const SCAN_WAIT_MS = 50_000;
 export const STALL_MS = 90 * 60_000;
@@ -128,7 +131,7 @@ async function run(env, now, waitMs) {
     // 3. Those the home map doesn't list: their profile, now and then.
     const due = view ? listed.filter((uid) => !onMap.has(uid) && nowMs - (state.checked[uid] ?? 0) >= MISSING_RECHECK_MS).slice(0, LOOKUPS_PER_TICK) : [];
     if (due.length) {
-        const answers = await askApi(env, due.map(byUid), { now });
+        const answers = await askApi(env, due.map(byUid), { only: ownKeys(env), now });
         due.forEach((uid, i) => {
             if (!answers[i]) return; // not sent: no key had a request left
             state.checked[uid] = nowMs;
@@ -196,7 +199,7 @@ async function addPlayer(request, env, now) {
     if (Object.keys(before.players).length >= MAX_PLAYERS) return fail('full', 400);
     if (query.uid && before.players[query.uid]) return fail('exists', 409);
 
-    const [result] = await askApi(env, [query.uid ? byUid(query.uid) : byName(home, query.name)], { maxAge: ADD_MAX_AGE, now });
+    const [result] = await askApi(env, [query.uid ? byUid(query.uid) : byName(home, query.name)], { maxAge: ADD_MAX_AGE, only: ownKeys(env), now });
     if (!result) return fail('keys_used_up', 502); // no key had a request left: nothing was sent
     if (!result.ok) {
         if (result.status === 404) return fail('not_found', 404);

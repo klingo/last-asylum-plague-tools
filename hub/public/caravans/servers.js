@@ -4,11 +4,11 @@
 import { SERVER_OFFSET_HOURS } from './format.js';
 
 /**
- * How long the tracker refuses a new scan of a kingdom after its last one (by anybody, through its website or the API): 5 minutes, counted from the
+ * How long the tracker refuses a new scan of a kingdom after its last one (by anybody, through its website or the API): 10 minutes (the maintainer said 5, but the tracker's `fresh` answers of 2026-12-26 put the next scan 10 minutes after the last one), counted from the
  * map's `scanned_at`, which every map answer carries. So the page and the Worker know a scan is pointless without asking (a refused one costs a
  * request all the same). If the tracker says otherwise (`fresh: true` with `next_update_after_sec`), the Worker takes its word (update.js).
  */
-export const KINGDOM_GAP_MS = 300_000;
+export const KINGDOM_GAP_MS = 600_000;
 
 /** How long one key must wait after starting a scan of any server before it may start the next (the key's own cooldown, across all servers). */
 export const KEY_GAP_MS = 600_000;

@@ -35,6 +35,7 @@ npx wrangler secret put LAT_API_KEYS             # the tracker API key(s), sever
 npx wrangler secret put VIEW_PASSWORD
 npx wrangler secret put ACTION_PASSWORD
 npx wrangler secret put ADMIN_PASSWORD
+npx wrangler secret put PLAYERWATCH_API_KEY      # optional: a key only Player Watch uses (the same as one of LAT_API_KEYS is fine, then it is shared)
 npm run deploy
 ```
 
@@ -172,7 +173,7 @@ numbers come from; `foreigners.js`; `map.js`: the map's envelope and clock; `upd
 
 **Where the maps come from.** The tracker's key API: `GET /v1/map/<server>?layers=` with a **Pro** key (the website's own `/api/map` answers 403
 since 2026-12). One request of the key per look, whatever the layers, so the public pages are built to ask as little as possible: only the offered
-servers are ever looked at, a view is kept until a newer map can exist (the map's own scan plus five minutes, never under 30 seconds after a read; a map already older than that is read again after a minute while somebody looks; a caravan is on the road for only about 14; and it ends early when a scan of the server was seen to finish), of several looks
+servers are ever looked at, a view is kept until a newer map can exist (the map's own scan plus ten minutes, never under 30 seconds after a read; a map already older than that is read again after a minute while somebody looks; a caravan is on the road for only about 14; and it ends early when a scan of the server was seen to finish), of several looks
 at once one reads the map, and looks and scans together have a budget of their own per day (`MAP_DAILY_BUDGET`, 1000), so that nobody can use up
 the key's day. Our own server is read once for everything its pages show (`layers=cities,thieves,mechs`: Visitors, Thief Hunt and the Territory Plan are always the same scan, one request); a caravan server for its caravans. Used up, or if the tracker fails, the pages show the last map that was kept with a note. The admin page shows the day's count.
 
@@ -216,12 +217,12 @@ per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/
   state of its server (every 30 seconds while idle, every 2 while a scan goes, not while the tab is hidden; the countdown is read at its end), the poll tells the Worker that the server is
   watched, and the same request starts the next scan when one is due and follows its job. So the first visit with the action password to Alliances & Visitors or Thief Hunt updates the map at once when it can, and nothing is scanned while nobody looks.
   **The Pumpkin Caravans page is manual first**: until the first scan of the server has been started by hand (the button, action password) the ring says "automatic updates start after the first manual update"; from then on the timer runs and the page updates itself, for as long as the same server stays selected (choosing another server, or opening the page afresh, is manual again; half an hour without a poll ends it too).
-  A scan is due when **the kingdom's 5 minutes are over** (a map can be refreshed every 5 minutes at most, by anybody; the map's own scan time says when) and **a Pro key's slot is free**
-  (each key starts one scan per 10 minutes across all servers, so one key means one scan per 10 minutes for everything, and each added Pro key shortens that, down to the kingdom's 5 minutes).
+  A scan is due when **the kingdom's 10 minutes are over** (a map can be refreshed every 10 minutes at most, by anybody; the map's own scan time says when) and **a Pro key's slot is free**
+  (each key starts one scan per 10 minutes across all servers, so one key means one scan per 10 minutes for everything; a second key doesn't shorten it for one kingdom, as the kingdom itself takes a scan only every 10 minutes).
   The home server (Thief Hunt, Visitors, Plunder Watch) goes first, but of two watched servers the one with the older map goes first, so a caravan server is not starved (the ring then says
   "after the home server"). With the action password (or the admin's) there is also an **"Update map"** button once the wait is over: the same scan a little early, never against the kingdom's wait or the
   keys' slots. The tracker seems to reuse its map answers for about 30 seconds (not documented, seen once), so the first read after a scan can still be the old map (it is read from the job's `map_url` first, whose shape the logs will show): then the page waits (up to 10 minutes) and asks again every 35 seconds
-  until the map shows it. A scan somebody else started (the tracker's own site, other API users) shows within a minute of a page being open (a map older than 5 minutes is read again every minute);
+  until the map shows it. A scan somebody else started (the tracker's own site, other API users) shows within a minute of a page being open (a map older than 10 minutes is read again every minute);
   a job nobody follows is given up after 3 minutes. **The admin always has "Update on the site"** next to it (the tracker's own map update is for its Pro members only, so the others don't see it, and a box with nothing else in it is hidden for them): a link to the
   tracker's own map page, whose "Update Map" button has a cooldown of its own, apart from the key's, so both can be used (a scan started there is not followed
   here; the new map shows once the kept view is renewed).
@@ -279,7 +280,7 @@ The rules: `src/tools/playerwatch/` (`detect.js` what counts as news, `messages.
 
 - **The list** is the admin's: add a name (on `SERVER`) or a player id (up to 50); after the first lookup only the id is used, so a renamed player stays on it. The view password sees the page; the add field, the remove buttons, the on / off switch and the test message need the admin password.
 - **The map** is the shared one: a red dot is a player without a shield, a blue dot one with it. The table beside it says where, how strong and how old the reading is.
-- **Where the readings come from:** a position and a shield are only as new as the tracker's last scan of the game map (`?fresh=1` doesn't change that), so while the switch is on the Worker starts the home server's scans itself, within the key's slots (one Pro key: a reading about every 10 minutes, two keys: about 5) and the map budget (about 288 of the day's 1000). This is the one case where a map is scanned while nobody has a page open. A player in another kingdom is read from their profile, at most once an hour.
+- **Where the readings come from:** a position and a shield are only as new as the tracker's last scan of the game map (`?fresh=1` doesn't change that), so while the switch is on the Worker starts the home server's scans itself, within the key's slot and the kingdom's gap (the tracker scans a kingdom every 10 minutes at most, by anybody, so a reading about every 10 minutes, whatever the number of keys) and the map budget (about 288 of the day's 1000). This is the one case where a map is scanned while nobody has a page open. A player in another kingdom is read from their profile, at most once an hour.
 - **The messages** (Discord and / or Telegram): ⚔️ unshielded (or open when first seen), 📍 moved, ✏️ renamed, 🚪 / 🤝 alliance left or joined, 📋 list changed. Nothing technical is ever posted (a stalled map is only logged). News no channel could take is sent again at the next reading.
 - **Setup:** the secrets in "Set up", then the Telegram webhook. The page shows only how many channels are set up, never their values. The cron fires every minute: a daily job takes its own minute, every other minute is this watch, which waits for the scan it started and reads the map at once.
 

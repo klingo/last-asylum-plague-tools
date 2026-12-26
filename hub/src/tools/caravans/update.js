@@ -9,7 +9,7 @@
  * `error`. A scan takes 20 to 40 seconds. Where nothing was seen of these answers, how they are read is from the docs only.
  *
  * The state is kept per server (index.js): `{ job, nextAt, doneAt, scanSeenAt, scanStartedAt, problem }`. `nextAt` is when the kingdom may be scanned again
- * (5 minutes after a scan we started, or what a `fresh` answer said; joining somebody's scan and a failed scan don't use it), `doneAt` when a scan
+ * (10 minutes after a scan we started, or what a `fresh` answer said; joining somebody's scan and a failed scan don't use it), `doneAt` when a scan
  * was seen to finish (the kept views older than that are read again), `scanSeenAt` when a scan's job was seen `done` and `scanStartedAt` when that job was started (its map is waited for: `scanMissing`), `problem` a game outage or paused updates for a few minutes.
  * The key's own cooldown (10 minutes after it started a scan of any server) is not here but in the slots (auto.js, `keyWait`).
  * Anybody who has the page open follows the job, so one nobody follows is given up after `JOB_STALE_MS`.

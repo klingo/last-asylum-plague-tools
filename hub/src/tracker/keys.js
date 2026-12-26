@@ -11,8 +11,23 @@
 
 export const DEFAULT_BUDGET = 900;
 
-/** The keys of the secret: one, or several separated by commas. */
-export const keysOf = (env) => String(env.LAT_API_KEYS ?? '').split(',').map((key) => key.trim()).filter(Boolean);
+/** The keys of the secret `LAT_API_KEYS`: one, or several separated by commas. */
+export const latKeysOf = (env) => String(env.LAT_API_KEYS ?? '').split(',').map((key) => key.trim()).filter(Boolean);
+
+const watchKeyOf = (env) => String(env.PLAYERWATCH_API_KEY ?? '').trim();
+
+/** Every key of the pool, by index: those of `LAT_API_KEYS`, then Player Watch's own (`PLAYERWATCH_API_KEY`) unless it is one of them already. */
+export function keysOf(env) {
+    const keys = latKeysOf(env);
+    const own = watchKeyOf(env);
+    return own && !keys.includes(own) ? [...keys, own] : keys;
+}
+
+/** The pool index of Player Watch's own key (it is the only one that uses it, if it is not one of `LAT_API_KEYS` too), or null where none is set. */
+export function watchKeyIndex(env) {
+    const own = watchKeyOf(env);
+    return own ? keysOf(env).indexOf(own) : null;
+}
 
 /** The key indexes of `MAP_KEYS` (`"0,1"`: the keys with a Pro membership), or null where it isn't set (every key counts as Pro). */
 export function listedKeys(mapKeys) {
@@ -25,7 +40,7 @@ export function listedKeys(mapKeys) {
 }
 
 /** Whether the key at `index` is configured as a Pro key (`MAP_KEYS`; every key where it is unset). */
-export const isPro = (env, index) => listedKeys(env.MAP_KEYS)?.includes(index) ?? true;
+export const isPro = (env, index) => index >= latKeysOf(env).length || (listedKeys(env.MAP_KEYS)?.includes(index) ?? true); // Player Watch's own key is Pro by definition
 
 /** The budget of the key at `index`: `PRO_DAILY_BUDGET` for a Pro key, else `FREE_DAILY_BUDGET` (each `DEFAULT_BUDGET` where unset). */
 export function budgetOf(env, index) {
@@ -49,11 +64,12 @@ export async function pruneLog(db, now = new Date()) {
 }
 
 /**
- * Today's pool. `take()` gives the key for one request (null when no key has any left; `take(index)` only that key, `take([a, b])` only those),
+ * Today's pool. `take()` gives the key for one request (null when no key has any left; `take(index)` only that key, `take([a, b])` only those; Player Watch's own key is taken only by name),
  * `usage()` says per key what the hub used and may still use, `report(index, result)` takes in what the tracker said, `save()` writes the counts. Call `save` after taking and before sending, and after the answers.
  */
 export async function openPool(env, now = new Date()) {
     const keys = keysOf(env);
+    const general = latKeysOf(env).length; // what is asked for without naming a key uses these; Player Watch's own key beyond them only when named
     const day = dayOf(now);
     const { results } = await env.DB.prepare('SELECT key_index, used, remaining FROM key_usage WHERE day = ?1').bind(day).all();
     const rows = new Map(results.map((row) => [row.key_index, row]));
@@ -76,7 +92,7 @@ export async function openPool(env, now = new Date()) {
             const allowed = only === undefined ? null : [].concat(only);
             let best = -1;
             for (let i = 0; i < keys.length; i++) {
-                if ((allowed === null || allowed.includes(i)) && left(i) > 0 && (best < 0 || left(i) > left(best))) best = i;
+                if ((allowed === null ? i < general : allowed.includes(i)) && left(i) > 0 && (best < 0 || left(i) > left(best))) best = i;
             }
             if (best < 0) return null;
             const entry = usage[best];

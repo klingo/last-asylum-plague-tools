@@ -38,7 +38,7 @@
     "scan_title": "How old the tracker's last scan of the map is: the owners are only as fresh as this.",
     "read": "Read from the tracker {age} ago",
     "read_now": "Read from the tracker just now",
-    "read_title": "This site reuses what it read for a while to spare the tracker's request limit (5 minutes), so it can be older than the scan itself. A finished scan renews it at once.",
+    "read_title": "This site reuses what it read for a while to spare the tracker's request limit (10 minutes), so it can be older than the scan itself. A finished scan renews it at once.",
     "scan_unknown": "Scan time unknown"
   },
   "source": {

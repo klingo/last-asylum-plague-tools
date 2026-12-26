@@ -14,14 +14,14 @@
  * not decide what the key is spent on:
  *  - only the offered servers (`public/caravans/servers.js`) are looked at, anything else is `server_not_offered` before a cache or
  *    the tracker is touched; nothing is asked of the tracker for a request that can be answered from what is kept;
- *  - a view is kept until a newer map can exist by the map's own clock (`viewDueAt`: its scan plus five minutes), and ends early when a scan
+ *  - a view is kept until a newer map can exist by the map's own clock (`viewDueAt`: its scan plus ten minutes), and ends early when a scan
  *    of the server was seen to finish (`doneAt`);
  *  - of several looks at once one reads the map (a lease, let go when the view is kept; after a failed read it runs out by itself, so the
  *    tracker is not asked over and over), the others get the kept view, marked `stale`;
  *  - looks and scans have a daily budget of their own (usage.js); used up, the kept view is shown, marked `stale`.
  *
  * Scans: while somebody has a map page open its poll of `GET /update` marks the server as watched (auto.js), and that same request starts the
- * next scan when one is due: the kingdom's 5 minutes are over, a key's 10 minutes (the slots) are over, the budget has room. Nothing is scanned while nobody
+ * next scan when one is due: the kingdom's 10 minutes are over, a key's 10 minutes (the slots) are over, the budget has room. Nothing is scanned while nobody
  * watches (except for Player Watch, the one standing watcher: while it is switched on `scanForWatch` counts the home server as watched), and a request starts no more than that, so don't add a way around it. A poll with `auto=0` (the Territory Plan, which only updates by a click) follows the job
  * but neither counts as watching nor starts a scan. Only a poll with the action password counts as watching and may start a scan
  * (a public visitor's poll is answered with `auto: false`, and the page then polls no more and shows only the link to the tracker's own site). The button (`POST /update`, the action password) starts the same
@@ -34,7 +34,7 @@ import { getDoc, putDoc } from '../../db.js';
 import { fail, json } from '../../http.js';
 import { KEEP_MS, claimLease, readCache, releaseLease, writeCache } from '../../tracker/cache.js';
 import { errorCodeOf } from '../../tracker/client.js';
-import { keysOf } from '../../tracker/keys.js';
+import { latKeysOf, watchKeyIndex } from '../../tracker/keys.js';
 import { askApi, sendApi } from '../../tracker/index.js';
 import { isRaidDay, offered } from '../../../public/caravans/servers.js';
 import { ARM_MS, WATCH_MS, WATCH_WRITE_MS, firstSlot, kingdomLeftMs, lastScanOf, pickScan, planFor, usableKeys } from './auto.js';
@@ -119,7 +119,7 @@ async function settledState(env, found, kid, now) {
  * than the last scan seen to finish is answered; else, unless the day's budget is used up or another run is reading, the map is read (one request
  * of the key) and the filtered views kept; a failure, the budget or a busy lease answer the last kept view (up to a day old), `stale` saying why, if there is one.
  */
-export async function handleView(name, group, kid, env, now) {
+export async function handleView(name, group, kid, env, now, { watch = false } = {}) {
     const key = `view:${name}:${kid}`;
     const found = await readCache(env.DB, [key, stateKey(kid)], KEEP_MS, now);
     const kept = found.get(key);
@@ -144,7 +144,8 @@ export async function handleView(name, group, kid, env, now) {
     const scanPath = pending || (state.job?.status === 'done' && state.doneAt !== null && kept && state.doneAt > kept.fetchedAt) ? scanMapPath(state.job?.mapUrl, group.layers) : null;
     if (scanPath) console.log(`server ${kid}: the map after the scan is read from the job's map_url: ${scanPath}`);
     // a map is a Pro read: only the keys that have not answered `pro_required` today (the scans' list), unless none is left (then any, so that the failure says why)
-    const proKeys = usableKeys(keysOf(env).length, env.MAP_KEYS, storedSlots?.notPro, today(now));
+    const own = watch ? watchKeyIndex(env) : null; // Player Watch's read uses its own key, if it has one, and nothing else
+    const proKeys = own === null ? usableKeys(latKeysOf(env).length, env.MAP_KEYS, storedSlots?.notPro, today(now)) : [own];
     const [result] = await askApi(env, [scanPath ?? `/v1/map/${kid}?layers=${group.layers}`], { fresh: false, keep: false, only: proKeys.length ? proKeys : undefined, now });
     if (lacksPro(result)) await putDoc(env.DB, 'map', 'slots', { nextAt: {}, ...storedSlots, notPro: withNotPro(storedSlots?.notPro, result.keyIndex, now) });
     let failure;
@@ -176,7 +177,7 @@ export async function viewAfterScan(name, group, kid, env, now) {
     const kept = found.get(key);
     const state = found.get(stateKey(kid))?.body ?? emptyState();
     if (kept && !(state.doneAt !== null && state.doneAt > kept.fetchedAt) && !scanMissing(state, kept.body.scanAt, now.getTime())) return kept.body;
-    const response = await handleView(name, group, kid, env, now);
+    const response = await handleView(name, group, kid, env, now, { watch: true });
     return response.ok ? response.json() : (kept?.body ?? null);
 }
 
@@ -195,7 +196,7 @@ const withNotPro = (notPro, index, now) => ({ day: today(now), keys: [...new Set
  * it is going, when its kingdom may be scanned and when it was last (auto.js), and the key slot that is first free. `watching` is the stored
  * presence (`kid` is marked as seen now); `standing` says that Player Watch is on, which watches the home server whether a page is open or not.
  */
-async function overview(env, kid, home, watching, slots, usage, standing, now) {
+async function overview(env, kid, home, watching, slots, usage, standing, now, only = null) {
     const nowMs = now.getTime();
     const watched = Object.keys(watching).map(Number).filter((other) => nowMs - watching[other] < WATCH_MS && offered('update', other, home, nowMs));
     if (standing && home !== null && !watched.includes(home)) watched.push(home);
@@ -214,7 +215,7 @@ async function overview(env, kid, home, watching, slots, usage, standing, now) {
             lastScan: lastScanOf(views),
         };
     }
-    const keys = usableKeys(keysOf(env).length, env.MAP_KEYS, slots.notPro, today(now));
+    const keys = only ?? usableKeys(latKeysOf(env).length, env.MAP_KEYS, slots.notPro, today(now));
     const slot = callsLeft(env, usage) > 0 ? firstSlot(keys, slots.nextAt) : null;
     return { servers, keys, slot, found };
 }
@@ -278,14 +279,17 @@ async function stepScans(env, kid, home, { looked, state, slots, usage, canScan,
 
 /**
  * The scans Player Watch's cron makes (`../playerwatch/index.js`): the home server's job is followed and its next scan started when one is due, by the rules of a page's poll
- * (the kingdom's 5 minutes, the keys' slots, the day's map budget, the leases), with the home server watched whether a page is open or not. A scan it started
+ * (the kingdom's 10 minutes, the keys' slots, the day's map budget, the leases), with the home server watched whether a page is open or not. A scan it started
  * is followed for up to `waitMs` (the cron's run waits for the 20 to 40 seconds the tracker needs, so the map can be read at once).
  */
 export async function scanForWatch(env, home, now, { waitMs = 0, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
     const nowMs = now.getTime();
     const [usage, storedSlots] = await Promise.all([readUsage(env, now), getDoc(env.DB, 'map', 'slots')]);
     const slots = { nextAt: {}, notPro: null, ...storedSlots };
-    const looked = await overview(env, home, home, {}, slots, usage, true, now);
+    // Player Watch's own key (if it has one) makes these scans, the others' keys are left alone; without it the pool's keys do
+    const own = watchKeyIndex(env);
+    const keys = own === null ? null : slots.notPro?.day === today(now) && slots.notPro.keys.includes(own) ? [] : [own];
+    const looked = await overview(env, home, home, {}, slots, usage, true, now, keys);
     const stored = looked.found.get(stateKey(home))?.body ?? emptyState();
     let { state } = await stepScans(env, home, home, { looked, state: settle(stored, nowMs), slots, usage, canScan: true, now });
     // a scan takes 20 to 40 seconds: followed in this run (waiting costs no CPU, and job polls are free) so its map is read at once, not at some later run
@@ -301,7 +305,7 @@ export async function scanForWatch(env, home, now, { waitMs = 0, sleep = (ms) =>
  * `GET /update`: marks the server as watched, follows its job (anybody's request may, once the tracker's pause between looks has passed) and, when a
  * scan is due for any watched server, starts it (`pickScan`); answers the state with what the countdown shows. Both, the watching and the start, are only for a request
  * with the action password (or above): for anybody else `auto` is false, nothing is marked and no scan starts. `POST /update` (the action password): starts a
- * scan of this server unless one is going, the kingdom's 5 minutes or the keys' slots are not over, or the day's budget is used up.
+ * scan of this server unless one is going, the kingdom's 10 minutes or the keys' slots are not over, or the day's budget is used up.
  */
 async function handleUpdate(request, env, kid, home, now) {
     const nowMs = now.getTime();

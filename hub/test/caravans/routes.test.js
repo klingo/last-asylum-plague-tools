@@ -79,7 +79,7 @@ test('the caravans of a server: top quality, not plundered, still on the way, so
     assert.equal((await call(env, '/api/caravans/list?kid=98', { password: null })).headers.get('Cache-Control'), 'no-store');
 });
 
-test('a view is kept until a newer map can exist: five minutes after its scan, by the map clock, and its clock runs on', async () => {
+test('a view is kept until a newer map can exist: ten minutes after its scan, by the map clock, and its clock runs on', async () => {
     const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')], 60) } }); // scanned a minute before the read
     assert.equal((await list(env, 98, at(0))).body.readAgoSec, 0);
     const later = await list(env, 98, at(3.9));
@@ -87,26 +87,26 @@ test('a view is kept until a newer map can exist: five minutes after its scan, b
     assert.equal(later.body.readAgoSec, 234); // the page says how old what it shows is
     assert.equal(later.body.serverMs, T0 + 3.9 * MINUTE); // not the clock of four minutes ago
     assert.equal(later.body.stale, undefined);
-    await list(env, 98, at(4.1)); // the scan is now five minutes old: a newer map may be there
+    await list(env, 98, at(9.1)); // the scan is now ten minutes old: a newer map may be there
     assert.equal(api.calls.length, 2);
 });
 
-test('a map read just before its five minutes are up is read again soon after, not five minutes later; never faster than the tracker reuses its answer', async () => {
-    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')], 295), 100: mapOf(100, [], 299) } });
-    await list(env, 98, at(0)); // the map is 4:55 old
+test('a map read just before its ten minutes are up is read again soon after, not ten minutes later; never faster than the tracker reuses its answer', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')], 595), 100: mapOf(100, [], 599) } });
+    await list(env, 98, at(0)); // the map is 9:55 old
     await list(env, 98, at(0.4));
     assert.equal(api.calls.length, 1); // 24 s later: the tracker would still answer from its copy
     await list(env, 98, at(0.6));
     assert.equal(api.calls.length, 2); // 36 s: a newer map may be there
-    await list(env, 100, at(0)); // 4:59 old: 1 s would do, the tracker's 30 s are waited for
+    await list(env, 100, at(0)); // 9:59 old: 1 s would do, the tracker's 30 s are waited for
     await list(env, 100, at(0.4));
     assert.equal(api.calls.length, 3);
     await list(env, 100, at(0.6));
     assert.equal(api.calls.length, 4);
 });
 
-test('a map that is already older than five minutes is read again every minute, the visitors too', async () => {
-    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]), 127: citiesOf(127, []) } }); // scanned an hour and six minutes before the read
+test('a map that is already older than ten minutes is read again every minute, the visitors too', async () => {
+    const api = mapApi({ maps: { 98: mapOf(98, [caravan('A')]), 127: { ...citiesOf(127, []), scanned_at: seconds(T0) - 660, age_sec: 660 } } }); // scanned an hour and six minutes before the read
     await list(env, 98, at(0));
     await list(env, 98, at(0.9));
     assert.equal(api.calls.length, 1);
@@ -351,16 +351,16 @@ test('a scan that finishes soon after the page was loaded still gets its new map
     assert.equal(api.calls.filter((c) => c.path.startsWith('/v1/map/98?')).length, 2);
 });
 
-test('no scan is asked for while the map was scanned less than five minutes ago, by anybody: the kept view says so, and nothing is sent', async () => {
+test('no scan is asked for while the map was scanned less than ten minutes ago, by anybody: the kept view says so, and nothing is sent', async () => {
     const api = mapApi({ maps: { 98: mapOf(98, [], 120) } }); // scanned two minutes before the look
     await list(env, 98, at(0));
     const refused = await look(env, 'POST', '/update?kid=98', at(1), ACTION);
-    assert.deepEqual([refused.status, refused.body.job, refused.body.cooldownSec], [200, null, 120]); // 5 min from the scan, which was 3 min ago by now
+    assert.deepEqual([refused.status, refused.body.job, refused.body.cooldownSec], [200, null, 420]); // 10 min from the scan, which was 3 min ago by now
     assert.equal(api.calls.filter((c) => c.method === 'POST').length, 0);
-    assert.equal((await look(env, 'GET', '/update?kid=98', at(2))).body.cooldownSec, 60); // and it stays: the next one waits, and no scan is started by the poll
+    assert.equal((await look(env, 'GET', '/update?kid=98', at(2))).body.cooldownSec, 360); // and it stays: the next one waits, and no scan is started by the poll
     assert.equal(api.calls.filter((c) => c.method === 'POST').length, 0);
-    await look(env, 'POST', '/update?kid=98', at(3.1), ACTION);
-    assert.equal(api.calls.filter((c) => c.method === 'POST').length, 1); // five minutes after the scan it may be asked for
+    await look(env, 'POST', '/update?kid=98', at(8.1), ACTION);
+    assert.equal(api.calls.filter((c) => c.method === 'POST').length, 1); // ten minutes after the scan it may be asked for
 });
 
 test('a kept view that is old says nothing against a scan: it is asked, and the tracker has the say', async () => {
@@ -460,7 +460,7 @@ test('the first poll of a page starts the scan at once, whoever it is: the job i
     assert.equal(posts(api).length, 1);
 });
 
-test('once the scan is done the next one comes five minutes after it with two keys, ten with one, and the countdown says when', async () => {
+test('once the scan is done the next one comes ten minutes after it, with two keys as with one (the kingdom\'s gap), and the countdown says when', async () => {
     const one = mapApi({ jobs: { 7: { status: 'done', progress_pct: 100 } } });
     await poll(env, 127, 0);
     const done = await poll(env, 127, 1);
@@ -474,8 +474,10 @@ test('once the scan is done the next one comes five minutes after it with two ke
     const both = makeEnv({ LAT_API_KEYS: 'k1,k2', PRO_DAILY_BUDGET: 900 });
     await poll(both, 127, 0);
     const wait = await poll(both, 127, 1);
-    assert.deepEqual([wait.body.nextAutoSec], [240]); // the kingdom's five minutes from the start, a second key being free
+    assert.deepEqual([wait.body.nextAutoSec], [540]); // the kingdom's ten minutes from the start, a second key being free doesn't shorten it
     await poll(both, 127, 5.1);
+    assert.equal(posts(two).length, 1);
+    await poll(both, 127, 10.1);
     assert.deepEqual(posts(two), [['/v1/map/127/update', 'k1'], ['/v1/map/127/update', 'k2']]);
 });
 
@@ -515,14 +517,14 @@ async function secondSlot({ homeAge, otherAge }) {
 }
 
 test('of two watched servers the one whose map is older gets the slot, home on a tie, and the other one waits one slot more behind home', async () => {
-    const homeOlder = await secondSlot({ homeAge: 3600, otherAge: 300 });
+    const homeOlder = await secondSlot({ homeAge: 3600, otherAge: 600 });
     assert.deepEqual(homeOlder.scans, ['/v1/map/98/update', '/v1/map/127/update']);
     assert.equal(homeOlder.waiting.body.behindHome, true); // 98 comes after home's scan: the slot at 10.05 minutes and one more
     assert.equal(homeOlder.waiting.body.nextAutoSec, 897);
-    const otherOlder = await secondSlot({ homeAge: 300, otherAge: 3600 });
+    const otherOlder = await secondSlot({ homeAge: 600, otherAge: 3600 });
     assert.deepEqual(otherOlder.scans, ['/v1/map/98/update', '/v1/map/98/update']);
     assert.deepEqual([otherOlder.waiting.body.behindHome, otherOlder.waiting.body.nextAutoSec], [false, 297]);
-    const tie = await secondSlot({ homeAge: 600, otherAge: 600 });
+    const tie = await secondSlot({ homeAge: 900, otherAge: 900 });
     assert.deepEqual(tie.scans, ['/v1/map/98/update', '/v1/map/127/update']);
 });
 

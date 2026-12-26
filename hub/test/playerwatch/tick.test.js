@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { getDoc, putDoc } from '../../src/db.js';
+import { handle as caravans } from '../../src/tools/caravans/index.js';
 import { tick } from '../../src/tools/playerwatch/index.js';
-import { call, isolate, makeEnv, mapApi } from '../helpers.js';
+import { isolate, makeEnv, mapApi } from '../helpers.js';
 
 isolate();
 
@@ -201,7 +202,19 @@ test('a page poll and the cron share the scan: a started scan is not started twi
     await at(0, [city(111, 'Anna', 500, 400, true)]);
     const starts = () => api.calls.filter((c) => c.method === 'POST').length;
     assert.equal(starts(), 1);
-    await call(env, '/api/caravans/update?kid=127', { password: 'act' });
+    const poll = await caravans(new Request('https://hub.test/api/caravans/update?kid=127&auto=1', { headers: { Authorization: 'Bearer act' } }), env, '/update', minutes(1)); // a page's poll a minute later, by the same clock
+    assert.equal(poll.status, 200);
     await at(2);
     assert.equal(starts(), 1);
+});
+
+test('with its own key Player Watch scans, reads and looks players up with that key alone, and the other tools\' keys are left alone', async () => {
+    env = makeEnv({ DISCORD_WEBHOOK_URL: WEBHOOK, LAT_API_KEYS: 'general', PLAYERWATCH_API_KEY: 'own' });
+    api.maps[127] = mapOf(T0, [city(111, 'Anna', 500, 400, true)]);
+    await setList([['111', 'Anna'], ['222', 'Bob']]);
+    await at(0, [city(111, 'Anna', 500, 400, true)]);
+    const used = api.calls.filter((c) => !c.path.startsWith('/v1/map/jobs/')).map((c) => c.key); // a job's status is free and uncounted: any key
+    assert.ok(used.length > 0);
+    assert.deepEqual([...new Set(used)], ['own']); // Bob is off the map: his profile is read with it as well
+    assert.ok(api.calls.some((c) => c.path.startsWith('/v1/players/222')));
 });

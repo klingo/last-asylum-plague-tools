@@ -34,7 +34,7 @@ const UNDATED_REUSE_MS = 300_000;
  * When a kept view (`body` as `findCaravans` and the others make it, `fetchedAt` ms) is read again. Every look costs a request of the key's
  * day, but a caravan is on the road for only about 14 minutes (half an hour missed five of them once: a view read from a 3 hour old scan, kept
  * after somebody else's scan had found them), so the view is kept until a newer map can exist, by the map's own clock, not ours: its scan
- * plus `KINGDOM_GAP_MS` (a view read when the map was 4:55 old is read again 30 seconds later, not 5 minutes). A map that is older than
+ * plus `KINGDOM_GAP_MS` (a view read when the map was 9:55 old is read again 30 seconds later, not 10 minutes). A map that is older than
  * that already is read again after `OVERDUE_REREAD_MS`. Never sooner than `REREAD_MIN_MS` after the last read. A scan seen to finish ends
  * it at once (index.js).
  */

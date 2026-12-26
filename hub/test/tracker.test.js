@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { KEEP_MS, claimLease, prune, readCache, releaseLease, writeCache } from '../src/tracker/cache.js';
 import { askApi, askSite, sendApi } from '../src/tracker/index.js';
-import { DEFAULT_BUDGET, budgetOf, keysOf, openPool, pruneLog, readLog } from '../src/tracker/keys.js';
+import { DEFAULT_BUDGET, budgetOf, keysOf, openPool, pruneLog, readLog, watchKeyIndex } from '../src/tracker/keys.js';
 import { isolate, makeEnv } from './helpers.js';
 
 isolate();
@@ -26,7 +26,7 @@ function tracker({ status = {}, remaining = {} } = {}) {
 test('the keys of the secret and their budgets: a list in their order, or one number for all', () => {
     assert.deepEqual(keysOf({ LAT_API_KEYS: ' lap_a , lap_b ,' }), ['lap_a', 'lap_b']);
     assert.deepEqual(keysOf({}), []);
-    const mixed = { PRO_DAILY_BUDGET: 2000, FREE_DAILY_BUDGET: '1000', MAP_KEYS: '1' };
+    const mixed = { LAT_API_KEYS: 'a,b,c', PRO_DAILY_BUDGET: 2000, FREE_DAILY_BUDGET: '1000', MAP_KEYS: '1' };
     assert.deepEqual([0, 1, 2].map((index) => budgetOf(mixed, index)), [1000, 2000, 1000]);
     assert.deepEqual([0, 3].map((index) => budgetOf({ PRO_DAILY_BUDGET: 30 }, index)), [30, 30]); // no MAP_KEYS: every key is Pro
     assert.equal(budgetOf({ FREE_DAILY_BUDGET: 30 }, 0), DEFAULT_BUDGET);
@@ -208,4 +208,16 @@ test('a lease is held for its time by one run only', async () => {
     assert.equal(await claimLease(env.DB, 'lease:x', 30_000, later(30_001)), true); // it ran out
     await releaseLease(env.DB, 'lease:x');
     assert.equal(await claimLease(env.DB, 'lease:x', 30_000, later(30_002)), true); // or was let go
+});
+
+test('Player Watch\'s own key is only taken by name, unless it is one of the secret\'s keys too', async () => {
+    const own = makeEnv({ LAT_API_KEYS: 'a,b', PLAYERWATCH_API_KEY: 'w', PRO_DAILY_BUDGET: 3 });
+    assert.deepEqual([keysOf(own), watchKeyIndex(own)], [['a', 'b', 'w'], 2]);
+    const pool = await openPool(own, NOW);
+    assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(() => pool.take()?.key ?? null), ['a', 'b', 'a', 'b', 'a', 'b', null]); // never 'w': its own
+    assert.equal(pool.take(2).key, 'w');
+    assert.equal(budgetOf({ ...own, MAP_KEYS: '0' }, 2), 3); // Pro by definition
+    const same = makeEnv({ LAT_API_KEYS: 'a,b', PLAYERWATCH_API_KEY: 'b' });
+    assert.deepEqual([keysOf(same), watchKeyIndex(same)], [['a', 'b'], 1]); // the same key: no extra one, and the others may use it too
+    assert.equal(watchKeyIndex(makeEnv({ LAT_API_KEYS: 'a' })), null);
 });

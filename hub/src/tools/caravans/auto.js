@@ -3,10 +3,10 @@
  *
  * A scan is started for the servers somebody has a map page open on (`watched`: the page polls `GET /api/caravans/update` while its tab is
  * visible, and every poll marks its server as watched for `WATCH_MS`); nobody watching, nothing is scanned (the one standing watcher is Player Watch: while it is switched on, `scanForWatch` counts the home server as watched). Two rules decide the time:
- *  - the kingdom: it can be scanned only `KINGDOM_GAP_MS` (5 minutes) after its last scan by anybody (`kingdomLeftMs`, from the kept views' scan
+ *  - the kingdom: it can be scanned only `KINGDOM_GAP_MS` (10 minutes) after its last scan by anybody (`kingdomLeftMs`, from the kept views' scan
  *    times and the server's own state);
  *  - the key: one scan every `KEY_GAP_MS` (10 minutes) across all servers, per Pro key (`slots`: when each key may start its next). With several
- *    keys the scans can follow each other `KEY_GAP_MS / keys` apart, never closer than the kingdom's 5 minutes (`intervalMs`).
+ *    keys the scans can follow each other `KEY_GAP_MS / keys` apart, never closer than the kingdom's 10 minutes (`intervalMs`), so a second key adds nothing for one kingdom.
  * Our own server (the home pages) is scanned from the first visit; a caravan or raid server (the Pumpkin Caravans and Alliance Duel Raid pages) waits for a first manual scan (`ARM_MS`).
  * Among the servers that can be scanned now the home server goes first (it is what Thieves, Visitors and the Plunder Watch show), but a server whose
  * map is older than home's goes before it, so a watcher of a caravan server isn't starved while home is watched too (`pickScan`).

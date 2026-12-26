@@ -6,7 +6,7 @@ import { JOB_STALE_MS, POLL_MIN_MS, PROBLEM_MS, afterJob, afterStart, emptyState
 const NOW = 1_800_000_000_000;
 const queued = { job_id: 36500, status: 'queued', queue_position: 1, eta_sec: 38 };
 
-test('a scan that is started is a job, and the kingdom has its five minutes from then', () => {
+test('a scan that is started is a job, and the kingdom has its ten minutes from then', () => {
     const state = afterStart(202, queued, NOW);
     assert.deepEqual(state.job, { id: 36500, status: 'queued', progressPct: 0, queuePosition: 1, etaSec: 38, pollAfterMs: null, error: null, mapUrl: null, readAt: NOW, startedAt: NOW });
     assert.equal(state.nextAt, NOW + KINGDOM_GAP_MS);
@@ -99,7 +99,7 @@ test('what the page gets: the job while it goes and a little after, the seconds 
     assert.deepEqual(publicState(88, state, NOW + 11_000, false, { keyReadyAt }), {
         kid: 88,
         job: { status: 'scanning', progressPct: 50, queuePosition: null, etaSec: null },
-        cooldownSec: 589, // the key's ten minutes are longer than the kingdom's five
+        cooldownSec: 589, // the kingdom's ten minutes and the key's ten run alike
         problem: null,
         budgetUsed: false,
         doneAt: null,
@@ -111,7 +111,7 @@ test('what the page gets: the job while it goes and a little after, the seconds 
     assert.equal(publicState(88, done, NOW + 31_000, true).job.status, 'done');
     assert.equal(publicState(88, done, NOW + 30_000 + PROBLEM_MS, true).job, null); // a finished job is not kept on the page for ever
     assert.equal(publicState(88, done, NOW + KINGDOM_GAP_MS + 1, false).cooldownSec, 0);
-    assert.equal(publicState(88, done, NOW + KINGDOM_GAP_MS + 1, false, { keyReadyAt }).cooldownSec, 300);
+    assert.equal(publicState(88, done, NOW + KINGDOM_GAP_MS + 1, false, { keyReadyAt: NOW + KINGDOM_GAP_MS + 300_000 }).cooldownSec, 300); // a key that is busy longer
     const outage = afterStart(503, { detail: { error: 'game_outage' } }, NOW);
     assert.deepEqual([publicState(88, outage, NOW + 1, false).problem, publicState(88, outage, NOW + PROBLEM_MS + 1, false).problem], ['game_outage', null]);
     assert.deepEqual(publicState(88, emptyState(), NOW, true), { kid: 88, job: null, cooldownSec: 0, problem: null, budgetUsed: true, doneAt: null, nextAutoSec: null, behindHome: false, manual: false });

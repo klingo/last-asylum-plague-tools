@@ -32,8 +32,8 @@ FREE_DAILY_BUDGET = 900
 # last map kept, no scan starts.
 MAP_DAILY_BUDGET = 1000
 # Which of the keys of LAT_API_KEYS have a Pro membership (indexes in their order, "0,1"): only they start map scans and read maps, and they get PRO_DAILY_BUDGET, the others FREE_DAILY_BUDGET. Without it every key does; a key
-# that answers 403 `pro_required` to a scan is left out for the day by itself. Each Pro key can start one scan per 10 minutes, so with two the scans of a
-# watched map follow each other 5 minutes apart (never closer: a kingdom can be scanned every 5 minutes at most).
+# that answers 403 `pro_required` to a scan is left out for the day by itself. Each Pro key can start one scan per 10 minutes and a kingdom can be scanned every 10 minutes at most (by anybody), so a second key doesn't make scans of one
+# kingdom more frequent. Player Watch can have a key of its own (the secret PLAYERWATCH_API_KEY), which the other tools never use.
 # MAP_KEYS = "0,1"
 
 # The site. `run_worker_first = true`: every request passes the Worker, which is what keeps the Duel's tables (static files

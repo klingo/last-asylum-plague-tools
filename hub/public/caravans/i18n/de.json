@@ -37,7 +37,7 @@
     "scan_title": "Wie alt der letzte Scan der Karte durch den Tracker ist: Positionen und Zeiten sind nur so aktuell.",
     "read": "Vom Tracker gelesen vor {age}",
     "read_now": "Gerade eben vom Tracker gelesen",
-    "read_title": "Diese Seite verwendet das Gelesene eine Weile weiter, um das Anfragelimit des Trackers zu schonen (bis eine neuere Karte möglich ist, 5 Minuten nach ihrem Scan); es kann also älter sein als der Scan selbst. Ein fertiger Scan erneuert es sofort.",
+    "read_title": "Diese Seite verwendet das Gelesene eine Weile weiter, um das Anfragelimit des Trackers zu schonen (bis eine neuere Karte möglich ist, 10 Minuten nach ihrem Scan); es kann also älter sein als der Scan selbst. Ein fertiger Scan erneuert es sofort.",
     "scan_unknown": "Scan-Zeit unbekannt"
   },
   "table": {
