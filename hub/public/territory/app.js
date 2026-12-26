@@ -1,7 +1,8 @@
 // The Territory Plan page: the territorial map of our own server in Frozen Era, drawn like the community planner's (FLOK, "Kingdom Plan", see render.js), with
 // who holds each city and stronghold and what our alliance plans to take next and to give up, in steps: the plan is a list of steps (tabs, 1 to MAX_STEPS), each
 // its own takes and releases on top of the steps before it (`chain` in plan.js); "Implemented" on step 1 makes it true in the hand-made owners and moves the others down.
-// Every step may have a day it is planned for (a note, shown on its tab and above its plan).
+// Every step may have a day it is planned for (a note, shown on its tab and above its plan). Before the steps' tabs is "Current" (`stepIndex` -1): the map as it is
+// now with no step applied, always there, nothing to plan or remove on it (in "Set owners" mode a click still sets an owner).
 // Changing a step whose later steps have something planned asks first and deletes them. Messages show in the column beside the map, above the plan.
 //
 // Who holds a tile comes from the tracker's map (`GET /api/territory/map`, the `mechs` list, kept and refreshed like the other map pages) and, for the tiles the
@@ -20,16 +21,19 @@ import { ageTier, mapAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { ALLIANCES, tagKey } from './alliances.js';
 import { DAILY_LIMIT, HELD_LIMIT, TARGET_ZONE, TILES, tileById } from './grid.js';
-import { MAX_STEPS, addStep, candidates, chain, emptyState, implement, ownersOf, paint, removeLastStep, setStep, toggle, truncateSteps, withDate } from './plan.js';
+import { MAX_STEPS, addStep, candidates, chain, emptyState, evaluate, implement, ownersOf, paint, removeLastStep, setStep, toggle, truncateSteps, withDate } from './plan.js';
 import { drawMap } from './render.js';
 
 /** How often the ages are drawn again (ms). */
 const REDRAW_MS = 15_000;
+/** `stepIndex` of the Current tab, and the plan it shows: nothing planned. */
+const CURRENT = -1;
+const NO_STEP = { take: [], release: [] };
 
 // map: the last answer of /api/territory/map (null until loaded or where it failed); loadedAt: when it came (the browser's clock); mapError: what the Worker
 // answered when the map could not be loaded; saved / draft: the state as saved and as it is being edited; me: our alliance's tag; kid: our server;
 // isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
-// tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown; pending: an edit of an earlier step that
+// tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown (`CURRENT`, -1, for the Current tab); pending: an edit of an earlier step that
 // waits for the admin's yes (`{ index, step }`: it would delete the later steps); armed: the button (`implement` / `remove`) that was clicked once and waits for the second click
 const state = {
     lang: 'en',
@@ -176,6 +180,8 @@ function onSelect(tile) {
         if (state.mode === 'owners') {
             if (apiIds().has(tile.id)) state.notice = { text: t('notice.api_owned') };
             else state.draft = paint(state.draft, tile.id, state.paintTag);
+        } else if (isCurrent()) {
+            state.notice = { text: t('plan.current') };
         } else {
             const result = toggle(currentStep(), currentChain()[state.stepIndex].owners, state.me, tile.id);
             if (result.step) changeStep(result.step);
@@ -185,7 +191,8 @@ function onSelect(tile) {
     render();
 }
 
-const currentStep = () => state.draft.steps[state.stepIndex];
+const isCurrent = () => state.stepIndex === CURRENT;
+const currentStep = () => state.draft.steps[state.stepIndex] ?? NO_STEP;
 
 /** The edit of the shown step: made at once, unless later steps have something planned: they rest on this one and go, so that waits for the admin's yes. */
 function changeStep(step) {
@@ -281,6 +288,7 @@ function renderSteps(links) {
     const bar = el('steps');
     bar.replaceChildren();
     const { steps } = state.draft;
+    bar.append(h('button', { type: 'button', className: 'tab', 'aria-pressed': String(isCurrent()), onclick: () => selectStep(CURRENT) }, t('steps.current')));
     links.forEach((link, i) => {
         const broken = link.evaluation.actions.some((action) => !action.ok);
         bar.append(
@@ -316,6 +324,8 @@ function renderSteps(links) {
 function renderStepDate() {
     const box = el('step-date');
     box.replaceChildren();
+    box.hidden = true;
+    if (isCurrent()) return; // no day on Current
     const { date } = currentStep();
     if (state.canEdit) {
         const input = h('input', { type: 'date', value: date ?? '', onchange: () => setDate(input.value) });
@@ -359,13 +369,15 @@ function renderPlan(evaluation) {
     const { actions, held, after, taken } = evaluation;
     const stat = (label, value, full, wide) => h('div', { className: `stat${full ? ' full' : ''}${wide ? ' wide' : ''}` }, h('span', {}, label), h('strong', {}, value));
     const heldText = (kind) => t('stats.held_value', { now: held[kind], after: after[kind], max: HELD_LIMIT[kind] });
-    el('stats').replaceChildren(
-        stat(t('stats.cities'), heldText('city'), after.city >= HELD_LIMIT.city),
-        stat(t('stats.strongholds'), heldText('stronghold'), after.stronghold >= HELD_LIMIT.stronghold),
-        stat(t('stats.taken'), t('stats.taken_value', { cities: taken.city, citiesMax: DAILY_LIMIT.city, strongholds: taken.stronghold, strongholdsMax: DAILY_LIMIT.stronghold }), false, true),
-    );
+    const stats = [stat(t('stats.cities'), heldText('city'), after.city >= HELD_LIMIT.city), stat(t('stats.strongholds'), heldText('stronghold'), after.stronghold >= HELD_LIMIT.stronghold)];
+    if (!isCurrent()) stats.push(stat(t('stats.taken'), t('stats.taken_value', { cities: taken.city, citiesMax: DAILY_LIMIT.city, strongholds: taken.stronghold, strongholdsMax: DAILY_LIMIT.stronghold }), false, true));
+    el('stats').replaceChildren(...stats);
     const box = el('plan');
     box.replaceChildren();
+    if (isCurrent()) {
+        box.append(h('p', { className: 'muted' }, t('plan.current')));
+        return;
+    }
     if (actions.length === 0) {
         box.append(h('p', { className: 'muted' }, state.canEdit ? t('plan.empty') : state.isAdmin ? t('plan.nothing') : t('plan.read_only')));
         return;
@@ -404,7 +416,7 @@ function render() {
     el('legend').textContent = t('map.legend');
     const links = currentChain();
     state.stepIndex = Math.min(state.stepIndex, links.length - 1);
-    const { owners, released, evaluation } = links[state.stepIndex];
+    const { owners, released, evaluation } = isCurrent() ? { owners: baseOwners(), released: {}, evaluation: evaluate(NO_STEP, baseOwners(), state.me) } : links[state.stepIndex];
     const step = currentStep();
     const results = new Map(evaluation.actions.map((action) => [`${action.type}:${action.id}`, action]));
     const editingPlan = state.canEdit && state.mode === 'plan';

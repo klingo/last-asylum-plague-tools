@@ -65,6 +65,7 @@
     "close": "Editor schliessen"
   },
   "steps": {
+    "current": "Aktuell",
     "tab": "Schritt {n}",
     "add": "Schritt hinzufügen",
     "remove": "Schritt entfernen",
@@ -87,6 +88,7 @@
     "empty": "In diesem Schritt ist noch nichts geplant. Klicke ein Gebiet an, um es einzunehmen, oder eines von uns, um es aufzugeben.",
     "nothing": "In diesem Schritt ist nichts geplant.",
     "read_only": "Nur der Admin kann den Plan ändern.",
+    "current": "Die Lage, wie sie jetzt ist, ohne angewendeten Schritt. Wähle einen Schritt, um zu sehen oder zu planen, was als Nächstes kommt.",
     "take": "EINNEHMEN",
     "release": "AUFGEBEN",
     "via": "Neben {id}",

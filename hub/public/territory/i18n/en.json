@@ -65,6 +65,7 @@
     "close": "Close editor"
   },
   "steps": {
+    "current": "Current",
     "tab": "Step {n}",
     "add": "Add a step",
     "remove": "Remove step",
@@ -87,6 +88,7 @@
     "empty": "Nothing planned in this step yet. Click a tile to plan taking it, or one of ours to plan giving it up.",
     "nothing": "Nothing planned in this step.",
     "read_only": "Only the admin can change the plan.",
+    "current": "The situation as it is now, with no step applied. Pick a step to see or plan what comes next.",
     "take": "TAKE",
     "release": "RELEASE",
     "via": "Next to {id}",
