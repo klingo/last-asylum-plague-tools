@@ -2,7 +2,7 @@
  * When the Worker starts a map scan by itself (pure, no I/O: index.js does the calls and keeps the documents).
  *
  * A scan is started for the servers somebody has a map page open on (`watched`: the page polls `GET /api/caravans/update` while its tab is
- * visible, and every poll marks its server as watched for `WATCH_MS`); nobody watching, nothing is scanned. Two rules decide the time:
+ * visible, and every poll marks its server as watched for `WATCH_MS`); nobody watching, nothing is scanned (the one standing watcher is Player Watch: while it is switched on, `scanForWatch` counts the home server as watched). Two rules decide the time:
  *  - the kingdom: it can be scanned only `KINGDOM_GAP_MS` (5 minutes) after its last scan by anybody (`kingdomLeftMs`, from the kept views' scan
  *    times and the server's own state);
  *  - the key: one scan every `KEY_GAP_MS` (10 minutes) across all servers, per Pro key (`slots`: when each key may start its next). With several
@@ -12,6 +12,7 @@
  * map is older than home's goes before it, so a watcher of a caravan server isn't starved while home is watched too (`pickScan`).
  */
 import { KEY_GAP_MS, KINGDOM_GAP_MS } from '../../../public/caravans/servers.js';
+import { listedKeys } from '../../tracker/keys.js';
 
 /** A server counts as watched this long after its page's last poll (the idle poll is every 30 seconds). */
 export const WATCH_MS = 90_000;
@@ -25,13 +26,9 @@ export const ARM_MS = 1_800_000;
 
 /** The keys that may start scans: those of `MAP_KEYS` (`"0,1"`, the keys with a Pro membership; all keys where unset) that haven't answered `pro_required` today. */
 export function usableKeys(count, mapKeys, notPro, day) {
-    const listed = String(mapKeys ?? '')
-        .split(',')
-        .map((item) => item.trim())
-        .filter((item) => item !== '')
-        .map(Number);
+    const listed = listedKeys(mapKeys);
     const out = notPro?.day === day ? notPro.keys : [];
-    return Array.from({ length: count }, (_, index) => index).filter((index) => (listed.length ? listed.includes(index) : true) && !out.includes(index));
+    return Array.from({ length: count }, (_, index) => index).filter((index) => (listed ? listed.includes(index) : true) && !out.includes(index));
 }
 
 /** The time between two scans the keys allow: the key's gap shared by `keys` keys, at least the kingdom's. Without a usable key, the key's gap. */

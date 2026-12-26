@@ -23,14 +23,15 @@ SERVER = "127"
 ALLIANCE = "SoIM"
 # The player the Plunder Watch measures distances from and the Arena Compare compares with (by name once, then by id).
 ME = "Klingo"
-# Requests per UTC day the hub may use of each API key's limit (2000 with a paid Patreon membership, 1000 free; the rest
-# stays for manual calls). One number per key, in the order of LAT_API_KEYS, or one number for every key.
-DAILY_BUDGETS = [1900]
+# Requests per UTC day the hub may use of a Pro key and of a key without Pro (2000 with a paid Patreon membership, 1000 free; the rest stays for
+# manual calls). Which keys are Pro is MAP_KEYS below. The tracker's own count caps a key whatever is set here.
+PRO_DAILY_BUDGET = 1900
+FREE_DAILY_BUDGET = 900
 # Of those, how many the map pages (every look at a map and every scan started, `src/tools/caravans/usage.js`) may use per UTC day: everybody can
 # cause looks and, with a page open, scans, so they must not use up what the squad snapshot and the Plunder Watch need. Used up: the pages show the
 # last map kept, no scan starts.
 MAP_DAILY_BUDGET = 1000
-# Which of the keys of LAT_API_KEYS have a Pro membership and so may start map scans, as indexes in their order ("0,1"). Without it every key does; a key
+# Which of the keys of LAT_API_KEYS have a Pro membership (indexes in their order, "0,1"): only they start map scans and read maps, and they get PRO_DAILY_BUDGET, the others FREE_DAILY_BUDGET. Without it every key does; a key
 # that answers 403 `pro_required` to a scan is left out for the day by itself. Each Pro key can start one scan per 10 minutes, so with two the scans of a
 # watched map follow each other 5 minutes apart (never closer: a kingdom can be scanned every 5 minutes at most).
 # MAP_KEYS = "0,1"
@@ -49,10 +50,10 @@ database_id = "6d2bffa0-724d-4bb9-80af-2d48877b5965"
 migrations_dir = "migrations"
 
 # UTC (the game's daily reset is 02:00). One trigger for everything: a free account has only 5 across all its Workers.
-# Which job a firing runs goes by its time (src/cron.js): 02:30 Plunder Watch, 02:40 the cache clean-up, the 09:00 and 21:00 hours
-# the squad snapshot. (The world rank sweep and the Arena Compare's refresh are paused: see cron.js.)
+# Which job a firing runs goes by its time (src/cron.js): every odd minute Player Watch; on even minutes 02:30 Plunder Watch, 02:40 the cache
+# clean-up, the 09:00 and 21:00 hours the squad snapshot. (The world rank sweep and the Arena Compare's refresh are paused: see cron.js.)
 [triggers]
-crons = ["*/2 2,9,21 * * *"]
+crons = ["* * * * *"]
 
 [observability.logs]
 enabled = true

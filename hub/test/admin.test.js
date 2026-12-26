@@ -31,7 +31,7 @@ function tracker(code = {}) {
 }
 
 test('each key is asked for its quota, which counts as a request, and the answer is reused for ten minutes', async () => {
-    const env = makeEnv({ LAT_API_KEYS: 'lap_one,lap_two', DAILY_BUDGETS: [100, 50] });
+    const env = makeEnv({ LAT_API_KEYS: 'lap_one,lap_two', PRO_DAILY_BUDGET: 100, FREE_DAILY_BUDGET: 50, MAP_KEYS: '0' });
     const calls = tracker();
     const first = await status(env);
     assert.deepEqual(calls, ['/v1/quota lap_one', '/v1/quota lap_two']);
@@ -46,7 +46,7 @@ test('each key is asked for its quota, which counts as a request, and the answer
 });
 
 test('what the site may still use is never more than the key has left', async () => {
-    const env = makeEnv({ DAILY_BUDGETS: 1900 });
+    const env = makeEnv({ PRO_DAILY_BUDGET: 1900 });
     await writeCache(env.DB, [['quota:0', { limit: 1000, used: 3, remaining: 997, patron: false }]], NOW);
     const calls = tracker();
     assert.equal((await status(env)).keys[0].left, 997);
@@ -60,7 +60,7 @@ test('a key is never told by its text', async () => {
 });
 
 test('a key the tracker rejects or finds used up says so; one with no budget left is not asked', async () => {
-    const env = makeEnv({ LAT_API_KEYS: 'bad,full,down,spent', DAILY_BUDGETS: [10, 10, 10, 0] });
+    const env = makeEnv({ LAT_API_KEYS: 'bad,full,down,spent', PRO_DAILY_BUDGET: 10, FREE_DAILY_BUDGET: 0, MAP_KEYS: '0,1,2' });
     const calls = tracker({ bad: 401, full: 429, down: 502 });
     const { keys } = await status(env);
     assert.deepEqual(keys.map((k) => k.error), ['rejected', 'used_up', 'unreachable', null]);

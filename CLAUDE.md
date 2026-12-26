@@ -25,7 +25,7 @@ tests and `.gitignore`; they share no code. The Python tools run on Windows with
 
 ## Hub
 
-`hub/` serves `/squads/`, `/ranks/` (hidden: `hidden: true` in `public/shell/pages.js` keeps it off the masthead and the home page), `/caravans/` (and `/caravans/visitors`), `/raid/`, `/thieves/`, `/plunder/`, `/arena/`, `/leadership/`, `/furnace/` (the Blazing Furnace, under the masthead group "Frozen Era": a public page with no API), `/territory/` (the Territory Plan, same group), `/admin/` and, behind the
+`hub/` serves `/squads/`, `/ranks/` (hidden: `hidden: true` in `public/shell/pages.js` keeps it off the masthead and the home page), `/caravans/` (and `/caravans/visitors`), `/raid/`, `/thieves/`, `/playerwatch/` (Player Watch, masthead group "Map"), `/plunder/`, `/arena/`, `/leadership/`, `/furnace/` (the Blazing Furnace, under the masthead group "Frozen Era": a public page with no API), `/territory/` (the Territory Plan, same group), `/admin/` and, behind the
 view password, the Alliance Duel at `/duel/` (the viewer of `game_ad_ranking_capture/`, exported into the build). `hub/README.md`
 has the pages, what they show and what their numbers mean, the setup, the layout and the free plan's limits.
 
@@ -42,7 +42,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   limit from the tracker's (`keys_used_up`: no key had a request left, nothing was sent; `tracker_limit`: the tracker answered 429). Every 5xx is
   logged by `src/index.js` as `METHOD path status code (upstream n)`, so Observability says why; a new 5xx code needs no logging of its own.
 - The key pool's `save()` also writes a row per changed key to `key_usage_log` (today's requests as they happened, for the admin page's chart of the day: `public/admin/usage-chart.js`, pure) **in the same
-  `batch()` as the counts**, never as a query of its own (50 a run); only today's rows are kept (`pruneLog`, the 02:40 clean-up). The soft cap on that chart is `DAILY_BUDGETS` in "calls left" terms.
+  `batch()` as the counts**, never as a query of its own (50 a run); only today's rows are kept (`pruneLog`, the 02:40 clean-up). The soft cap on that chart is the key's budget (`PRO_DAILY_BUDGET` for the keys of `MAP_KEYS`, else `FREE_DAILY_BUDGET`) in "calls left" terms.
 - Every tracker call goes through `src/tracker/` (one client, one key pool, one cache with a `maxAge` per caller; `askApi` for the lookups,
   `sendApi` for a single request such as the map scan; `keep: false` where the raw answer is too big to cache, a map). Never a second client or a
   raw `fetch` of the tracker in a tool.
@@ -152,7 +152,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   (`KEY_GAP_MS`; a 429 `update_cooldown`). **The Worker scans by itself, but only for servers somebody has a page open on**: every page polls `GET /api/caravans/update?kid=`
   (30 s while idle, 2 s while a scan goes, not while the tab is hidden), the poll marks the server watched for 90 s (`documents` 'map' / 'watch', `WATCH_MS`) and the same
   request starts the next scan when `pickScan` says one is due: a key's slot is free (`documents` 'map' / 'slots', per key: `{ nextAt }`), the kingdom's 5 minutes are over, no scan of it
-  goes, the budget has room. **The Pumpkin Caravans page (a caravan server) is manual first**: its first scan must be started by hand (the button, action password); that arms the server (`documents` 'map' / 'armed', `ARM_MS` 30 min), and the page then polls with `auto=1`, which keeps it watched and armed. A page that has just opened a server, or changed to it, is manual again (`createMapUpdate`'s `manualStart`: the client sends no `auto=1` until its own button press, `reset` on a server change), and the answer says `manual: true`; the home pages are automatic from the first visit. No cron, nothing is scanned while nobody watches, and **a public request starts no more than that: don't add a way around it**. The home server goes first (Thieves, Visitors,
+  goes, the budget has room. **The Pumpkin Caravans page (a caravan server) is manual first**: its first scan must be started by hand (the button, action password); that arms the server (`documents` 'map' / 'armed', `ARM_MS` 30 min), and the page then polls with `auto=1`, which keeps it watched and armed. A page that has just opened a server, or changed to it, is manual again (`createMapUpdate`'s `manualStart`: the client sends no `auto=1` until its own button press, `reset` on a server change), and the answer says `manual: true`; the home pages are automatic from the first visit. No cron of its own and nothing is scanned while nobody watches (**the one standing watcher is Player Watch**: switched on by the admin with a non-empty list, it makes the home server count as watched, see its section), and **a public request starts no more than that: don't add a way around it**. The home server goes first (Thieves, Visitors,
   Plunder Watch), but of two due servers the one whose map is older goes first, so a caravan server is not starved. **More Pro keys shorten the interval by themselves**:
   `usableKeys` (every key of `LAT_API_KEYS`, or the indexes of the optional `MAP_KEYS`, less a key that answered 403 `pro_required` today) share the 10 minutes (`intervalMs`: never under the kingdom's 5).
   `POST /api/caravans/update?kid=` (action password) is the same start a little early, with the same checks, and is answered with the countdown where a slot isn't free; it is `POST /v1/map/<server>/update`
@@ -212,6 +212,22 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   "All" / "Any"): 5 as the lowest and 100 as the highest mean no bound. It lives in `localStorage` (`tw_minlevel`, `tw_maxlevel`); a thief with an
   unknown level always shows.
 - The herbs a thief gives depend on its level alone: `HERBS` in `public/thieves/format.js`, the user's figures.
+
+### Player Watch (`src/tools/playerwatch/`, `public/playerwatch/`)
+
+- A list of players (set by the admin, by name or uid; only the uid is kept after the first lookup, so a rename is followed) that the Worker watches
+  and reports to Discord / Telegram: shield dropped (or open when first seen), moved (shielded or not), renamed, alliance changed (also to or from none),
+  plus list changes and a stall warning. The page shows the same on a map (red unshielded, blue shielded). The view password sees it, the admin edits
+  (`levelFor`: `GET /state` view, `POST /telegram` public with its own secret, the rest admin). Channels are Cloudflare secrets only (`DISCORD_WEBHOOK_URL`,
+  `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_WEBHOOK_SECRET`, each optional, comma-separated): never in D1 or the repository, and the page only shows counts.
+- **The cron runs every minute** (`* * * * *`): even minutes the old daily jobs, odd minutes `playerwatch.tick`, so the two never share a run's limits.
+- **Position and shield exist only as of the tracker's last map scan** (`?fresh=1` doesn't change them), so Player Watch starts the home server's scans
+  itself (`scanForWatch` in `caravans/index.js`: the page polls' slots, kingdom gap, map budget and leases; one Pro key gives a reading about every 10 minutes,
+  two about 5, about 288 of `MAP_DAILY_BUDGET` a day) and reads the `playerwatch` build of `HOME_VIEW` (`findWatched`, the watched uids come from `context`), so any look at the
+  home map feeds it. This is the one exception to "nothing is scanned while nobody watches", only while it is switched on.
+- Two documents so an edit and a tick never overwrite each other: `playerwatch/list` (admin routes only: `active`, `players`) and `playerwatch/seen` (the tick only: last readings,
+  `announced`, stall state). News no channel took stays pending (the old reading is kept). A player the home map doesn't list is read from the profile at most once an hour.
+- Watch Observability for CPU exceeded on the cron (the ~3 MB map parse about every 10 minutes on 10 ms).
 
 ### Plunder Watch (`src/tools/plunder/`, `public/plunder/`)
 

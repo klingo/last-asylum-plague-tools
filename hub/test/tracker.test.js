@@ -26,13 +26,15 @@ function tracker({ status = {}, remaining = {} } = {}) {
 test('the keys of the secret and their budgets: a list in their order, or one number for all', () => {
     assert.deepEqual(keysOf({ LAT_API_KEYS: ' lap_a , lap_b ,' }), ['lap_a', 'lap_b']);
     assert.deepEqual(keysOf({}), []);
-    assert.deepEqual([budgetOf({ DAILY_BUDGETS: [10, 20] }, 1), budgetOf({ DAILY_BUDGETS: [10, 20] }, 2)], [20, 20]);
-    assert.equal(budgetOf({ DAILY_BUDGETS: 30 }, 4), 30);
+    const mixed = { PRO_DAILY_BUDGET: 2000, FREE_DAILY_BUDGET: '1000', MAP_KEYS: '1' };
+    assert.deepEqual([0, 1, 2].map((index) => budgetOf(mixed, index)), [1000, 2000, 1000]);
+    assert.deepEqual([0, 3].map((index) => budgetOf({ PRO_DAILY_BUDGET: 30 }, index)), [30, 30]); // no MAP_KEYS: every key is Pro
+    assert.equal(budgetOf({ FREE_DAILY_BUDGET: 30 }, 0), DEFAULT_BUDGET);
     assert.equal(budgetOf({}, 0), DEFAULT_BUDGET);
 });
 
 test('a request goes to the key with the most left, is counted for the UTC day, and nothing is taken beyond the budgets', async () => {
-    const env = makeEnv({ LAT_API_KEYS: 'a,b', DAILY_BUDGETS: [1, 2] });
+    const env = makeEnv({ LAT_API_KEYS: 'a,b', PRO_DAILY_BUDGET: 2, FREE_DAILY_BUDGET: 1, MAP_KEYS: '1' });
     const pool = await openPool(env, NOW);
     assert.deepEqual([pool.take().key, pool.take().key, pool.take().key, pool.take()], ['b', 'a', 'b', null]);
     await pool.save();
@@ -41,7 +43,7 @@ test('a request goes to the key with the most left, is counted for the UTC day, 
 });
 
 test("each save adds a row to the day's log in the same batch as the counts: what was used and what the tracker said was left", async () => {
-    const env = makeEnv({ LAT_API_KEYS: 'a,b', DAILY_BUDGETS: 100 });
+    const env = makeEnv({ LAT_API_KEYS: 'a,b', PRO_DAILY_BUDGET: 100 });
     const pool = await openPool(env, NOW);
     const before = env.DB.queries;
     pool.take(0);
@@ -74,7 +76,7 @@ test('the log of earlier days is pruned, today\'s kept', async () => {
 });
 
 test("the tracker's remaining count caps a key; a used up one stays out for the day, a rejected one only for the run", async () => {
-    const env = makeEnv({ LAT_API_KEYS: 'a,b,c', DAILY_BUDGETS: 100 });
+    const env = makeEnv({ LAT_API_KEYS: 'a,b,c', PRO_DAILY_BUDGET: 100 });
     const pool = await openPool(env, NOW);
     pool.report(0, { status: 200, remaining: 3 });
     pool.report(1, { status: 401, remaining: null });
@@ -120,7 +122,7 @@ test('a failed answer is not kept, and the answers come in the order asked', asy
 });
 
 test('a path no key is left for is null and is not sent', async () => {
-    const env = makeEnv({ DAILY_BUDGETS: 2 });
+    const env = makeEnv({ PRO_DAILY_BUDGET: 2 });
     const calls = tracker();
     const results = await askApi(env, ['/v1/players/1', '/v1/players/2', '/v1/players/3'], { now: NOW });
     assert.deepEqual(results.map((r) => r?.status ?? null), [200, 200, null]);
@@ -175,7 +177,7 @@ function sending(answers) {
 }
 
 test('sendApi: a counted request takes one of the key\'s requests, a job status takes none and uses the first key', async () => {
-    const env = makeEnv({ LAT_API_KEYS: 'a,b', DAILY_BUDGETS: [5, 5] });
+    const env = makeEnv({ LAT_API_KEYS: 'a,b', PRO_DAILY_BUDGET: 5 });
     const calls = sending({ 'POST /v1/map/88/update': { status: 202, body: { job_id: 7 } }, 'GET /v1/map/jobs/7': { body: { status: 'scanning' } } });
     assert.equal((await sendApi(env, 'POST', '/v1/map/88/update', { now: NOW })).body.job_id, 7);
     const left = async () => (await openPool(env, NOW)).left();
@@ -186,7 +188,7 @@ test('sendApi: a counted request takes one of the key\'s requests, a job status 
 });
 
 test('sendApi: nothing is sent when no key has requests left; a cooldown 429 does not use the key up, a daily 429 does', async () => {
-    const env = makeEnv({ DAILY_BUDGETS: [2] });
+    const env = makeEnv({ PRO_DAILY_BUDGET: 2 });
     const calls = sending({
         'POST /v1/map/88/update': { status: 429, body: { detail: { error: 'update_cooldown', retry_after_sec: 300 } } },
         'POST /v1/map/89/update': { status: 429, body: { detail: { error: 'rate_limited' } } },

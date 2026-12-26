@@ -471,7 +471,7 @@ test('once the scan is done the next one comes five minutes after it with two ke
     assert.equal(posts(one).length, 2);
 
     const two = mapApi({ jobs: { 7: { status: 'done', progress_pct: 100 } } });
-    const both = makeEnv({ LAT_API_KEYS: 'k1,k2', DAILY_BUDGETS: [900, 900] });
+    const both = makeEnv({ LAT_API_KEYS: 'k1,k2', PRO_DAILY_BUDGET: 900 });
     await poll(both, 127, 0);
     const wait = await poll(both, 127, 1);
     assert.deepEqual([wait.body.nextAutoSec], [240]); // the kingdom's five minutes from the start, a second key being free
@@ -528,7 +528,7 @@ test('of two watched servers the one whose map is older gets the slot, home on a
 
 test('a key without a Pro membership is taken out for the day, and the other one scans', async () => {
     const api = mapApi({ update: { 127: (call) => (call.key === 'k1' ? { status: 403, body: { detail: { error: 'pro_required' } } } : { status: 202, body: { job_id: 7, status: 'queued' } }) } });
-    const both = makeEnv({ LAT_API_KEYS: 'k1,k2', DAILY_BUDGETS: [900, 900] });
+    const both = makeEnv({ LAT_API_KEYS: 'k1,k2', PRO_DAILY_BUDGET: 900 });
     const failed = await poll(both, 127, 0); // k1 has the first slot
     assert.deepEqual([failed.status, failed.body.job], [200, null]);
     assert.deepEqual(posts(api), [['/v1/map/127/update', 'k1']]);
@@ -540,7 +540,7 @@ test('a key without a Pro membership is taken out for the day, and the other one
 
 test('MAP_KEYS names the keys that have Pro: only those start scans', async () => {
     const api = mapApi({});
-    const some = makeEnv({ LAT_API_KEYS: 'k1,k2', DAILY_BUDGETS: [900, 900], MAP_KEYS: '1' });
+    const some = makeEnv({ LAT_API_KEYS: 'k1,k2', PRO_DAILY_BUDGET: 900, MAP_KEYS: '1' });
     await poll(some, 127, 0);
     assert.deepEqual(posts(api), [['/v1/map/127/update', 'k2']]);
 });
@@ -617,4 +617,20 @@ test('the arming of a caravan server runs out half an hour after its last poll: 
     const before = posts(api).length;
     await poll(env, 98, 25 + 32);
     assert.equal(posts(api).length, before); // and nothing is scanned
+});
+
+test('a map is read only with a key that has Pro: MAP_KEYS limits it, and a key that answers pro_required is left out for the day', async () => {
+    const reads = (api) => api.calls.filter((c) => c.method === 'GET').map((c) => c.key);
+    const some = makeEnv({ LAT_API_KEYS: 'k1,k2', PRO_DAILY_BUDGET: 900, MAP_KEYS: '1' });
+    const listed = mapApi({ maps: { 127: citiesOf(127, []) } });
+    assert.equal((await look(some, 'GET', '/foreigners?kid=127', at(0))).status, 200);
+    assert.deepEqual(reads(listed), ['k2']);
+
+    const api = mapApi({ maps: { 127: (call) => (call.key === 'k1' ? { status: 403, body: { detail: { error: 'pro_required' } } } : citiesOf(127, [])) } });
+    const both = makeEnv({ LAT_API_KEYS: 'k1,k2', PRO_DAILY_BUDGET: 900 });
+    const failed = await look(both, 'GET', '/foreigners?kid=127', at(0)); // k1 has the most left and is tried first
+    assert.deepEqual([failed.status, failed.body.error], [502, 'pro_required']);
+    const next = await look(both, 'GET', '/foreigners?kid=127', at(1)); // k1 is out for the day
+    assert.equal(next.status, 200);
+    assert.deepEqual(reads(api), ['k1', 'k2']);
 });

@@ -13,8 +13,8 @@ import { textOutsideTags } from './helpers.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
 const read = (file) => readFileSync(join(PUBLIC, file), 'utf8');
-const FOLDERS = ['shell', 'squads', 'ranks', 'caravans', 'thieves', 'plunder', 'arena', 'admin', 'leadership', 'furnace', 'territory'];
-const HTML = ['index.html', 'squads/index.html', 'ranks/index.html', 'caravans/index.html', 'caravans/visitors.html', 'thieves/index.html', 'plunder/index.html', 'arena/index.html', 'admin/index.html', 'leadership/index.html', 'furnace/index.html', 'territory/index.html'];
+const FOLDERS = ['shell', 'squads', 'ranks', 'caravans', 'thieves', 'plunder', 'arena', 'admin', 'leadership', 'furnace', 'territory', 'playerwatch'];
+const HTML = ['index.html', 'squads/index.html', 'ranks/index.html', 'caravans/index.html', 'caravans/visitors.html', 'thieves/index.html', 'plunder/index.html', 'arena/index.html', 'admin/index.html', 'leadership/index.html', 'furnace/index.html', 'territory/index.html', 'playerwatch/index.html'];
 const dictionary = (folder, code) => JSON.parse(read(`${folder}/i18n/${code}.json`));
 
 const PLURAL = new Set(['zero', 'one', 'two', 'few', 'many', 'other']);
@@ -115,8 +115,8 @@ test('the masthead uses only texts that exist', () => {
 test('the current page is found by its address', () => {
     const key = (path) => currentPage(path)?.key ?? null;
     assert.deepEqual(
-        ['/', '/duel/', '/duel/details.html', '/duel/bottom', '/squads/', '/ranks/', '/caravans/', '/caravans/index.html', '/caravans/visitors', '/caravans/visitors.html', '/thieves/', '/plunder/', '/arena/', '/admin/', '/leadership/', '/furnace/', '/territory/'].map(key),
-        [null, 'duel', 'duel', 'duel', 'squads', 'ranks', 'caravans', 'caravans', 'visitors', 'visitors', 'thieves', 'plunder', 'arena', 'admin', 'leadership', 'furnace', 'territory'],
+        ['/', '/duel/', '/duel/details.html', '/duel/bottom', '/squads/', '/ranks/', '/caravans/', '/caravans/index.html', '/caravans/visitors', '/caravans/visitors.html', '/thieves/', '/plunder/', '/arena/', '/admin/', '/leadership/', '/furnace/', '/territory/', '/playerwatch/'].map(key),
+        [null, 'duel', 'duel', 'duel', 'squads', 'ranks', 'caravans', 'caravans', 'visitors', 'visitors', 'thieves', 'plunder', 'arena', 'admin', 'leadership', 'furnace', 'territory', 'playerwatch'],
     );
 });
 

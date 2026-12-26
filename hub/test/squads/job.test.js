@@ -146,7 +146,7 @@ test('a profile that fails with a 5xx is tried once more from the cache, then re
 });
 
 test('without a key that may ask, the run stops and saves nothing', async () => {
-    for (const env of [makeEnv({ DAILY_BUDGETS: 0 }), makeEnv({ DAILY_BUDGETS: 2 })]) {
+    for (const env of [makeEnv({ PRO_DAILY_BUDGET: 0 }), makeEnv({ PRO_DAILY_BUDGET: 2 })]) {
         const w = tracker({ count: 5 });
         const ticks = await run(env, w);
         assert.equal(ticks.at(-1).phase, 'failed');

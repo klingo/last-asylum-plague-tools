@@ -18,6 +18,7 @@ export const NAV = [
             { key: 'visitors', href: '/caravans/visitors' },
             { key: 'raid', href: '/raid/', level: 'view' },
             { key: 'thieves', href: '/thieves/', level: 'view' },
+            { key: 'playerwatch', href: '/playerwatch/', level: 'view' },
             { key: 'plunder', href: '/plunder/', level: 'admin' },
         ],
     },

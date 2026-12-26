@@ -40,6 +40,10 @@
       "name": "Diebesjagd",
       "text": "Die Diebe eines Servers, der zuerst verschwindende oben, und wer sie angreifen darf."
     },
+    "playerwatch": {
+      "name": "Spieler-Wache",
+      "text": "Beobachtete Spieler auf der Karte unseres Servers: Schild, Bewegungen, Umbenennungen und Allianzwechsel, gemeldet an Discord und Telegram."
+    },
     "plunder": {
       "name": "Plünder-Wache",
       "text": "Plünderziele und wo sie jetzt sind, die nächsten zuerst."

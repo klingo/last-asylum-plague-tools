@@ -1,0 +1,111 @@
+{
+  "header": {
+    "title": "Player Watch"
+  },
+  "status": {
+    "on": "Watching",
+    "off": "Switched off",
+    "switch_on": "Switch on",
+    "switch_off": "Switch off",
+    "hint_on": "While it is on, the Worker scans the map of our server by itself (about every 10 minutes with one Pro key, every 5 with two) and tells Discord and Telegram when a watched player drops their shield, moves, changes their name or their alliance.",
+    "hint_off": "Nothing is scanned and nobody is told while it is off."
+  },
+  "scan": {
+    "age": "Map scan {age} ago",
+    "unknown": "No map read yet",
+    "ago": "{age} ago",
+    "unknown_reading": "Time unknown",
+    "title": "How old the tracker's last scan of the map is: the places and shields are only as fresh as this."
+  },
+  "summary": {
+    "count": {
+      "one": "{n} player watched (up to {max})",
+      "other": "{n} players watched (up to {max})"
+    }
+  },
+  "table": {
+    "player": "Player",
+    "place": "Place",
+    "shield": "Shield",
+    "power": "Power",
+    "scan": "Seen"
+  },
+  "shield": {
+    "on": "Shielded",
+    "off": "Unshielded"
+  },
+  "row": {
+    "waiting": "Waiting for the first reading",
+    "remove": "Remove",
+    "remove_confirm": "Really remove?"
+  },
+  "empty": "No players are watched yet.",
+  "map": {
+    "title": "#{server} Map",
+    "label": "Map of the watched players",
+    "royal_city": "Royal City",
+    "player": "{name}{tag}: {place}, power {power}, {shield}",
+    "others": {
+      "one": "{n} player in another kingdom is not on this map.",
+      "other": "{n} players in other kingdoms are not on this map."
+    }
+  },
+  "legend": {
+    "unshielded": "Unshielded",
+    "shielded": "Shielded"
+  },
+  "add": {
+    "placeholder": "Player name or player id",
+    "submit": "Add to the list",
+    "hint": "A name is looked up once on server {server}; from then on the player is followed by their id, so a rename doesn't lose them."
+  },
+  "channels": {
+    "title": "Alerts go to:",
+    "discord": {
+      "one": "{n} Discord webhook",
+      "other": "{n} Discord webhooks"
+    },
+    "telegram": {
+      "one": "{n} Telegram chat",
+      "other": "{n} Telegram chats"
+    },
+    "greeting": "Telegram /start greeting on",
+    "none": "nowhere yet: set DISCORD_WEBHOOK_URL and / or TELEGRAM_BOT_TOKEN with TELEGRAM_CHAT_ID as secrets of the Worker (see the README).",
+    "test": "Send a test message",
+    "sent": "Test message sent to {sent} of {channels} channels."
+  },
+  "age": {
+    "min": {
+      "one": "{n} min",
+      "other": "{n} min"
+    },
+    "hour": {
+      "one": "{n} h",
+      "other": "{n} h"
+    },
+    "day": {
+      "one": "{n} day",
+      "other": "{n} days"
+    }
+  },
+  "error": {
+    "network": "The server could not be reached.",
+    "bad_query": "Enter a player name or id.",
+    "bad_request": "The request was not understood.",
+    "not_found": "The tracker does not know this player.",
+    "exists": "This player is already on the list.",
+    "full": "The list is full.",
+    "no_key": "The Worker has no tracker API key (LAT_API_KEYS).",
+    "not_configured": "The home server is not set.",
+    "tracker_rejected": "The tracker rejected the API key.",
+    "tracker_limit": "The tracker's daily request limit is used up.",
+    "keys_used_up": "No API key has requests left today (the hub’s daily budget or the key’s limit).",
+    "lookup_failed": "The tracker could not be asked. Try again later.",
+    "unknown_player": "This player is no longer on the list.",
+    "no_channels": "No Discord webhook or Telegram bot is set up.",
+    "generic": "Something went wrong ({error}).",
+    "unauthorized": "This needs the password again: unlock the page.",
+    "forbidden": "This needs the full-access password.",
+    "too_many": "Too many wrong passwords. Try again in a few minutes."
+  }
+}

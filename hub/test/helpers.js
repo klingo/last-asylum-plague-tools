@@ -13,7 +13,7 @@ export const makeEnv = (extra = {}) => ({
     ACTION_PASSWORD: ACTION,
     ADMIN_PASSWORD: ADMIN,
     LAT_API_KEYS: 'lap_test',
-    DAILY_BUDGETS: [900],
+    PRO_DAILY_BUDGET: 900,
     SERVER: '127',
     ALLIANCE: 'SoIM',
     ME: 'Me',

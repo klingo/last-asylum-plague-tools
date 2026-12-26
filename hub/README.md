@@ -10,6 +10,7 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | `/caravans/`, `/caravans/visitors` | nothing (the automatic scans and the "Update map" button: action password) | Pumpkin Caravans nobody has plundered and Golden Trains (alliance caravans) plundered fewer than twice (on the offered servers), and "Alliances & Visitors": the alliance hives and the players from other servers on our own server. |
 | `/raid/` | view password (the automatic scans and the "Update map" button: action password) | "Alliance Duel Raid", on the game's Saturday only: the cities to raid on another server (level 30, unshielded, 100M power or more, not from our own server) and our alliance's members there, with its alliance hives. |
 | `/leadership/` ("SoIM 2.0") | admin password | The new leadership (one R5, up to eight R4s) and who takes which responsibility (a lead and a team per task). The admin edits a draft and publishes it. Ready-made tasks (alliance events and affairs) are named in the reader's language; other tasks and groups take optional translations. |
+| `/playerwatch/` | view password (edit, on / off and test message: admin password) | Player Watch: players the admin lists (by name or id) are followed on the home map; the map shows each one's last position (red unshielded, blue shielded) and an optional Discord webhook and Telegram bot are told when one drops their shield, moves, is renamed or changes alliance. |
 | `/duel/` | view password | The Alliance Duel rankings the local capture (`../game_ad_ranking_capture`) commits. |
 | `/thieves/` | view password (the automatic scans and the "Update map" button: action password) | The thieves on our own server's map, the one that disappears first on top, in a fair-game and a reserved table with level, owner and when they turn fair game, with an alert for the switch (with the view password a thief's place and owner only 15 minutes after it turns fair game; your base on the map only with the admin password). |
 | `/plunder/` | admin password | Plunder targets, nearest first. |
@@ -37,8 +38,9 @@ npx wrangler secret put ADMIN_PASSWORD
 npm run deploy
 ```
 
-`wrangler.toml` holds the server, the alliance, `ME`, `DAILY_BUDGETS` (requests per UTC day of each key, in the keys'
-order) and `MAP_DAILY_BUDGET` (how many of those the map pages may use: every look at a map and every scan, 1000), and optionally `MAP_KEYS` (which keys have Pro). Pushing to `main` deploys by itself once the repository has the secrets `CLOUDFLARE_API_TOKEN` and
+Player Watch's channels are optional secrets, set the same way (comma-separate several): `DISCORD_WEBHOOK_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and, only for the bot's `/start` greeting, `TELEGRAM_WEBHOOK_SECRET`. For Telegram: create the bot with @BotFather, write to it and read your chat id from `https://api.telegram.org/bot<token>/getUpdates`, then register the webhook once with `https://api.telegram.org/bot<token>/setWebhook?url=https://<site>/api/playerwatch/telegram&secret_token=<TELEGRAM_WEBHOOK_SECRET>`.
+
+`wrangler.toml` holds the server, the alliance, `ME`, `PRO_DAILY_BUDGET` and `FREE_DAILY_BUDGET` (requests per UTC day the hub may use of a Pro key and of one without; which keys are Pro is `MAP_KEYS`, every key where it is unset) and `MAP_DAILY_BUDGET` (how many of those the map pages may use: every look at a map and every scan, 1000), and optionally `MAP_KEYS` (which keys have Pro). Pushing to `main` deploys by itself once the repository has the secrets `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID` (`.github/workflows/deploy.yml`).
 
 ## Develop
@@ -84,7 +86,7 @@ npx wrangler d1 execute last-asylum --local --file .wrangler/live.sql
 ### The admin page's chart of the day (`/admin/`)
 
 Under the "API calls left today" table every key has a chart of its UTC day (00:00 to 24:00, times in your time zone): the **calls left** as the tracker counts them (a step line, so it also
-includes calls made from outside this site), the **soft cap** as a dashed line (where this site stops using the key: the calls left now less what `DAILY_BUDGETS` still allows it, so it sits at
+includes calls made from outside this site), the **soft cap** as a dashed line (where this site stops using the key: the calls left now less what its daily budget still allows it, so it sits at
 `limit − budget` and moves down when the key is used from outside) and the **pace** as a dotted line: the average of the day so far continued from now, with a sentence about when it reaches the soft cap
 and zero, or that the key lasts until the reset. The pace needs 30 minutes and 20 calls of the day, and does not know about the squad snapshots at 09:00 and 21:00 still to come. The data is
 `key_usage_log` (`src/tracker/keys.js`: a row per key each time the counts are saved, in the same `batch()` as the counts, so no extra query), sent thinned to 5 minutes (`thinLog` in
@@ -270,6 +272,16 @@ who may open the page, and the place of the base for the admin only.
 - **The map** is the shared one with the Royal City; a fair thief is `assets/icons/map/thief-leader.png` with its level on it, and your
   base is the ring (dark on snow, white on green). Pointing at a table row lights up its thief (and the reverse). The icons of the tables are `assets/icons/attack.png` and `waiting.png`. There is **no server to pick**: it is always the home server, the
   kingdom of your own profile as the Plunder Watch last read it (`SERVER` in `wrangler.toml` until it has), so the base and the thieves are on the same map.
+
+### Player Watch (`/playerwatch/`)
+
+The rules: `src/tools/playerwatch/` (`detect.js` what counts as news, `messages.js` the texts, `notify.js` the channels, `list.js` the two documents).
+
+- **The list** is the admin's: add a name (on `SERVER`) or a player id (up to 50); after the first lookup only the id is used, so a renamed player stays on it. The view password sees the page; the add field, the remove buttons, the on / off switch and the test message need the admin password.
+- **The map** is the shared one: a red dot is a player without a shield, a blue dot one with it. The table beside it says where, how strong and how old the reading is.
+- **Where the readings come from:** a position and a shield are only as new as the tracker's last scan of the game map (`?fresh=1` doesn't change that), so while the switch is on the Worker starts the home server's scans itself, within the key's slots (one Pro key: a reading about every 10 minutes, two keys: about 5) and the map budget (about 288 of the day's 1000). This is the one case where a map is scanned while nobody has a page open. A player in another kingdom is read from their profile, at most once an hour.
+- **The messages** (Discord and / or Telegram): ⚔️ unshielded (or open when first seen), 📍 moved, ✏️ renamed, 🚪 / 🤝 alliance left or joined, 📋 list changed, and a warning when no reading has come for 90 minutes. News no channel could take is sent again at the next reading.
+- **Setup:** the secrets in "Set up", then the Telegram webhook. The page shows only how many channels are set up, never their values. The cron now fires every minute: even minutes do the old jobs, odd minutes this watch.
 
 ### Plunder Watch (`/plunder/`)
 

@@ -1,0 +1,111 @@
+{
+  "header": {
+    "title": "Spieler-Wache"
+  },
+  "status": {
+    "on": "Wacht",
+    "off": "Ausgeschaltet",
+    "switch_on": "Einschalten",
+    "switch_off": "Ausschalten",
+    "hint_on": "Solange sie an ist, scannt der Worker die Karte unseres Servers selbst (etwa alle 10 Minuten mit einem Pro-Schlüssel, alle 5 mit zwei) und meldet Discord und Telegram, wenn ein beobachteter Spieler seinen Schild verliert, sich bewegt, seinen Namen oder seine Allianz ändert.",
+    "hint_off": "Solange sie aus ist, wird nichts gescannt und niemand benachrichtigt."
+  },
+  "scan": {
+    "age": "Kartenscan vor {age}",
+    "unknown": "Noch keine Karte gelesen",
+    "ago": "vor {age}",
+    "unknown_reading": "Zeit unbekannt",
+    "title": "Wie alt der letzte Scan der Karte durch den Tracker ist: Orte und Schilde sind nur so aktuell."
+  },
+  "summary": {
+    "count": {
+      "one": "{n} Spieler beobachtet (bis zu {max})",
+      "other": "{n} Spieler beobachtet (bis zu {max})"
+    }
+  },
+  "table": {
+    "player": "Spieler",
+    "place": "Ort",
+    "shield": "Schild",
+    "power": "Stärke",
+    "scan": "Gesehen"
+  },
+  "shield": {
+    "on": "Mit Schild",
+    "off": "Ohne Schild"
+  },
+  "row": {
+    "waiting": "Wartet auf die erste Messung",
+    "remove": "Entfernen",
+    "remove_confirm": "Wirklich entfernen?"
+  },
+  "empty": "Es wird noch kein Spieler beobachtet.",
+  "map": {
+    "title": "#{server} Karte",
+    "label": "Karte der beobachteten Spieler",
+    "royal_city": "Königsstadt",
+    "player": "{name}{tag}: {place}, Stärke {power}, {shield}",
+    "others": {
+      "one": "{n} Spieler in einem anderen Königreich steht nicht auf dieser Karte.",
+      "other": "{n} Spieler in anderen Königreichen stehen nicht auf dieser Karte."
+    }
+  },
+  "legend": {
+    "unshielded": "Ohne Schild",
+    "shielded": "Mit Schild"
+  },
+  "add": {
+    "placeholder": "Spielername oder Spieler-ID",
+    "submit": "Zur Liste hinzufügen",
+    "hint": "Ein Name wird einmal auf Server {server} nachgeschlagen; danach wird der Spieler über seine ID verfolgt, eine Umbenennung verliert ihn also nicht."
+  },
+  "channels": {
+    "title": "Meldungen gehen an:",
+    "discord": {
+      "one": "{n} Discord-Webhook",
+      "other": "{n} Discord-Webhooks"
+    },
+    "telegram": {
+      "one": "{n} Telegram-Chat",
+      "other": "{n} Telegram-Chats"
+    },
+    "greeting": "Telegram-Begrüßung bei /start an",
+    "none": "noch nirgends hin: Setze DISCORD_WEBHOOK_URL und / oder TELEGRAM_BOT_TOKEN mit TELEGRAM_CHAT_ID als Secrets des Workers (siehe README).",
+    "test": "Testnachricht senden",
+    "sent": "Testnachricht an {sent} von {channels} Kanälen gesendet."
+  },
+  "age": {
+    "min": {
+      "one": "{n} Min.",
+      "other": "{n} Min."
+    },
+    "hour": {
+      "one": "{n} Std.",
+      "other": "{n} Std."
+    },
+    "day": {
+      "one": "{n} Tag",
+      "other": "{n} Tage"
+    }
+  },
+  "error": {
+    "network": "Der Server ist nicht erreichbar.",
+    "bad_query": "Gib einen Spielernamen oder eine ID ein.",
+    "bad_request": "Die Anfrage wurde nicht verstanden.",
+    "not_found": "Der Tracker kennt diesen Spieler nicht.",
+    "exists": "Dieser Spieler steht schon auf der Liste.",
+    "full": "Die Liste ist voll.",
+    "no_key": "Der Worker hat keinen Tracker-API-Schlüssel (LAT_API_KEYS).",
+    "not_configured": "Der Heimatserver ist nicht gesetzt.",
+    "tracker_rejected": "Der Tracker hat den API-Schlüssel abgelehnt.",
+    "tracker_limit": "Das Tageslimit des Trackers ist aufgebraucht.",
+    "keys_used_up": "Kein API-Schlüssel hat heute noch Anfragen übrig (Tagesbudget des Hubs oder Limit des Schlüssels).",
+    "lookup_failed": "Der Tracker konnte nicht gefragt werden. Versuche es später erneut.",
+    "unknown_player": "Dieser Spieler steht nicht mehr auf der Liste.",
+    "no_channels": "Es ist weder ein Discord-Webhook noch ein Telegram-Bot eingerichtet.",
+    "generic": "Etwas ist schiefgelaufen ({error}).",
+    "unauthorized": "Dafür braucht es das Passwort erneut: Seite entsperren.",
+    "forbidden": "Dafür braucht es das Passwort für vollen Zugriff.",
+    "too_many": "Zu viele falsche Passwörter. Versuche es in ein paar Minuten noch einmal."
+  }
+}

@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import { getDoc, putDoc } from '../../src/db.js';
+import { tick } from '../../src/tools/playerwatch/index.js';
+import { call, isolate, makeEnv, mapApi } from '../helpers.js';
+
+isolate();
+
+const T0 = new Date('2026-12-26T12:01:00Z'); // an odd minute: Player Watch's
+const minutes = (n) => new Date(T0.getTime() + n * 60_000);
+const WEBHOOK = 'https://discord.test/hook';
+
+/** A city of the map's `cities` list. */
+const city = (uid, name, x, y, shielded, tag = 'STBF') => ({
+    player_id: uid,
+    name,
+    x,
+    y,
+    level: 30,
+    power: 189_600_000,
+    kills: 0,
+    alliance_id: 1,
+    alliance_tag: tag || null,
+    home_server: 127,
+    shielded,
+    permanent_shield: false,
+    skin_id: null,
+});
+
+/** The home map as the tracker answers it at `now`, scanned a minute before. */
+const mapOf = (now, cities) => ({ server: 127, scanned_at: now.getTime() / 1000 - 60, age_sec: 60, bounds: { min: 1, max: 1000 }, layers: ['cities', 'thieves', 'mechs'], cities, thieves: [], mechs: [] });
+
+let env;
+let api;
+let posts;
+let webhookStatus;
+
+/** The tracker's key API, plus the Discord webhook (`posts` collects what it was sent, `webhookStatus` what it answers). */
+function world(extra = {}) {
+    api = mapApi({ jobs: { 7: { status: 'done', progress_pct: 100 } }, ...extra });
+    const keyApi = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+        if (String(url).startsWith(WEBHOOK)) {
+            posts.push(JSON.parse(init.body).content);
+            return new Response(null, { status: webhookStatus });
+        }
+        return keyApi(url, init);
+    };
+}
+
+const setList = (players, active = true) => putDoc(env.DB, 'playerwatch', 'list', { active, players: Object.fromEntries(players.map(([uid, name]) => [uid, { name, addedAt: T0.toISOString() }])) });
+const seen = () => getDoc(env.DB, 'playerwatch', 'seen');
+/** Runs a tick at `n` minutes after T0 against the map `cities` (the map is scanned a minute before). */
+async function at(n, cities) {
+    if (cities) api.maps[127] = mapOf(minutes(n), cities);
+    await tick(env, minutes(n));
+}
+
+beforeEach(() => {
+    env = makeEnv({ DISCORD_WEBHOOK_URL: WEBHOOK });
+    posts = [];
+    webhookStatus = 204;
+    world();
+});
+
+test('the first tick starts the home scan, reads the map once, tells an open player once and keeps what it saw', async () => {
+    await setList([['111', 'Anna'], ['222', 'Bob']]);
+    await at(0, [city(111, 'Anna', 500, 400, false), city(222, 'Bob', 300, 200, true)]);
+    assert.deepEqual(api.calls.map((c) => [c.method, c.path]), [['POST', '/v1/map/127/update'], ['GET', '/v1/map/127?layers=cities,thieves,mechs']]);
+    assert.equal(posts.length, 1);
+    assert.match(posts[0], /^⚔️ \*\*Anna\*\* \[STBF\] unshielded at \*\*X 500 : Y 400\*\* \(K127\) · power 189\.6M · scan 1 min old · 10:01 ST$/);
+    const kept = await seen();
+    assert.deepEqual([kept.players['111'].shielded, kept.players['222'].shielded, kept.kid], [false, true, 127]);
+    // the next tick sees the scan finish (the job is followed, free) and reads the map once more; the same news is not told again
+    api.calls.length = 0;
+    await at(2);
+    assert.equal(posts.length, 1);
+    assert.deepEqual(api.calls.map((c) => c.path.replace(/\?.*/, '')), ['/v1/map/jobs/7', '/v1/map/127']);
+    // and then nothing at all until the next scan: no request of the key
+    api.calls.length = 0;
+    await at(4);
+    assert.deepEqual(api.calls, []);
+});
+
+test('a dropped shield, a move, a rename and an alliance change are told, each once', async () => {
+    await setList([['111', 'Anna'], ['222', 'Bob'], ['333', 'Cy'], ['444', 'Di']]);
+    await at(0, [city(111, 'Anna', 500, 400, true), city(222, 'Bob', 300, 200, true), city(333, 'Cy', 10, 20, true), city(444, 'Di', 50, 60, true)]);
+    assert.equal(posts.length, 0); // everybody shielded: the first sighting is silent
+    await at(11, [city(111, 'Anna', 501, 401, false), city(222, 'Bob', 305, 205, true), city(333, 'Cyrus', 10, 20, true), city(444, 'Di', 50, 60, true, '')]);
+    assert.equal(posts.length, 1);
+    const lines = posts[0].split('\n');
+    assert.deepEqual(lines, [
+        '⚔️ **Anna** [STBF] unshielded at **X 501 : Y 401** (K127) · power 189.6M · scan 1 min old · 10:12 ST', // at the drop the move is part of the alert
+        '📍🛡️ **Bob** [STBF] moved to X 305 : Y 205 (was X 300 : Y 200) · scan 1 min old · 10:12 ST',
+        '✏️ **Cy** renamed to **Cyrus** [STBF] · at **X 10 : Y 20** (K127) · scan 1 min old · 10:12 ST',
+        '🚪 **Di** left [STBF] → no alliance · at **X 50 : Y 60** (K127) · scan 1 min old · 10:12 ST',
+    ]);
+    await at(22, [city(111, 'Anna', 501, 401, false), city(222, 'Bob', 305, 205, true), city(333, 'Cyrus', 10, 20, true), city(444, 'Di', 50, 60, true, 'NEW1')]);
+    assert.equal(posts.length, 2);
+    assert.match(posts[1], /^🤝 \*\*Di\*\* joined \[NEW1\] \(had no alliance\) · at /);
+    await at(33, [city(111, 'Anna', 501, 401, true), city(222, 'Bob', 305, 205, true), city(333, 'Cyrus', 10, 20, true), city(444, 'Di', 50, 60, true, 'NEW1')]);
+    assert.equal(posts.length, 2); // Anna shielded again: nothing to tell
+    await at(44, [city(111, 'Anna', 501, 401, false), city(222, 'Bob', 305, 205, true), city(333, 'Cyrus', 10, 20, true), city(444, 'Di', 50, 60, true, 'NEW1')]);
+    assert.equal(posts.length, 3);
+    assert.match(posts[2], /^⚔️ \*\*Anna\*\*/);
+});
+
+test('news that no channel takes stays pending and comes again; with no channel set nothing waits', async () => {
+    await setList([['111', 'Anna']]);
+    await at(0, [city(111, 'Anna', 500, 400, true)]);
+    webhookStatus = 500;
+    await at(11, [city(111, 'Anna', 500, 400, false)]);
+    assert.equal(posts.length, 1);
+    assert.equal((await seen()).players['111'].shielded, true); // still as it was
+    await at(22, [city(111, 'Anna', 500, 400, false)]);
+    assert.equal(posts.length, 2); // told again
+    webhookStatus = 204;
+    await at(33, [city(111, 'Anna', 500, 400, false)]);
+    assert.equal(posts.length, 3);
+    assert.equal((await seen()).players['111'].shielded, false);
+    await at(44, [city(111, 'Anna', 500, 400, false)]);
+    assert.equal(posts.length, 3); // taken: not again
+
+    env = makeEnv(); // no channel at all
+    await setList([['111', 'Anna']]);
+    await at(0, [city(111, 'Anna', 500, 400, true)]);
+    await at(11, [city(111, 'Anna', 500, 400, false)]);
+    assert.equal((await seen()).players['111'].shielded, false);
+});
+
+test('a changed list is told once, as a diff; the very first list is not; switching off and on is told too', async () => {
+    await setList([['111', 'Anna']]);
+    await at(0, [city(111, 'Anna', 500, 400, true)]);
+    assert.equal(posts.length, 0);
+    await setList([['111', 'Anna'], ['222', 'Bob']]);
+    await at(2, [city(111, 'Anna', 500, 400, true), city(222, 'Bob', 1, 2, true)]);
+    assert.deepEqual(posts[0].split('\n'), ['📋 **Watch list changed**', '+ **Bob**']);
+    await at(4);
+    assert.equal(posts.length, 1);
+    await setList([['222', 'Bob']], false);
+    await at(6);
+    assert.deepEqual(posts[1].split('\n'), ['📋 **Watch list changed**', '⏸ switched off', '− **Anna**']);
+    await at(8);
+    assert.equal(posts.length, 2);
+});
+
+test('switched off or empty: nothing is asked of the tracker', async () => {
+    await setList([['111', 'Anna']], false);
+    await at(0);
+    await setList([], true);
+    await at(2);
+    assert.deepEqual(api.calls, []);
+});
+
+test('a player the home map does not list is read from the profile, at most once an hour, and a renamed one is still found by id', async () => {
+    const calls = [];
+    const profile = (nick) => ({ uid: 555, nick, shielding: 0, x: 40, y: 50, sid: 128, union_abbr: 'XYZ', power: 90_000_000, map_updated_at: minutes(-30).getTime() / 1000 });
+    let nick = 'Eve';
+    const inner = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+        const { pathname, search } = new URL(url);
+        if (pathname === '/v1/players/555') {
+            calls.push(pathname + search);
+            return new Response(JSON.stringify(profile(nick)), { status: 200, headers: { 'x-ratelimit-remaining': '900' } });
+        }
+        return inner(url, init);
+    };
+    await setList([['111', 'Anna'], ['555', 'Eve']]);
+    await at(0, [city(111, 'Anna', 500, 400, true)]);
+    assert.deepEqual(calls, ['/v1/players/555?fresh=1']);
+    assert.match(posts[0], /^⚔️ \*\*Eve\*\* \[XYZ\] unshielded at \*\*X 40 : Y 50\*\* \(K128\) · power 90\.0M · scan 30 min old/);
+    nick = 'Eva';
+    await at(30, [city(111, 'Anna', 500, 400, true)]);
+    assert.equal(calls.length, 1); // not within the hour
+    await at(61, [city(111, 'Anna', 500, 400, true)]);
+    assert.equal(calls.length, 2);
+    assert.match(posts[1], /^✏️ \*\*Eve\*\* renamed to \*\*Eva\*\* \[XYZ\]/);
+});
+
+test('no new map for a long time is told, once, and again after hours; a new map ends it', async () => {
+    await setList([['111', 'Anna']]);
+    await at(0, [city(111, 'Anna', 500, 400, true)]);
+    api.maps[127] = mapOf(T0, [city(111, 'Anna', 500, 400, true)]); // a map that stays at its old scan
+    await at(50);
+    assert.equal(posts.length, 0);
+    await at(100);
+    assert.equal(posts.length, 1);
+    assert.match(posts[0], /^⚠️ Player Watch: no new map scan for 101 min/);
+    await at(110);
+    assert.equal(posts.length, 1);
+    await at(100 + 6 * 60);
+    assert.equal(posts.length, 2);
+});
+
+test('a page poll and the cron share the scan: a started scan is not started twice', async () => {
+    await setList([['111', 'Anna']]);
+    await at(0, [city(111, 'Anna', 500, 400, true)]);
+    const starts = () => api.calls.filter((c) => c.method === 'POST').length;
+    assert.equal(starts(), 1);
+    await call(env, '/api/caravans/update?kid=127', { password: 'act' });
+    await at(2);
+    assert.equal(starts(), 1);
+});

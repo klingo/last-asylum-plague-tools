@@ -99,16 +99,12 @@ test('an unknown tool or route is a 404', async () => {
     }
 });
 
-test('wrangler.toml has the one cron, and it fires at every time a job needs', () => {
+test('wrangler.toml has the one cron, every minute: the daily jobs are on even minutes, the odd ones are Player Watch\'s', () => {
     const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     assert.ok(config.includes(`crons = ["${CRON}"]`));
     assert.ok(config.includes('run_worker_first = true'), 'or the Duel tables would be public');
-    const [minutes, hours] = CRON.split(' ');
-    assert.equal(minutes, '*/2');
-    for (const time of Object.values(SCHEDULE).flat()) {
-        const [hour, minute] = time.split(':').map(Number);
-        assert.ok(hours.split(',').map(Number).includes(hour) && minute % 2 === 0, `the cron never fires at ${time}`);
-    }
+    assert.equal(CRON, '* * * * *');
+    for (const time of Object.values(SCHEDULE).flat()) assert.equal(Number(time.split(':')[1]) % 2, 0, `${time} would be a Player Watch minute`);
 });
 
 test('the time of a firing picks the job: Plunder at 02:30, the cache clean-up at 02:40, squads at 09 and 21; nothing otherwise (the world rank sweep and the Arena refresh are paused)', async () => {
@@ -136,6 +132,9 @@ test('the time of a firing picks the job: Plunder at 02:30, the cache clean-up a
     assert.deepEqual(await at('09:00'), ['/v1/alliances/127/SoIM']);
     assert.equal((await getDoc(env.DB, 'squads', 'job')).phase, 'failed'); // an empty roster saves nothing
     assert.deepEqual(await at('21:00'), ['/v1/alliances/127/SoIM']);
+    // the odd minutes are Player Watch's, which does nothing while it is switched off: no squad part, no daily job
+    for (const time of ['02:31', '02:41', '09:01', '21:59', '13:07']) assert.deepEqual(await at(time), [], time);
+    assert.equal((await getDoc(env.DB, 'squads', 'job')).slot, '2026-12-08T21'); // the 09:01 firing didn't move it
 });
 
 test('the scheduled handler runs the job of its firing time', async () => {

@@ -19,10 +19,10 @@ async function inBatches(items, task) {
 /**
  * Key API paths (`/v1/...`). An answer newer than `maxAge` comes from the cache and costs nothing. `fresh` asks the
  * tracker for a live lookup (`?fresh=1`: slower, same cost; it shares the cache with the plain path). `keep: false` doesn't
- * write the answers to the cache (a map is several MB: its caller keeps what it needs of it). The answer of a path is `null`
- * when it was not sent: no key has requests left.
+ * write the answers to the cache (a map is several MB: its caller keeps what it needs of it). `only` (a key index or a list) limits the
+ * keys that may be used. The answer of a path is `null` when it was not sent: no key has requests left; one that was sent says which key sent it (`keyIndex`).
  */
-export async function askApi(env, paths, { maxAge = 0, fresh = true, keep = true, now = new Date() } = {}) {
+export async function askApi(env, paths, { maxAge = 0, fresh = true, keep = true, only, now = new Date() } = {}) {
     const urls = paths.map((path) => `${API}${path}`);
     const cached = await readCache(env.DB, urls, maxAge, now);
     const results = urls.map((url) => (cached.has(url) ? fromCache(cached.get(url)) : null));
@@ -31,18 +31,18 @@ export async function askApi(env, paths, { maxAge = 0, fresh = true, keep = true
 
     const pool = await openPool(env, now);
     const sendable = wanted.flatMap((item) => {
-        const key = pool.take();
+        const key = pool.take(only);
         return key ? [{ ...item, key }] : [];
     });
     if (!sendable.length) return results;
     await pool.save(); // counted before they are sent
     await inBatches(sendable, async (item) => {
         const { url, index } = item;
-        const key = pool.isRefused(item.key.index) ? pool.take() : item.key;
+        const key = pool.isRefused(item.key.index) ? pool.take(only) : item.key;
         if (!key) return; // not sent: the answer stays null
         const result = await get(fresh ? `${url}${url.includes('?') ? '&' : '?'}fresh=1` : url, { 'X-API-Key': key.key });
         pool.report(key.index, result);
-        results[index] = result;
+        results[index] = { ...result, keyIndex: key.index };
     });
     await pool.save();
     if (keep) await writeCache(env.DB, sendable.filter(({ index }) => results[index]?.ok).map(({ url, index }) => [url, results[index].body]), now);

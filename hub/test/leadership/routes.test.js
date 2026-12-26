@@ -102,7 +102,7 @@ test('adding by id says what went wrong', async () => {
         assert.equal(answer.body.error, error);
         assert.equal(answer.body.upstream, status === 404 ? undefined : status);
     }
-    assert.equal((await api(await env({ DAILY_BUDGETS: 0 }), 'POST', '/player', { uid: '999999999' })).body.error, 'keys_used_up');
+    assert.equal((await api(await env({ PRO_DAILY_BUDGET: 0 }), 'POST', '/player', { uid: '999999999' })).body.error, 'keys_used_up');
 });
 
 test('the page has a text for every error and for what it makes of a seat, a part and a warning; its pictures exist', () => {

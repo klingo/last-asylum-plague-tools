@@ -34,8 +34,8 @@
         },
         "security": [{ "ApiKey": [] }],
         "x-cost": 1,
-        "x-freshness": "Cached for an hour and served stale while refreshing; ?fresh=1 is live. Position, shield and power are as old as `map_updated_at` (the tracker's own scan of the game map); squads as old as each `seen_at`.",
-        "x-used-by": ["hub/src/tools/plunder/index.js#refreshAll", "hub/src/tools/squads/job.js#tick"]
+        "x-freshness": "Cached for an hour and served stale while refreshing; ?fresh=1 is live. Position, shield and power are as old as `map_updated_at` (the tracker's own scan of the game map; the docs (2026-12-26) say `?fresh=1` does not update the shield and name a `shield_scanned_at` that we have not seen yet, so Player Watch scans the map itself and reads the `cities` layer); squads as old as each `seen_at`.",
+        "x-used-by": ["hub/src/tools/plunder/index.js#refreshAll", "hub/src/tools/squads/job.js#tick", "hub/src/tools/playerwatch/index.js#tick", "hub/src/tools/playerwatch/index.js#handle"]
       }
     },
     "/v1/players/name/{name}": {
@@ -73,7 +73,7 @@
         "security": [{ "ApiKey": [] }],
         "x-cost": 1,
         "x-freshness": "As getPlayer.",
-        "x-used-by": ["hub/src/tools/plunder/index.js#refreshAll"]
+        "x-used-by": ["hub/src/tools/plunder/index.js#refreshAll", "hub/src/tools/playerwatch/index.js#handle"]
       }
     },
     "/v1/players/{uid}/squads": {
@@ -498,7 +498,8 @@
         "x-freshness": "As old as the tracker's last scan of the kingdom (`scanned_at`): every 6 hours, and whenever somebody runs `postMapUpdate`.",
         "x-used-by": [
           "hub/src/tools/caravans/index.js#handleView",
-          "hub/src/tools/territory/territory.js#findTerritories"
+          "hub/src/tools/territory/territory.js#findTerritories",
+          "hub/src/tools/playerwatch/detect.js#findWatched"
         ]
       }
     },
@@ -509,7 +510,7 @@
           "Map"
         ],
         "summary": "Ask for a fresh scan of a server's map (Pro)",
-        "description": "Starts a scan of the kingdom (20 to 40 seconds); follow it with `getMapJob`, then read the map with `getMap`. One request of the key. **It does work at the tracker: the hub calls it only when somebody with the action password presses \"Update map\", or by itself while somebody has a map page open (within the key's slots and the hub's daily map budget), and never by a script, the probe or in a loop; the probe skips it.** The limits as the maintainer gave them (2026-12-14; the tracker's docs say 10 minutes per server): a key may start one scan every 10 minutes across all servers, and a kingdom can be scanned every 5 minutes at most, by anybody (the tracker's website too). Answers: `202` with a job (`joined: true` where somebody else had started it: you follow their scan, and it does not use your cooldown), `200` with `fresh: true` (scanned a short while ago, 5 minutes by the maintainer's word; `next_update_after_sec` says when a new scan is allowed), `429 update_cooldown` (this key started a scan of any server less than 10 minutes ago; `retry_after_sec`, also a `Retry-After` header; joining a scan, a fresh answer and a failed scan do not use the cooldown), `503 game_outage` or `map_updates_unavailable`. Only the 202 and 200 bodies are in the docs, the rest of their fields are not (`additionalProperties`); the 429 and 503 bodies are written from the docs' words.",
+        "description": "Starts a scan of the kingdom (20 to 40 seconds); follow it with `getMapJob`, then read the map with `getMap`. One request of the key. **It does work at the tracker: the hub calls it only when somebody with the action password presses \"Update map\", or by itself while somebody has a map page open or Player Watch is switched on (within the key's slots and the hub's daily map budget), and never by a script, the probe or in a loop; the probe skips it.** The limits as the maintainer gave them (2026-12-14; the tracker's docs say 10 minutes per server): a key may start one scan every 10 minutes across all servers, and a kingdom can be scanned every 5 minutes at most, by anybody (the tracker's website too). Answers: `202` with a job (`joined: true` where somebody else had started it: you follow their scan, and it does not use your cooldown), `200` with `fresh: true` (scanned a short while ago, 5 minutes by the maintainer's word; `next_update_after_sec` says when a new scan is allowed), `429 update_cooldown` (this key started a scan of any server less than 10 minutes ago; `retry_after_sec`, also a `Retry-After` header; joining a scan, a fresh answer and a failed scan do not use the cooldown), `503 game_outage` or `map_updates_unavailable`. Only the 202 and 200 bodies are in the docs, the rest of their fields are not (`additionalProperties`); the 429 and 503 bodies are written from the docs' words.",
         "x-starts-work": true,
         "parameters": [
           {
@@ -627,7 +628,8 @@
         ],
         "x-cost": 1,
         "x-used-by": [
-          "hub/src/tools/caravans/index.js#handle"
+          "hub/src/tools/caravans/index.js#handle",
+          "hub/src/tools/caravans/index.js#scanForWatch"
         ]
       }
     },
@@ -695,7 +697,8 @@
         "x-cost": 0,
         "x-freshness": "Live.",
         "x-used-by": [
-          "hub/src/tools/caravans/index.js#handle"
+          "hub/src/tools/caravans/index.js#handle",
+          "hub/src/tools/caravans/index.js#scanForWatch"
         ]
       }
     },

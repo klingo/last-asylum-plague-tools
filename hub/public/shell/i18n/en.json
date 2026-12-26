@@ -40,6 +40,10 @@
       "name": "Thief Hunt",
       "text": "The thieves on a server, the one that disappears first on top, and who may hit them."
     },
+    "playerwatch": {
+      "name": "Player Watch",
+      "text": "Watched players on the map of our server: shield, moves, renames and alliance changes, told to Discord and Telegram."
+    },
     "plunder": {
       "name": "Plunder Watch",
       "text": "Plunder targets and where they are now, nearest first."
