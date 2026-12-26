@@ -51,7 +51,7 @@ test('a game coordinate lies on the nearest tile within half a step; farther off
 });
 
 test('the alliances have the planner\'s colours, a tag matches without regard to case, and an unlisted one still gets a stable colour', () => {
-    assert.deepEqual(ALLIANCES.map((alliance) => alliance.tag), ['FLOK', 'NSK', 'SOIM', 'STBF', 'VCS', 'BRO', 'VXTR', 'WLV', 'QQQ']);
+    assert.deepEqual(ALLIANCES.map((alliance) => alliance.tag), ['FLOK', 'NSK', 'SOIM', 'STBF', 'VCS', 'BRO', 'VXTR', 'WLV', 'QQQ', 'PSY', 'OTH1', 'OTH2']);
     assert.equal(colorOf('SoIM'), '#f5ae50');
     assert.equal(colorOf(' flok '), '#38a5f4');
     assert.equal(tagKey(' SoIM '), 'SOIM');
