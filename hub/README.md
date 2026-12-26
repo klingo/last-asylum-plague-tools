@@ -366,7 +366,7 @@ cities and strongholds alternating, north up) drawn like the community planner's
 plans what **our alliance takes next and what it abandons** by clicking tiles:
 
 - **Plan mode** (default): a tile nobody on our side holds becomes a **take** (dashed outline in our colour, numbered in the order of the clicks), a tile we hold an **abandon** (dashed
-  red outline with a cross); a second click removes the mark. A tile the rules refuse isn't marked and the reason is shown.
+  red outline with a cross); a take on a tile another alliance holds also **dims that alliance's colour**; a second click removes the mark. A tile the rules refuse isn't marked and the reason is shown.
 - **Owners mode**: pick an alliance (or "Nobody") and click tiles to set their owner by hand, any tile, any alliance. A hand-made owner has a dotted edge. It is used only where the
   tracker's list has no entry for the tile.
 - **Steps**: the plan is a list of **steps** (tabs "Step 1", "Step 2", ..., up to 10; everybody can switch between them), each with its own takes and abandons. **Step 1 starts from

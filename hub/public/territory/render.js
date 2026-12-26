@@ -1,7 +1,7 @@
 // The territorial map as an SVG (drawing only: what it draws is decided by app.js). It is the community planner's map (FLOK, "Kingdom Plan") drawn the
 // same way: a 580 by 585 view, tiles of 40 by 40 centred on `x = 63 + c * 40`, `y = 44 + r * 40`, the level shades for tiles nobody holds, the alliance colour
 // with its tag and `C1` / `SH2` for a held one, the axis numbers and NORTH, a white frame on the selected tile, and the planned takes as a dashed
-// outline in the alliance's colour. What this planner adds is a darkened, crossed-out tile with a red dashed outline for a planned release, a number badge on a planned take, a red solid
+// outline in the alliance's colour (on a tile another alliance holds, that alliance's colour is dimmed and its text light). What this planner adds is a darkened, crossed-out tile with a red dashed outline for a planned release, a number badge on a planned take, a red solid
 // outline for a mark the rules refuse, a faint outline on the tiles a take would be valid on, and a dotted edge on a tile whose owner was set by hand, and a faded tile where the alliance only holds it after an earlier step of the plan, a faint cross on a tile an earlier step gives up, and a small yellow star in the top left corner of the tiles of the zone we aim to hold in the end (`TARGET_ZONE`), the tile's colour untouched.
 import { colorOf } from './alliances.js';
 import { COORDS, SIZE, TARGET_ZONE, TILES } from './grid.js';
@@ -12,6 +12,8 @@ const SHADES = ['#1c3145', '#253e53', '#304c62', '#3c5a70', '#486b80', '#597e90'
 const ROYAL = '#8eacb8';
 const RED = '#f08080';
 const STAR = '#ffd66b';
+/** The fill opacity of a tile the plan takes from another alliance (its colour dimmed). */
+const DIMMED = 0.35;
 
 /** An SVG element with attributes and children (text or nodes). */
 export function s(tag, attrs = {}, ...children) {
@@ -38,19 +40,21 @@ export function drawMap(view, { aria, north }) {
         const owner = view.owners[tile.id];
         const label = view.label(tile, owner);
         const g = s('g', { tabindex: 0, role: 'button', 'aria-label': label, 'data-id': tile.id });
-        const fill = owner ? colorOf(owner.tag) : tile.kind === 'royal' ? ROYAL : SHADES[tile.level - 1];
-        g.append(s('rect', { x: cx(c) - 20, y: cy(r) - 20, width: 40, height: 40, fill, 'fill-opacity': owner?.source === 'step' ? 0.6 : undefined, stroke: '#111e2c' })); // ours only after an earlier step: faded
-        if (owner?.source === 'hand') g.append(outline(r, c, 36, { stroke: '#102030', 'stroke-width': 1, 'stroke-dasharray': '1 3' }));
         const mine = owner && owner.tag === view.ourTag;
+        const takeAt = view.take.indexOf(tile.id);
+        const releaseAt = view.release.indexOf(tile.id);
+        const dimmed = owner && !mine && takeAt >= 0; // the plan takes it from another alliance: that alliance's colour is dimmed
+        const fill = owner ? colorOf(owner.tag) : tile.kind === 'royal' ? ROYAL : SHADES[tile.level - 1];
+        g.append(s('rect', { x: cx(c) - 20, y: cy(r) - 20, width: 40, height: 40, fill, 'fill-opacity': dimmed ? DIMMED : owner?.source === 'step' ? 0.6 : undefined, stroke: '#111e2c' })); // ours only after an earlier step: faded
+        if (owner?.source === 'hand') g.append(outline(r, c, 36, { stroke: '#102030', 'stroke-width': 1, 'stroke-dasharray': '1 3' }));
         if (!owner && view.released?.[tile.id] !== undefined) {
             const reach = 11; // a faint cross in our colour: an earlier step of the plan gave this tile up
             g.append(s('path', { d: `M${cx(c) - reach} ${cy(r) - reach}L${cx(c) + reach} ${cy(r) + reach}M${cx(c) + reach} ${cy(r) - reach}L${cx(c) - reach} ${cy(r) + reach}`, stroke: colorOf(view.ourTag), 'stroke-width': 2, 'stroke-opacity': 0.6, 'stroke-linecap': 'round', fill: 'none', 'pointer-events': 'none' }));
         }
         const text = tile.kind === 'royal' ? 'R' : owner ? owner.tag : tile.kind === 'city' ? String(tile.level) : '◆';
-        g.append(s('text', { x: cx(c), y: cy(r) + 3, 'text-anchor': 'middle', fill: owner ? '#102030' : '#e0edf7', 'font-size': owner ? 10 : 12, 'font-weight': 700 }, text));
-        if (owner) g.append(s('text', { x: cx(c), y: cy(r) + 14, 'text-anchor': 'middle', fill: '#102030', 'font-size': 8 }, `${tile.kind === 'city' ? 'C' : 'SH'}${tile.level}`));
-        const takeAt = view.take.indexOf(tile.id);
-        const releaseAt = view.release.indexOf(tile.id);
+        const ink = owner && !dimmed ? '#102030' : '#e0edf7'; // dark on an alliance colour, light on the dark map and on a dimmed tile
+        g.append(s('text', { x: cx(c), y: cy(r) + 3, 'text-anchor': 'middle', fill: ink, 'font-size': owner ? 10 : 12, 'font-weight': 700 }, text));
+        if (owner) g.append(s('text', { x: cx(c), y: cy(r) + 14, 'text-anchor': 'middle', fill: ink, 'font-size': 8 }, `${tile.kind === 'city' ? 'C' : 'SH'}${tile.level}`));
         const mark = takeAt >= 0 ? view.results.get(`take:${tile.id}`) : releaseAt >= 0 ? view.results.get(`release:${tile.id}`) : null;
         if (mark) {
             const color = mark.ok ? (takeAt >= 0 ? colorOf(view.ourTag) : RED) : RED;
