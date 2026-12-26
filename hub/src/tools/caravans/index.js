@@ -155,7 +155,7 @@ export async function handleView(name, group, kid, env, now) {
             const views = Object.entries(built).filter(([, body]) => body);
             await writeCache(env.DB, views.map(([view, body]) => [`view:${view}:${kid}`, body]), now);
             await releaseLease(env.DB, lease); // done: a scan that ends soon after must not find the map "being read"
-            for (const [view, body] of views) console.log(`server ${kid}: ${group.log[view](body)}`);
+            for (const [view, body] of views) console.log(`server ${kid}: ${group.log[view](body)}, scanned ${body.scanAt == null ? '?' : Math.round((body.serverMs - body.scanAt) / 60_000)} min before it was read`);
             return json({ ...built[name], readAgoSec: 0, ...(scanMissing(state, built[name].scanAt, nowMs) ? { stale: 'pending' } : {}) });
         }
         console.error(`map of server ${kid} has an unknown format for the ${name} view`);
@@ -241,6 +241,7 @@ async function startScan(env, kid, { state, slots, slot, usage, now }) {
         return { failure: result?.ok ? fail('upstream_changed', 502) : trackerFailure('update', kid, result) };
     }
     await Promise.all([writeCache(env.DB, [[stateKey(kid), next]], now), putDoc(env.DB, 'map', 'slots', nextSlots)]);
+    console.log(`scan of server ${kid} started with key ${slot.key}, job ${next.job?.id ?? 'none'} (${result.status})`);
     return { state: next, slots: nextSlots };
 }
 
