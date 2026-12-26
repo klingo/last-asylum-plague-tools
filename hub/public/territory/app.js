@@ -3,6 +3,7 @@
 // its own takes and releases on top of the steps before it (`chain` in plan.js); "Implemented" on step 1 makes it true in the hand-made owners and moves the others down.
 // Every step may have a day it is planned for (a note, shown on its tab and above its plan). Before the steps' tabs is "Current" (`stepIndex` -1): the map as it is
 // now with no step applied, always there, nothing to plan or remove on it (in "Set owners" mode a click still sets an owner).
+// Under the map, a table of how many cities and strongholds each alliance holds on the map shown (`tally`), in the map's colours.
 // Changing a step whose later steps have something planned asks first and deletes them. Messages show in the column beside the map, above the plan.
 //
 // Who holds a tile comes from the tracker's map (`GET /api/territory/map`, the `mechs` list, kept and refreshed like the other map pages) and, for the tiles the
@@ -19,9 +20,9 @@ import { loadTexts } from '../shell/i18n.js';
 import { KINGDOM_GAP_MS } from '../caravans/servers.js';
 import { ageTier, mapAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
-import { ALLIANCES, tagKey } from './alliances.js';
+import { ALLIANCES, colorOf, tagKey } from './alliances.js';
 import { DAILY_LIMIT, HELD_LIMIT, TARGET_ZONE, TILES, tileById } from './grid.js';
-import { MAX_STEPS, addStep, candidates, chain, emptyState, evaluate, implement, ownersOf, paint, removeLastStep, setStep, toggle, truncateSteps, withDate } from './plan.js';
+import { MAX_STEPS, addStep, candidates, chain, emptyState, evaluate, implement, ownersOf, paint, removeLastStep, setStep, tally, toggle, truncateSteps, withDate } from './plan.js';
 import { drawMap } from './render.js';
 
 /** How often the ages are drawn again (ms). */
@@ -170,6 +171,23 @@ function renderCell(owners, released, results) {
     node.append(h('div', { className: 'muted small' }, owner ? t(how[owner.source], { tag: owner.tag, n: (owner.step ?? 0) + 1 }) : free));
     const mark = results.get(`take:${tile.id}`) ?? results.get(`release:${tile.id}`);
     if (mark) node.append(h('div', { className: 'small' }, `${t(`plan.${mark.type}`)}${mark.ok ? '' : ` · ${t(`reason.${mark.reason}`)}`}`));
+}
+
+/** Under the map: how many cities and strongholds each alliance holds on the map as shown (the shown step's owners), the most territories first, in the map's colours. */
+function renderAlliances(owners) {
+    const box = el('alliances');
+    box.replaceChildren(h('h3', { className: 'sub-title' }, t('alliances.title')));
+    const rows = tally(owners);
+    if (rows.length === 0) return void box.append(h('p', { className: 'muted small' }, t('alliances.none')));
+    const num = (value) => h('td', { className: 'num' }, String(value));
+    box.append(
+        h(
+            'table',
+            {},
+            h('thead', {}, h('tr', {}, h('th', {}, t('alliances.alliance')), ...['cities', 'strongholds', 'total'].map((key) => h('th', { className: 'num' }, t(`alliances.${key}`))))),
+            h('tbody', {}, ...rows.map((row) => h('tr', {}, h('td', {}, h('span', { className: 'swatch', style: `background:${colorOf(row.tag)}` }), row.tag), num(row.city), num(row.stronghold), num(row.total)))),
+        ),
+    );
 }
 
 function onSelect(tile) {
@@ -444,6 +462,7 @@ function render() {
     renderSteps(links);
     renderStepDate();
     renderCell(owners, released, results);
+    renderAlliances(owners);
     renderPlan(evaluation);
     mapUpdate.render();
 }

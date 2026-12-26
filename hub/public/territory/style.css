@@ -43,6 +43,16 @@ button[aria-pressed='true'] { border-color: var(--link); background: var(--surfa
 .map g:focus { outline: none; }
 .stat { background: var(--map-stat); border-radius: 8px; padding: 10px 12px; margin-top: 8px; min-height: 1.4em; overflow-wrap: anywhere; }
 
+/* the alliances' territories under the map */
+.alliances { margin-top: 12px; }
+.sub-title { margin: 0 0 6px; font-size: 15px; }
+.alliances table { width: 100%; border-collapse: collapse; }
+.alliances th, .alliances td { padding: 5px 8px; text-align: left; border-bottom: 1px solid var(--map-border); }
+.alliances th { color: var(--text-2); font-size: 12px; font-weight: 400; }
+.alliances .num { text-align: right; font-variant-numeric: tabular-nums; }
+.alliances td .swatch { display: inline-block; vertical-align: -1px; margin-right: 8px; }
+.alliances tbody tr:last-child td { border-bottom: 0; }
+
 /* the admin's tools: the edit mode, the palette, save / undo */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; }
 .toolbar[hidden] { display: none; }

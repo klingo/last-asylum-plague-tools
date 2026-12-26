@@ -9,6 +9,14 @@
     "select": "Wähle ein Gebiet auf der Karte.",
     "legend": "Gelber Stern: die Zone, die wir am Ende halten wollen."
   },
+  "alliances": {
+    "title": "Territorien pro Allianz",
+    "alliance": "Allianz",
+    "cities": "Städte",
+    "strongholds": "Bollwerke",
+    "total": "Gesamt",
+    "none": "Noch wird kein Territorium gehalten."
+  },
   "tile": {
     "city": "Stadt",
     "stronghold": "Bollwerk",

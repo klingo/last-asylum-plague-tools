@@ -9,6 +9,14 @@
     "select": "Select a territory on the map.",
     "legend": "Yellow star: the zone we want to hold in the end."
   },
+  "alliances": {
+    "title": "Territories per alliance",
+    "alliance": "Alliance",
+    "cities": "Cities",
+    "strongholds": "Strongholds",
+    "total": "Total",
+    "none": "No territory is held yet."
+  },
   "tile": {
     "city": "City",
     "stronghold": "Stronghold",

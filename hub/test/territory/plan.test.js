@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_STEPS, addStep, withDate, candidates, chain, emptyState, evaluate, foundation, implement, ownersOf, paint, removeLastStep, setStep, toggle, truncateSteps, validState } from '../../public/territory/plan.js';
+import { MAX_STEPS, addStep, withDate, candidates, chain, emptyState, evaluate, foundation, implement, ownersOf, paint, removeLastStep, setStep, tally, toggle, truncateSteps, validState } from '../../public/territory/plan.js';
 
 // The east edge of the map (X across, Y up), kinds and levels as the grid has them:
 //   Y 412   C5:662  S4:737  C3:812  S2:887  C1:962
@@ -16,6 +16,16 @@ const run = (take, release, owners) => evaluate(plan(take, release), owners, ME)
 /** `ok` or the reason, per action in the order of the plan (takes first). */
 const outcome = (result) => result.actions.map((action) => (action.ok ? 'ok' : action.reason));
 const START = ['962:337'];
+
+test('the tally counts cities and strongholds per alliance, most territories first (then most cities, then tag)', () => {
+    const owners = held(['962:337', '887:337', '962:412'], { '887:412': 'NSK', '812:337': 'NSK', '812:262': 'FLOK', '812:187': 'FLOK' }); // SOIM S1 C2 C1, NSK S2 S3, FLOK C3 S3
+    assert.deepEqual(tally(owners), [
+        { tag: 'SOIM', city: 2, stronghold: 1, total: 3 },
+        { tag: 'FLOK', city: 1, stronghold: 1, total: 2 }, // ties NSK on 2, but has more cities
+        { tag: 'NSK', city: 0, stronghold: 2, total: 2 },
+    ]);
+    assert.deepEqual(tally({}), []);
+});
 
 test('a take must touch a tile we hold, diagonals included', () => {
     const owners = held(START);

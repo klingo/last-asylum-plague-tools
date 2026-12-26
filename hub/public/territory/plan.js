@@ -81,6 +81,23 @@ export function ownersOf(api, hand) {
     return owners;
 }
 
+/**
+ * How many cities and strongholds each alliance holds (the Royal City is nobody's here): `[{ tag, city, stronghold, total }]`, the most territories
+ * first, then the most cities, then by tag. Alliances that hold nothing are left out. `owners` is `ownersOf`'s or a step's.
+ */
+export function tally(owners) {
+    const rows = new Map();
+    for (const tile of TILES) {
+        const owner = isTakeable(tile) ? owners[tile.id] : null;
+        if (!owner) continue;
+        const row = rows.get(owner.tag) ?? { tag: owner.tag, city: 0, stronghold: 0, total: 0 };
+        row[tile.kind]++;
+        row.total++;
+        rows.set(owner.tag, row);
+    }
+    return [...rows.values()].sort((a, b) => b.total - a.total || b.city - a.city || a.tag.localeCompare(b.tag));
+}
+
 /** The tiles `tag` holds, as a set of ids. */
 function heldBy(owners, tag) {
     const me = tagKey(tag);
