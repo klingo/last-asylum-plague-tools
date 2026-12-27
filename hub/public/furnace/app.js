@@ -24,8 +24,8 @@ document.title = t('header.title');
 el('title').textContent = t('header.title');
 for (const node of document.querySelectorAll('[data-text]')) node.textContent = t(node.dataset.text);
 el('workshop-amount').textContent = t('unit.perHour', { n: `+${fmt(CHARCOAL_WORKSHOP_PER_HOUR)}` });
-el('pass-label').textContent = t('setup.pass', { n: ERA_PASS_RES });
-el('skin-label').textContent = t('setup.skin', { n: PHANTOM_SKIN_RES });
+el('pass-amount').textContent = t('setup.res', { n: ERA_PASS_RES });
+el('skin-amount').textContent = t('setup.res', { n: PHANTOM_SKIN_RES });
 
 const options = (min, max) => Array.from({ length: max - min + 1 }, (_, i) => h('option', { value: min + i, textContent: min + i }));
 

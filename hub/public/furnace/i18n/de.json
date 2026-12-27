@@ -61,8 +61,9 @@
     "events": "Allianz-Duell (AD) + Überlebenskampf (ÜK)",
     "total": "Gesamt",
     "options": "WID-Boni",
-    "pass": "Zeitalter-Wochenpass +{n} WID",
-    "skin": "Phantom Skin +{n} WID"
+    "pass": "Zeitalter-Wochenpass",
+    "skin": "Phantom Skin",
+    "res": "+{n} WID"
   },
   "error": {
     "amount": "Gib eine ganze Zahl ein, z. B. 82500 oder 82.5k.",

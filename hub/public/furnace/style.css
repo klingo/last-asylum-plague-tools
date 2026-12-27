@@ -71,7 +71,7 @@ p { margin: 0; }
 .disclosure > summary::-webkit-details-marker { display: none; }
 .disclosure > summary::before { content: "▸"; display: inline-block; width: 1em; transition: transform 0.15s; }
 .disclosure[open] > summary::before { transform: rotate(90deg); }
-.disclosure > summary:focus-visible, .switch input:focus-visible, .chip input:focus-visible + span, .mine select:focus-visible, .control:focus-within { outline: 2px solid var(--link); outline-offset: 2px; }
+.disclosure > summary:focus-visible, .switch input:focus-visible, .mine select:focus-visible, .control:focus-within { outline: 2px solid var(--link); outline-offset: 2px; }
 .quiet .disclosure { margin-top: 0; border-top: 0; }
 .quiet .disclosure > summary { color: var(--text-2); font-weight: 400; }
 .rows { margin: 0; }
@@ -107,19 +107,12 @@ p { margin: 0; }
 .error { margin-top: 4px; color: var(--bad); font-size: 13px; }
 .setup .rows { margin-top: 10px; }
 
-/* a switch (a checkbox with its words) and the rows for the RES bonuses (a ticked box shows when on, the colour is not the only sign) */
+/* a switch: a checkbox with its words, the Charcoal Workshop and the RES bonuses as one line with the figure on the right */
 .switch { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 10px; min-height: 44px; margin-top: 4px; cursor: pointer; }
 .switch input { grid-row: span 2; width: 22px; height: 22px; margin: 0; accent-color: var(--link); }
 .switch small { grid-column: 2; color: var(--text-2); font-size: 12px; }
 .switch.split { display: flex; gap: 10px; } /* the box, its name and, pushed to the right edge like the rows below, a figure */
 .switch.split .amount { margin-left: auto; white-space: nowrap; }
-.chips { display: grid; gap: 8px; }
-.chip { position: relative; }
-.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.chip span { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; background: var(--surface-3); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
-.chip span::before { content: ""; flex: none; box-sizing: border-box; width: 18px; height: 18px; border: 1px solid var(--text-2); border-radius: 4px; }
-.chip input:checked + span { background: rgb(106 160 216 / 8%); border-color: rgb(106 160 216 / 55%); }
-.chip input:checked + span::before { content: "✓"; display: grid; place-items: center; background: var(--link); border-color: var(--link); color: var(--surface-3); font-size: 13px; font-weight: 700; }
 
 /* the Double Exchange */
 .badge { padding: 3px 10px; background: var(--surface-3); border: 1px solid var(--line); border-radius: 999px; color: var(--text-2); font-size: 13px; font-weight: 600; }
@@ -181,7 +174,7 @@ p { margin: 0; }
   * { transition: none !important; }
 }
 @media (pointer: fine) {
-  .chip span, .switch { min-height: 36px; }
+  .switch { min-height: 36px; }
   .control, .mine select { min-height: 40px; }
   .setup fieldset, .setup .group { margin-bottom: 14px; }
 }

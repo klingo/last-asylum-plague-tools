@@ -61,8 +61,9 @@
     "events": "Alliance Duel (AD) + Survival Battle (SB)",
     "total": "Total",
     "options": "RES bonuses",
-    "pass": "Weekly Era Pass +{n} RES",
-    "skin": "Phantom Skin +{n} RES"
+    "pass": "Weekly Era Pass",
+    "skin": "Phantom Skin",
+    "res": "+{n} RES"
   },
   "error": {
     "amount": "Enter a whole number, e.g. 82500 or 82.5k.",
