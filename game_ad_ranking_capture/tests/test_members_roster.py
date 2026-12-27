@@ -111,6 +111,13 @@ def test_a_real_page_with_open_groups(engines):
     assert all(c.power for c in page.cards) and len(page.cards) == 10
 
 
+def test_the_leaders_custom_title_is_not_read_as_the_name(engines):
+    frame = cv2.imread(str(FIXTURES / "members_leader_title.png"))  # a whole screen: "LionMom" above "Bella1401"
+    words = engines[0].read(frame)
+    assert "LionMom" in [w.text for w in words]
+    assert M.parse_page(frame, words, engines[1]).leader == "Bella1401"
+
+
 def test_a_real_page_with_a_folded_group(engines):
     frame = frame_of("members_folded")
     page = M.parse_page(frame, engines[0].read(frame), engines[1])

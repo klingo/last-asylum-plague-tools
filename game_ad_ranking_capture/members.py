@@ -30,6 +30,7 @@ COUNT = re.compile(r"^(\d+)\s*/\s*(\d+)$")
 NAME_ABOVE, NAME_BELOW = 0.046, 0.014  # a card's name line is this far (of height) above its Lv. line
 CARD_ABOVE, CARD_BELOW = 0.058, 0.040  # the card reaches this far above the name line / below the Lv. line (power row)
 ARROW_X = 0.915  # the header's fold arrow
+LEADER_TOP, LEADER_BOTTOM, LEADER_LINE = 0.15, 0.35, 0.012  # where the R5 badge is (of height) and how far from its line a word of the name may be
 ICON = 0.06  # width (of the frame) of the gender icon in front of a name
 SWIPE_X, SWIPE_LENGTH = 0.25, 0.33  # where a swipe is (of the frame's width) and how long: about 3.5 cards
 # The screen only takes a drag that starts on a card, not in the gap between two rows: a swipe that moved nothing is
@@ -129,6 +130,20 @@ def read_name(frame: np.ndarray, words: list[Word], lv: Word, column: int, secon
     return (squares, []) if squares else ("?", ["no name"])
 
 
+def leader_name(words: list[Word], width: int, height: int) -> str:
+    """The leader's name: the words on the line of the R5 badge, between it and the Impeach button. The leader's custom
+    title is a line of its own above the name, and must not be read as (or into) the name."""
+    badge = [w for w in words if HEADER.match(w.text.strip()) and w.cx < 0.45 * width and LEADER_TOP < w.cy / height < LEADER_BOTTOM]
+    if not badge:
+        return ""
+    line = [
+        w
+        for w in words
+        if abs(w.cy - badge[0].cy) <= LEADER_LINE * height and badge[0].x1 <= w.cx <= 0.7 * width
+    ]
+    return " ".join(w.text for w in sorted(line, key=lambda w: w.x0)).strip()
+
+
 def parse_page(frame: np.ndarray, words: list[Word], secondary=None) -> Page:
     height, width = frame.shape[:2]
     top, bottom = CONTENT_TOP * height, CONTENT_BOTTOM * height
@@ -154,8 +169,7 @@ def parse_page(frame: np.ndarray, words: list[Word], secondary=None) -> Page:
         name, flags = read_name(frame, words, lv, column, secondary)
         cards.append(Card(name, int(power[0].text.replace(",", "")) if power else None, lv.cy, column, flags))
     cards.sort(key=lambda card: (round(card.cy / (0.03 * height)), card.column))  # row by row, left to right
-    named = [w for w in words if 0.38 * width < w.cx < 0.7 * width and 0.195 * height < w.cy < 0.24 * height]
-    leader = " ".join(w.text for w in named if not HEADER.match(w.text.strip()))  # not the R5 badge beside it
+    leader = leader_name(words, width, height)
     total = [
         w for w in words if w.text.strip().isdigit() and w.cx > 0.8 * width and 0.08 * height < w.cy < 0.14 * height
     ]

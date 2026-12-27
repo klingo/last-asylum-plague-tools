@@ -71,7 +71,7 @@ class VirtualMembers:
 
     # -- the OCR
     def read(self, frame, region=None):
-        words = [word(str(self.shown_total), 972, 207), word("Leader1", 560, 425)]
+        words = [word(str(self.shown_total), 972, 207), word("LeaderTitle", 480, 417), word("R5", 340, 470), word("Leader1", 560, 470)]  # the title above the name
         for kind, y, data in self.layout()[0]:
             cy = self.screen_y(y)
             if kind == "header":
