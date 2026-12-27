@@ -1,0 +1,206 @@
+{
+  "header": {
+    "title": "Plan de territorios"
+  },
+  "map": {
+    "title": "Mapa territorial",
+    "label": "Mapa territorial del reino",
+    "north": "NORTE",
+    "select": "Selecciona un territorio en el mapa.",
+    "legend": "Estrella amarilla: la zona que queremos mantener al final."
+  },
+  "options": {
+    "protection": "Mostrar temporizadores de protección",
+    "export": "Exportar JSON"
+  },
+  "alliances": {
+    "title": "Territorios por alianza",
+    "alliance": "Alianza",
+    "cities": "Ciudades",
+    "strongholds": "Fortalezas",
+    "total": "Total",
+    "none": "Aún no se mantiene ningún territorio."
+  },
+  "unlocks": {
+    "title": "Desbloqueos",
+    "city": "Ciudades Nv.{level}",
+    "days_time": "{d} d {time}"
+  },
+  "changes": {
+    "title": "Cambios recientes",
+    "from": "tomado de {from}",
+    "kindTake": "TOMADO",
+    "kindAbandon": "ABANDONADO",
+    "by": "hasta {time}",
+    "between": "Entre {from} y {to} (dos escaneos del mapa)",
+    "none": "Aún no se ha visto ningún cambio.",
+    "zone": "Horas en tu hora local ({zone}).",
+    "more": "Mostrar más ({n})",
+    "fewer": "Mostrar menos"
+  },
+  "tile": {
+    "city": "Ciudad",
+    "stronghold": "Fortaleza",
+    "royal": "Ciudad Real",
+    "level": "Nv.{level}",
+    "res": "{n} RES",
+    "buff": "{type} +{bonus}%",
+    "free": "Sin dueño",
+    "by_hand": "asignado a mano",
+    "from_step": "tras el paso {n}",
+    "released_in": "se abandona en el paso {n}",
+    "target": "zona objetivo",
+    "protected": "protección durante {time}",
+    "protected_until": "protección durante {time} hasta {when}"
+  },
+  "protection": {
+    "days_hours": "{d} d {h} h",
+    "hours": "{h} h",
+    "soon": "<1 h"
+  },
+  "buff": {
+    "Timber": "Madera",
+    "Grain": "Grano",
+    "Herb": "Hierbas",
+    "Gathering": "Recolección",
+    "Healing": "Curación",
+    "Construction": "Construcción",
+    "Training": "Entrenamiento",
+    "Research": "Investigación"
+  },
+  "summary": {
+    "scan": "Escaneo del mapa hace {age}",
+    "scan_title": "Antigüedad del último escaneo del mapa del tracker: los propietarios solo están tan actualizados como esto.",
+    "read": "Leído del tracker hace {age}",
+    "read_now": "Leído del tracker ahora mismo",
+    "read_title": "Este sitio reutiliza durante un tiempo lo que leyó para no agotar el límite de solicitudes del tracker (10 minutos), así que puede ser más antiguo que el propio escaneo. Un escaneo terminado lo renueva de inmediato.",
+    "scan_unknown": "Hora del escaneo desconocida"
+  },
+  "source": {
+    "rows": "El tracker lista {n} de los {all} territorios; los demás muestran los propietarios asignados a mano.",
+    "none": "El tracker aún no lista territorios de este servidor. Los propietarios mostrados son los asignados a mano."
+  },
+  "mode": {
+    "label": "Editar",
+    "plan": "Planificar tomas y abandonos",
+    "owners": "Asignar propietarios a mano"
+  },
+  "palette": {
+    "label": "Dar el territorio a",
+    "nobody": "Nadie"
+  },
+  "actions": {
+    "save": "Guardar",
+    "undo": "Deshacer cambios",
+    "clear": "Borrar plan",
+    "unsaved": "Cambios sin guardar",
+    "saved": "Guardado",
+    "remove": "Quitar",
+    "edit": "Editar plan",
+    "close": "Cerrar editor"
+  },
+  "steps": {
+    "current": "Actual",
+    "tab": "Paso {n}",
+    "add": "Añadir un paso",
+    "remove": "Quitar paso",
+    "sure": "¿Seguro? Haz clic otra vez",
+    "broken": "Algo de este paso ya no funciona",
+    "implemented": "Realizado",
+    "implemented_title": "El paso 1 está hecho en el juego: sus tomas pasan a ser nuestras y sus abandonos de nadie, los demás pasos suben y el plan tiene un paso menos.",
+    "date_label": "Previsto para",
+    "date_clear": "Quitar la fecha",
+    "date_view": "Previsto para {date}"
+  },
+  "plan": {
+    "title": "Plan",
+    "empty": "Aún no hay nada planificado en este paso. Haz clic en un territorio para planificar tomarlo, o en uno nuestro para planificar abandonarlo.",
+    "nothing": "No hay nada planificado en este paso.",
+    "read_only": "Solo el administrador puede cambiar el plan.",
+    "current": "La situación actual, sin ningún paso aplicado. Elige un paso para ver o planificar lo que sigue.",
+    "take": "TOMAR",
+    "release": "ABANDONAR",
+    "via": "Junto a {id}",
+    "release_first": "Abandona antes {id} (límite alcanzado)"
+  },
+  "stats": {
+    "cities": "Ciudades en posesión",
+    "strongholds": "Fortalezas en posesión",
+    "taken": "Tomado en el plan",
+    "held_value": "{now} → {after} / {max}",
+    "taken_value": "{cities} / {citiesMax} ciudades · {strongholds} / {strongholdsMax} fortalezas"
+  },
+  "rules": {
+    "note": "Límites: 6 ciudades y 4 fortalezas en posesión a la vez, 3 ciudades y 2 fortalezas tomadas por día. Una toma debe tocar un territorio que ya tenemos o que tomamos antes (las diagonales cuentan). Un territorio marcado para abandonar cuenta como vecino solo mientras estemos por debajo del límite. Un territorio bajo protección solo puede tomarse en un paso cuyo día previsto sea el día en que termina su protección o uno posterior (un paso sin día no se comprueba)."
+  },
+  "reason": {
+    "not_adjacent": "Ningún territorio que tengamos, o que tomemos antes, lo toca.",
+    "held_limit": "Límite alcanzado: abandona antes uno de este tipo.",
+    "daily_limit": "Se alcanzó el límite diario de este tipo.",
+    "already_held": "Ya es nuestro: nada que hacer.",
+    "not_held": "Ya no lo tenemos: nada que hacer.",
+    "royal": "La Ciudad Real no se puede tomar aquí.",
+    "protected": "Sigue bajo protección al final del día de este paso."
+  },
+  "notice": {
+    "api_owned": "El tracker lista este territorio, así que su propietario no se puede asignar a mano."
+  },
+  "update": {
+    "label": "Actualización del mapa",
+    "ring_next": "hasta la próxima actualización",
+    "ring_behind_home": "hasta la próxima actualización",
+    "ring_manual": "el mapa solo se actualiza cuando pulsas el botón",
+    "ring_manual_wait": "hasta que sea posible la próxima actualización",
+    "ring_starting": "iniciando la actualización…",
+    "ring_running": "actualizando el mapa…",
+    "queued": "en espera, puesto {position}",
+    "queued_plain": "en espera",
+    "paused": "en pausa",
+    "outage": "caída del juego, inténtalo más tarde",
+    "budget": "las llamadas de mapa de hoy se han agotado",
+    "button": "Actualizar mapa",
+    "button_title": "Pide ahora al tracker un escaneo nuevo del mapa de este servidor (unos 30 segundos). Esta página carga el mapa nuevo cuando termina el escaneo; nunca inicia un escaneo por sí sola.",
+    "link": "Actualizar en el sitio",
+    "link_title": "Abre el mapa del tracker en una pestaña nueva, donde su propio botón «Update Map» también puede escanear el servidor: tiene su propio tiempo de espera, aparte del botón de aquí. Esta página muestra el mapa nuevo en cuanto se renueva su copia guardada.",
+    "unavailable": "estado no disponible"
+  },
+  "stale": {
+    "budget": "Las llamadas de mapa de hoy se han agotado: este es el último mapa guardado.",
+    "busy": "Otro visitante está cargando ahora el mapa más reciente: este es el último mapa guardado.",
+    "failed": "No se pudo cargar el mapa del tracker: este es el último mapa guardado.",
+    "pending": "Acaba de terminar un escaneo nuevo, pero su mapa aún no está listo: sigues viendo el anterior. No hay que hacer nada, esta página carga el nuevo por sí sola."
+  },
+  "error": {
+    "network": "No se pudo contactar con el servidor.",
+    "unknown_server": "El tracker no conoce este servidor.",
+    "pro_required": "La clave del tracker no tiene membresía Pro: los mapas no están disponibles.",
+    "keys_used_up": "Hoy no queda ninguna solicitud de la clave del tracker.",
+    "tracker_limit": "Se alcanzó el límite de solicitudes del tracker. Inténtalo más tarde.",
+    "upstream_failed": "No se pudo cargar el mapa del tracker. Inténtalo más tarde.",
+    "upstream_changed": "El mapa del tracker tiene un formato nuevo: esta página necesita una actualización.",
+    "map_budget_used": "Las llamadas de mapa de hoy de este sitio se han agotado. Inténtalo mañana.",
+    "map_busy": "El mapa se está cargando ahora mismo. Inténtalo de nuevo en un momento.",
+    "not_configured": "El Worker no tiene un ajuste SERVER válido (wrangler.toml).",
+    "invalid": "No se pudo guardar el plan: no es válido.",
+    "stale": "El plan se guardó en otro sitio mientras tanto. «Deshacer cambios» carga el guardado.",
+    "not_found": "No encontrado.",
+    "generic": "Algo salió mal ({error})."
+  },
+  "age": {
+    "min": {
+      "one": "{n} min",
+      "many": "{n} min",
+      "other": "{n} min"
+    },
+    "hour": {
+      "one": "{n} h",
+      "many": "{n} h",
+      "other": "{n} h"
+    },
+    "day": {
+      "one": "{n} día",
+      "many": "{n} días",
+      "other": "{n} días"
+    }
+  }
+}

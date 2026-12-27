@@ -1,0 +1,87 @@
+{
+  "brand": "Last Asylum: Plague - Klingo's Tools",
+  "language": "Idioma",
+  "menu": "Menú",
+  "groups": {
+    "alliance": "Alianza",
+    "map": "Mapa",
+    "frozen": "Frozen Era"
+  },
+  "pages": {
+    "duel": {
+      "name": "Duelo de alianzas",
+      "text": "Las clasificaciones diarias del Duelo de alianzas, semana a semana."
+    },
+    "squads": {
+      "name": "Clasificación de escuadrones",
+      "text": "Los escuadrones más fuertes de la alianza, con su historial."
+    },
+    "ranks": {
+      "name": "Clasificaciones mundiales",
+      "text": "Dónde están en el mundo los jugadores más fuertes de nuestro servidor: poder, bajas, poder de héroes y nivel del santuario."
+    },
+    "leadership": {
+      "name": "{alliance} 2.0",
+      "text": "La nueva dirección de la alianza y quién asume cada responsabilidad."
+    },
+    "caravans": {
+      "name": "Caravanas de calabazas",
+      "text": "Caravanas de calabazas que nadie ha saqueado todavía, las más próximas primero."
+    },
+    "visitors": {
+      "name": "Alianzas y visitantes",
+      "text": "Colmenas de alianzas y jugadores de otros servidores en nuestro propio servidor."
+    },
+    "raid": {
+      "name": "Incursión del Duelo de alianzas",
+      "text": "Las ciudades sin escudo que se pueden atacar en otro servidor, en el sábado del Duelo de alianzas."
+    },
+    "thieves": {
+      "name": "Caza de ladrones",
+      "text": "Los ladrones de un servidor, el que desaparece antes arriba, y quién puede atacarlos."
+    },
+    "playerwatch": {
+      "name": "Vigilancia de jugadores",
+      "text": "Jugadores vigilados en el mapa de nuestro servidor: escudo, movimientos, cambios de nombre y de alianza, avisados por Discord y Telegram."
+    },
+    "plunder": {
+      "name": "Vigilancia de saqueo",
+      "text": "Objetivos de saqueo y dónde están ahora, los más cercanos primero."
+    },
+    "furnace": {
+      "name": "Horno ardiente",
+      "text": "Cuándo se puede pagar la próxima mejora y cuánto tarda el camino hasta el nivel 30."
+    },
+    "territory": {
+      "name": "Plan de territorios",
+      "text": "Quién tiene cada ciudad y fortaleza, y cuáles toma y abandona SoIM a continuación dentro de los límites del juego."
+    },
+    "arena": {
+      "name": "Comparación de arena",
+      "text": "Mis equipos de arena y mi Cuervo frente a otros jugadores: habilidades, equipo y Cuervo."
+    },
+    "admin": {
+      "name": "Admin",
+      "text": "Las tareas programadas y las llamadas a la API que quedan hoy."
+    }
+  },
+  "lock": {
+    "needed": "Contraseña necesaria",
+    "open": "Desbloqueado",
+    "label": "Contraseña",
+    "unlock": "Desbloquear",
+    "cancel": "Cancelar",
+    "forget": "Bloquear de nuevo",
+    "level": {
+      "view": "Vista",
+      "action": "Acción",
+      "admin": "Admin"
+    },
+    "private": "Esta página es privada.",
+    "private_action": "Esta página necesita la contraseña de acción.",
+    "private_admin": "Esta página necesita la contraseña de administrador.",
+    "wrong": "La contraseña no fue aceptada.",
+    "too_many": "Demasiadas contraseñas incorrectas. Inténtalo de nuevo en unos minutos.",
+    "offline": "No se pudo contactar con el servidor."
+  }
+}

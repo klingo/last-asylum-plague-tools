@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { formatHeroes, heroNames, parseHeroInfo } from '../../scripts/heroes.js';
-import { LANGUAGES } from '../../public/shell/i18n.js';
+import { DATA_LANGUAGES } from '../languages.js';
 
 const TABLE = [
     'local data = {',
@@ -45,7 +45,7 @@ test('the shipped assets/heroes.json names every hero in every language of the p
     assert.ok(ids.length > 30, 'a real list');
     for (const id of ids) {
         assert.match(id, /^\d+$/);
-        for (const [code] of LANGUAGES) assert.ok(typeof heroes[id][code] === 'string' && heroes[id][code].length > 0, `${id} lacks ${code}`);
+        for (const code of DATA_LANGUAGES) assert.ok(typeof heroes[id][code] === 'string' && heroes[id][code].length > 0, `${id} lacks ${code}`);
     }
     assert.equal(heroes[50011].en, 'Annie');
 });

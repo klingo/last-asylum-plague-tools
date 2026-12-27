@@ -54,8 +54,8 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   are two documents; only the admin password reads and writes them (the whole page is the admin's). Its people come from the squad snapshot (no tracker call, except an
   added id that isn't in it). Task names are the user's data, typed into the site: don't put them into the repository (it
   is public). The ready-made task names (`PRESETS`) and the position names are the game's (`UnionRankJob.txt`), the badges the game's `pic_lmcy_*` pictures, trimmed.
-- A page's texts are in its `i18n/{en,de,ru}.json` (same keys and order, plural forms as the language has them; a test fails
-  otherwise, and the pages' HTML holds no text); the language and the top bar are `public/shell/`'s, as are the shared
+- A page's texts are in its `i18n/{en,de,ru,es}.json` (same keys and order, plural forms as the language has them; a test fails
+  otherwise, and the pages' HTML holds no text). Spanish (`es`, neutral, informal "tú") is rolled out page by page: `hub/test/languages.js` lists the folders that have it (now the masthead, the Territory Plan and the Blazing Furnace) and says that the game's names in the data files (heroes, skills) have no Spanish yet; a page without `es.json` loads in English (the masthead stays Spanish). Add a page to that list when it gets its file, and remove the entry when the language is complete; the language and the top bar are `public/shell/`'s, as are the shared
   helpers and the drawing of the world's map (`shell/map.js`): don't copy them into a tool. `shell.css` also styles each page's `header` (its title, no bar of its own): a page
   sets `--page-width` and sticks its table heads at `var(--hub-top, 0px)`, below the bar. Player names go into a page as text, never as markup.
 - Other players' names are private data: the Plunder, Arena, Duel and raid routes need a password (the squad ranking is public on

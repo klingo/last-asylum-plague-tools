@@ -20,6 +20,7 @@ const { lang, t } = await loadTexts();
 const view = createView({ t, lang });
 const state = loadState(localStorage, Date.now());
 
+document.documentElement.lang = lang;
 document.title = t('header.title');
 el('title').textContent = t('header.title');
 for (const node of document.querySelectorAll('[data-text]')) node.textContent = t(node.dataset.text);

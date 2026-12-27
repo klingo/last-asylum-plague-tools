@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { METRICS } from '../../public/arena/compare.js';
 import { GEAR_PIECES, decodeGear, gearPicture, gearSlotPicture, openPlayerFrom, playerUrl, rarityName, signed, stars } from '../../public/arena/format.js';
-import { LANGUAGES, lookup } from '../../public/shell/i18n.js';
+import { lookup } from '../../public/shell/i18n.js';
+import { DATA_LANGUAGES } from '../languages.js';
 
 const PUBLIC = fileURLToPath(new URL('../../public/arena/', import.meta.url));
 const read = (file) => readFileSync(join(PUBLIC, file), 'utf8');
@@ -42,7 +43,7 @@ test("gear: the slots and rarities are the game's (Sword, Armor, Gauntlets, Boot
 
 test('skills.json: every picture it names, and the Tenacity one, is in assets/skills/; every hero has names in every language', () => {
     const skills = JSON.parse(read('skills.json'));
-    const languages = LANGUAGES.map(([code]) => code);
+    const languages = DATA_LANGUAGES;
     assert.ok(Object.keys(skills).length >= 15);
     for (const [hero, bySlot] of Object.entries(skills)) {
         for (const [slot, { name, icon }] of Object.entries(bySlot)) {

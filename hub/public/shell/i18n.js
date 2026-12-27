@@ -5,6 +5,7 @@ export const LANGUAGES = [
     ['en', 'English'],
     ['de', 'Deutsch'],
     ['ru', 'Русский'],
+    ['es', 'Español'],
 ];
 
 /** Where the choice is kept (the Alliance Duel viewer uses the same name). */

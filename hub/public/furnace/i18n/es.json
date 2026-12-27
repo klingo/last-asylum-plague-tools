@@ -1,0 +1,120 @@
+{
+  "header": {
+    "title": "Horno ardiente"
+  },
+  "headline": {
+    "kicker": "Nivel {max} en",
+    "level": "Nivel {max}",
+    "done": "Alcanzado ✓",
+    "never": "A más de un año",
+    "past": "Ya debería estar alcanzado",
+    "res": "RES {from} → {to}",
+    "resNow": "RES {n}",
+    "mines": "Todas las minas al máximo ≈ {when}",
+    "minesDone": "Todas las minas al máximo ✓",
+    "minesNever": "Minas: no en menos de un año",
+    "server": "Hora del servidor {when}",
+    "since": "Contado desde {when} · {ago}",
+    "stale": "Estas cantidades son antiguas. Introduce tu mineral de hierro y tu carbón vegetal actuales para obtener fechas exactas."
+  },
+  "unit": {
+    "ago": "hace {time}",
+    "justNow": "justo ahora",
+    "perHour": "{n} / h",
+    "perDay": "{n} / día"
+  },
+  "next": {
+    "title": "Próxima mejora",
+    "levels": "Nivel {from} → {to}",
+    "readyIn": "Listo en {time}",
+    "readyNow": "Listo ahora ✓",
+    "enough": "Mineral de hierro suficiente ✓",
+    "surplus": "{n} de sobra",
+    "never": "Sin producción: sube una mina por encima del nivel 0.",
+    "max": "Nivel máximo alcanzado: no quedan mejoras.",
+    "progress": "{have} / {need} · {percent}%",
+    "details": "Detalles",
+    "base": "Coste base",
+    "reduction": "Reducción",
+    "cost": "Mineral de hierro necesario",
+    "have": "Mineral de hierro disponible",
+    "missing": "Aún falta",
+    "production": "Producción",
+    "takes": "Tiempo necesario"
+  },
+  "setup": {
+    "title": "Tus datos",
+    "mines": "Minas de mineral de hierro",
+    "mine": "Mina {n}",
+    "mineRate": "+{n}/h",
+    "have": "Disponible",
+    "ore": "Mineral de hierro",
+    "coal": "Carbón vegetal",
+    "furnace": "Horno ardiente",
+    "level": "Nivel",
+    "max": "máx.",
+    "reduction": "Reducción de coste",
+    "income": "Ingreso de carbón vegetal",
+    "strongholds": "Fortalezas",
+    "workshop": "Taller de carbón de la alianza",
+    "perHour": "/h",
+    "events": "Duelo de alianzas (DA) + Batalla de supervivencia (BS)",
+    "total": "Total",
+    "options": "Bonificaciones de RES",
+    "pass": "Pase de era semanal",
+    "skin": "Aspecto Fantasma",
+    "res": "+{n} RES"
+  },
+  "error": {
+    "amount": "Introduce un número entero, p. ej. 82500 u 82.5k.",
+    "percent": "Introduce un porcentaje inferior a 100, p. ej. 12.5."
+  },
+  "exchange": {
+    "title": "Doble intercambio",
+    "use": "Contarlo en las fechas",
+    "worth": "Vale la pena · ahorra {time}",
+    "not": "No vale la pena",
+    "notWhy": "Ninguna forma de intercambiar llega al nivel {max} ni {min} minutos antes.",
+    "why": "¿Por qué este plan?",
+    "dirCoal": "Mineral de hierro → Carbón vegetal",
+    "dirOre": "Carbón vegetal → Mineral de hierro",
+    "once": "una vez · {from}",
+    "times": "{n}× · {from} → {to}",
+    "whyCoal": "Las minas son el cuello de botella: el carbón vegetal compra niveles de mina antes, y su mineral de hierro extra compensa lo que entregas.",
+    "whyOre": "Más niveles de mina ya no se amortizan antes del nivel {max}, y el Horno necesita el mineral de hierro ahora.",
+    "whyOreMaxed": "Todas las minas están al máximo, así que el carbón vegetal ya no compra nada: conviértelo en mineral de hierro.",
+    "without": "Sin",
+    "with": "Con",
+    "method": "Cada {hours} h puedes convertir hasta {give} de un recurso en {get} del otro (la primera vez es ahora). En cada uno de esos momentos la página prueba ambas direcciones y no intercambiar, y se queda con el plan que llega antes al nivel 30."
+  },
+  "road": {
+    "title": "Fechas clave",
+    "now": "Ahora",
+    "meta": "Nivel {level} · {res} RES",
+    "metaRes": "{res} RES",
+    "zones": "Zonas Nv.{zone} (≥ {from} RES)",
+    "zonesTag": "Nv.{zone}",
+    "max": "Nivel {max}",
+    "mines": "Todas las minas al máximo (estimación)",
+    "minesNever": "no en menos de un año",
+    "levels": "Todos los niveles",
+    "level": "Nivel",
+    "date": "Fecha",
+    "minesCol": "Minas",
+    "res": "RES"
+  },
+  "assumptions": {
+    "title": "Qué se supone aquí",
+    "build": "Se ignoran los tiempos de construcción: cada mejora se da por terminada al instante.",
+    "order": "El carbón vegetal siempre mejora tu mina más baja, el mineral de hierro mejora el Horno.",
+    "rounded": "Los costes de mejora son valores redondeados de lastasylum.gg.",
+    "events": "Los {n} de carbón vegetal al día del Duelo de alianzas y la Batalla de supervivencia se reparten de forma uniforme a lo largo del día.",
+    "exchange": "El Doble intercambio está disponible ahora y luego cada {hours} h; los intercambios solo se planifican para esos momentos."
+  },
+  "duration": {
+    "d": "{n} d",
+    "h": "{n} h",
+    "min": "{n} min",
+    "s": "{n} s"
+  }
+}

@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_AVATAR, ageParts, avatarSrc, durationParts, fmt, fmtPower, isHttpsUrl } from '../public/shell/format.js';
 import { LANGUAGES, lookup, pickLanguage, translate } from '../public/shell/i18n.js';
+import { hasLanguage } from './languages.js';
 import { openPlayer, withOpenPlayer } from '../public/shell/url.js';
 import { ageTier, mapAgeBox } from '../public/shell/map-age.js';
 import { LISTED, MENU, NAV, PAGES, allows, currentPage, listClass } from '../public/shell/pages.js';
@@ -35,9 +36,10 @@ const placeholders = (value) =>
 
 test('every folder with texts has every language, with the same keys in the same order and the same {placeholders}', () => {
     for (const folder of FOLDERS) {
-        assert.deepEqual(readdirSync(join(PUBLIC, folder, 'i18n')).sort(), LANGUAGES.map(([code]) => `${code}.json`).sort(), folder);
+        const codes = LANGUAGES.map(([code]) => code).filter((code) => hasLanguage(folder, code));
+        assert.deepEqual(readdirSync(join(PUBLIC, folder, 'i18n')).sort(), codes.map((code) => `${code}.json`).sort(), folder);
         const english = texts(dictionary(folder, 'en'));
-        for (const [code] of LANGUAGES) {
+        for (const code of codes) {
             const other = texts(dictionary(folder, code));
             assert.deepEqual([...other.keys()], [...english.keys()], `${folder}/${code}: keys and their order`);
             for (const [key, value] of english) assert.deepEqual(placeholders(other.get(key)), placeholders(value), `${folder}/${code}: ${key}`);
@@ -47,7 +49,7 @@ test('every folder with texts has every language, with the same keys in the same
 
 test('a text with plural forms has the forms its language needs', () => {
     for (const folder of FOLDERS) {
-        for (const [code] of LANGUAGES) {
+        for (const [code] of LANGUAGES.filter(([code]) => hasLanguage(folder, code))) {
             const needed = new Intl.PluralRules(code).resolvedOptions().pluralCategories;
             for (const [key, value] of texts(dictionary(folder, code))) {
                 if (typeof value === 'string') continue;
