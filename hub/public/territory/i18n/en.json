@@ -16,11 +16,11 @@
   "alliances": {
     "title": "Territories per alliance",
     "alliance": "Alliance",
-    "charcoal": "Charcoal / h",
-    "crystals": "Fire Crystals / h",
     "cities": "Cities",
+    "crystals": "Fire Crystals / h",
     "strongholds": "Strongholds",
-    "total": "Total",
+    "charcoal": "Charcoal / h",
+    "total": "Total territories",
     "none": "No territory is held yet."
   },
   "unlocks": {
