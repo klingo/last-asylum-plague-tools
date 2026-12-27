@@ -3,7 +3,7 @@
 // its own takes and releases on top of the steps before it (`chain` in plan.js); "Implemented" on step 1 makes it true in the hand-made owners and moves the others down.
 // Every step may have a day it is planned for (a note, shown on its tab and above its plan). Before the steps' tabs is "Current" (`stepIndex` -1): the map as it is
 // now with no step applied, always there, nothing to plan or remove on it (in "Set owners" mode a click still sets an owner).
-// A tile under protection (the tracker's `protected_until`) has a bubble on the map and the time left above its name ("2d 6h").
+// A tile under protection (the tracker's `protected_until`) has a bubble on the map and the time left above its name ("2d 6h"); the checkbox under the map hides both.
 // The target zone's yellow stars (and its legend and tooltip text) show only with the view password, like the plan.
 // Under the map, a table of how many cities and strongholds each alliance holds on the map shown (`tally`), in the map's colours.
 // Changing a step whose later steps have something planned asks first and deletes them. Messages show in the column beside the map, above the plan.
@@ -36,7 +36,7 @@ const NO_STEP = { take: [], release: [] };
 
 // map: the last answer of /api/territory/map (null until loaded or where it failed); loadedAt: when it came (the browser's clock); mapError: what the Worker
 // answered when the map could not be loaded; saved / draft: the state as saved and as it is being edited; me: our alliance's tag; kid: our server;
-// canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
+// showProtection: the checkbox under the map (the protection timers and bubbles; on at every load); canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
 // tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown (`CURRENT`, -1, for the Current tab); pending: an edit of an earlier step that
 // waits for the admin's yes (`{ index, step }`: it would delete the later steps); armed: the button (`implement` / `remove`) that was clicked once and waits for the second click
 const state = {
@@ -49,6 +49,7 @@ const state = {
     me: '',
     kid: null,
     canSeePlan: false,
+    showProtection: true,
     isAdmin: false,
     canEdit: false,
     mode: 'plan',
@@ -467,7 +468,7 @@ function render() {
     const step = currentStep();
     const results = new Map(evaluation.actions.map((action) => [`${action.type}:${action.id}`, action]));
     const editingPlan = state.canEdit && state.mode === 'plan';
-    const protection = protectionTexts(owners, released);
+    const protection = state.showProtection ? protectionTexts(owners, released) : {};
     el('map').replaceChildren(
         drawMap(
             {
@@ -581,6 +582,8 @@ async function start() {
     state.isAdmin = auth.body.level === 'admin';
     state.canSeePlan = allows(auth.body.level ?? 'public', 'view');
     state.kid = Number.isInteger(Number(site.server)) && Number(site.server) > 0 ? Number(site.server) : null;
+    const showProtection = h('input', { type: 'checkbox', checked: state.showProtection, onchange: () => ((state.showProtection = showProtection.checked), render()) });
+    el('options').append(h('label', {}, showProtection, t('options.protection')));
     mapUpdate = createMapUpdate({ box: el('update'), t, kid: () => state.kid, freshLeft: scanGapLeft, reload: loadMap, manualOnly: true });
     render();
     setInterval(() => {

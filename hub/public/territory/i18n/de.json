@@ -9,6 +9,9 @@
     "select": "Wähle ein Gebiet auf der Karte.",
     "legend": "Gelber Stern: die Zone, die wir am Ende halten wollen."
   },
+  "options": {
+    "protection": "Schutzzeiten anzeigen"
+  },
   "alliances": {
     "title": "Territorien pro Allianz",
     "alliance": "Allianz",
