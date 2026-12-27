@@ -7,7 +7,7 @@
  * The maps come from the tracker's key API (`GET /v1/map/<server>?layers=...`, a Pro key: only keys of `MAP_KEYS` that have not answered `pro_required` today are used, as for the scans, and a read that gets that answer takes its key out for the day; one request of the key each time,
  * a few MB for the cities), of which only the filtered answer is kept: the raw map would cost more CPU to store than a free
  * Worker has. Our own server is read in one request for everything its pages show (`HOME_VIEW`: the visitors, the thieves and the territories,
- * `layers=cities,thieves,mechs`), so Visitors, Thief Hunt and the Territory Plan are always the same map; a bubble server is read for its caravans (`LIST_VIEW`) and a raid server for its cities (`raidView`), both in `../caravans/index.js`. The pages are public, so they must
+ * `layers=cities,thieves,mechs,royal_city`), so Visitors, Thief Hunt and the Territory Plan are always the same map; a bubble server is read for its caravans (`LIST_VIEW`) and a raid server for its cities (`raidView`), both in `../caravans/index.js`. The pages are public, so they must
  * not decide what the key is spent on:
  *  - only the offered servers (`public/caravans/servers.js`) are looked at, anything else is `server_not_offered` before a cache or
  *    the tracker is touched; nothing is asked of the tracker for a request that can be answered from what is kept;
@@ -57,14 +57,14 @@ const FAILED_RETRY_MS = 60_000;
 // server's map is read once for the visitors, the thieves, the territories and Player Watch's players (`HOME_VIEW`); the caravans' and the raid's groups are in `../caravans/index.js`.
 export const HOME_VIEW = {
     group: 'home',
-    layers: 'cities,thieves,mechs',
+    layers: 'cities,thieves,mechs,royal_city',
     builds: { foreigners: findForeigners, thieves: findThieves, territory: findTerritories, playerwatch: findWatched },
     context: watchedUids, // the uids Player Watch follows: the view of them is built from the same read
     afterRead: (env, built) => recordChanges(env, built.territory),
     log: {
         foreigners: (found) => `${found.players.length} players from another server of ${found.total}`,
         thieves: (found) => `${found.thieves.length} thieves of ${found.total} on the map`,
-        territory: (found) => `${found.tiles.length} territories of ${found.total} rows`,
+        territory: (found) => `${found.tiles.length} territories of ${found.total} rows, Royal City ${found.royal ? `held by ${found.royal.tag || 'nobody'}` : 'not in the map'}`,
         playerwatch: (found) => `${found.players.length} watched players of ${found.total}`,
     },
 };

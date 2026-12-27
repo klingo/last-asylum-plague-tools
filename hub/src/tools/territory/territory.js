@@ -1,7 +1,7 @@
 /**
  * The territories of the home server's map, from the tracker's key API (pure, no I/O: `../map/index.js` does the call).
  *
- * `GET /v1/map/<server>?layers=mechs` (a Pro key; read together with the cities and the thieves, `HOME_VIEW`) has a `mechs` list: since 2026-12-27 one row
+ * `GET /v1/map/<server>?layers=mechs,royal_city` (a Pro key; read together with the cities and the thieves, `HOME_VIEW`) has a `mechs` list: since 2026-12-27 one row
  * for each of the Frozen Era's 168 cities and strongholds (`tracker_api/openapi.json`, `MapMech`). A row is read leniently (its place `x`, `y`, and the
  * holder's tag from `alliance` as an object with a `tag`, or as a plain tag, or from `alliance_tag`; its protection from `protected_until`, Unix
  * seconds; its `state` and `name` as text; the alliance's `name`), and only those are kept (no player names).
@@ -41,8 +41,16 @@ function tileOf(row) {
 }
 
 /**
- * What the page gets for a map: `{ kid, serverMs, scanAt, total, tiles }`, `total` being the rows of the list and `tiles` the ones on the map (a tile
- * twice: the last row). Null where the data isn't a map with a `mechs` list, or where it has rows and none of them is on a tile.
+ * The Royal City (the map's `royal_city` object, at 500, 500) as `{ tag, allianceName, protectedUntil, state, name }`, read like a row of `mechs` (the holding `alliance`; its `king`, a player, is not kept), or null where the map has none.
+ */
+function royalOf(row) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
+    return { tag: tagOf(row), allianceName: allianceNameOf(row), protectedUntil: protectedUntilOf(row), state: textOf(row.state), name: textOf(row.name) };
+}
+
+/**
+ * What the page gets for a map: `{ kid, serverMs, scanAt, total, tiles, royal }`, `total` being the rows of the list and `tiles` the ones on the map (a tile
+ * twice: the last row), `royal` the Royal City's holder (`royalOf`; it is no tile of the plan). Null where the data isn't a map with a `mechs` list, or where it has rows and none of them is on a tile.
  */
 export function findTerritories(map, nowMs = Date.now()) {
     if (!map || typeof map !== 'object' || !Array.isArray(map.mechs)) return null;
@@ -50,5 +58,5 @@ export function findTerritories(map, nowMs = Date.now()) {
     if (rows.length > 0 && rows.every((row) => row === null)) return null;
     const { serverMs, scanAt } = mapClock(map, nowMs);
     const tiles = [...new Map(rows.filter(Boolean).map((tile) => [tile.id, tile])).values()];
-    return { kid: Number(map.server), serverMs, scanAt, total: rows.length, tiles };
+    return { kid: Number(map.server), serverMs, scanAt, total: rows.length, tiles, royal: royalOf(map.royal_city) };
 }

@@ -2,7 +2,7 @@
  * The Territory Plan, shown by `public/territory/`: who holds each city and stronghold of the home server's Frozen Era map, and what our alliance
  * plans to take next and to give up, in steps (the rules: `public/territory/plan.js`).
  *
- * Two parts. The map: `GET /api/territory/map` is the home view of the shared map read (`HOME_VIEW` in `../map/index.js`, the layer `mechs`,
+ * Two parts. The map: `GET /api/territory/map` is the home view of the shared map read (`HOME_VIEW` in `../map/index.js`, the layers `mechs` and `royal_city`,
  * kept and refreshed like the Thief Hunt's and the Visitors', so it costs no request of its own; the scans are Player Watch's cron's, and the button of
  * `shell/map-update.js` starts one early; the page follows them with `GET /api/map/update?auto=0`, which never starts one). The state: one document, `documents` 'territory' / 'state' = `{ version, owners, steps }`, with `owners` the holders
  * the admin set by hand for the tiles the tracker's map doesn't list (while the tracker's `mechs` list is empty that is all of them) and

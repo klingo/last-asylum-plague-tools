@@ -67,7 +67,7 @@ beforeEach(() => {
 test('the first tick starts the home scan, reads the map once, tells an open player once and keeps what it saw', async () => {
     await setList([['111', 'Anna'], ['222', 'Bob']]);
     await at(0, [city(111, 'Anna', 500, 400, false), city(222, 'Bob', 300, 200, true)]);
-    assert.deepEqual(api.calls.map((c) => [c.method, c.path]), [['POST', '/v1/map/127/update'], ['GET', '/v1/map/127?layers=cities,thieves,mechs']]);
+    assert.deepEqual(api.calls.map((c) => [c.method, c.path]), [['POST', '/v1/map/127/update'], ['GET', '/v1/map/127?layers=cities,thieves,mechs,royal_city']]);
     assert.equal(posts.length, 1);
     assert.match(posts[0], /^⚔️ \*\*Anna\*\* \[STBF\] unshielded at \*\*X 500 : Y 400\*\* \(K127\) · power 189\.6M · scan 1 min old · 10:01 ST$/);
     const kept = await seen();

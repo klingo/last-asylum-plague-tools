@@ -2001,7 +2001,7 @@
             "type": "object",
             "additionalProperties": true,
             "x-meaning": "unknown",
-            "description": "The Royal City at 500, 500 with its holding `alliance` and the `king` (asked for on server 127 on 2026-12-25: an object; the hub does not use it)."
+            "description": "The Royal City at 500, 500 with its holding `alliance` and the `king` (asked for on server 127 on 2026-12-25: an object; the hub reads the holding `alliance` like a `mechs` row, in `src/tools/territory/territory.js` `royalOf`, and keeps no player, so not the `king`)."
           }
         }
       },

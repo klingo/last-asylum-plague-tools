@@ -74,6 +74,7 @@ export function mapAt(fixture, nowMs, layers = '', scanAgeSec = fixture.age_sec)
             alliance: tag ? { id: 1, tag, name: 'Made-up ' + tag, server: fixture.server } : null,
             protected_until: hours ? Math.round(nowMs / 1000 + hours * 3600) : null,
         }));
+    if (asked.includes('royal_city')) map.royal_city = { x: 500, y: 500, alliance: { id: 2, tag: 'FLOK', name: 'Made-up FLOK', server: fixture.server }, king: { name: 'Made-up king' } };
     if (asked.includes('caravans')) map.caravans = fixture.caravans.map((c) => ({ ...c, departed_at: c.departed_at + delta, arrives_at: c.arrives_at + delta }));
     return map;
 }

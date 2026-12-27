@@ -76,12 +76,13 @@ test('the mock servers and boards are what the world rank sweep reads: it finish
 test('the mock map lists made-up territories only when `mechs` is asked for, and the Territory Plan reads them', async () => {
     const { findTerritories } = await import('../../src/tools/territory/territory.js');
     assert.equal(mapAt(FIXTURE, NOW).mechs, undefined);
-    const found = findTerritories(mapAt(FIXTURE, NOW, 'cities,thieves,mechs'), NOW);
+    const found = findTerritories(mapAt(FIXTURE, NOW, 'cities,thieves,mechs,royal_city'), NOW);
     assert.equal(found.total, 12);
     assert.equal(found.tiles.filter((t) => t.tag === 'SOIM').length, 4);
     const left = (id) => (found.tiles.find((t) => t.id === id).protectedUntil - NOW / 1000) / 3600;
     assert.deepEqual([left('962:412'), left('812:337')], [54, 80]); // protected, held or not
     assert.equal(found.tiles.find((t) => t.id === '962:337').protectedUntil, null);
+    assert.equal(found.royal.tag, 'FLOK'); // the Royal City's holder, from the `royal_city` layer
 });
 
 test('the seeded changes are older ones, and the first read of the mock map finds three more through the real code', () => {
@@ -89,12 +90,12 @@ test('the seeded changes are older ones, and the first read of the mock map find
     assert.equal(seeded.changes.length, 26);
     assert.ok(seeded.changes.every((c, i, all) => c.at < c.since + 7 * 3_600_000 && (i === 0 || c.at < all[i - 1].at)), 'newest first');
     assert.equal(new Set(seeded.changes.map(changeRowId)).size, 26, 'each has a row of its own');
-    const next = nextChanges(seeded.snapshot, findTerritories(mapAt(FIXTURE, NOW, 'cities,thieves,mechs'), NOW));
+    const next = nextChanges(seeded.snapshot, findTerritories(mapAt(FIXTURE, NOW, 'cities,thieves,mechs,royal_city'), NOW));
     assert.deepEqual(next.changes.map((c) => [c.id, c.kind, c.tag, c.from]), [
         ['962:412', 'take', 'SOIM', 'FLOK'],
         ['812:337', 'abandon', 'NSK', null],
         ['962:187', 'take', 'WLV', null],
     ]);
-    const later = nextChanges(next.snapshot, findTerritories(mapAt(FIXTURE, NOW + 60_000, 'cities,thieves,mechs'), NOW + 60_000));
+    const later = nextChanges(next.snapshot, findTerritories(mapAt(FIXTURE, NOW + 60_000, 'cities,thieves,mechs,royal_city'), NOW + 60_000));
     assert.deepEqual(later.changes, [], 'the holders stay: a later read adds nothing');
 });

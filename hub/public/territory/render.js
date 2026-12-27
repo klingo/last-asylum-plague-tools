@@ -72,7 +72,7 @@ export function drawMap(view, { aria, north }) {
         if (shield) g.append(...bubble(r, c));
         const ink = owner && !dimmed ? '#102030' : '#e0edf7'; // dark on an alliance colour, light on the dark map and on a dimmed tile
         g.append(s('text', { x: cx(c), y: cy(r) + 3, 'text-anchor': 'middle', fill: ink, 'font-size': owner ? 10 : 12, 'font-weight': 700 }, text));
-        if (owner) g.append(s('text', { x: cx(c), y: cy(r) + 14, 'text-anchor': 'middle', fill: ink, 'font-size': 8 }, `${tile.kind === 'city' ? 'C' : 'SH'}${tile.level}`));
+        if (owner && tile.kind !== 'royal') g.append(s('text', { x: cx(c), y: cy(r) + 14, 'text-anchor': 'middle', fill: ink, 'font-size': 8 }, `${tile.kind === 'city' ? 'C' : 'SH'}${tile.level}`));
         if (shield) g.append(s('text', { x: cx(c), y: cy(r) - 6, 'text-anchor': 'middle', fill: owner && !dimmed ? SHIELD_INK : SHIELD_INK_LIGHT, 'font-size': 7.5, 'font-weight': 700, 'pointer-events': 'none' }, shield)); // above the name, or above the icon of a tile nobody holds
         const mark = takeAt >= 0 ? view.results.get(`take:${tile.id}`) : releaseAt >= 0 ? view.results.get(`release:${tile.id}`) : null;
         if (mark) {

@@ -7,7 +7,7 @@ import { ACTION, ADMIN, VIEW, call, isolate, makeEnv, mapApi } from '../helpers.
 isolate();
 
 const NOW = Date.now();
-/** The home map as the Worker reads it (`layers=cities,thieves,mechs`); `mechs` is the territory list. */
+/** The home map as the Worker reads it (`layers=cities,thieves,mechs,royal_city`); `mechs` is the territory list. */
 const mapOf = (mechs, extra = {}) => ({ server: 127, scanned_at: NOW / 1000 - 300, age_sec: 300, bounds: { min: 1, max: 1000 }, layers: ['cities', 'thieves', 'mechs'], cities: [], alliances: [], thieves: [], mechs, ...extra });
 /** A row of `mechs` (the shape the docs' field names suggest: the list was empty when this was written). */
 const row = (x, y, tag, extra = {}) => ({ name: 'x', level: 1, x, y, state: 'occupied', alliance: tag === undefined ? null : { id: 1, tag, name: 'Some Alliance', server: 127 }, ...extra });
@@ -94,10 +94,24 @@ test("the map is the home server's `mechs` list: one row per tile with its holde
     ]); // the Royal City is not a tile to hold
     assert.deepEqual([answer.body.kid, answer.body.total], [127, 4]);
     assert.ok(answer.body.scanAt < answer.body.serverMs);
-    assert.deepEqual(api.calls.map((c) => [c.method, c.path]), [['GET', '/v1/map/127?layers=cities,thieves,mechs']]);
+    assert.deepEqual(api.calls.map((c) => [c.method, c.path]), [['GET', '/v1/map/127?layers=cities,thieves,mechs,royal_city']]);
     await call(env, '/api/thieves/list', { password: ACTION });
     await call(env, '/api/caravans/foreigners?kid=127', { password: null });
     assert.equal(api.calls.length, 1, 'the territories, the thieves and the visitors are one scan');
+});
+
+test("the Royal City's holder comes with the map from its `royal_city` object (no player, no tile); a map without one has none", async () => {
+    const king = { name: 'A King' };
+    mapApi({ maps: { 127: mapOf([row(962, 337, 'SoIM')], { royal_city: { x: 500, y: 500, alliance: { id: 3, tag: 'flok', name: 'Flock', server: 127 }, king, protected_until: 1_798_553_070 } }) } });
+    const held = await call(env, '/api/territory/map', { password: null });
+    assert.deepEqual(held.body.royal, { tag: 'FLOK', allianceName: 'Flock', protectedUntil: 1_798_553_070, state: null, name: null });
+    assert.equal(JSON.stringify(held.body).includes('A King'), false); // the king is a player: not kept
+    assert.equal(held.body.tiles.length, 1);
+});
+
+test('the Royal City held by nobody, or missing from the map', () => {
+    assert.deepEqual(findTerritories(mapOf([row(962, 337, 'SoIM')], { royal_city: { x: 500, y: 500, alliance: null, king: null } })).royal, { tag: '', allianceName: null, protectedUntil: null, state: null, name: null });
+    for (const royal_city of [undefined, null, 'x', []]) assert.equal(findTerritories(mapOf([row(962, 337, 'SoIM')], { royal_city })).royal, null, String(royal_city));
 });
 
 test('while the tracker lists no territories (the list is empty) the map has none, and says so', async () => {

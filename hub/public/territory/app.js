@@ -103,6 +103,9 @@ const scanGapLeft = () => (state.map?.scanAt == null ? 0 : Math.max(0, (state.ma
 const newerMapDue = () => state.map?.stale === 'pending' || (state.map?.scanAt != null && scanGapLeft() <= 0);
 
 /** Who holds each tile now: the tracker's rows, else the owners set by hand. */
+/** The owners with the Royal City's holder, as the tracker's `royal_city` names it: shown on the map and the framed tile only, the plan never sees it (it can't be taken here). */
+const royalTile = TILES.find((tile) => tile.kind === 'royal');
+const withRoyal = (owners) => (state.map?.royal?.tag ? { ...owners, [royalTile.id]: { tag: state.map.royal.tag, source: 'api' } } : owners);
 const baseOwners = () => ownersOf(state.map?.tiles ?? [], state.draft.owners);
 /** Every step on its foundation (plan.js `chain`). */
 /** When each protection on the map ends, `{ id: ms }` (the tracker's `protected_until`): a take on such a tile is only valid in a step whose day ends after it (plan.js). */
@@ -191,9 +194,12 @@ function renderCell(owners, released, results, protection) {
     node.replaceChildren();
     const tile = state.selected && tileById(state.selected);
     if (!tile) return void node.append(t('map.select'));
-    const owner = owners[tile.id];
+    const owner = withRoyal(owners)[tile.id];
     node.append(h('div', {}, labelOf(tile, owner))); // the protection is on the muted line below (the tooltip on the map has its time left in its label)
-    if (tile.kind === 'royal') return;
+    if (tile.kind === 'royal') {
+        if (state.map?.royal?.allianceName) node.append(h('div', { className: 'muted small' }, state.map.royal.allianceName)); // the holder's name; the tag is in the title
+        return;
+    }
     const how = { hand: 'tile.by_hand', step: 'tile.from_step' }; // the tracker's holders need no note: it is where holders come from
     const free = released[tile.id] !== undefined ? t('tile.released_in', { n: released[tile.id] + 1 }) : t('tile.free');
     const ends = protection[tile.id] && protectionEnds()[tile.id]; // the end of the protection in the viewer's time, with the time left
@@ -521,7 +527,7 @@ function render() {
     el('map').replaceChildren(
         drawMap(
             {
-                owners,
+                owners: withRoyal(owners),
                 released,
                 ourTag: state.me,
                 take: step.take,

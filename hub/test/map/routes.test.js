@@ -191,7 +191,7 @@ test('every public route asks the tracker for nothing but one map of an offered 
         for (const path of paths) await look(env, 'GET', path, at(round * 0.5));
         for (const path of ['/api/squads/data', '/api/ranks/latest', '/api/config']) await call(env, path, { password: null });
     }
-    assert.deepEqual(api.calls.map((c) => c.path).sort(), ['/v1/map/127?layers=cities,thieves,mechs', '/v1/map/98?layers=caravans']); // once each, the second round was kept
+    assert.deepEqual(api.calls.map((c) => c.path).sort(), ['/v1/map/127?layers=cities,thieves,mechs,royal_city', '/v1/map/98?layers=caravans']); // once each, the second round was kept
 });
 
 test('a scan that finishes soon after the page was loaded still gets its new map: the lease of a finished read is let go', async () => {
