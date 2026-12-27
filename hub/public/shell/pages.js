@@ -26,7 +26,7 @@ export const NAV = [
         group: 'frozen',
         pages: [
             { key: 'furnace', href: '/furnace/' },
-            { key: 'territory', href: '/territory/', level: 'view' },
+            { key: 'territory', href: '/territory/' },
         ],
     },
     { key: 'arena', href: '/arena/', level: 'admin' },

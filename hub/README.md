@@ -361,7 +361,7 @@ minutes off). It only chooses at the fixed moments (the first now, then every 47
 
 ### Territory Plan (`/territory/`)
 
-In the "Frozen Era" group of the masthead; the view password sees it, the admin password edits. The **territorial map** of the home server (13 by 13 tiles around the Royal City,
+In the "Frozen Era" group of the masthead; **the map and the table under it are public**, the **plan** (the Plan card with its steps, and what it marks on the map) needs the view password, the admin password edits. Without the view password the Worker sends no steps (`GET /api/territory/state` answers `steps: []`) and the page hides the card. The **territorial map** of the home server (13 by 13 tiles around the Royal City,
 cities and strongholds alternating, north up) drawn like the community planner's: the level shades, the alliance colours with their tag and `C1` / `SH2`, X and Y axes. The admin
 plans what **our alliance takes next and what it abandons** by clicking tiles:
 

@@ -9,13 +9,14 @@
 // Who holds a tile comes from the tracker's map (`GET /api/territory/map`, the `mechs` list, kept and refreshed like the other map pages) and, for the tiles the
 // tracker doesn't list, from the owners the admin set by hand (the state's `owners`): while the tracker's list is empty, that is every tile. The map is
 // only ever updated by the button of the update box (`shell/map-update.js` with `manualOnly`): the page never starts a scan by itself and reads the map
-// again only when it opens and when a scan has finished. Everybody with the view password sees the map, the owners and the plan; the admin password edits
+// again only when it opens and when a scan has finished. Everybody sees the map, the owners and the table under it; the plan (its card, the steps and what they mark on the map) is for the view password and up (without it the Worker sends no steps and the card is hidden); the admin password edits
 // (`needs-admin`; the edit tools are hidden for everybody else and the Worker refuses their saves): in "Plan" mode a click marks a tile to be taken (or, for
 // one of ours, to be released) or removes its mark, in "Set owners" mode a click gives the tile to the chosen alliance. The rules are `plan.js`, the same for
 // the page and the tests: a click the rules refuse says why and changes nothing, a mark that a newer map makes invalid is shown red with its reason. Changes
 // are kept in the page until "Save" (`PUT /api/territory/state`, 409 where the state was saved elsewhere meanwhile: "Undo changes" loads the saved one).
 // Every text comes from i18n/<language>.json. The routes are in src/tools/territory/index.js.
 import { api, authAnswer, h, siteConfig } from '../shell/dom.js';
+import { allows } from '../shell/pages.js';
 import { loadTexts } from '../shell/i18n.js';
 import { KINGDOM_GAP_MS } from '../caravans/servers.js';
 import { ageTier, mapAgeBox } from '../shell/map-age.js';
@@ -33,7 +34,7 @@ const NO_STEP = { take: [], release: [] };
 
 // map: the last answer of /api/territory/map (null until loaded or where it failed); loadedAt: when it came (the browser's clock); mapError: what the Worker
 // answered when the map could not be loaded; saved / draft: the state as saved and as it is being edited; me: our alliance's tag; kid: our server;
-// isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
+// canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
 // tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown (`CURRENT`, -1, for the Current tab); pending: an edit of an earlier step that
 // waits for the admin's yes (`{ index, step }`: it would delete the later steps); armed: the button (`implement` / `remove`) that was clicked once and waits for the second click
 const state = {
@@ -45,6 +46,7 @@ const state = {
     draft: emptyState(),
     me: '',
     kid: null,
+    canSeePlan: false,
     isAdmin: false,
     canEdit: false,
     mode: 'plan',
@@ -431,6 +433,8 @@ function render() {
     el('map-title').textContent = t('map.title');
     el('plan-title').textContent = t('plan.title');
     el('rules').textContent = t('rules.note');
+    el('plan-card').hidden = !state.canSeePlan;
+    el('layout').classList.toggle('map-only', !state.canSeePlan);
     el('legend').textContent = t('map.legend');
     const links = currentChain();
     state.stepIndex = Math.min(state.stepIndex, links.length - 1);
@@ -547,6 +551,7 @@ async function start() {
     document.documentElement.lang = state.lang;
     const [auth, site] = await Promise.all([authAnswer(), siteConfig()]);
     state.isAdmin = auth.body.level === 'admin';
+    state.canSeePlan = allows(auth.body.level ?? 'public', 'view');
     state.kid = Number.isInteger(Number(site.server)) && Number(site.server) > 0 ? Number(site.server) : null;
     mapUpdate = createMapUpdate({ box: el('update'), t, kid: () => state.kid, freshLeft: scanGapLeft, reload: loadMap, manualOnly: true });
     render();

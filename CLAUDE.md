@@ -267,7 +267,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 - **Owners** = the tracker's `mechs` layer (`findTerritories`; read with the home map in `HOME_VIEW`, no extra request) where it lists a tile, else the admin's hand-made owner
   (any tile to any alliance: "Owners" mode). `mechs` was EMPTY on server 127 on 2026-12-25 and its row shape is a guess (`tracker_api/openapi.json`, `MapMech`), so the
   hand-made owners carry the page until the tracker fills it; check the reader against the first real rows.
-- **Access:** view password sees (`GET /map`, `GET /state`), admin edits (`PUT /state`, version-checked: 409 `stale`). State: `documents` 'territory' / 'state'
+- **Access:** the map, its table of territories per alliance and the hand-made owners are **public** (`GET /map`, `GET /state` without `steps`); the plan (the Plan card, `steps` in `GET /state`, so also the takes and releases on the map) needs the view password; admin edits (`PUT /state`, version-checked: 409 `stale`). State: `documents` 'territory' / 'state'
   (`{ version, owners, take, release }`).
 - **The map is only updated by a click**: the page's update box uses `createMapUpdate({ manualOnly: true })`, whose polls send `auto=0`, so they follow a scan but never mark the
   server as watched and never start one (the normal poll of the home server with the action password does, on every other page).

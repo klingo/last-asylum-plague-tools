@@ -17,15 +17,23 @@ beforeEach(() => {
     env = makeEnv();
 });
 
-test('the map and the state need the view password; saving needs the admin password; nothing else exists', async () => {
+test('the map and the state are public, saving needs the admin password, nothing else exists', async () => {
     mapApi({ maps: { 127: mapOf([]) } });
     for (const path of ['/api/territory/map', '/api/territory/state']) {
-        for (const [password, status] of [[null, 401], [VIEW, 200], [ACTION, 200], [ADMIN, 200]]) assert.equal((await call(env, path, { password })).status, status, `${path} ${password}`);
+        for (const [password, status] of [[null, 200], [VIEW, 200], [ACTION, 200], [ADMIN, 200]]) assert.equal((await call(env, path, { password })).status, status, `${path} ${password}`);
     }
     const state = { version: 0, owners: {}, steps: [{ take: [], release: [] }] };
     for (const [password, status] of [[null, 401], [VIEW, 403], [ACTION, 403], [ADMIN, 200]]) assert.equal((await call(env, '/api/territory/state', { method: 'PUT', body: { state }, password })).status, status, String(password));
     assert.equal((await call(env, '/api/territory/other')).status, 404);
     assert.equal((await call(env, '/api/territory/map', { method: 'POST' })).status, 404);
+});
+
+test('everybody reads the hand-made owners the map shows, the plan\'s steps are for the view password and up', async () => {
+    const doc = { version: 0, owners: { '887:262': 'FLOK' }, steps: [{ take: ['887:412'], release: [] }, { take: [], release: [] }] };
+    const saved = (await call(env, '/api/territory/state', { method: 'PUT', body: { state: doc } })).body.state;
+    const asPublic = await call(env, '/api/territory/state', { password: null });
+    assert.deepEqual(asPublic.body, { state: { version: 1, owners: { '887:262': 'FLOK' }, steps: [] }, alliance: 'SoIM' });
+    for (const password of [VIEW, ACTION, ADMIN]) assert.deepEqual((await call(env, '/api/territory/state', { password })).body.state, saved, String(password));
 });
 
 test('the state starts empty and names our alliance (ALLIANCE of wrangler.toml); a save keeps it, moves the version on and is read back', async () => {
