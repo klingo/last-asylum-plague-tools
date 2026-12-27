@@ -312,6 +312,13 @@
   "source": "pictures/Banners/pic_zl_banner1_2",
   "synced": "80e775abfc9426d73a00fc814021670a"
  },
+ "events/mystic_cabinet.webp": {
+  "source": "pictures/Mid_LimitEditorGift/img_xdkz_01",
+  "focus": [
+   0.5,
+   0.01
+  ]
+ },
  "events/origin_of_the_curse.webp": {
   "source": "pictures/Volcano/pic_yszdz_bg",
   "overlay": {
