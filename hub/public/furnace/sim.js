@@ -8,7 +8,7 @@
 //  - the Charcoal buys the LOWEST mine's next level (the lowest number on a tie): all mines cost the same per level, so this is the
 //    cheapest +720 Iron Ore per hour, and it keeps the game's "levels 16 to 30 need another mine at 15 / 16" rule;
 //  - the Iron Ore buys the Furnace's next level whenever it is there;
-//  - Charcoal comes from the player's own production and, on top, the Alliance Duel and Survival Battle (`DAILY_EVENT_CHARCOAL` a
+//  - Charcoal comes from the player's own production (the strongholds' and, with the Alliance Charcoal Workshop, its `CHARCOAL_WORKSHOP_PER_HOUR`) and, on top, the Alliance Duel and Survival Battle (`DAILY_EVENT_CHARCOAL` a
 //    day, spread evenly over the 24 hours);
 //  - the Double Exchange can be used the moment it is available (the first one now, then every 47.5 hours), up to 25'000 of what is
 //    on hand. A plan says what to do with each of those moments: `'coal'` (Iron Ore into Charcoal), `'ore'` (Charcoal into Iron Ore)
@@ -47,6 +47,7 @@ export const milestonesReached = (res, before) => RES_MILESTONES.filter(({ from 
 export const ERA_PASS_RES = 250; // RES the Weekly Era Pass adds
 export const PHANTOM_SKIN_RES = 100; // RES the Phantom Skin adds
 export const DAILY_EVENT_CHARCOAL = 390_000; // Charcoal a day from the Alliance Duel and the Survival Battle together
+export const CHARCOAL_WORKSHOP_PER_HOUR = 5_400; // Charcoal an hour the Alliance Charcoal Workshop adds to the player's own production, when they have it
 /** The Double Exchange: `give` of one resource become `get` of the other (up to `give`), every `cooldownHours` (the game's 47.5 h). */
 export const EXCHANGE = { give: 25_000, get: 50_000, cooldownHours: 47.5 };
 export const HORIZON_DAYS = 365; // a simulation that is not done by then says so

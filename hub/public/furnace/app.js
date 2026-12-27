@@ -12,7 +12,7 @@ import { loadTexts } from '../shell/i18n.js';
 import { MAX_FURNACE_LEVEL, MAX_MINE_LEVEL, MINE_COUNT, ORE_PER_MINE_LEVEL, orePerHour, parseAmount, parsePercent, stepPercent } from './calc.js';
 import { buildModel } from './model.js';
 import { createView } from './render.js';
-import { DAILY_EVENT_CHARCOAL, ERA_PASS_RES, EXCHANGE, PHANTOM_SKIN_RES } from './sim.js';
+import { CHARCOAL_WORKSHOP_PER_HOUR, DAILY_EVENT_CHARCOAL, ERA_PASS_RES, EXCHANGE, PHANTOM_SKIN_RES } from './sim.js';
 import { loadState, saveState } from './store.js';
 
 const el = (id) => document.getElementById(id);
@@ -23,6 +23,7 @@ const state = loadState(localStorage, Date.now());
 document.title = t('header.title');
 el('title').textContent = t('header.title');
 for (const node of document.querySelectorAll('[data-text]')) node.textContent = t(node.dataset.text);
+el('workshop-amount').textContent = t('unit.perHour', { n: `+${fmt(CHARCOAL_WORKSHOP_PER_HOUR)}` });
 el('pass-label').textContent = t('setup.pass', { n: ERA_PASS_RES });
 el('skin-label').textContent = t('setup.skin', { n: PHANTOM_SKIN_RES });
 
@@ -117,8 +118,8 @@ el('level').addEventListener('change', () => {
     commit();
 });
 
-// the switches: the RES bonuses and the Double Exchange
-for (const [id, key] of [['pass', 'pass'], ['skin', 'skin'], ['exchange-use', 'exchange']]) {
+// the switches: the Alliance Charcoal Workshop, the RES bonuses and the Double Exchange
+for (const [id, key] of [['workshop', 'workshop'], ['pass', 'pass'], ['skin', 'skin'], ['exchange-use', 'exchange']]) {
     el(id).checked = state[key];
     el(id).addEventListener('change', () => {
         state[key] = el(id).checked;

@@ -1,7 +1,7 @@
 // What the Blazing Furnace page keeps in localStorage (pure: the storage is handed in). One state object:
-// `{ mines, reduction, level, ore, coal, coalRate, pass, skin, exchange, amountsAt }`: the five mine levels, the cost
+// `{ mines, reduction, level, ore, coal, coalRate, workshop, pass, skin, exchange, amountsAt }`: the five mine levels, the cost
 // reduction (percent), the Furnace level, the Iron Ore and Charcoal on hand and the Charcoal per hour of
-// the strongholds, the three options, and the moment (ms since the epoch) the Iron Ore or Charcoal was last typed (the amounts are
+// the strongholds, whether the Alliance Charcoal Workshop adds its Charcoal, the three options, and the moment (ms since the epoch) the Iron Ore or Charcoal was last typed (the amounts are
 // counted from there). Every entry is a key of its own, written as text; one that is missing or damaged falls back to its default.
 import { parseAmount, parseFurnaceLevel, parseMines, parsePercent } from './calc.js';
 
@@ -12,6 +12,7 @@ export const KEYS = {
     ore: 'furnace_ore',
     coal: 'furnace_coal',
     coalRate: 'furnace_coal_rate',
+    workshop: 'furnace_workshop',
     pass: 'furnace_pass',
     skin: 'furnace_skin',
     exchange: 'furnace_exchange',
@@ -32,6 +33,7 @@ export function loadState(storage, now) {
         ore: amount(KEYS.ore),
         coal: amount(KEYS.coal),
         coalRate: amount(KEYS.coalRate),
+        workshop: read(KEYS.workshop) === '1',
         pass: read(KEYS.pass) === '1',
         skin: read(KEYS.skin) === '1',
         exchange: read(KEYS.exchange) === '1',
@@ -48,6 +50,7 @@ export function saveState(storage, state) {
     storage.setItem(KEYS.ore, String(state.ore));
     storage.setItem(KEYS.coal, String(state.coal));
     storage.setItem(KEYS.coalRate, String(state.coalRate));
+    storage.setItem(KEYS.workshop, flag(state.workshop));
     storage.setItem(KEYS.pass, flag(state.pass));
     storage.setItem(KEYS.skin, flag(state.skin));
     storage.setItem(KEYS.exchange, flag(state.exchange));

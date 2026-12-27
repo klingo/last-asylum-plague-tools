@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_MINE_LEVEL, reducedCost, upgradeOre } from '../../public/furnace/calc.js';
-import { DAILY_EVENT_CHARCOAL } from '../../public/furnace/sim.js';
+import { CHARCOAL_WORKSHOP_PER_HOUR, DAILY_EVENT_CHARCOAL } from '../../public/furnace/sim.js';
 import { STALE_MS, buildModel } from '../../public/furnace/model.js';
 
 const NOW = Date.UTC(2026, 11, 23, 12);
@@ -14,6 +14,7 @@ const state = {
     ore: 100_000,
     coal: 50_000,
     coalRate: 5_000,
+    workshop: false,
     pass: false,
     skin: false,
     exchange: false,
@@ -68,9 +69,14 @@ test('amounts are old after a day', () => {
     assert.equal(buildModel(state, NOW + HOUR).age.ms, HOUR);
 });
 
-test('income: the strongholds and the 390k a day together', () => {
+test('income: the strongholds, the Alliance Charcoal Workshop where there is one, and the 390k a day together', () => {
     const { income } = buildModel(state, NOW);
-    assert.deepEqual(income, { strongholds: 5_000, daily: DAILY_EVENT_CHARCOAL, perHour: 5_000 + DAILY_EVENT_CHARCOAL / 24 });
+    assert.deepEqual(income, { strongholds: 5_000, workshop: 0, daily: DAILY_EVENT_CHARCOAL, perHour: 5_000 + DAILY_EVENT_CHARCOAL / 24 });
+    const withWorkshop = buildModel({ ...state, workshop: true }, NOW);
+    assert.equal(CHARCOAL_WORKSHOP_PER_HOUR, 5_400);
+    assert.deepEqual(withWorkshop.income, { strongholds: 5_000, workshop: 5_400, daily: DAILY_EVENT_CHARCOAL, perHour: 5_000 + 5_400 + DAILY_EVENT_CHARCOAL / 24 });
+    // more Charcoal buys the mine levels sooner, so level 30 comes no later
+    assert.ok(withWorkshop.headline.finishedAt <= buildModel(state, NOW).headline.finishedAt);
 });
 
 test('headline: level 30 reached, with the RES now and at 30 (bonuses included)', () => {
