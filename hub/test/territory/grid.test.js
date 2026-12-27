@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ALLIANCES, colorOf, isListed, tagKey } from '../../public/territory/alliances.js';
-import { COORDS, DAILY_LIMIT, HELD_LIMIT, SIZE, TARGET_ZONE, TILES, isTakeable, neighbours, tileAt, tileAtCell, tileById } from '../../public/territory/grid.js';
+import { CITY_CRYSTALS, STRONGHOLD_INCOME, COORDS, DAILY_LIMIT, HELD_LIMIT, SIZE, TARGET_ZONE, TILES, isTakeable, neighbours, tileAt, tileAtCell, tileById } from '../../public/territory/grid.js';
 
 test('the map is 13 by 13: 84 cities and 84 strongholds around the Royal City in the middle, as the community planner has it', () => {
     assert.equal(TILES.length, SIZE * SIZE);
@@ -64,4 +64,14 @@ test('the alliances have the planner\'s colours, a tag matches without regard to
 test('the target zone is ten tiles of the map that can be taken', () => {
     assert.equal(TARGET_ZONE.size, 10);
     for (const id of TARGET_ZONE) assert.ok(tileById(id) && isTakeable(tileById(id)), id);
+});
+
+test('a city gives Fire Crystals by level and a stronghold Fire Crystals and Charcoal, as the game lists them; the Royal City gives none here', () => {
+    assert.deepEqual(CITY_CRYSTALS, [350, 400, 450, 800, 900, 1000]);
+    assert.deepEqual(STRONGHOLD_INCOME.map((i) => [i.crystals, i.charcoal]), [[100, 2736], [110, 2880], [120, 3024], [130, 3168], [140, 3312], [150, 3456]]);
+    for (const tile of TILES.filter(isTakeable)) {
+        assert.deepEqual(tile.income, tile.kind === 'city' ? { crystals: CITY_CRYSTALS[tile.level - 1], charcoal: 0 } : STRONGHOLD_INCOME[tile.level - 1], tile.id);
+    }
+    assert.equal(tileById('500:500').income, undefined);
+    assert.deepEqual([tileById('962:412').income, tileById('737:337').income], [{ crystals: 350, charcoal: 0 }, { crystals: 800, charcoal: 0 }]); // C1 and C4
 });

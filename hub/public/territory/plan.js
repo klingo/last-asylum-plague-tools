@@ -84,7 +84,7 @@ export function ownersOf(api, hand) {
 }
 
 /**
- * How many cities and strongholds each alliance holds (the Royal City is nobody's here): `[{ tag, city, stronghold, total }]`, the most territories
+ * How many cities and strongholds each alliance holds (the Royal City is nobody's here) and what they give per hour: `[{ tag, city, stronghold, total, charcoal, crystals }]`, the most territories
  * first, then the most cities, then by tag. Alliances that hold nothing are left out. `owners` is `ownersOf`'s or a step's.
  */
 export function tally(owners) {
@@ -92,9 +92,11 @@ export function tally(owners) {
     for (const tile of TILES) {
         const owner = isTakeable(tile) ? owners[tile.id] : null;
         if (!owner) continue;
-        const row = rows.get(owner.tag) ?? { tag: owner.tag, city: 0, stronghold: 0, total: 0 };
+        const row = rows.get(owner.tag) ?? { tag: owner.tag, city: 0, stronghold: 0, total: 0, charcoal: 0, crystals: 0 };
         row[tile.kind]++;
         row.total++;
+        row.charcoal += tile.income.charcoal;
+        row.crystals += tile.income.crystals;
         rows.set(owner.tag, row);
     }
     return [...rows.values()].sort((a, b) => b.total - a.total || b.city - a.city || a.tag.localeCompare(b.tag));

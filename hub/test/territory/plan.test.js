@@ -20,9 +20,9 @@ const START = ['962:337'];
 test('the tally counts cities and strongholds per alliance, most territories first (then most cities, then tag)', () => {
     const owners = held(['962:337', '887:337', '962:412'], { '887:412': 'NSK', '812:337': 'NSK', '812:262': 'FLOK', '812:187': 'FLOK' }); // SOIM S1 C2 C1, NSK S2 S3, FLOK C3 S3
     assert.deepEqual(tally(owners), [
-        { tag: 'SOIM', city: 2, stronghold: 1, total: 3 },
-        { tag: 'FLOK', city: 1, stronghold: 1, total: 2 }, // ties NSK on 2, but has more cities
-        { tag: 'NSK', city: 0, stronghold: 2, total: 2 },
+        { tag: 'SOIM', city: 2, stronghold: 1, total: 3, charcoal: 2736, crystals: 850 }, // S1 + C2 + C1
+        { tag: 'FLOK', city: 1, stronghold: 1, total: 2, charcoal: 3024, crystals: 570 }, // ties NSK on 2, but has more cities
+        { tag: 'NSK', city: 0, stronghold: 2, total: 2, charcoal: 5904, crystals: 230 },
     ]);
     assert.deepEqual(tally({}), []);
 });

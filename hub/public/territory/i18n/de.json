@@ -16,6 +16,8 @@
   "alliances": {
     "title": "Territorien pro Allianz",
     "alliance": "Allianz",
+    "charcoal": "Holzkohle / Std.",
+    "crystals": "Feuerkristalle / Std.",
     "cities": "Städte",
     "strongholds": "Bollwerke",
     "total": "Gesamt",

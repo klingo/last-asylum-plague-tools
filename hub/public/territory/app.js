@@ -251,19 +251,20 @@ function renderChanges() {
     );
 }
 
-/** Under the map: how many cities and strongholds each alliance holds on the map as shown (the shown step's owners), the most territories first, in the map's colours. */
+/** Under the map: how many cities and strongholds each alliance holds on the map as shown (the shown step's owners), the most territories first, in the map's colours. For the view password or more, the Charcoal and Fire Crystals per hour of what it holds follow the name. */
 function renderAlliances(owners) {
     const box = el('alliances');
     box.replaceChildren(h('h3', { className: 'sub-title' }, t('alliances.title')));
     const rows = tally(owners);
     if (rows.length === 0) return void box.append(h('p', { className: 'muted small' }, t('alliances.none')));
-    const num = (value) => h('td', { className: 'num' }, String(value));
+    const num = (value) => h('td', { className: 'num' }, typeof value === 'number' ? value.toLocaleString(state.lang) : String(value));
+    const income = state.canSeePlan ? ['charcoal', 'crystals'] : []; // the plan's viewers only
     box.append(
         h(
             'table',
             {},
-            h('thead', {}, h('tr', {}, h('th', {}, t('alliances.alliance')), ...['cities', 'strongholds', 'total'].map((key) => h('th', { className: 'num' }, t(`alliances.${key}`))))),
-            h('tbody', {}, ...rows.map((row) => h('tr', {}, h('td', {}, h('span', { className: 'swatch', style: `background:${colorOf(row.tag)}` }), row.tag), num(row.city), num(row.stronghold), num(row.total)))),
+            h('thead', {}, h('tr', {}, h('th', {}, t('alliances.alliance')), ...[...income, 'cities', 'strongholds', 'total'].map((key) => h('th', { className: 'num' }, t(`alliances.${key}`))))),
+            h('tbody', {}, ...rows.map((row) => h('tr', {}, h('td', {}, h('span', { className: 'swatch', style: `background:${colorOf(row.tag)}` }), row.tag), ...income.map((key) => num(row[key])), num(row.city), num(row.stronghold), num(row.total)))),
         ),
     );
 }

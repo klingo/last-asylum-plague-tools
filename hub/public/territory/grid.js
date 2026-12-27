@@ -3,7 +3,8 @@
 // 13 by 13 territories, north up. A tile is `{ id, r, c, x, y, kind, level }`: `r` the row from the top (Y 962 is row 0), `c` the column from
 // the left, `x` and `y` the game's coordinates (`COORDS`, the same along both axes), `id` = `"x:y"`. The kinds alternate like a chessboard (the
 // top left corner is a stronghold), the middle tile is the Royal City, which is shown but never taken here. The level is the ring: Lv.1 on the
-// outer edge up to Lv.6 around the Royal City. A stronghold needs RES by its level (`RES`); a city has a buff by its place (`BUFF_ROWS`).
+// outer edge up to Lv.6 around the Royal City. A stronghold needs RES by its level (`RES`); a city has a buff by its place (`BUFF_ROWS`). A tile gives an hourly
+// income by kind and level, `{ crystals, charcoal }` (`CITY_CRYSTALS`, `STRONGHOLD_INCOME`: Fire Crystals; Charcoal comes only from strongholds).
 //
 // The layout, the levels and the buffs are the game's own structure, read from the community planner's map (FLOK, "Kingdom Plan") and
 // checked tile by tile against it; none of that planner's plans are used.
@@ -22,6 +23,19 @@ export const TARGET_ZONE = Object.freeze(new Set(['587:500', '587:262', '662:412
 
 /** The RES a stronghold of each level needs (index = level - 1). */
 export const RES = Object.freeze([3000, 6000, 8000, 9500, 10000, 10500]);
+
+/** The Fire Crystals per hour a city of each level gives (index = level - 1); a city gives no Charcoal. */
+export const CITY_CRYSTALS = Object.freeze([350, 400, 450, 800, 900, 1000]);
+
+/** The Fire Crystals and Charcoal per hour a stronghold of each level gives (index = level - 1). */
+export const STRONGHOLD_INCOME = Object.freeze([
+    { crystals: 100, charcoal: 2736 },
+    { crystals: 110, charcoal: 2880 },
+    { crystals: 120, charcoal: 3024 },
+    { crystals: 130, charcoal: 3168 },
+    { crystals: 140, charcoal: 3312 },
+    { crystals: 150, charcoal: 3456 },
+].map((income) => Object.freeze(income)));
 
 /** What a city's buff is, by the letter of `BUFF_ROWS`. */
 const BUFFS = Object.freeze({ T: 'Timber', G: 'Grain', H: 'Herb', A: 'Gathering', L: 'Healing', C: 'Construction', N: 'Training', R: 'Research' });
@@ -55,8 +69,12 @@ function make(r, c) {
     const x = COORDS[c];
     const y = COORDS[SIZE - 1 - r];
     const tile = { id: idOf(x, y), r, c, x, y, kind, level: royal ? null : level };
-    if (kind === 'stronghold') tile.res = RES[level - 1];
+    if (kind === 'stronghold') {
+        tile.res = RES[level - 1];
+        tile.income = STRONGHOLD_INCOME[level - 1];
+    }
     if (kind === 'city') {
+        tile.income = Object.freeze({ crystals: CITY_CRYSTALS[level - 1], charcoal: 0 });
         const type = BUFFS[BUFF_ROWS[r][c]];
         tile.buff = { type, bonus: SPECIAL[type] ?? Math.max(5, 5 * (level - 1)) };
     }

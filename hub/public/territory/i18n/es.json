@@ -16,6 +16,8 @@
   "alliances": {
     "title": "Territorios por alianza",
     "alliance": "Alianza",
+    "charcoal": "Carbón vegetal / h",
+    "crystals": "Cristales de fuego / h",
     "cities": "Ciudades",
     "strongholds": "Fortalezas",
     "total": "Total",

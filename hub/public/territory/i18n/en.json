@@ -16,6 +16,8 @@
   "alliances": {
     "title": "Territories per alliance",
     "alliance": "Alliance",
+    "charcoal": "Charcoal / h",
+    "crystals": "Fire Crystals / h",
     "cities": "Cities",
     "strongholds": "Strongholds",
     "total": "Total",
