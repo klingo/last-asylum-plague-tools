@@ -6,18 +6,18 @@
     "overview": "Overview",
     "details": "Details",
     "bottom": "Bottom 10",
-    "bottom_p7": "Bottom P7",
-    "bottom_p8": "Bottom P8",
-    "bottom_p9": "Bottom P9"
+    "bottom_p7": "Below P7",
+    "bottom_p8": "Below P8",
+    "bottom_p9": "Below P9"
   },
   "overview": {
     "title": "Alliance Duel overview"
   },
   "bottom": {
     "title": "Alliance Duel bottom 10",
-    "title_p7": "Alliance Duel bottom P7",
-    "title_p8": "Alliance Duel bottom P8",
-    "title_p9": "Alliance Duel bottom P9",
+    "title_p7": "Alliance Duel below P7",
+    "title_p8": "Alliance Duel below P8",
+    "title_p9": "Alliance Duel below P9",
     "window": {
       "one": "Weeks {first} to {last}: {n} finished day",
       "other": "Weeks {first} to {last}: {n} finished days"

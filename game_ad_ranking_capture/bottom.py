@@ -8,14 +8,14 @@ A day counts for a member when they have a value for it (`None`: not a member ye
 from the ranking counts as a day.
 
 Each day is measured against the Duel's phases: a day below `config.MINIMUM_PHASE` is a miss, a day below
-`config.TARGET_PHASE` is short of the goal (`config.MIDDLE_PHASE` only sets the Bottom P8 list's line).
+`config.TARGET_PHASE` is short of the goal (`config.MIDDLE_PHASE` only sets the Below P8 list's line).
 
 `players` is the Bottom 10, over the newest `config.BOTTOM_WEEKS` week files, whatever state they are in: a member who
 reached the target on every day they have is never listed, even when they would be among the bottom ten. The rest are
 ordered by the misses, then the days short of the target, then the lowest average, then the name, and cut at
 `config.BOTTOM_SIZE`.
 
-`full` is the window of the Bottom P7 (`minimum`), Bottom P8 (`middle`) and Bottom P9 (`target`): the newest `config.BOTTOM_WEEKS` *complete*
+`full` is the window of the Below P7 (`minimum`), Below P8 (`middle`) and Below P9 (`target`): the newest `config.BOTTOM_WEEKS` *complete*
 weeks (every day of the Duel read and final, so the week in progress and a week with a day missing do not count and the
 window reaches back past them). It lists every member whose daily average was below that phase (`config.MINIMUM_PHASE`,
 `config.MIDDLE_PHASE`, `config.TARGET_PHASE`) in every one of those weeks they have counted days in (single days may reach it), the lowest

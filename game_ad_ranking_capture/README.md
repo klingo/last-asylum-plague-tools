@@ -221,13 +221,13 @@ count). The static site only knows it at the time it
 is built, so it moves on with the next deploy.
 The two "below phase" columns show the share of the member's days first, then the count (`60% (3/5)`).
 Every day is measured against the Duel's phases: below phase 7 (`MINIMUM_PHASE`) is a miss, below phase 9 (`TARGET_PHASE`)
-is short of the goal (phase 8, `MIDDLE_PHASE`: 3'620'000 points a day, only draws the Bottom P8 line), and **whoever reaches phase 9 on every day is never listed**, even if they would be among the bottom
+is short of the goal (phase 8, `MIDDLE_PHASE`: 3'620'000 points a day, only draws the Below P8 line), and **whoever reaches phase 9 on every day is never listed**, even if they would be among the bottom
 ten. The order is: most misses, then most days below phase 9, then the lowest average, then the name. A day filled in with
 0 points (member missing from the ranking) counts; a day before a member joined does not. **R2** (the vacation flag) is
 shown with a highlighted rank and a tooltip but ranked like everyone else; R1 is treated normally. Each week's average is
 shown too, its heading links to that week's details. The week columns run from the newest on the left to the oldest on the right.
 
-The **Bottom P7**, **Bottom P8** and **Bottom P9** lists (the same page with `?list=p7` / `?list=p8` / `?list=p9`, the table's `full` block) are for kick
+The **Below P7**, **Below P8** and **Below P9** lists (the same page with `?list=p7` / `?list=p8` / `?list=p9`, the table's `full` block) are for kick
 candidates: **every** member whose daily average was below phase 7 (8, 9) in **each** of the newest 4 **complete** weeks,
 however many there are, the lowest average of those weeks first. A week is complete when all six days are read and final
 (`bottom.is_complete`, the details page's "Incomplete" badge says the same): the week in progress and a week with a day
