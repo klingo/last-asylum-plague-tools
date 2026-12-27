@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { getDoc, putDoc } from '../../src/db.js';
+import { handle as caravans } from '../../src/tools/caravans/index.js';
 import { handle as map } from '../../src/tools/map/index.js';
 import { tick } from '../../src/tools/playerwatch/index.js';
 import { isolate, makeEnv, mapApi } from '../helpers.js';
@@ -217,4 +218,19 @@ test('with its own key Player Watch scans, reads and looks players up with that 
     assert.ok(used.length > 0);
     assert.deepEqual([...new Set(used)], ['own']); // Bob is off the map: his profile is read with it as well
     assert.ok(api.calls.some((c) => c.path.startsWith('/v1/players/222')));
+});
+
+test('a run that waited for its scan keeps the map as read after the wait, so the next look finds it new and does not read it again', async (t) => {
+    await setList([['111', 'Anna']]);
+    api.maps[127] = { ...mapOf(T0, [city(111, 'Anna', 500, 400, true)]), scanned_at: T0.getTime() / 1000 + 12, age_sec: 1 }; // the scan ends 12 s into the run
+    t.mock.timers.enable({ apis: ['Date'], now: T0.getTime() });
+    const running = tick(env, T0, { waitMs: 60_000 });
+    await new Promise((resolve) => setTimeout(resolve, 300)); // the run is waiting for its scan (a real pause of two seconds)
+    t.mock.timers.tick(13_000);
+    await running;
+    const reads = () => api.calls.filter((c) => c.method === 'GET' && c.path.startsWith('/v1/map/127?')).length;
+    assert.equal(reads(), 1);
+    const look = await caravans(new Request('https://hub.test/api/caravans/foreigners?kid=127'), env, '/foreigners', new Date(T0.getTime() + 14_000));
+    assert.equal(look.status, 200);
+    assert.equal(reads(), 1); // the map the run read is the one shown
 });

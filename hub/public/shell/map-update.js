@@ -48,6 +48,7 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload, waiting = () =
     const ring = ringOf(h);
     const caption = h('strong');
     let lastFrame = null;
+    let textNode = null; // what `render` drew beside the ring
 
     const elapsed = () => (state.update ? (Date.now() - state.update.fetchedAt) / 1000 : 0);
     /** Seconds until the button may start a scan: the Worker's wait (kingdom and keys) less the time since, and the map's own scan time. */
@@ -93,22 +94,26 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload, waiting = () =
 
     /** The box: the ring and what it says, the button while a scan may be asked for (only the action password sees it), and, for the admin only, the link to the tracker's own map page. */
     function render() {
-        box.replaceChildren();
+        // The ring stays in the box from one drawing to the next (only what is beside it is made anew): taking it out of the page and putting it back would start its spinning wheel over, at every poll.
+        textNode?.remove();
+        textNode = null;
         lastFrame = null;
         const server = kid();
         box.hidden = !server;
         box.classList.remove('link-only');
-        if (!server) return;
+        if (!server) return ring.element.remove();
         const url = mapUrl(server);
         const link = url ? h('a', { className: 'tracker-link needs-admin', href: url, target: '_blank', rel: 'noopener noreferrer', title: t('update.link_title') }, t('update.link')) : null;
         const actions = h('div', { className: 'update-actions' });
         const text = h('div', { className: 'update-text' }, h('span', { className: 'muted' }, t('update.label')), caption, actions);
+        textNode = text;
         const { update } = state;
         if (!update || !shown(update)) {
             caption.className = 'muted';
             caption.textContent = update?.auto === false ? '' : update === undefined ? '…' : t('update.unavailable'); // being read, or not readable (nothing for a visitor without the action password)
             actions.append(...(link ? [link] : []));
             box.classList.add('link-only'); // nothing but the admin's link: the others see no box (map-update.css)
+            ring.element.remove();
             return box.append(text);
         }
         const kind = updateKind(update, lockedSec());
@@ -121,7 +126,8 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload, waiting = () =
         }
         if (link) actions.append(link);
         if (state.startError) actions.append(h('span', { className: 'state-outage' }, t(`error.${state.startError}`)));
-        box.append(ring.element, text);
+        if (ring.element.parentNode !== box) box.append(ring.element);
+        box.append(text);
     }
 
     /**

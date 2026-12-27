@@ -10,11 +10,28 @@ import { OVERDUE, countdownOf } from '../../public/shell/map-countdown.js';
 /** An element: what `h`, `s` and the box use of one. */
 function element(tag) {
     const classes = new Set();
-    const node = { tag, children: [], attrs: {}, hidden: false, className: '', textContent: '', disabled: false };
+    const node = { tag, children: [], parentNode: null, attached: 0, attrs: {}, hidden: false, className: '', textContent: '', disabled: false };
     node.classList = { add: (name) => classes.add(name), remove: (name) => classes.delete(name), contains: (name) => classes.has(name) };
-    node.append = (...kids) => node.children.push(...kids);
+    node.remove = () => {
+        if (node.parentNode) node.parentNode.children = node.parentNode.children.filter((kid) => kid !== node);
+        node.parentNode = null;
+    };
+    node.append = (...kids) => {
+        for (const kid of kids) {
+            if (typeof kid === 'string') {
+                node.children.push(kid);
+                continue;
+            }
+            kid.remove();
+            kid.parentNode = node;
+            kid.attached++; // how often it was put into a page: a node taken out and put back again restarts its CSS animation
+            node.children.push(kid);
+        }
+    };
     node.replaceChildren = (...kids) => {
-        node.children = kids;
+        for (const kid of node.children) if (typeof kid !== 'string') kid.parentNode = null;
+        node.children = [];
+        node.append(...kids);
     };
     node.setAttribute = (name, value) => {
         node.attrs[name] = value;
@@ -82,6 +99,17 @@ test('a visitor without the action password follows the cron: auto=0, a countdow
     assert.equal(calls.length, 3);
     await advance(10);
     assert.equal(calls.length, 4);
+});
+
+test('the ring is put into the page once: a poll draws what is beside it anew, not the ring, or its spinning wheel would start over every ten seconds', async () => {
+    reply = (n) => answer({ nextAutoSec: n === 1 ? 5 : 0 });
+    await update.load();
+    const wheel = box.children[0];
+    await advance(30);
+    assert.ok(calls.length >= 3);
+    assert.equal(ring(), 'ring state-updating');
+    assert.equal(box.children[0], wheel);
+    assert.equal(wheel.attached, 1);
 });
 
 test('when a scan has ended since the map was loaded, the map is loaded again', async () => {

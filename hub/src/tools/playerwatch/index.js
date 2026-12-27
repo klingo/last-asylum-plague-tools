@@ -114,8 +114,10 @@ async function run(env, now, waitMs) {
     }
 
     // 2. The scan, and the home map's view of the players when a scan finished that it doesn't have yet.
+    const began = Date.now();
     await scanForWatch(env, home, now, { waitMs });
-    const view = await viewAfterScan('playerwatch', HOME_VIEW, home, env, now);
+    // The run may have waited for its scan: the map is read, and kept, at the time it is read, not at the minute the run began. A view kept as fetched before the scan's end looks outdated to the next look, which reads it again.
+    const view = await viewAfterScan('playerwatch', HOME_VIEW, home, env, new Date(nowMs + Date.now() - began));
     const viewAt = view ? (view.scanAt ?? view.serverMs) : null;
     const listed = Object.keys(list.players);
     const readings = new Map(); // uid > reading
