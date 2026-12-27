@@ -51,7 +51,7 @@ test('a game coordinate lies on the nearest tile within half a step; farther off
 });
 
 test('the alliances have the planner\'s colours, a tag matches without regard to case, and an unlisted one still gets a stable colour', () => {
-    assert.deepEqual(ALLIANCES.map((alliance) => alliance.tag), ['FLOK', 'NSK', 'SOIM', 'STBF', 'VCS', 'BRO', 'VXTR', 'WLV', 'QQQ', 'PSY', 'OTH1', 'OTH2']);
+    assert.deepEqual(ALLIANCES.map((alliance) => alliance.tag), ['FLOK', 'NSK', 'SOIM', 'STBF', 'VCS', 'BRO', 'VXTR', 'WLV', 'QQQ', 'PSY']);
     assert.equal(colorOf('SoIM'), '#f5ae50');
     assert.equal(colorOf(' flok '), '#38a5f4');
     assert.equal(tagKey(' SoIM '), 'SOIM');
@@ -59,6 +59,9 @@ test('the alliances have the planner\'s colours, a tag matches without regard to
     assert.deepEqual([isListed('soim'), isListed('XYZ'), isListed('')], [true, false, false]);
     assert.equal(colorOf('XYZ'), colorOf('xyz'));
     assert.match(colorOf('XYZ'), /^#[0-9a-f]{6}$/);
+    // the colours of the former stand-ins OTH1 and OTH2 are in the pool too: some unknown tag gets each
+    const unknown = new Set(Array.from({ length: 200 }, (_, i) => colorOf(`ZZ${i}`)));
+    assert.ok(unknown.has('#c5a48c') && unknown.has('#86bcef'));
 });
 
 test('the target zone is ten tiles of the map that can be taken', () => {

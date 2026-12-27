@@ -1,5 +1,5 @@
 // The alliances of the kingdom with the colours the community planner (FLOK, "Kingdom Plan") gives them, so the map reads the same, and the ones added by
-// the user (PSY, OTH1, OTH2: stand-ins for alliances without a tag of their own) (pure).
+// the user (PSY: a stand-in for an alliance without a tag of its own) (pure).
 // A tag is compared without regard to case ("SoIM" is SOIM); an alliance that isn't listed gets a stable colour from `FALLBACK` by its tag.
 
 /** The alliances a tile can be given by hand (the map's own order). */
@@ -14,12 +14,10 @@ export const ALLIANCES = Object.freeze([
     { tag: 'WLV', color: '#e7a6d1' },
     { tag: 'QQQ', color: '#e8cf70' },
     { tag: 'PSY', color: '#9da9ff' },
-    { tag: 'OTH1', color: '#c5a48c' },
-    { tag: 'OTH2', color: '#86bcef' },
 ]);
 
 /** Colours for an alliance the tracker names that isn't in the list. */
-const FALLBACK = Object.freeze(['#c4b5fd', '#fdba74', '#93c5fd', '#bef264', '#fda4af', '#67e8f9']);
+const FALLBACK = Object.freeze(['#c4b5fd', '#fdba74', '#93c5fd', '#bef264', '#fda4af', '#67e8f9', '#c5a48c', '#86bcef']);
 
 /** A tag as the map writes it: trimmed, upper case (`''` for none). */
 export const tagKey = (tag) => String(tag ?? '').trim().toUpperCase();
