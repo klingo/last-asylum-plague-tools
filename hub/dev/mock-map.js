@@ -25,6 +25,31 @@ const MOCK_TERRITORIES = [
 ];
 
 /**
+ * The Territory Plan's recent-changes document (`src/tools/territory/changes.js`) as the mock seeds it: a snapshot of `kid`'s map six hours ago that differs from
+ * `MOCK_TERRITORIES` in three tiles (962:412 was FLOK's, 812:337 was NSK's, 962:187 was nobody's), so that the first read of the mock map finds three real changes
+ * (a take from another alliance, an abandon, a take from nobody), on top of six older ones made up for the list's history, from 7 hours to 4 days back.
+ */
+export function mockChanges(nowMs, kid) {
+    const H = 3_600_000;
+    const was = { '962:412': 'FLOK', '812:337': 'NSK', '962:187': '' };
+    const tags = Object.fromEntries(MOCK_TERRITORIES.map(([x, y, tag]) => [`${x}:${y}`, was[`${x}:${y}`] ?? tag.toUpperCase()]));
+    const older = (id, kind, tag, from, hoursAgo) => ({ id, kind, tag, from, at: nowMs - hoursAgo * H, since: nowMs - (hoursAgo + 6) * H });
+    return {
+        kid,
+        scanAt: nowMs - 6 * H,
+        tags,
+        changes: [
+            older('887:412', 'take', 'SOIM', null, 7),
+            older('962:662', 'abandon', 'VCS', null, 13),
+            older('737:337', 'take', 'NSK', 'WLV', 30),
+            older('887:262', 'take', 'WLV', null, 31),
+            older('812:262', 'abandon', 'NSK', null, 55),
+            older('37:187', 'take', 'VXTR', null, 96),
+        ],
+    };
+}
+
+/**
  * The fixture as `GET /v1/map/88?layers=` answers it at `nowMs`: only the layers asked for (a comma list; none means all, `alliances` comes with
  * `cities`), the tracker's own clock at `nowMs` and every thief's and caravan's time moved by the age of the fixture. `scanAgeSec` is how old
  * the scan is (the fixture's own where not given).

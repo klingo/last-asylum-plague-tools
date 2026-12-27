@@ -21,6 +21,16 @@
     "total": "Gesamt",
     "none": "Noch wird kein Territorium gehalten."
   },
+  "changes": {
+    "title": "Letzte Änderungen",
+    "from": "von {from} eingenommen",
+    "kindTake": "EINGENOMMEN",
+    "kindAbandon": "AUFGEGEBEN",
+    "by": "bis {time}",
+    "between": "Zwischen {from} und {to} (zwei Kartenscans)",
+    "none": "Noch keine Änderung gesehen.",
+    "zone": "Zeiten in deiner Ortszeit ({zone})."
+  },
   "tile": {
     "city": "Stadt",
     "stronghold": "Bollwerk",

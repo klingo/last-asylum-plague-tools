@@ -6,6 +6,7 @@
 // A tile under protection (the tracker's `protected_until`) has a bubble on the map and the time left above its name ("2d 6h"); the checkbox under the map hides both.
 // The target zone's yellow stars (and its legend and tooltip text) show only with the view password, like the plan.
 // Under the map, a table of how many cities and strongholds each alliance holds on the map shown (`tally`), in the map's colours.
+// Under the plan, the last ownership changes (`GET /api/territory/changes`, public like the map; the Worker finds them by comparing two reads of the map, so a time is "by then", with the two scans in its tooltip).
 // Changing a step keeps the later ones: each rests on the steps before it, so what a change no longer allows is marked invalid there (red, with its reason; red dot on its tab). Messages show in the column beside the map, above the plan.
 //
 // Who holds a tile comes from the tracker's map (`GET /api/territory/map`, the `mechs` list, kept and refreshed like the other map pages) and, for the tiles the
@@ -37,7 +38,7 @@ const NO_STEP = { take: [], release: [] };
 
 // map: the last answer of /api/territory/map (null until loaded or where it failed); loadedAt: when it came (the browser's clock); mapError: what the Worker
 // answered when the map could not be loaded; saved / draft: the state as saved and as it is being edited; me: our alliance's tag; kid: our server;
-// showProtection: the checkbox under the map (the protection timers and bubbles; on at every load); canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
+// showProtection: the checkbox under the map (the protection timers and bubbles; on at every load); changes: the last ownership changes, newest first; canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
 // tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown (`CURRENT`, -1, for the Current tab); armed: the button (`implement` / `remove`) that was clicked once and waits for the second click
 const state = {
     lang: 'en',
@@ -55,6 +56,7 @@ const state = {
     mode: 'plan',
     paintTag: '',
     selected: null,
+    changes: [],
     stepIndex: CURRENT,
     armed: null,
     notice: null,
@@ -184,6 +186,36 @@ function renderCell(owners, released, results, protection) {
     node.append(h('div', { className: 'muted small' }, owner ? t(how[owner.source], { tag: owner.tag, n: (owner.step ?? 0) + 1 }) : free));
     const mark = results.get(`take:${tile.id}`) ?? results.get(`release:${tile.id}`);
     if (mark) node.append(h('div', { className: 'small' }, `${t(`plan.${mark.type}`)}${mark.ok ? '' : ` · ${t(`reason.${mark.reason}`)}`}`));
+}
+
+/** The viewer's time zone as the browser names it ("CET", "GMT+1"), for the line under the changes. */
+const zoneName = () => new Intl.DateTimeFormat(state.lang, { timeZoneName: 'short' }).formatToParts(new Date()).find((part) => part.type === 'timeZoneName')?.value ?? '';
+
+/** "27 Dec, 10:12" (local), the page's language. */
+const formatMoment = (ms) => new Date(ms).toLocaleString(state.lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** The last ownership changes (`changes.js` of the Worker), newest first: who, what and by when; the tooltip has the two scans the change falls between; a click frames the tile, a second one lets go of it. */
+function renderChanges() {
+    el('changes-title').textContent = t('changes.title');
+    el('changes-zone').textContent = t('changes.zone', { zone: zoneName() });
+    el('changes-zone').hidden = state.changes.length === 0; // times to explain only where there are some
+    const rows = state.changes.filter((change) => tileById(change.id));
+    el('changes').replaceChildren(
+        ...(rows.length === 0
+            ? [h('li', { className: 'muted small' }, t('changes.none'))]
+            : rows.map((change) => {
+                  return h(
+                      'li',
+                      {},
+                      h(
+                          'button',
+                          { type: 'button', className: 'change', 'aria-pressed': String(state.selected === change.id), title: t('changes.between', { from: formatMoment(change.since), to: formatMoment(change.at) }), onclick: () => ((state.selected = state.selected === change.id ? null : change.id), render()) },
+                          h('div', {}, h('span', { className: `tag change-${change.kind}` }, t(change.kind === 'abandon' ? 'changes.kindAbandon' : 'changes.kindTake')), h('span', { className: 'swatch', style: `background:${colorOf(change.tag)}` }), h('strong', {}, change.tag), ` · ${shortLabel(tileById(change.id))}`, ...(change.from ? [' ', h('span', { className: 'change-from', title: t('changes.from', { from: change.from }) }, '← ', h('strong', {}, change.from))] : [])),
+                          h('div', { className: 'muted small' }, t('changes.by', { time: formatMoment(change.at) })),
+                      ),
+                  );
+              })),
+    );
 }
 
 /** Under the map: how many cities and strongholds each alliance holds on the map as shown (the shown step's owners), the most territories first, in the map's colours. */
@@ -430,7 +462,6 @@ function render() {
     el('plan-title').textContent = t('plan.title');
     el('rules').textContent = t('rules.note');
     el('plan-card').hidden = !state.canSeePlan;
-    el('layout').classList.toggle('map-only', !state.canSeePlan);
     el('legend').textContent = t('map.legend');
     el('legend').hidden = !state.canSeePlan; // it explains the star of the target zone
     exportButton.disabled = !state.map;
@@ -468,6 +499,7 @@ function render() {
     renderStepDate();
     renderCell(owners, released, results, protection);
     renderAlliances(owners);
+    renderChanges();
     renderPlan(evaluation);
     mapUpdate.render();
 }
@@ -539,6 +571,15 @@ function downloadExport() {
     URL.revokeObjectURL(url);
 }
 
+/** Loads the last ownership changes (public, like the map). */
+async function loadChanges() {
+    const { status, body } = await api('GET', '/api/territory/changes');
+    if (status === 200) {
+        state.changes = body.changes;
+        render();
+    }
+}
+
 /**
  * Loads the map. False where a load is running already and nothing was done. A failure keeps the map that was shown (the plan and the hand-made owners
  * still work without one), and says why.
@@ -554,7 +595,10 @@ async function loadMap() {
         state.mapError = null;
     } else if (status !== 401) state.mapError = body; // a 401 is the masthead's gate: nothing to say here
     render();
-    if (status === 200) mapUpdate.load();
+    if (status === 200) {
+        mapUpdate.load();
+        loadChanges(); // a map read is the moment the changes appear
+    }
     return true;
 }
 

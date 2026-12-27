@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { mapAt, mockRanks, mockScans, mockServers } from '../../dev/mock-map.js';
+import { mapAt, mockChanges, mockRanks, mockScans, mockServers } from '../../dev/mock-map.js';
 import { getDoc } from '../../src/db.js';
 import { tick } from '../../src/tools/ranks/job.js';
 import { findCaravans } from '../../src/tools/caravans/caravans.js';
 import { findForeigners } from '../../src/tools/caravans/foreigners.js';
 import { afterStart } from '../../src/tools/caravans/update.js';
 import { findThieves } from '../../src/tools/thieves/thieves.js';
+import { nextChanges } from '../../src/tools/territory/changes.js';
+import { findTerritories } from '../../src/tools/territory/territory.js';
 import { isolate, makeEnv } from '../helpers.js';
 
 isolate();
@@ -80,4 +82,18 @@ test('the mock map lists made-up territories only when `mechs` is asked for, and
     const left = (id) => (found.tiles.find((t) => t.id === id).protectedUntil - NOW / 1000) / 3600;
     assert.deepEqual([left('962:412'), left('812:337')], [54, 80]); // protected, held or not
     assert.equal(found.tiles.find((t) => t.id === '962:337').protectedUntil, null);
+});
+
+test('the seeded recent changes are older ones, and the first read of the mock map finds three more through the real code', () => {
+    const seeded = mockChanges(NOW, 88);
+    assert.equal(seeded.changes.length, 6);
+    assert.ok(seeded.changes.every((c, i, all) => c.at < c.since + 7 * 3_600_000 && (i === 0 || c.at < all[i - 1].at)), 'newest first');
+    const next = nextChanges(seeded, findTerritories(mapAt(FIXTURE, NOW, 'cities,thieves,mechs'), NOW));
+    assert.deepEqual(next.changes.slice(0, 3).map((c) => [c.id, c.kind, c.tag, c.from]), [
+        ['962:412', 'take', 'SOIM', 'FLOK'],
+        ['812:337', 'abandon', 'NSK', null],
+        ['962:187', 'take', 'WLV', null],
+    ]);
+    assert.equal(next.changes.length, 9);
+    assert.equal(nextChanges(next, findTerritories(mapAt(FIXTURE, NOW + 60_000, 'cities,thieves,mechs'), NOW + 60_000)).changes.length, 9, 'the holders stay: a later read adds nothing');
 });

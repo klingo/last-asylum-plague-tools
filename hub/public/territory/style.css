@@ -30,11 +30,10 @@ button[aria-pressed='true'] { border-color: var(--link); background: var(--surfa
 .side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .side .notice[hidden] { display: none; }
 
-/* the map beside the plan from 940 px, the plan under the map below that */
+/* the map beside the plan and the changes from 940 px, those under the map below that */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 14px; align-items: start; }
 @media (min-width: 940px) {
     .layout { grid-template-columns: minmax(0, 700px) minmax(300px, 1fr); }
-    .layout.map-only { grid-template-columns: minmax(0, 700px); } /* no plan card for a visitor: the map alone, messages under it */
 }
 .card { background: var(--map-card); border: 1px solid var(--map-border); border-radius: 14px; padding: 12px; min-width: 0; }
 .card-title { margin: 0 0 8px; font-size: 18px; }
@@ -54,6 +53,18 @@ button.export-link:disabled { color: var(--text-2); }
 /* the options under the map */
 .options { margin-top: 8px; }
 .options label { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); cursor: pointer; }
+
+/* the recent changes under the plan */
+.changes { list-style: none; margin: 0; padding: 0; }
+.changes li { border-bottom: 1px solid var(--map-border); }
+.changes li:last-child { border-bottom: 0; }
+button.change { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 0; padding: 6px 4px; }
+button.change:hover, button.change:focus-visible, button.change[aria-pressed='true'] { background: var(--surface-3); }
+.changes .swatch { display: inline-block; vertical-align: -1px; margin-right: 8px; }
+.changes .tag { display: inline-block; box-sizing: border-box; width: 8.4em; margin-right: 8px; text-align: center; }
+.changes .change-from { color: var(--bad); white-space: nowrap; } /* whom a tile was taken from: red, a takeover */
+.tag.change-take { background: #14301f; color: #6fcf97; }
+.tag.change-abandon { background: #3b1d1d; color: var(--bad); }
 
 /* the alliances' territories under the map */
 .alliances { margin-top: 12px; }

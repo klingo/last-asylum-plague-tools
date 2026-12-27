@@ -21,6 +21,16 @@
     "total": "Total",
     "none": "No territory is held yet."
   },
+  "changes": {
+    "title": "Recent changes",
+    "from": "taken from {from}",
+    "kindTake": "TAKEN",
+    "kindAbandon": "ABANDONED",
+    "by": "by {time}",
+    "between": "Between {from} and {to} (two map scans)",
+    "none": "No change seen yet.",
+    "zone": "Times in your local time ({zone})."
+  },
   "tile": {
     "city": "City",
     "stronghold": "Stronghold",

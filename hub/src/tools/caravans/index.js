@@ -43,6 +43,7 @@ import { findForeigners } from './foreigners.js';
 import { findRaidTargets } from './raid.js';
 import { findWatched } from '../playerwatch/detect.js';
 import { isStanding, watchedUids } from '../playerwatch/list.js';
+import { recordChanges } from '../territory/changes.js';
 import { findTerritories } from '../territory/territory.js';
 import { findThieves } from '../thieves/thieves.js';
 import { API_REUSE_MS, afterJob, afterStart, emptyState, isActive, keyWait, pollDelayMs, publicState, scanMapPath, scanMissing, settle } from './update.js';
@@ -55,7 +56,7 @@ const SCAN_LEASE_MS = 15_000;
 const FAILED_RETRY_MS = 60_000;
 
 // What a read of a map is: `layers` it asks for, `builds` (view name > how the view is built from the tracker's map; all are kept from the one read; a build
-// gets the map, the time and the group's `context`, if it has one, which is read only when the map is) and `log` (how a look at each is logged). Our own
+// gets the map, the time and the group's `context`, if it has one, which is read only when the map is), `afterRead` (an optional hook, `(env, built)`, run once the views are kept: the home map's records the territories' changes) and `log` (how a look at each is logged). Our own
 // server's map is read once for the visitors, the thieves, the territories and Player Watch's players.
 const LIST_VIEW = {
     group: 'list',
@@ -68,6 +69,7 @@ export const HOME_VIEW = {
     layers: 'cities,thieves,mechs',
     builds: { foreigners: findForeigners, thieves: findThieves, territory: findTerritories, playerwatch: findWatched },
     context: watchedUids, // the uids Player Watch follows: the view of them is built from the same read
+    afterRead: (env, built) => recordChanges(env, built.territory),
     log: {
         foreigners: (found) => `${found.players.length} players from another server of ${found.total}`,
         thieves: (found) => `${found.thieves.length} thieves of ${found.total} on the map`,
@@ -155,6 +157,7 @@ export async function handleView(name, group, kid, env, now, { watch = false } =
         if (built[name]) {
             const views = Object.entries(built).filter(([, body]) => body);
             await writeCache(env.DB, views.map(([view, body]) => [`view:${view}:${kid}`, body]), now);
+            if (group.afterRead) await Promise.resolve(group.afterRead(env, built)).catch((error) => console.error(`server ${kid}: ${group.group} afterRead failed: ${error?.message ?? error}`)); // a failed record must not fail the read
             await releaseLease(env.DB, lease); // done: a scan that ends soon after must not find the map "being read"
             for (const [view, body] of views) console.log(`server ${kid}: ${group.log[view](body)}, scanned ${body.scanAt == null ? '?' : Math.round((body.serverMs - body.scanAt) / 60_000)} min before it was read`);
             return json({ ...built[name], readAgoSec: 0, ...(scanMissing(state, built[name].scanAt, nowMs) ? { stale: 'pending' } : {}) });
