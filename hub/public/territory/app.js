@@ -4,6 +4,7 @@
 // Every step may have a day it is planned for (a note, shown on its tab and above its plan). Before the steps' tabs is "Current" (`stepIndex` -1): the map as it is
 // now with no step applied, always there, nothing to plan or remove on it (in "Set owners" mode a click still sets an owner).
 // A tile under protection (the tracker's `protected_until`) has a bubble on the map and the time left above its name ("2d 6h").
+// The target zone's yellow stars (and its legend and tooltip text) show only with the view password, like the plan.
 // Under the map, a table of how many cities and strongholds each alliance holds on the map shown (`tally`), in the map's colours.
 // Changing a step whose later steps have something planned asks first and deletes them. Messages show in the column beside the map, above the plan.
 //
@@ -124,7 +125,7 @@ function labelOf(tile, owner, shield) {
     const parts = [tile.kind === 'royal' ? t('tile.royal') : `${t(`tile.${tile.kind}`)} ${t('tile.level', { level: tile.level })}`, `X: ${tile.x}`, `Y: ${tile.y}`];
     if (owner) parts.push(owner.tag);
     if (shield) parts.push(t('tile.protected', { time: shield }));
-    if (TARGET_ZONE.has(tile.id)) parts.push(t('tile.target'));
+    if (state.canSeePlan && TARGET_ZONE.has(tile.id)) parts.push(t('tile.target')); // the target zone is part of the plan
     if (tile.kind === 'city') parts.push(t('tile.buff', { type: t(`buff.${tile.buff.type}`), bonus: tile.buff.bonus }));
     if (tile.kind === 'stronghold') parts.push(t('tile.res', { n: tile.res.toLocaleString(state.lang) }));
     return parts.join(' · ');
@@ -459,6 +460,7 @@ function render() {
     el('plan-card').hidden = !state.canSeePlan;
     el('layout').classList.toggle('map-only', !state.canSeePlan);
     el('legend').textContent = t('map.legend');
+    el('legend').hidden = !state.canSeePlan; // it explains the star of the target zone
     const links = currentChain();
     state.stepIndex = Math.min(state.stepIndex, links.length - 1);
     const { owners, released, evaluation } = isCurrent() ? { owners: baseOwners(), released: {}, evaluation: evaluate(NO_STEP, baseOwners(), state.me) } : links[state.stepIndex];
@@ -477,6 +479,7 @@ function render() {
                 results,
                 candidates: editingPlan ? new Set(candidates(step, owners, state.me)) : null,
                 protection,
+                showTarget: state.canSeePlan,
                 selected: state.selected,
                 label: (tile, owner) => labelOf(tile, owner, protection[tile.id]),
                 onSelect,
