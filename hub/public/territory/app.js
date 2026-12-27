@@ -30,6 +30,7 @@ import { MAX_STEPS, addStep, candidates, chain, emptyState, evaluate, implement,
 import { buildExport, exportFileName } from './export.js';
 import { drawMap } from './render.js';
 
+const PROTECTION_KEY = 'tp_protection'; // localStorage: '0' while the protection timers are switched off (no entry: on)
 /** How often the ages are drawn again (ms). */
 const REDRAW_MS = 15_000;
 /** `stepIndex` of the Current tab, and the plan it shows: nothing planned. */
@@ -38,7 +39,7 @@ const NO_STEP = { take: [], release: [] };
 
 // map: the last answer of /api/territory/map (null until loaded or where it failed); loadedAt: when it came (the browser's clock); mapError: what the Worker
 // answered when the map could not be loaded; saved / draft: the state as saved and as it is being edited; me: our alliance's tag; kid: our server;
-// showProtection: the checkbox under the map (the protection timers and bubbles; on at every load); changes: the newest ownership changes (up to 50), newest first; showAllChanges: "Show more" is on (else the first 10 show); canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
+// showProtection: the checkbox under the map (the protection timers and bubbles; on by default, an off is kept in localStorage); changes: the newest ownership changes (up to 50), newest first; showAllChanges: "Show more" is on (else the first 10 show); canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
 // tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown (`CURRENT`, -1, for the Current tab); armed: the button (`implement` / `remove`) that was clicked once and waits for the second click
 const state = {
     lang: 'en',
@@ -50,7 +51,7 @@ const state = {
     me: '',
     kid: null,
     canSeePlan: false,
-    showProtection: true,
+    showProtection: localStorage.getItem(PROTECTION_KEY) !== '0', // on unless it was switched off here
     isAdmin: false,
     canEdit: false,
     mode: 'plan',
@@ -622,7 +623,12 @@ async function start() {
     state.isAdmin = auth.body.level === 'admin';
     state.canSeePlan = allows(auth.body.level ?? 'public', 'view');
     state.kid = Number.isInteger(Number(site.server)) && Number(site.server) > 0 ? Number(site.server) : null;
-    const showProtection = h('input', { type: 'checkbox', checked: state.showProtection, onchange: () => ((state.showProtection = showProtection.checked), render()) });
+    const showProtection = h('input', { type: 'checkbox', checked: state.showProtection, onchange: () => {
+            state.showProtection = showProtection.checked;
+            if (state.showProtection) localStorage.removeItem(PROTECTION_KEY);
+            else localStorage.setItem(PROTECTION_KEY, '0');
+            render();
+        } });
     exportButton = el('export');
     exportButton.textContent = t('options.export');
     exportButton.onclick = downloadExport;
