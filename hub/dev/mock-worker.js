@@ -12,19 +12,20 @@
  *    40 made-up players with 30 days of squads (`mockSquads`, written straight into the database as the job would have: the tracker's player
  *    routes stay down, so the job itself finds nothing to read), and Player Watch is switched on with six players of the map's fixture (the
  *    tracker's player routes being down, adding one on the page fails: a firing of an odd minute, `/cdn-cgi/handler/scheduled?time=<seconds>`, runs its tick);
- *  - the Territory Plan's recent changes are seeded too (`mockChanges`: six older ones, and a snapshot that differs from the made-up territories in three tiles, so that the first map read finds three more) while none are kept;
+ *  - the Territory Plan's recent changes are seeded too (`mockChanges`: 26 older ones, and a snapshot that differs from the made-up territories in three tiles, so that the first map read finds three more) while no change is stored;
  *  - `--var MOCK_NO_TERRITORIES:1` makes the map's `mechs` list empty, as the live tracker's was for server 127 (the Territory Plan then has only hand-made owners);
  *  - the command line starts it with `SERVER` = 88, a made-up key (the map is a key API route) and a database of its own
  *    (`.wrangler/mock`), so the normal `npm run dev` is not touched. The passwords are the ones of `.dev.vars`.
  *
  * Like the real entry it exports its handlers and nothing else (Cloudflare refuses to start a Worker otherwise).
  */
-import { getDoc, putDoc, putStatement } from '../src/db.js';
+import { getDoc, latestDocs, putDoc, putStatement } from '../src/db.js';
 import worker from '../src/index.js';
 import { tick as ranksTick } from '../src/tools/ranks/job.js';
 import { API, SITE } from '../src/tracker/client.js';
 import { entryFromProfile } from '../src/tools/plunder/watchlist.js';
 import fixture from '../test/fixtures/map-88.json';
+import { changeRowId } from '../src/tools/territory/changes.js';
 import { mapAt, mockChanges, mockRanks, mockScans, mockServers } from './mock-map.js';
 import { mockSquads } from './mock-squads.js';
 
@@ -74,7 +75,10 @@ async function seed(env) {
         const watched = fixture.cities.filter((city) => city.home_server === fixture.server).slice(0, 8).filter((_, i) => i !== 4 && i !== 5);
         await putDoc(env.DB, 'playerwatch', 'list', { active: true, players: Object.fromEntries(watched.map((city) => [String(city.player_id), { name: city.name, addedAt: new Date().toISOString() }])) });
     }
-    if (((await getDoc(env.DB, 'territory', 'changes'))?.changes ?? []).length === 0 && !env.MOCK_NO_TERRITORIES) await putDoc(env.DB, 'territory', 'changes', mockChanges(Date.now(), Number(env.SERVER)));
+    if (!env.MOCK_NO_TERRITORIES && (await latestDocs(env.DB, 'territory_change', 1)).length === 0) {
+        const { snapshot, changes } = mockChanges(Date.now(), Number(env.SERVER));
+        await env.DB.batch([...changes.map((change) => putStatement(env.DB, 'territory_change', changeRowId(change), change)), putStatement(env.DB, 'territory', 'snapshot', snapshot)]);
+    }
     if ((await getDoc(env.DB, 'squads', 'meta'))?.date !== new Date().toISOString().slice(0, 10)) {
         const { players, meta } = mockSquads(new Date(), { server: Number(env.SERVER), alliance: env.ALLIANCE });
         await env.DB.batch([...players.map(({ uid, text }) => putStatement(env.DB, 'squad_players', uid, text)), putStatement(env.DB, 'squads', 'meta', meta)]);

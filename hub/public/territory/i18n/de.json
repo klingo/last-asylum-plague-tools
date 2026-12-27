@@ -29,7 +29,9 @@
     "by": "bis {time}",
     "between": "Zwischen {from} und {to} (zwei Kartenscans)",
     "none": "Noch keine Änderung gesehen.",
-    "zone": "Zeiten in deiner Ortszeit ({zone})."
+    "zone": "Zeiten in deiner Ortszeit ({zone}).",
+    "more": "Mehr anzeigen ({n})",
+    "fewer": "Weniger anzeigen"
   },
   "tile": {
     "city": "Stadt",

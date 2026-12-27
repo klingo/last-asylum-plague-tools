@@ -34,3 +34,9 @@ export const deleteStatement = (db, tool, id) => db.prepare('DELETE FROM documen
 
 /** The statement that deletes a tool's documents whose id sorts before `id` (ids that are dates: the days that are too old). */
 export const deleteBeforeStatement = (db, tool, id) => db.prepare('DELETE FROM documents WHERE tool = ?1 AND id < ?2').bind(tool, String(id));
+
+/** The texts of a tool's newest `limit` documents, by id sorting downwards (ids that sort by time). */
+export async function latestDocs(db, tool, limit) {
+    const { results } = await db.prepare('SELECT json FROM documents WHERE tool = ?1 ORDER BY id DESC LIMIT ?2').bind(tool, limit).all();
+    return results.map((row) => row.json);
+}

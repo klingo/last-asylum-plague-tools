@@ -9,7 +9,7 @@
  * `steps` the plan, 1 to 10 steps of `{ take, release }`, one on top of the other (a document saved before the steps, `{ take, release }`, reads as step 1). The map and the hand-made `owners` are public (the page shows the map and its table to everybody); the plan's `steps` are for the view password and up (everybody else gets `steps: []`); only the admin password writes it: `PUT /state` with the whole document
  * and the `version` it was read at (409 `stale` when it was saved elsewhere meanwhile, as the leadership draft does).
  *
- * The changes: `GET /api/territory/changes` is the last 10 ownership changes (`changes.js`: found by comparing two reads of the map, dated by the two scans they fall between; public like the map).
+ * The changes: `GET /api/territory/changes` is the newest 50 ownership changes (`changes.js`: found by comparing two reads of the map, dated by the two scans they fall between, all kept for good; public like the map).
  *
  * Routes below `/api/territory`: `GET /map`, `GET /changes`, `GET /state` (`{ state, alliance }`, our alliance being `ALLIANCE` of wrangler.toml) and `PUT /state { state }`.
  */

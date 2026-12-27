@@ -6,18 +6,20 @@
  * happened after `since` (the scan of the snapshot) and by `at` (the scan that shows it). Rough by design; a tile taken and lost again between two reads
  * is not seen. Hand-made owners never count: they are the admin's guesses, not events.
  *
- * One document, `documents` 'territory' / 'changes' = `{ kid, scanAt, tags, changes }`: the server and the scan (ms) of the snapshot, `tags` the holder's
- * tag of each tile it listed (`{ id: tag }`, `''` for nobody), `changes` the newest `KEEP_CHANGES`, newest first. A change is
- * `{ id, kind, tag, from, at, since }`: `kind` is `take` (`tag` holds the tile now, `from` held it before, `null` for nobody) or `abandon` (`tag` held
- * it, nobody does now; `from` is `null`); `at` and `since` are scans in ms.
+ * Stored in `documents`, forever (nothing deletes a change): one row per change, `territory_change` / `<at, 13 digits>:<999 - the tile's place in the map's reading order, 3 digits>`
+ * = `{ id, kind, tag, from, at, since }` (`id` the tile; `kind` is `take`, `tag` holds it now and `from` held it before, `null` for nobody, or `abandon`, `tag` held it
+ * and nobody does now, `from` `null`; `at` and `since` are scans in ms), so that the ids sort newest first and, within one read, in the map's reading order;
+ * and the snapshot the next read is compared with, `territory` / `snapshot` = `{ kid, scanAt, tags }` (the server and the scan, ms, of the last read and each listed
+ * tile's holder's tag, `{ id: tag }`, `''` for nobody). The page gets the newest `SHOW_CHANGES` (`readChanges`).
  *
  * Nothing is recorded (the snapshot only moves on) on the first read, for another server (a new baseline), where the scan is unknown or not newer than the
  * snapshot's. A tile the new read doesn't list keeps its old tag (unknown is not a change).
  */
-import { getDoc, putDoc } from '../../db.js';
+import { getDoc, latestDocs, putStatement } from '../../db.js';
 import { TILES } from '../../../public/territory/grid.js';
 
-export const KEEP_CHANGES = 10;
+/** How many of the newest changes the route gives (the page shows 10 of them, 50 on request). */
+export const SHOW_CHANGES = 50;
 
 const ORDER = new Map(TILES.map((tile, i) => [tile.id, i]));
 
@@ -28,31 +30,35 @@ function changeOf(id, before, now, at, since) {
     return { id, kind: 'abandon', tag: before, from: null, at, since };
 }
 
+/** The id of a change's row: newest first when sorted downwards, the map's reading order within one read. */
+export const changeRowId = (change) => `${String(change.at).padStart(13, '0')}:${String(999 - (ORDER.get(change.id) ?? 0)).padStart(3, '0')}`;
+
 /**
- * The document after a read: `stored` (null where there is none) and `found` (the territory view, `findTerritories`' answer). Returns `stored` itself where nothing
- * changes, so that the caller writes only a different document.
+ * What a read brings: `stored` (the snapshot, `null` where there is none) and `found` (the territory view, `findTerritories`' answer) give `{ snapshot, changes }`, the
+ * snapshot as it is now (`stored` itself where nothing moves on) and the changes the read found (none for a baseline).
  */
 export function nextChanges(stored, found) {
-    if (!found || !Number.isFinite(found.scanAt)) return stored;
+    if (!found || !Number.isFinite(found.scanAt)) return { snapshot: stored, changes: [] };
     const tags = Object.fromEntries(found.tiles.map((tile) => [tile.id, tile.tag]));
-    if (!stored || stored.kid !== found.kid) return { kid: found.kid, scanAt: found.scanAt, tags, changes: [] };
-    if (found.scanAt <= stored.scanAt) return stored;
-    const changed = found.tiles
+    if (!stored || stored.kid !== found.kid) return { snapshot: { kid: found.kid, scanAt: found.scanAt, tags }, changes: [] };
+    if (found.scanAt <= stored.scanAt) return { snapshot: stored, changes: [] };
+    const changes = found.tiles
         .map((tile) => changeOf(tile.id, stored.tags[tile.id] ?? '', tile.tag, found.scanAt, stored.scanAt))
         .filter(Boolean)
         .sort((a, b) => ORDER.get(a.id) - ORDER.get(b.id));
-    return { kid: found.kid, scanAt: found.scanAt, tags: { ...stored.tags, ...tags }, changes: [...changed, ...stored.changes].slice(0, KEEP_CHANGES) };
+    return { snapshot: { kid: found.kid, scanAt: found.scanAt, tags: { ...stored.tags, ...tags } }, changes };
 }
 
-/** Records what the territory view `found` changed (null: the read had none). */
+/** Records what the territory view `found` changed (null: the read had none): the changes and the snapshot in one batch. */
 export async function recordChanges(env, found) {
     if (!found) return;
-    const stored = await getDoc(env.DB, 'territory', 'changes');
-    const next = nextChanges(stored, found);
-    if (next !== stored) await putDoc(env.DB, 'territory', 'changes', next);
+    const stored = await getDoc(env.DB, 'territory', 'snapshot');
+    const { snapshot, changes } = nextChanges(stored, found);
+    if (snapshot === stored) return;
+    await env.DB.batch([...changes.map((change) => putStatement(env.DB, 'territory_change', changeRowId(change), change)), putStatement(env.DB, 'territory', 'snapshot', snapshot)]);
 }
 
-/** The changes the page shows, newest first (none before the first baseline). */
+/** The newest `SHOW_CHANGES` changes, newest first (none before the first one is found). */
 export async function readChanges(env) {
-    return (await getDoc(env.DB, 'territory', 'changes'))?.changes ?? [];
+    return (await latestDocs(env.DB, 'territory_change', SHOW_CHANGES)).map((text) => JSON.parse(text));
 }

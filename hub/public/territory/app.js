@@ -38,7 +38,7 @@ const NO_STEP = { take: [], release: [] };
 
 // map: the last answer of /api/territory/map (null until loaded or where it failed); loadedAt: when it came (the browser's clock); mapError: what the Worker
 // answered when the map could not be loaded; saved / draft: the state as saved and as it is being edited; me: our alliance's tag; kid: our server;
-// showProtection: the checkbox under the map (the protection timers and bubbles; on at every load); changes: the last ownership changes, newest first; canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
+// showProtection: the checkbox under the map (the protection timers and bubbles; on at every load); changes: the newest ownership changes (up to 50), newest first; showAllChanges: "Show more" is on (else the first 10 show); canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
 // tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown (`CURRENT`, -1, for the Current tab); armed: the button (`implement` / `remove`) that was clicked once and waits for the second click
 const state = {
     lang: 'en',
@@ -57,6 +57,7 @@ const state = {
     paintTag: '',
     selected: null,
     changes: [],
+    showAllChanges: false,
     stepIndex: CURRENT,
     armed: null,
     notice: null,
@@ -197,12 +198,19 @@ const zoneName = () => new Intl.DateTimeFormat(state.lang, { timeZoneName: 'shor
 /** "27 Dec, 10:12" (local), the page's language. */
 const formatMoment = (ms) => new Date(ms).toLocaleString(state.lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-/** The last ownership changes (`changes.js` of the Worker), newest first: who, what and by when; the tooltip has the two scans the change falls between; a click frames the tile, a second one lets go of it. */
+const CHANGES_SHOWN = 10; // the changes the card shows until "Show more"
+
+/** The ownership changes (`changes.js` of the Worker), newest first: who, what and by when; the tooltip has the two scans the change falls between; a click frames the tile, a second one lets go of it. */
 function renderChanges() {
     el('changes-title').textContent = t('changes.title');
     el('changes-zone').textContent = t('changes.zone', { zone: zoneName() });
     el('changes-zone').hidden = state.changes.length === 0; // times to explain only where there are some
-    const rows = state.changes.filter((change) => tileById(change.id));
+    const all = state.changes.filter((change) => tileById(change.id));
+    const rows = state.showAllChanges ? all : all.slice(0, CHANGES_SHOWN);
+    const more = el('changes-more');
+    more.hidden = all.length <= CHANGES_SHOWN;
+    more.textContent = state.showAllChanges ? t('changes.fewer') : t('changes.more', { n: all.length - CHANGES_SHOWN });
+    more.onclick = () => ((state.showAllChanges = !state.showAllChanges), render());
     el('changes').replaceChildren(
         ...(rows.length === 0
             ? [h('li', { className: 'muted small' }, t('changes.none'))]

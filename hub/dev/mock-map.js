@@ -25,28 +25,25 @@ const MOCK_TERRITORIES = [
 ];
 
 /**
- * The Territory Plan's recent-changes document (`src/tools/territory/changes.js`) as the mock seeds it: a snapshot of `kid`'s map six hours ago that differs from
+ * The Territory Plan's changes as the mock seeds them (`src/tools/territory/changes.js`): the snapshot, a map of `kid`'s six hours ago that differs from
  * `MOCK_TERRITORIES` in three tiles (962:412 was FLOK's, 812:337 was NSK's, 962:187 was nobody's), so that the first read of the mock map finds three real changes
- * (a take from another alliance, an abandon, a take from nobody), on top of six older ones made up for the list's history, from 7 hours to 4 days back.
+ * (a take from another alliance, an abandon, a take from nobody), and `changes`, 26 older ones made up for the list's history (6 hours to 12 days back, one every
+ * 11 hours or so, newest first), enough for "Show more".
  */
 export function mockChanges(nowMs, kid) {
     const H = 3_600_000;
     const was = { '962:412': 'FLOK', '812:337': 'NSK', '962:187': '' };
     const tags = Object.fromEntries(MOCK_TERRITORIES.map(([x, y, tag]) => [`${x}:${y}`, was[`${x}:${y}`] ?? tag.toUpperCase()]));
-    const older = (id, kind, tag, from, hoursAgo) => ({ id, kind, tag, from, at: nowMs - hoursAgo * H, since: nowMs - (hoursAgo + 6) * H });
-    return {
-        kid,
-        scanAt: nowMs - 6 * H,
-        tags,
-        changes: [
-            older('887:412', 'take', 'SOIM', null, 7),
-            older('962:662', 'abandon', 'VCS', null, 13),
-            older('737:337', 'take', 'NSK', 'WLV', 30),
-            older('887:262', 'take', 'WLV', null, 31),
-            older('812:262', 'abandon', 'NSK', null, 55),
-            older('37:187', 'take', 'VXTR', null, 96),
-        ],
-    };
+    const places = MOCK_TERRITORIES.map(([x, y]) => `${x}:${y}`);
+    const alliances = ['SOIM', 'WLV', 'FLOK', 'NSK', 'VCS', 'VXTR'];
+    const changes = Array.from({ length: 26 }, (_, i) => {
+        const hoursAgo = 7 + i * 11 + (i % 3);
+        const tag = alliances[(i * 5) % alliances.length];
+        const kind = i % 4 === 1 ? 'abandon' : 'take';
+        const from = kind === 'take' && i % 3 === 0 ? alliances[(i * 5 + 2) % alliances.length] : null;
+        return { id: places[(i * 7) % places.length], kind, tag, from, at: nowMs - hoursAgo * H, since: nowMs - (hoursAgo + 6) * H };
+    });
+    return { snapshot: { kid, scanAt: nowMs - 6 * H, tags }, changes };
 }
 
 /**

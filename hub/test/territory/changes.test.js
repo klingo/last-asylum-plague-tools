@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { test } from 'node:test';
 import { handle } from '../../src/tools/territory/index.js';
-import { KEEP_CHANGES, nextChanges, recordChanges } from '../../src/tools/territory/changes.js';
+import { SHOW_CHANGES, changeRowId, nextChanges, readChanges, recordChanges } from '../../src/tools/territory/changes.js';
 import { call, isolate, makeEnv, mapApi } from '../helpers.js';
 
 isolate();
@@ -10,13 +10,14 @@ const T1 = 1_798_000_000_000; // ms
 const T2 = T1 + 6 * 3_600_000;
 const tile = (id, tag = '') => ({ id, tag, allianceName: null, protectedUntil: null, state: null, name: null });
 const found = (scanAt, tiles, kid = 127) => ({ kid, scanAt, serverMs: scanAt + 60_000, total: tiles.length, tiles });
-const base = nextChanges(null, found(T1, [tile('962:337', 'SOIM'), tile('887:262', 'FLOK'), tile('812:337'), tile('737:337')]));
+const base = nextChanges(null, found(T1, [tile('962:337', 'SOIM'), tile('887:262', 'FLOK'), tile('812:337'), tile('737:337')])).snapshot;
 
 test('the first read, and the first read of another server, only set the baseline', () => {
-    assert.deepEqual(base, { kid: 127, scanAt: T1, tags: { '962:337': 'SOIM', '887:262': 'FLOK', '812:337': '', '737:337': '' }, changes: [] });
+    assert.deepEqual(base, { kid: 127, scanAt: T1, tags: { '962:337': 'SOIM', '887:262': 'FLOK', '812:337': '', '737:337': '' } });
+    assert.deepEqual(nextChanges(null, found(T1, [tile('962:337', 'SOIM')])).changes, []);
     const other = nextChanges(base, found(T2, [tile('962:337', 'NSK')], 88));
-    assert.deepEqual([other.kid, other.changes], [88, []]);
-    assert.equal(nextChanges(null, null), null);
+    assert.deepEqual([other.snapshot.kid, other.changes], [88, []]);
+    assert.deepEqual(nextChanges(null, null), { snapshot: null, changes: [] });
 });
 
 test('a take from nobody, a take from another alliance and an abandon are changes between the two scans, in reading order', () => {
@@ -27,50 +28,58 @@ test('a take from nobody, a take from another alliance and an abandon are change
         ['962:337', 'abandon', 'SOIM', null, T2, T1],
         ['887:262', 'take', 'NSK', 'FLOK', T2, T1],
     ]);
-    assert.equal(next.scanAt, T2);
-    assert.deepEqual(next.tags, { '962:337': '', '887:262': 'NSK', '812:337': 'SOIM', '737:337': '' });
+    assert.deepEqual(next.snapshot, { kid: 127, scanAt: T2, tags: { '962:337': '', '887:262': 'NSK', '812:337': 'SOIM', '737:337': '' } });
 });
 
 test('the same or an older scan, an unknown scan and an unchanged map change nothing', () => {
     const moved = [tile('962:337'), tile('887:262', 'FLOK')];
-    assert.equal(nextChanges(base, found(T1, moved)), base);
-    assert.equal(nextChanges(base, found(T1 - 1, moved)), base);
-    assert.equal(nextChanges(base, found(null, moved)), base);
+    for (const scanAt of [T1, T1 - 1, null]) assert.deepEqual(nextChanges(base, found(scanAt, moved)), { snapshot: base, changes: [] });
     const same = nextChanges(base, found(T2, [tile('962:337', 'SOIM')]));
-    assert.deepEqual([same.changes, same.scanAt], [[], T2]); // a newer scan with no change still moves the snapshot on
+    assert.deepEqual([same.changes, same.snapshot.scanAt], [[], T2]); // a newer scan with no change still moves the snapshot on
 });
 
 test('a tile the read does not list keeps its holder, so its return is no change', () => {
-    const partial = nextChanges(base, found(T2, [tile('812:337')]));
+    const partial = nextChanges(base, found(T2, [tile('812:337')])).snapshot;
     assert.equal(partial.tags['962:337'], 'SOIM');
-    const back = nextChanges(partial, found(T2 + 1, [tile('962:337', 'SOIM')]));
-    assert.deepEqual(back.changes, []);
+    assert.deepEqual(nextChanges(partial, found(T2 + 1, [tile('962:337', 'SOIM')])).changes, []);
 });
 
-test('only the newest 10 changes are kept, newest first', () => {
-    let doc = base;
-    for (let i = 1; i <= 12; i += 1) doc = nextChanges(doc, found(T1 + i * 3_600_000, [tile('962:337', i % 2 ? '' : 'SOIM')]));
-    assert.equal(doc.changes.length, KEEP_CHANGES);
-    assert.deepEqual(doc.changes.map((c) => c.at), Array.from({ length: KEEP_CHANGES }, (_, i) => T1 + (12 - i) * 3_600_000));
+test('a change row sorts newest first, and within one read in the map\'s reading order', () => {
+    const rows = [
+        { id: '962:337', at: T2 },
+        { id: '812:337', at: T2 },
+        { id: '887:262', at: T2 },
+        { id: '962:337', at: T1 },
+    ].map(changeRowId);
+    assert.deepEqual([...rows].sort().reverse(), [rows[1], rows[0], rows[2], rows[3]]); // 812:337, 962:337, 887:262 of the newest read, then the older one
 });
 
-test('recordChanges writes the document only where it changed', async () => {
+test('every change is kept for good, and the route gives the newest 50, newest first', async () => {
     const env = makeEnv();
     await recordChanges(env, found(T1, [tile('962:337', 'SOIM')]));
-    await recordChanges(env, found(T2, [tile('962:337')]));
-    await recordChanges(env, null);
+    for (let i = 1; i <= 60; i += 1) await recordChanges(env, found(T1 + i * 3_600_000, [tile('962:337', i % 2 ? '' : 'SOIM')]));
+    const { results } = await env.DB.prepare("SELECT COUNT(*) AS n FROM documents WHERE tool = 'territory_change'").all();
+    assert.equal(results[0].n, 60);
     const answer = await call(env, '/api/territory/changes', { password: null });
     assert.equal(answer.status, 200);
-    assert.deepEqual(answer.body.changes, [{ id: '962:337', kind: 'abandon', tag: 'SOIM', from: null, at: T2, since: T1 }]);
+    assert.equal(answer.body.changes.length, SHOW_CHANGES);
+    assert.deepEqual(answer.body.changes.map((c) => c.at), Array.from({ length: SHOW_CHANGES }, (_, i) => T1 + (60 - i) * 3_600_000));
+    assert.deepEqual(await readChanges(env), answer.body.changes);
 });
 
-let env;
-beforeEach(() => {
-    env = makeEnv();
+test('recordChanges writes nothing where nothing moves on, and is public', async () => {
+    const env = makeEnv();
+    await recordChanges(env, found(T1, [tile('962:337', 'SOIM')]));
+    await recordChanges(env, found(T1, [tile('962:337')])); // the same scan
+    await recordChanges(env, null);
+    assert.deepEqual((await call(env, '/api/territory/changes', { password: null })).body, { changes: [] });
+    await recordChanges(env, found(T2, [tile('962:337')]));
+    assert.deepEqual((await call(env, '/api/territory/changes', { password: null })).body.changes, [{ id: '962:337', kind: 'abandon', tag: 'SOIM', from: null, at: T2, since: T1 }]);
 });
 
 test('two reads of the home map are found through the one route that reads it, with no request of their own', async () => {
-    const row = (x, y, tag, scanAt) => ({ name: 'x', level: 1, x, y, state: 'occupied', alliance: tag ? { id: 1, tag, name: 'N', server: 127 } : null });
+    const env = makeEnv();
+    const row = (x, y, tag) => ({ name: 'x', level: 1, x, y, state: 'occupied', alliance: tag ? { id: 1, tag, name: 'N', server: 127 } : null });
     const map = (scanAt, rows) => ({ server: 127, scanned_at: scanAt / 1000, age_sec: 60, bounds: { min: 1, max: 1000 }, layers: ['cities', 'thieves', 'mechs'], cities: [], alliances: [], thieves: [], mechs: rows });
     const maps = { 127: map(T1, [row(962, 337, 'SoIM'), row(887, 262, 'FLOK')]) };
     const api = mapApi({ maps });

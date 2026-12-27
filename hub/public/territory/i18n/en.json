@@ -29,7 +29,9 @@
     "by": "by {time}",
     "between": "Between {from} and {to} (two map scans)",
     "none": "No change seen yet.",
-    "zone": "Times in your local time ({zone})."
+    "zone": "Times in your local time ({zone}).",
+    "more": "Show more ({n})",
+    "fewer": "Show fewer"
   },
   "tile": {
     "city": "City",

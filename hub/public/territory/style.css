@@ -42,13 +42,15 @@ button[aria-pressed='true'] { border-color: var(--link); background: var(--surfa
 .map g:focus { outline: none; }
 .stat { background: var(--map-stat); border-radius: 8px; padding: 10px 12px; margin-top: 8px; min-height: 1.4em; overflow-wrap: anywhere; }
 
+/* a button (it acts, it does not navigate) that looks like a link */
+button.link-button { background: none; border: 0; padding: 0; font-size: 13px; color: var(--link); text-decoration: underline; }
+button.link-button:hover:not(:disabled) { text-decoration: none; }
+button.link-button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+button.link-button:disabled { color: var(--text-2); }
+
 /* the export link in the top right corner of the map's card */
 #map-card { position: relative; }
-/* a button (it acts, it does not navigate) that looks like a link */
-button.export-link { position: absolute; top: 12px; right: 12px; background: none; border: 0; padding: 0; font-size: 13px; color: var(--link); text-decoration: underline; }
-button.export-link:hover:not(:disabled) { text-decoration: none; }
-button.export-link:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 2px; }
-button.export-link:disabled { color: var(--text-2); }
+button.export-link { position: absolute; top: 12px; right: 12px; }
 
 /* the options under the map */
 .options { margin-top: 8px; }
@@ -56,6 +58,7 @@ button.export-link:disabled { color: var(--text-2); }
 
 /* the recent changes under the plan */
 .changes { list-style: none; margin: 0; padding: 0; }
+#changes-more { margin-top: 6px; }
 .changes li { border-bottom: 1px solid var(--map-border); }
 .changes li:last-child { border-bottom: 0; }
 button.change { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 0; padding: 6px 4px; }
