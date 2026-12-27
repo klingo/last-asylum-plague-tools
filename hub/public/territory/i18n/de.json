@@ -29,7 +29,13 @@
     "by_hand": "gehalten von {tag}, von Hand gesetzt",
     "from_step": "gehalten von {tag}, nach Schritt {n}",
     "released_in": "in Schritt {n} aufgegeben",
-    "target": "Zielzone"
+    "target": "Zielzone",
+    "protected": "geschützt für {time}"
+  },
+  "protection": {
+    "days_hours": "{d}T {h}h",
+    "hours": "{h}h",
+    "soon": "<1h"
   },
   "buff": {
     "Timber": "Holz",

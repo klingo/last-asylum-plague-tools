@@ -386,7 +386,8 @@ plans what **our alliance takes next and what it abandons** by clicking tiles:
   the days a level opens, RES.
 - **Save** stores the plan and the hand-made owners for everybody (another admin's newer save is refused: "saved elsewhere"); **Undo** goes back to the saved state; **Clear** empties the plan. A save **closes the editor**, as does **Close editor** (not while there are unsaved changes): the admin then sees the page as everybody else does, with an **Edit plan** button beside the plan to open it again. The page always **loads with the editor closed**, also for the admin.
 - **The map is updated by a click only**: the update box ("Update map", action or admin password; **for now only the admin sees the box**, viewers see only "Map scan ... ago", until the tracker lists the territories: `needs-admin` on `#update` in `public/territory/index.html`) starts one scan; nothing scans by itself on this page. The tracker lists the
-  territories in its `mechs` layer, which was empty on server 127 on 2026-12-25, so until it carries rows every owner is hand-made.
+  territories in its `mechs` layer (empty on server 127 on 2026-12-25, all 168 rows since 2026-12-27); a tile it doesn't list keeps the owner set by hand.
+  **Protection:** a territory under protection (the row's `protected_until`) has a translucent bubble on the map and the time left, in blue, above its name (or above the icon where nobody holds it), in days and hours ("2d 6h", "5h", "<1h"); the tooltip says "protected for ...". It is only shown: the planner's rules don't use it, and a tile an earlier step takes or gives up shows none.
 
 ### Arena Compare (`/arena/`)
 

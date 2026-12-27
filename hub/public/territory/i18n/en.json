@@ -29,7 +29,13 @@
     "by_hand": "held by {tag}, set by hand",
     "from_step": "held by {tag}, after Step {n}",
     "released_in": "given up in Step {n}",
-    "target": "target zone"
+    "target": "target zone",
+    "protected": "protected for {time}"
+  },
+  "protection": {
+    "days_hours": "{d}d {h}h",
+    "hours": "{h}h",
+    "soon": "<1h"
   },
   "buff": {
     "Timber": "Timber",

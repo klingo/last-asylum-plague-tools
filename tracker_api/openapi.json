@@ -258,7 +258,7 @@
           "Map"
         ],
         "summary": "A server's map, by layer (Pro)",
-        "description": "One kingdom's map as the tracker last scanned it (`scanned_at`, Unix seconds; `age_sec` is how old that is as it answers), by layer. **Needs a Pro key** (an active Patreon membership of the tracker): any other key gets `403 pro_required` and is not charged. Every call is one request of the key's day, whatever `layers` is. `layers` is a comma list of `cities` (which brings `alliances`), `resources`, `thieves`, `caravans`, `mechs`, `royal_city`; the default is all of them, and a full kingdom is several MB (about 15'000 cities: 3 MB for `cities` alone, 0.5 MB gzipped), so ask for what is needed. The tools use `cities`, `thieves`, `caravans` and `mechs`. `x0`, `y0`, `x1`, `y1` keep only what lies in that box. A kingdom is scanned every 6 hours and whenever somebody runs `postMapUpdate`. An unknown server answers `404 unknown_server`. **Not documented, observed once (2026-12-12): the answer seemed to be reused for about 30 seconds** (the response said `cache-control: private, max-age=30`, which only addresses clients; two reads 21 s apart had the same `age_sec`). The tracker's docs say nothing of caching on the map routes and nothing of how soon a finished scan shows in the map (they say only: when the job is `done`, read its `map_url`). So a map read right after a scan finished may still be the old one: check `scanned_at` against the scan and ask again later (the hub does, `scanMissing`), and read the job's `map_url` once (the hub does, if it is an address of this API's own map: `scanMapPath`).\n\nWhat was seen and what was not: the envelope, `cities`, `alliances` and `bounds` are real answers (server 88, 2026-12-12). The `thieves` and `caravans` lists were EMPTY on every server asked (98, 100, 107, 110, 127, 88: their events were off), so the rows of those two are written from the docs' field names only (`x-meaning: inferred`: the shape of `owner`, `found_by`, `from` and `to` is a guess, which the hub's readers `src/tools/caravans/map.js` accept leniently). `mechs` was asked for on server 127 (2026-12-25) and was EMPTY, so its rows are written from the docs' field names only (`MapMech`, `x-meaning: inferred`), like the two above; `royal_city` was asked for there and answered with the Royal City and its holding alliance. `resources` was never asked for. The hub's Territory Plan reads `mechs` and works as soon as the list carries rows (`src/tools/territory/territory.js`). This replaces the website's `/api/map`, which answers 403 to everybody but the website since 2026-12.",
+        "description": "One kingdom's map as the tracker last scanned it (`scanned_at`, Unix seconds; `age_sec` is how old that is as it answers), by layer. **Needs a Pro key** (an active Patreon membership of the tracker): any other key gets `403 pro_required` and is not charged. Every call is one request of the key's day, whatever `layers` is. `layers` is a comma list of `cities` (which brings `alliances`), `resources`, `thieves`, `caravans`, `mechs`, `royal_city`; the default is all of them, and a full kingdom is several MB (about 15'000 cities: 3 MB for `cities` alone, 0.5 MB gzipped), so ask for what is needed. The tools use `cities`, `thieves`, `caravans` and `mechs`. `x0`, `y0`, `x1`, `y1` keep only what lies in that box. A kingdom is scanned every 6 hours and whenever somebody runs `postMapUpdate`. An unknown server answers `404 unknown_server`. **Not documented, observed once (2026-12-12): the answer seemed to be reused for about 30 seconds** (the response said `cache-control: private, max-age=30`, which only addresses clients; two reads 21 s apart had the same `age_sec`). The tracker's docs say nothing of caching on the map routes and nothing of how soon a finished scan shows in the map (they say only: when the job is `done`, read its `map_url`). So a map read right after a scan finished may still be the old one: check `scanned_at` against the scan and ask again later (the hub does, `scanMissing`), and read the job's `map_url` once (the hub does, if it is an address of this API's own map: `scanMapPath`).\n\nWhat was seen and what was not: the envelope, `cities`, `alliances` and `bounds` are real answers (server 88, 2026-12-12). The `thieves` and `caravans` lists were EMPTY on every server asked (98, 100, 107, 110, 127, 88: their events were off), so the rows of those two are written from the docs' field names only (`x-meaning: inferred`: the shape of `owner`, `found_by`, `from` and `to` is a guess, which the hub's readers `src/tools/caravans/map.js` accept leniently). `mechs` was EMPTY on server 127 on 2026-12-25 and carries rows since 2026-12-27 (168 territories: 84 cities and 84 strongholds; `MapMech` is written from that real answer, the meaning of `state` and `fight_at` is inferred); `royal_city` was asked for there and answered with the Royal City and its holding alliance. `resources` was never asked for. The hub's Territory Plan reads `mechs` (`src/tools/territory/territory.js`: the holder and the protection timer). This replaces the website's `/api/map`, which answers 403 to everybody but the website since 2026-12.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Server"
@@ -416,16 +416,26 @@
                   ],
                   "mechs": [
                     {
-                      "name": "Stronghold",
-                      "level": 2,
+                      "building_id": 20161,
+                      "kind": "city",
+                      "era": 2,
+                      "name": "Village",
+                      "level": 1,
                       "x": 887,
                       "y": 337,
-                      "state": "occupied",
+                      "state": "occupied_protected",
+                      "hp": 250000,
+                      "max_hp": 250000,
+                      "npc_troops": 30,
                       "alliance": {
                         "id": 20000001,
                         "tag": "EXMP",
                         "name": "Example Alliance"
-                      }
+                      },
+                      "protected_until": 1796942090,
+                      "fight_at": 1796600000,
+                      "first_occupied_by": "ExamplePlayer",
+                      "stronghold": null
                     }
                   ],
                   "caravans": [
@@ -2116,24 +2126,47 @@
       },
       "MapMech": {
         "type": "object",
-        "description": "One territory on the map. Written from the docs (`name`, `level`, `x`, `y`, `state`, `hp`, `max_hp`, `npc_troops`, `alliance`, `protected_until`, `fight_at`, `first_occupied_by`); the list was empty when this was written, so the shape of `alliance` (an object with the tag as here, or the tag alone) is a guess. The hub's reader `src/tools/territory/territory.js` accepts both, plus `alliance_tag`, and puts a row on the grid tile nearest to `x`, `y`.",
+        "description": "One territory (a city or a stronghold of the Frozen Era map) as the tracker's `mechs` layer lists it: 168 rows on server 127 (2026-12-27), one per place of the 13 by 13 map without the Royal City. Written from that real answer; the docs name the same fields. The hub's reader `src/tools/territory/territory.js` keeps the place (`x`, `y`), the holder's tag (`alliance`; case varies: `psy`, `vcs`, `SoIM`) and `protected_until`, and puts a row on the grid tile nearest to `x`, `y`.",
         "required": [
           "x",
           "y"
         ],
         "properties": {
+          "building_id": {
+            "type": "integer",
+            "description": "The territory's id (20161 for a level 1 city).",
+            "x-meaning": "inferred"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "city",
+              "stronghold"
+            ],
+            "description": "City or stronghold (84 of each on server 127).",
+            "x-seen-values": [
+              "city",
+              "stronghold"
+            ]
+          },
+          "era": {
+            "type": "integer",
+            "description": "The era it belongs to (2 on every row: Frozen Era).",
+            "x-meaning": "inferred",
+            "x-seen-values": [
+              2
+            ]
+          },
           "name": {
             "type": "string",
-            "description": "The territory's name.",
-            "x-meaning": "inferred"
+            "description": "The territory's name (`Village` for a level 1 city)."
           },
           "level": {
             "type": [
               "integer",
               "null"
             ],
-            "description": "Its level.",
-            "x-meaning": "inferred"
+            "description": "Its level."
           },
           "x": {
             "type": "integer",
@@ -2145,7 +2178,33 @@
           },
           "state": {
             "type": "string",
-            "description": "Whether somebody holds it (`occupied`) or not: the values are a guess.",
+            "description": "Its state. Seen: `occupied_protected` (held and under protection), `occupied` (held, no protection), `open` (nobody holds it, no protection), `guarded` (nobody holds it, no protection, NPC troops), `starting` (nobody holds it, protected) and `protected` (nobody holds it, protected). What each means is read from which of `alliance` and `protected_until` they carry, not confirmed.",
+            "x-meaning": "inferred",
+            "x-seen-values": [
+              "occupied_protected",
+              "occupied",
+              "open",
+              "guarded",
+              "starting",
+              "protected"
+            ]
+          },
+          "hp": {
+            "type": "integer",
+            "description": "Its hit points (250000 on a level 1 city).",
+            "x-meaning": "inferred"
+          },
+          "max_hp": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Its most hit points; null on every stronghold.",
+            "x-meaning": "inferred"
+          },
+          "npc_troops": {
+            "type": "integer",
+            "description": "The NPC troops on it (30 on a level 1 city).",
             "x-meaning": "inferred"
           },
           "alliance": {
@@ -2154,7 +2213,38 @@
               "null"
             ],
             "additionalProperties": true,
-            "description": "The holding alliance (`id`, `tag`, `name`), null while nobody holds it.",
+            "description": "The holding alliance (`id`, `tag`, `name`), null while nobody holds it. The case of `tag` is not normalised."
+          },
+          "protected_until": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The end of the territory's protection (a bubble: it can't be attacked until then), Unix seconds, null where there is none. In the future on `occupied_protected`, `starting` and `protected` rows (on 2026-12-27: 101 of 168, from 11 hours to 13 days left; 962:412 had 2 days 6 hours), absent on the others. Compare it with the map's own clock (`scanned_at + age_sec`), not ours."
+          },
+          "fight_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "A time in Unix seconds, null on `guarded` and `starting` rows; in the past on most others, in the future on two held ones. What it marks (the last or the next fight) is not known.",
+            "x-meaning": "unknown"
+          },
+          "first_occupied_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name of the player of the territory's first capture, null where it was never taken. A player name: the hub does not keep it.",
+            "x-meaning": "inferred"
+          },
+          "stronghold": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true,
+            "description": "Only strongholds have it (`guard_boss`, `score_to_win`, `scores`); null on a city. Not used by the hub.",
             "x-meaning": "inferred"
           }
         },

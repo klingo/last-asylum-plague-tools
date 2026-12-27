@@ -75,6 +75,9 @@ test('the mock map lists made-up territories only when `mechs` is asked for, and
     const { findTerritories } = await import('../../src/tools/territory/territory.js');
     assert.equal(mapAt(FIXTURE, NOW).mechs, undefined);
     const found = findTerritories(mapAt(FIXTURE, NOW, 'cities,thieves,mechs'), NOW);
-    assert.equal(found.total, 10);
+    assert.equal(found.total, 12);
     assert.equal(found.tiles.filter((t) => t.tag === 'SOIM').length, 4);
+    const left = (id) => (found.tiles.find((t) => t.id === id).protectedUntil - NOW / 1000) / 3600;
+    assert.deepEqual([left('962:412'), left('812:337')], [54, 80]); // protected, held or not
+    assert.equal(found.tiles.find((t) => t.id === '962:337').protectedUntil, null);
 });

@@ -84,10 +84,10 @@ test('a plan saved before the steps reads as step 1 (and a save in that shape is
 });
 
 test("the map is the home server's `mechs` list: one row per tile with its holder, read in the one request the home pages share", async () => {
-    const api = mapApi({ maps: { 127: mapOf([row(962, 337, 'SoIM'), row(887, 262, 'FLOK'), row(812, 337, undefined), row(500, 500, 'SoIM')]) } });
+    const api = mapApi({ maps: { 127: mapOf([row(962, 337, 'SoIM'), row(887, 262, 'FLOK', { protected_until: 1_798_553_070 }), row(812, 337, undefined), row(500, 500, 'SoIM')]) } });
     const answer = await call(env, '/api/territory/map', { password: VIEW });
     assert.equal(answer.status, 200);
-    assert.deepEqual(answer.body.tiles, [{ id: '962:337', tag: 'SOIM' }, { id: '887:262', tag: 'FLOK' }, { id: '812:337', tag: '' }]); // the Royal City is not a tile to hold
+    assert.deepEqual(answer.body.tiles, [{ id: '962:337', tag: 'SOIM', protectedUntil: null }, { id: '887:262', tag: 'FLOK', protectedUntil: 1_798_553_070 }, { id: '812:337', tag: '', protectedUntil: null }]); // the Royal City is not a tile to hold
     assert.deepEqual([answer.body.kid, answer.body.total], [127, 4]);
     assert.ok(answer.body.scanAt < answer.body.serverMs);
     assert.deepEqual(api.calls.map((c) => [c.method, c.path]), [['GET', '/v1/map/127?layers=cities,thieves,mechs']]);
@@ -136,19 +136,27 @@ test('the button still starts a scan with the action password, as on every map p
 test('a row is read leniently: the holder as an object with a tag, a plain tag or `alliance_tag`; a place between two tiles is the nearer; no holder is nobody', () => {
     const found = findTerritories(
         mapOf([
-            { x: 962, y: 337, alliance: { tag: 'soim' } },
+            { x: 962, y: 337, alliance: { tag: 'soim' }, protected_until: 1_798_553_070 },
             { x: 887, y: 262, alliance: 'flok' },
             { x: 812, y: 337, alliance_tag: 'NSK' },
             { x: 800, y: 340 }, // between: the nearer tile again, this row wins
-            { x: 737, y: 337, alliance: null },
+            { x: 737, y: 337, alliance: null, protected_until: null },
+            { x: 887, y: 412, protected_until: 0 }, // no protection: null, 0 or not a number
             { x: 1, y: 1 }, // snaps to a corner tile
             { x: 500, y: 500, alliance: { tag: 'SoIM' } },
             null,
         ]),
         NOW,
     );
-    assert.deepEqual(found.tiles, [{ id: '962:337', tag: 'SOIM' }, { id: '887:262', tag: 'FLOK' }, { id: '812:337', tag: '' }, { id: '737:337', tag: '' }, { id: '37:37', tag: '' }]);
-    assert.equal(found.total, 8);
+    assert.deepEqual(found.tiles, [
+        { id: '962:337', tag: 'SOIM', protectedUntil: 1_798_553_070 },
+        { id: '887:262', tag: 'FLOK', protectedUntil: null },
+        { id: '812:337', tag: '', protectedUntil: null },
+        { id: '737:337', tag: '', protectedUntil: null },
+        { id: '887:412', tag: '', protectedUntil: null },
+        { id: '37:37', tag: '', protectedUntil: null },
+    ]);
+    assert.equal(found.total, 9);
     assert.equal(findTerritories(null), null);
     assert.equal(findTerritories({ mechs: 'x' }), null);
 });

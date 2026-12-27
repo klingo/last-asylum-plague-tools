@@ -1,15 +1,14 @@
 /**
  * The territories of the home server's map, from the tracker's key API (pure, no I/O: `../caravans/index.js` does the call).
  *
- * `GET /v1/map/<server>?layers=mechs` (a Pro key; read together with the cities and the thieves, `HOME_VIEW`) has a `mechs` list; the docs name
- * its fields `name`, `level`, `x`, `y`, `state`, `hp`, `max_hp`, `npc_troops`, `alliance`, `protected_until`, `fight_at` and `first_occupied_by`,
- * which is what the Frozen Era's cities and strongholds should be. **The list was EMPTY on server 127 when this was written (2026-12-25), so a
- * row's real shape is not known**: a row is read leniently (its place `x`, `y`, and the holder's tag from `alliance` as an object with a `tag`, as
- * `royal_city` has it, or as a plain tag, or from `alliance_tag`), and only the place and the tag are kept (no player names). The tracker's provider was
- * asked to fill the layer; check the first real answer against this and `tracker_api/openapi.json` (`MapMech`).
+ * `GET /v1/map/<server>?layers=mechs` (a Pro key; read together with the cities and the thieves, `HOME_VIEW`) has a `mechs` list: since 2026-12-27 one row
+ * for each of the Frozen Era's 168 cities and strongholds (`tracker_api/openapi.json`, `MapMech`). A row is read leniently (its place `x`, `y`, and the
+ * holder's tag from `alliance` as an object with a `tag`, or as a plain tag, or from `alliance_tag`; its protection from `protected_until`, Unix
+ * seconds), and only the place, the tag and the protection are kept (no player names).
  *
- * What the page gets: for each row on a tile of the 13 by 13 map (`public/territory/grid.js`, the nearest tile within half a step) `{ id, tag }`, `tag`
- * being `''` where the row names no holder; rows that lie on no tile are only counted. The map's own clock comes with it, as with every view.
+ * What the page gets: for each row on a tile of the 13 by 13 map (`public/territory/grid.js`, the nearest tile within half a step) `{ id, tag, protectedUntil }`,
+ * `tag` being `''` where the row names no holder and `protectedUntil` the end of the tile's protection in Unix seconds (compare it with the map's own
+ * clock, `serverMs`), `null` where it has none; rows that lie on no tile are only counted. The map's own clock comes with it, as with every view.
  */
 import { mapClock } from '../caravans/map.js';
 import { tagKey } from '../../../public/territory/alliances.js';
@@ -22,11 +21,14 @@ function tagOf(row) {
     return typeof raw === 'string' ? tagKey(raw) : '';
 }
 
-/** One row of `mechs` as `{ id, tag }`, or null where it is not on a tile that can be held. */
+/** The end of a row's protection (Unix seconds), `null` where it has none. */
+const protectedUntilOf = (row) => (Number.isFinite(row.protected_until) && row.protected_until > 0 ? row.protected_until : null);
+
+/** One row of `mechs` as `{ id, tag, protectedUntil }`, or null where it is not on a tile that can be held. */
 function tileOf(row) {
     if (!row || typeof row !== 'object') return null;
     const tile = tileAt(row.x, row.y);
-    return tile && isTakeable(tile) ? { id: tile.id, tag: tagOf(row) } : null;
+    return tile && isTakeable(tile) ? { id: tile.id, tag: tagOf(row), protectedUntil: protectedUntilOf(row) } : null;
 }
 
 /**

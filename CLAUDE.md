@@ -265,8 +265,10 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   abandoning counts as a neighbour only while below the held limit of its kind, at the limit the abandon happens first. Not enforced: staying connected after an abandon, level unlock days, RES.
   No Fire Crystals, Charcoal, buff sums or day slider, by the user's decision.
 - **Owners** = the tracker's `mechs` layer (`findTerritories`; read with the home map in `HOME_VIEW`, no extra request) where it lists a tile, else the admin's hand-made owner
-  (any tile to any alliance: "Owners" mode). `mechs` was EMPTY on server 127 on 2026-12-25 and its row shape is a guess (`tracker_api/openapi.json`, `MapMech`), so the
-  hand-made owners carry the page until the tracker fills it; check the reader against the first real rows.
+  (any tile to any alliance: "Owners" mode). `mechs` was EMPTY on server 127 on 2026-12-25 and carries all 168 territories since 2026-12-27 (real rows: `tracker_api/openapi.json`, `MapMech`); the hand-made
+  owners stay for tiles the list doesn't hold. **Protection:** a row's `protected_until` (Unix seconds, compared with the map's own clock) is kept per tile (`protectedUntil`); the map draws a
+  translucent shield bubble on a protected tile and the time left ("2d 6h", "5h", "<1h", rounded down) above the name or, on a tile nobody holds, above the icon (the take's badge then sits bottom right).
+  Not on a tile an earlier step takes or gives up. Only shown, no rule uses it (a protected tile can't be attacked until it ends).
 - **Access:** the map, its table of territories per alliance and the hand-made owners are **public** (`GET /map`, `GET /state` without `steps`); the plan (the Plan card, `steps` in `GET /state`, so also the takes and releases on the map) needs the view password; admin edits (`PUT /state`, version-checked: 409 `stale`). State: `documents` 'territory' / 'state'
   (`{ version, owners, take, release }`).
 - **The map is only updated by a click**: the page's update box uses `createMapUpdate({ manualOnly: true })`, whose polls send `auto=0`, so they follow a scan but never mark the

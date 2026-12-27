@@ -3,6 +3,7 @@
 // its own takes and releases on top of the steps before it (`chain` in plan.js); "Implemented" on step 1 makes it true in the hand-made owners and moves the others down.
 // Every step may have a day it is planned for (a note, shown on its tab and above its plan). Before the steps' tabs is "Current" (`stepIndex` -1): the map as it is
 // now with no step applied, always there, nothing to plan or remove on it (in "Set owners" mode a click still sets an owner).
+// A tile under protection (the tracker's `protected_until`) has a bubble on the map and the time left above its name ("2d 6h").
 // Under the map, a table of how many cities and strongholds each alliance holds on the map shown (`tally`), in the map's colours.
 // Changing a step whose later steps have something planned asks first and deletes them. Messages show in the column beside the map, above the plan.
 //
@@ -97,10 +98,32 @@ const formatDay = (day, short) => {
     return new Date(year, month - 1, date).toLocaleDateString(state.lang, short ? { day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-/** "City Lv.4 · X: 737 · Y: 337 · SOIM · Herb +15%", as the community planner words a tile. */
-function labelOf(tile, owner) {
+/** The time a protection has left as "2d 6h" (days and hours, rounded down; "<1h" in the last hour). */
+function timeLeft(ms) {
+    const days = Math.floor(ms / 86_400_000);
+    const hours = Math.floor((ms % 86_400_000) / 3_600_000);
+    if (days > 0) return t('protection.days_hours', { d: days, h: hours });
+    return hours > 0 ? t('protection.hours', { h: hours }) : t('protection.soon');
+}
+
+/**
+ * The protection each tile is under on the map shown, `{ id: "2d 6h" }`, by the map's own clock (the tracker's `protected_until`). Not on a tile an earlier
+ * step of the plan has taken or given up: its old protection is of no interest then.
+ */
+function protectionTexts(owners, released) {
+    const out = {};
+    for (const tile of state.map?.tiles ?? []) {
+        const left = tile.protectedUntil == null ? 0 : tile.protectedUntil * 1000 - serverNow();
+        if (left > 0 && owners[tile.id]?.source !== 'step' && released[tile.id] === undefined) out[tile.id] = timeLeft(left);
+    }
+    return out;
+}
+
+/** "City Lv.4 · X: 737 · Y: 337 · SOIM · Herb +15%", as the community planner words a tile (`shield`: the time its protection has left). */
+function labelOf(tile, owner, shield) {
     const parts = [tile.kind === 'royal' ? t('tile.royal') : `${t(`tile.${tile.kind}`)} ${t('tile.level', { level: tile.level })}`, `X: ${tile.x}`, `Y: ${tile.y}`];
     if (owner) parts.push(owner.tag);
+    if (shield) parts.push(t('tile.protected', { time: shield }));
     if (TARGET_ZONE.has(tile.id)) parts.push(t('tile.target'));
     if (tile.kind === 'city') parts.push(t('tile.buff', { type: t(`buff.${tile.buff.type}`), bonus: tile.buff.bonus }));
     if (tile.kind === 'stronghold') parts.push(t('tile.res', { n: tile.res.toLocaleString(state.lang) }));
@@ -160,13 +183,13 @@ function renderAge() {
 }
 
 /** The framed tile's line under the map: its label, who holds it and how, and what the plan says of it. */
-function renderCell(owners, released, results) {
+function renderCell(owners, released, results, protection) {
     const node = el('cell');
     node.replaceChildren();
     const tile = state.selected && tileById(state.selected);
     if (!tile) return void node.append(t('map.select'));
     const owner = owners[tile.id];
-    node.append(h('div', {}, labelOf(tile, owner)));
+    node.append(h('div', {}, labelOf(tile, owner, protection[tile.id])));
     if (tile.kind === 'royal') return;
     const how = { api: 'tile.from_api', hand: 'tile.by_hand', step: 'tile.from_step' };
     const free = released[tile.id] !== undefined ? t('tile.released_in', { n: released[tile.id] + 1 }) : t('tile.free');
@@ -442,6 +465,7 @@ function render() {
     const step = currentStep();
     const results = new Map(evaluation.actions.map((action) => [`${action.type}:${action.id}`, action]));
     const editingPlan = state.canEdit && state.mode === 'plan';
+    const protection = protectionTexts(owners, released);
     el('map').replaceChildren(
         drawMap(
             {
@@ -452,8 +476,9 @@ function render() {
                 release: step.release,
                 results,
                 candidates: editingPlan ? new Set(candidates(step, owners, state.me)) : null,
+                protection,
                 selected: state.selected,
-                label: labelOf,
+                label: (tile, owner) => labelOf(tile, owner, protection[tile.id]),
                 onSelect,
             },
             { aria: t('map.label'), north: t('map.north') },
@@ -465,7 +490,7 @@ function render() {
     renderEditBar();
     renderSteps(links);
     renderStepDate();
-    renderCell(owners, released, results);
+    renderCell(owners, released, results, protection);
     renderAlliances(owners);
     renderPlan(evaluation);
     mapUpdate.render();

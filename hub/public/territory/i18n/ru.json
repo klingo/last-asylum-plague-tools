@@ -29,7 +29,13 @@
     "by_hand": "удерживает {tag}, указано вручную",
     "from_step": "удерживает {tag}, после шага {n}",
     "released_in": "отдано в шаге {n}",
-    "target": "целевая зона"
+    "target": "целевая зона",
+    "protected": "под защитой ещё {time}"
+  },
+  "protection": {
+    "days_hours": "{d}д {h}ч",
+    "hours": "{h}ч",
+    "soon": "<1ч"
   },
   "buff": {
     "Timber": "Древесина",
