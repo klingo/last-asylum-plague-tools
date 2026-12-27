@@ -44,7 +44,7 @@ button[aria-pressed='true'] { border-color: var(--link); background: var(--surfa
 .stat { background: var(--map-stat); border-radius: 8px; padding: 10px 12px; margin-top: 8px; min-height: 1.4em; overflow-wrap: anywhere; }
 
 /* the options under the map */
-.options { margin-top: 8px; }
+.options { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .options label { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); cursor: pointer; }
 
 /* the alliances' territories under the map */

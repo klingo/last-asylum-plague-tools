@@ -87,7 +87,11 @@ test("the map is the home server's `mechs` list: one row per tile with its holde
     const api = mapApi({ maps: { 127: mapOf([row(962, 337, 'SoIM'), row(887, 262, 'FLOK', { protected_until: 1_798_553_070 }), row(812, 337, undefined), row(500, 500, 'SoIM')]) } });
     const answer = await call(env, '/api/territory/map', { password: VIEW });
     assert.equal(answer.status, 200);
-    assert.deepEqual(answer.body.tiles, [{ id: '962:337', tag: 'SOIM', protectedUntil: null }, { id: '887:262', tag: 'FLOK', protectedUntil: 1_798_553_070 }, { id: '812:337', tag: '', protectedUntil: null }]); // the Royal City is not a tile to hold
+    assert.deepEqual(answer.body.tiles, [
+        { id: '962:337', tag: 'SOIM', allianceName: 'Some Alliance', protectedUntil: null, state: 'occupied', name: 'x' },
+        { id: '887:262', tag: 'FLOK', allianceName: 'Some Alliance', protectedUntil: 1_798_553_070, state: 'occupied', name: 'x' },
+        { id: '812:337', tag: '', allianceName: null, protectedUntil: null, state: 'occupied', name: 'x' },
+    ]); // the Royal City is not a tile to hold
     assert.deepEqual([answer.body.kid, answer.body.total], [127, 4]);
     assert.ok(answer.body.scanAt < answer.body.serverMs);
     assert.deepEqual(api.calls.map((c) => [c.method, c.path]), [['GET', '/v1/map/127?layers=cities,thieves,mechs']]);
@@ -149,12 +153,12 @@ test('a row is read leniently: the holder as an object with a tag, a plain tag o
         NOW,
     );
     assert.deepEqual(found.tiles, [
-        { id: '962:337', tag: 'SOIM', protectedUntil: 1_798_553_070 },
-        { id: '887:262', tag: 'FLOK', protectedUntil: null },
-        { id: '812:337', tag: '', protectedUntil: null },
-        { id: '737:337', tag: '', protectedUntil: null },
-        { id: '887:412', tag: '', protectedUntil: null },
-        { id: '37:37', tag: '', protectedUntil: null },
+        { id: '962:337', tag: 'SOIM', allianceName: null, protectedUntil: 1_798_553_070, state: null, name: null },
+        { id: '887:262', tag: 'FLOK', allianceName: null, protectedUntil: null, state: null, name: null },
+        { id: '812:337', tag: '', allianceName: null, protectedUntil: null, state: null, name: null },
+        { id: '737:337', tag: '', allianceName: null, protectedUntil: null, state: null, name: null },
+        { id: '887:412', tag: '', allianceName: null, protectedUntil: null, state: null, name: null },
+        { id: '37:37', tag: '', allianceName: null, protectedUntil: null, state: null, name: null },
     ]);
     assert.equal(found.total, 9);
     assert.equal(findTerritories(null), null);

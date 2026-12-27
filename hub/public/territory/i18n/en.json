@@ -10,7 +10,8 @@
     "legend": "Yellow star: the zone we want to hold in the end."
   },
   "options": {
-    "protection": "Show protection timers"
+    "protection": "Show protection timers",
+    "export": "Export JSON"
   },
   "alliances": {
     "title": "Territories per alliance",

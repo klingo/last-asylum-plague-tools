@@ -26,6 +26,7 @@ import { createMapUpdate } from '../shell/map-update.js';
 import { ALLIANCES, colorOf, tagKey } from './alliances.js';
 import { DAILY_LIMIT, HELD_LIMIT, TARGET_ZONE, TILES, tileById } from './grid.js';
 import { MAX_STEPS, addStep, candidates, chain, emptyState, evaluate, implement, ownersOf, paint, removeLastStep, setStep, tally, toggle, withDate } from './plan.js';
+import { buildExport, exportFileName } from './export.js';
 import { drawMap } from './render.js';
 
 /** How often the ages are drawn again (ms). */
@@ -64,6 +65,7 @@ const state = {
 const el = (id) => document.getElementById(id);
 let t = (key) => key; // set in start(), once the texts are loaded
 let mapUpdate; // the update box (shell/map-update.js), made in start()
+let exportButton; // "Export JSON" under the map, made in start(); disabled until the map is loaded
 
 // ---- small pieces -----------------------------------------------------------------------------------------------
 
@@ -431,6 +433,7 @@ function render() {
     el('layout').classList.toggle('map-only', !state.canSeePlan);
     el('legend').textContent = t('map.legend');
     el('legend').hidden = !state.canSeePlan; // it explains the star of the target zone
+    exportButton.disabled = !state.map;
     const links = currentChain();
     state.stepIndex = Math.min(state.stepIndex, links.length - 1);
     const { owners, released, evaluation, protection: shielded } = isCurrent() ? { owners: baseOwners(), released: {}, evaluation: evaluate(NO_STEP, baseOwners(), state.me), protection: {} } : links[state.stepIndex];
@@ -522,6 +525,21 @@ async function save() {
 }
 
 /**
+ * Downloads the current situation as a JSON file (`export.js` has the format): the map and the hand-made owners, never a plan step, with the protection
+ * times whether or not the timers are drawn. Public, like the map.
+ */
+function downloadExport() {
+    const now = serverNow();
+    const text = JSON.stringify(buildExport({ map: state.map, handOwners: state.draft.owners, now }), null, 2);
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const link = h('a', { href: url, download: exportFileName(now, state.map.kid) });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+}
+
+/**
  * Loads the map. False where a load is running already and nothing was done. A failure keeps the map that was shown (the plan and the hand-made owners
  * still work without one), and says why.
  */
@@ -550,7 +568,8 @@ async function start() {
     state.canSeePlan = allows(auth.body.level ?? 'public', 'view');
     state.kid = Number.isInteger(Number(site.server)) && Number(site.server) > 0 ? Number(site.server) : null;
     const showProtection = h('input', { type: 'checkbox', checked: state.showProtection, onchange: () => ((state.showProtection = showProtection.checked), render()) });
-    el('options').append(h('label', {}, showProtection, t('options.protection')));
+    exportButton = h('button', { type: 'button', onclick: downloadExport }, t('options.export'));
+    el('options').append(h('label', {}, showProtection, t('options.protection')), exportButton);
     mapUpdate = createMapUpdate({ box: el('update'), t, kid: () => state.kid, freshLeft: scanGapLeft, reload: loadMap, manualOnly: true });
     render();
     setInterval(() => {

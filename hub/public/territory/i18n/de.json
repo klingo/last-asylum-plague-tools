@@ -10,7 +10,8 @@
     "legend": "Gelber Stern: die Zone, die wir am Ende halten wollen."
   },
   "options": {
-    "protection": "Schutzzeiten anzeigen"
+    "protection": "Schutzzeiten anzeigen",
+    "export": "JSON exportieren"
   },
   "alliances": {
     "title": "Territorien pro Allianz",
