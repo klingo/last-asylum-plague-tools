@@ -20,6 +20,7 @@ from ocr import Word
 
 POINTS = re.compile(r"^\d{1,3}(?:[,.' ]\d{3})*$")
 ALLIANCE = re.compile(r"^\[(.*?)\]\s*(.*)$")
+SAFE_NAME = re.compile(r"(?!.*(?:[Il1O0]|rn|vv|cl))[A-Za-z0-9]+")  # a name no OCR reading of it can be doubted
 NAME_ABOVE, NAME_BELOW = 0.040, 0.006  # name's centre is this far (of height) above the points', alliance's below
 TOLERANCE = 0.004  # of height: how far a card may reach out of the list area and still count as inside
 LOOKUP = (0.2, 0.91)  # the part of the frame (of height) the OCR reads: the list and the pinned row
@@ -37,6 +38,24 @@ class Row:
     rank_read: int | None = None  # what the OCR saw, before the spacing corrected it
     flags: list[str] = field(default_factory=list)
     anchor: Word | None = field(default=None, repr=False)  # the points word the row hangs on
+    name_score: float = 1.0  # the lowest score of the name's words (0: no name, also for a name read from symbols)
+    rest_score: float = 1.0  # the same for the points and the alliance
+
+    @property
+    def name_unsure(self) -> bool:
+        """The name could be misread, going by the OCR alone: none was read (or it was made out of square symbols, the
+        game's stand-in for any character its font lacks), a word of it scored below `NAME_CONFIDENCE`, or it is not
+        made of plain letters and digits the OCR cannot confuse (`I l 1 | O 0`, `rn`, `vv`, `cl`; anything else, like
+        a Cyrillic look-alike or a decoration, is not even ASCII)."""
+        return self.name_score < C.NAME_CONFIDENCE or not SAFE_NAME.fullmatch(self.name)
+
+    def accept_name(self, name: str) -> None:
+        """The name as the game itself gives it (its Copy button): nothing is unsure about it any more, and the flags
+        that were about the name go (what is still unsure about the points or the alliance stays)."""
+        self.name, self.name_score = name, 1.0
+        self.flags = [flag for flag in self.flags if flag != "no name" and not flag.startswith("low confidence")]
+        if self.rest_score < C.MIN_CONFIDENCE:
+            self.flags.append(f"low confidence {self.rest_score:.2f}")
 
     def as_dict(self) -> dict:
         return {"rank": self.rank, "name": self.name, "alliance": self.alliance, "tag": self.tag, "points": self.points}
@@ -74,7 +93,20 @@ def build_row(anchor: Word, points: int, words: list[Word], width: int, height: 
     confidence = min(word.score for word in used)
     if confidence < C.MIN_CONFIDENCE:
         flags.append(f"low confidence {confidence:.2f}")
-    return Row(None, join(name), alliance_name, tag, points, anchor.cy, confidence, rank_read, flags, anchor)
+    return Row(
+        None,
+        join(name),
+        alliance_name,
+        tag,
+        points,
+        anchor.cy,
+        confidence,
+        rank_read,
+        flags,
+        anchor,
+        min((word.score for word in name), default=0.0),
+        min(word.score for word in [anchor, *alliance]),
+    )
 
 
 def refine(row: Row, read, width: int, height: int) -> Row:

@@ -62,6 +62,12 @@ CARD_HALF = 0.043  # half the height of a card itself (about 165 px: the cards h
 NAME_COLUMN = (0.33, 0.74)  # x range of name and alliance
 POINTS_COLUMN = (0.72, 1.0)
 RANK_COLUMN = (0.0, 0.19)
+PORTRAIT_X = 0.278  # the player's portrait on a card (its centre line is the card's): a tap opens "Doctor Info"
+# Doctor Info (a player's card) and the User Profile its three dots open, on top of the Rank screen
+PROFILE_DOTS = (0.872, 0.512)  # Doctor Info: the three dots beside the player's name
+PROFILE_COPY = (0.821, 0.304)  # User Profile: the Copy button beside the username (the OCR finds its label first)
+OVERLAY_CLOSE_X = 0.921  # the X of either overlay's heading (its height is the heading's)
 
 # -- OCR
 MIN_CONFIDENCE = 0.90  # below this a name / alliance / points reading goes to the review list
+NAME_CONFIDENCE = 0.98  # below this a name is no more than a guess: the game's Copy button gives it exactly (clean reads are 0.99+)

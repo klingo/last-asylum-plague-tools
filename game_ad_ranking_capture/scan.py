@@ -11,7 +11,10 @@ way (the first move has no room at the list's top or end); a rank still missing 
 is reached when two swipes in a row bring no new rank on pages that could be read, or at `MAX_ROWS`; a list that
 ends while a skipped page has not been followed by new ranks is not complete (the end was not seen). Rows the OCR was
 unsure about (or had to read with the second engine) are returned with a
-picture of their card, so they can be looked at. Nothing here taps anything but the list itself.
+picture of their card, so they can be looked at. A card whose name might be misread (`needs_copy`: the tracker's roster
+does not prove it, or without a roster the OCR's signs doubt it) is opened once, when it is first read, and its exact
+name copied from the game (`copy_name.py`, if the scanner has a copier); then the list is as it was. Apart from that
+nothing here taps anything but the list itself.
 """
 
 from __future__ import annotations
@@ -60,9 +63,13 @@ class Scanner:
         secondary,
         progress: Callable[[str], None] = print,
         should_stop: Callable[[], bool] = lambda: False,
+        copier=None,
+        roster: Callable[[str, str], bool | None] = lambda name, tag: None,
     ):
         self.device, self.primary, self.secondary = device, primary, secondary
         self.progress, self.should_stop = progress, should_stop
+        self.copier = copier  # a `NameCopier`: without one the OCR's reading of a name is final
+        self.roster = roster  # (name, tag) -> whether the tracker's roster proves the name right; None: it has no roster
 
     # -- reading
     def read_page(self, frame: np.ndarray) -> R.Page:
@@ -92,6 +99,24 @@ class Scanner:
             if attempt < READ_TRIES - 1:
                 frame = self.device.settled()
         return page, frame
+
+    def needs_copy(self, row: R.Row) -> bool:
+        """Whether the name has any chance of being misread. Where the alliance has a roster, only a name it proves
+        (the same text, or the same but for what the OCR cannot see) is trusted, whatever the OCR's confidence; the rest
+        is copied. Without a roster the OCR's own signs decide (`Row.name_unsure`)."""
+        proven = self.roster(row.name, row.tag)
+        return row.name_unsure if proven is None else not proven
+
+    def copy_name(self, row: R.Row, frame: np.ndarray) -> None:
+        """A name that might be misread, from the game's own Copy button (the own card is left out: its overlay
+        differs, and its name is known). The overlays are closed again, the list stays where it was. On failure the
+        OCR's reading stays, and the row goes to the review as before."""
+        name = self.copier.copy(frame, row.cy)
+        if name:
+            row.accept_name(name)
+            self.progress(f"rank {row.rank}: name copied from the game")
+        else:
+            self.progress(f"rank {row.rank}: the name could not be copied, the OCR's reading stays")
 
     # -- moving
     def swipe(self, frame: np.ndarray, rows: float, ms: int = C.SWIPE_MS) -> None:
@@ -176,6 +201,8 @@ class Scanner:
             for row in page.rows:
                 if row.rank is None or row.rank in found:
                     continue
+                if self.copier and self.needs_copy(row) and not (me and row.rank == me["rank"]):
+                    self.copy_name(row, frame)
                 found[row.rank] = row.as_dict()
                 new += 1
                 if row.flags:

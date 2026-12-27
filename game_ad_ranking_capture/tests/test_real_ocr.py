@@ -83,3 +83,19 @@ def test_the_server_numbers_of_the_details_tab_are_read_from_a_real_frame():
     frame = np.zeros((HEIGHT, WIDTH, 3), np.uint8)
     frame[600 : 600 + crop.shape[0]] = crop  # the fixture holds the flags, the share bar and the alliance names
     assert screens.server_numbers(ocr.read(frame), WIDTH, HEIGHT) == (127, 122)
+
+
+def test_the_two_overlays_of_a_players_portrait_and_the_copy_button_are_recognised_on_real_frames():
+    ocr = Ocr()
+    try:
+        ocr.read(np.zeros((200, 200, 3), np.uint8))
+    except Exception as error:  # no models and no internet
+        pytest.skip(f"the OCR models are not available: {error}")
+    doctor = ocr.read(cv2.imread(str(FIXTURES / "doctor_info.png")))
+    profile = ocr.read(cv2.imread(str(FIXTURES / "user_profile.png")))
+    assert screens.identify(doctor, HEIGHT) is screens.Screen.DOCTOR_INFO
+    assert screens.identify(profile, HEIGHT) is screens.Screen.USER_PROFILE
+    copy = next(w for w in profile if w.text.strip().lower() == "copy")
+    assert abs(copy.cx / WIDTH - 0.821) < 0.02 and abs(copy.cy / HEIGHT - 0.304) < 0.01  # where PROFILE_COPY is
+    heading = next(w for w in doctor if w.text.strip().lower() == "doctor info")
+    assert abs(heading.cy - 305) < 10  # the height of its X

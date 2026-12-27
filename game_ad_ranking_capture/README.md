@@ -2,7 +2,8 @@
 
 Reads the **Alliance Duel** daily ranking of *Last Asylum: Plague* from BlueStacks (ADB screenshots + OCR), stores it as
 one file per calendar week and shows it in a local browser page: points per day, total and average per player,
-with a "My alliance" filter. A local helper; nothing is sent anywhere. Its only input to the game is taps and swipes.
+with a "My alliance" filter. A local helper; nothing is sent anywhere. Its only input to the game is taps and swipes (it
+only reads the Android clipboard, when a name is copied from the game's profile card).
 
 ## Use
 
@@ -54,6 +55,24 @@ Command line (from this folder): `.venv/Scripts/python main.py check | capture [
   model. A name made of square symbols (`■□■`, the game's stand-in for characters its font lacks) is no text to any
   model: when both engines found no name, the name line is searched for solid and outlined squares (`symbols.py`). Anything
   still unreadable is stored as `?` and goes to the review list.
+- **Names copied from the game** (`copy_name.py`): a card whose **name has any chance of being misread** is opened once,
+  when its page is first read: a tap on the portrait opens *Doctor Info*, its three dots *User Profile*, whose **Copy**
+  button puts the exact username on the Android clipboard (`device.clipboard`, ADB's clipboard service: the transaction
+  number is Android 9's, BlueStacks'). The name replaces the OCR's, the card is no longer in the review, and both
+  overlays are closed with their X, so the list is where it was. Which cards:
+  - **an alliance with a roster** (see below): only a name the roster *proves* is trusted, whatever the OCR's confidence:
+    the same text as a roster name, or the same but for what the OCR cannot see (case, decoration, Cyrillic look-alikes,
+    `I l | 1`, `O 0`) with no other roster name looking the same. Every other name is copied: a leaver, a new player, a
+    name the OCR damaged, a name of squares (the game also draws any character its font lacks as one).
+  - **an alliance without a roster** (no key, nothing found, a third alliance): the OCR's own signs decide
+    (`Row.name_unsure`): no name read, a word of it below 98 % confidence (`NAME_CONFIDENCE`; clean reads are 99 %+), or
+    a name that is not only letters and digits free of `I l 1 O 0`, `rn`, `vv`, `cl`. That is most names, so a week
+    without the opponent's roster takes long (about 70 cards a day, 10-15 s each): read it with `main.py tracker`.
+
+  Each step is checked by the screen's title; a card that opens nothing, has no profile or whose Copy leaves the
+  clipboard unchanged costs only the name (the OCR's reading stays and the card goes to the review as before); a screen
+  that is none of the expected ones, or overlays that do not close, stop the scan (`NavigationError`), since the scan
+  must not tap on top of them. Your own card is left out.
 
 ## Files
 

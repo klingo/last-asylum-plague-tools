@@ -14,7 +14,8 @@ the first scanned day says who the opponent is and before that day is reported, 
 Names are corrected before they are written (`corrections.json`, renames, the OCR's names snapped to the rosters): a stored
 day is corrected with what is known, and when the run ends, with the rosters it has just read, every week file and member
 list is corrected again (`apply_files`, also `main.py apply`), so the data files hold no misspelling. A card whose name
-the roster settles (also a name it completes) is not in the review; a name that is *not* in its alliance's roster is flagged in the report
+the roster settles (also a name it completes) is not in the review; a card whose name the roster did not prove has been
+opened during the scan and its name copied from the game (`copy_name.py`), so it is not in the review either; a name that is *not* in its alliance's roster is flagged in the report
 (`roster_lines`, and in the list `apply_files` prints), unless `corrections.json` lists it under `known`.
 """
 
@@ -34,6 +35,7 @@ import roster as roster_file
 import store
 import tracker_roster
 import weeks
+from copy_name import NameCopier
 from device import AdbDevice
 from ocr import Ocr
 from members import MemberScan, MemberScanner
@@ -188,7 +190,15 @@ def run_capture(
     progress(f"Week {week_name} (game day {today.isoformat()}).")
 
     navigator = Navigator(device, primary, progress)
-    scanner = Scanner(device, primary, secondary, progress, should_stop)
+    scanner = Scanner(
+        device,
+        primary,
+        secondary,
+        progress,
+        should_stop,
+        NameCopier(device, primary, progress),
+        lambda name, tag: corrections.load().names.sure(name, tag),  # with the rosters as they are now
+    )
     read_servers(navigator, week, force, progress, directory)
     frame, words = navigator.open_rank()
     tabs = day_tabs(words, frame.shape[0])

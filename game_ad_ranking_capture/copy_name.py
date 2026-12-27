@@ -1,0 +1,74 @@
+"""A player's exact name from the game itself, for the cards the OCR cannot read for certain.
+
+A tap on a card's portrait opens "Doctor Info"; its three dots open "User Profile", which shows the username with a Copy
+button, and the game puts the real name (every character, also the ones its font draws as squares) on the Android
+clipboard, which `device.clipboard` reads. Both overlays are closed again with their X; the Rank screen is back as it
+was (the list does not move). Every step is checked against the screen the OCR sees: a portrait that opens nothing, a
+profile that has no username or a Copy that leaves the clipboard as it was only cost the name (`copy` returns None and
+the OCR's reading stays); a screen that is none of the expected ones, or overlays that do not close, raise
+`NavigationError`, since the scan must not go on tapping on top of them. A name equal to what the clipboard held before is
+no answer (the game's usernames are unique): the Copy is pressed once more, then given up.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import numpy as np
+
+import config as C
+from ocr import Word
+from screens import NavigationError, Screen, identify
+
+MAX_CLOSES = 4  # taps on an X before the overlays count as stuck
+MAX_NAME = 60  # characters: the game's names are far shorter, anything longer was not a name
+
+
+class NameCopier:
+    def __init__(self, device, ocr, progress: Callable[[str], None] = print):
+        self.device, self.ocr, self.progress = device, ocr, progress
+
+    def look(self) -> tuple[np.ndarray, list[Word], Screen]:
+        frame = self.device.settled()
+        words = self.ocr.read(frame)
+        return frame, words, identify(words, frame.shape[0])
+
+    def copy(self, frame: np.ndarray, cy: float) -> str | None:
+        """The name of the card whose centre line is `cy` in `frame` (the Rank screen), None if it could not be
+        copied."""
+        height, width = frame.shape[:2]
+        before = self.device.clipboard()
+        self.device.tap(C.PORTRAIT_X * width, cy)
+        frame, words, screen = self.look()
+        name = None
+        if screen is Screen.DOCTOR_INFO:
+            self.device.tap(C.PROFILE_DOTS[0] * width, C.PROFILE_DOTS[1] * height)
+            frame, words, screen = self.look()
+        if screen is Screen.USER_PROFILE:
+            name = self.press_copy(frame, words, before)
+        self.close(frame, words, screen)
+        return name
+
+    def press_copy(self, frame: np.ndarray, words: list[Word], before: str | None) -> str | None:
+        height, width = frame.shape[:2]
+        button = next((word for word in words if word.text.strip().lower() == "copy"), None)
+        x, y = (button.cx, button.cy) if button else (C.PROFILE_COPY[0] * width, C.PROFILE_COPY[1] * height)
+        for _ in range(2):
+            self.device.tap(x, y)
+            text = (self.device.clipboard() or "").strip()
+            if text and text != before and "\n" not in text and len(text) <= MAX_NAME:
+                return text
+        return None
+
+    def close(self, frame: np.ndarray, words: list[Word], screen: Screen) -> None:
+        """Closes whatever of the two overlays is open (from the screen just seen), until the Rank screen shows."""
+        for _ in range(MAX_CLOSES):
+            if screen is Screen.RANK:
+                return
+            heading = next((w for w in words if w.text.strip().lower() in ("doctor info", "user profile")), None)
+            if screen not in (Screen.DOCTOR_INFO, Screen.USER_PROFILE) or heading is None:
+                raise NavigationError(f"The game shows {screen.value} after a player's card was opened.")
+            self.device.tap(C.OVERLAY_CLOSE_X * frame.shape[1], heading.cy)
+            frame, words, screen = self.look()
+        if screen is not Screen.RANK:
+            raise NavigationError("A player's card could not be closed.")

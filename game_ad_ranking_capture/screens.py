@@ -6,7 +6,8 @@ screen that is none of the known ones is left with the on-screen back arrow (nev
 answers that with an exit dialog), and after a few of those the navigation gives up instead of tapping around blindly.
 A day tab the game does not switch to has no data yet (a day that has not started): the tap leaves the old tab selected.
 The Duel's Details tab shows both alliances' server numbers (`#127`), on a Sunday its Settlement tab (the week's final
-result, there is no Details tab then): `server_numbers` reads them.
+result, there is no Details tab then): `server_numbers` reads them. The two overlays a player's portrait opens (Doctor Info,
+User Profile) are screens too, so `copy_name.py` can tell where it is.
 """
 
 from __future__ import annotations
@@ -35,6 +36,8 @@ class Screen(Enum):
     RANK = "the Duel's Rank screen"
     ALLIANCE = "the Alliance page"
     MEMBERS = "the Alliance Members screen"
+    DOCTOR_INFO = "a player's Doctor Info"  # over the Rank screen: the card a portrait opens
+    USER_PROFILE = "a player's User Profile"  # over Doctor Info: its three dots open it, with the username and Copy
     OTHER = "another screen"
 
 
@@ -45,6 +48,10 @@ class NavigationError(RuntimeError):
 def identify(words: list[Word], height: int) -> Screen:
     texts = {word.text.strip().lower() for word in words}
     top = {word.text.strip().lower() for word in words if word.cy < 0.12 * height}
+    if "user profile" in texts:  # the overlays first: the screen under them is only blurred, its words may still be read
+        return Screen.USER_PROFILE
+    if "doctor info" in texts:
+        return Screen.DOCTOR_INFO
     if {"daily", "weekly", "player", "point"} <= texts:
         return Screen.RANK
     if "alliance duel" in top:

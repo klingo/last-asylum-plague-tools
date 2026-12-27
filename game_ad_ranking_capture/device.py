@@ -3,11 +3,12 @@
 Frames are cropped to the non-black content (a portrait game in a landscape emulator), and `tap` / `swipe` take
 coordinates in the cropped frame and add the offset themselves. The game lags behind a tap, so `settled` waits until
 two frames in a row show the same picture. A stalled connection is re-opened and retried; `DeviceUnavailable` means it
-stayed silent.
+stayed silent. `clipboard` reads the Android clipboard (what the game's Copy buttons fill) through the clipboard service.
 """
 
 from __future__ import annotations
 
+import re
 import shutil
 import struct
 import subprocess
@@ -25,6 +26,9 @@ GRAB_TIMEOUT = 8.0  # s for one screencap (normally 0.3 s)
 GRAB_TRIES = 3  # attempts per frame, reconnecting in between; the second to last restarts the ADB server
 STABLE = 0.4  # mean grey difference below which two frames count as the same picture
 ANIMATED = 3.0  # ... a screen that never gets below STABLE (the world map) is just used as it is
+
+
+_PARCEL_LINE = re.compile(r"^\s*0x[0-9a-f]{8}:((?: [0-9a-f]{8}){1,4})", re.MULTILINE)
 
 
 class DeviceUnavailable(RuntimeError):
@@ -47,6 +51,51 @@ def parse_screencap(data: bytes) -> np.ndarray:
         raise ValueError(f"unexpected screencap data ({len(data)} bytes for {width}x{height})")
     img = np.frombuffer(data, np.uint8, count=pixels, offset=header).reshape(height, width, 4)
     return cv2.cvtColor(img, cv2.COLOR_BGRA2BGR if fmt == 5 else cv2.COLOR_RGBA2BGR)
+
+
+def parse_clipboard(output: str) -> str | None:
+    """The text of the first item of the clip in `service call clipboard` output (Android 9's `getPrimaryClip`), None
+    when the clipboard is empty or the answer is not a plain-text clip.
+
+    The reply is a Parcel dump of 32-bit words: no exception (0), a clip (1), then the clip's description (its label,
+    its MIME types), some fields that differ between Android versions, and the items: an icon flag (0), the item count,
+    and per item its text (1, the length in UTF-16 units, the units, a NUL, padded to a word). The text is found by that
+    shape after the MIME types, not at a fixed place."""
+    words = [int(word, 16) for line in _PARCEL_LINE.findall(output) for word in line.split()]
+    if len(words) < 8 or words[0] != 0 or words[1] != 1:
+        return None
+    data = b"".join(word.to_bytes(4, "little") for word in words)
+
+    def string(at: int) -> tuple[str, int] | None:
+        """The string whose length is word `at`: (text, the word after it), None if it does not fit."""
+        if at >= len(words) or words[at] >= 1 << 16:
+            return None
+        start = (at + 1) * 4
+        end = start + words[at] * 2
+        if data[end : end + 2] != b"\0\0":
+            return None
+        try:
+            return data[start:end].decode("utf-16-le"), at + 1 + (words[at] * 2 + 2 + 3) // 4
+        except UnicodeDecodeError:
+            return None
+
+    if words[2] != 1 or (label := string(3)) is None:  # a styled label (0) is not what a game puts there
+        return None
+    at = label[1]
+    if at >= len(words) or words[at] > 16:
+        return None
+    mimes = words[at]
+    at += 1
+    for _ in range(mimes):
+        if (mime := string(at)) is None:
+            return None
+        at = mime[1]
+    for start in range(at, len(words) - 3):
+        if words[start] == 0 and words[start + 1] >= 1 and words[start + 2] == 1:
+            item = string(start + 3)
+            if item and item[0].strip():
+                return item[0]
+    return None
 
 
 def content_box(img_bgr: np.ndarray, dark: int = 12) -> tuple[int, int, int, int]:
@@ -150,6 +199,11 @@ class AdbDevice:
         except (subprocess.TimeoutExpired, RuntimeError, OSError) as error:
             self.reconnect()
             raise DeviceUnavailable(f"{args[0]} was not taken: {error}") from error
+
+    def clipboard(self) -> str | None:
+        """The text on the Android clipboard (None if it is empty). The transaction number is Android 9's, BlueStacks'."""
+        out = self._run("shell", "service", "call", "clipboard", "3", "s16", "com.android.shell", "i32", "0")
+        return parse_clipboard(out.decode(errors="replace"))
 
     def installed(self, package: str = C.PACKAGE) -> bool:
         return package in self._run("shell", "pm", "list", "packages", package).decode(errors="replace")

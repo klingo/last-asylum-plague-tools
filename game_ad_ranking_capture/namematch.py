@@ -82,6 +82,12 @@ class Names:
         for name in sorted(self.names):
             self.by_key.setdefault(fold(name), []).append(name)
 
+    def sure(self, name: str) -> bool:
+        """Whether the roster proves `name` is read right: it is a roster name, or differs from exactly one only by what
+        the OCR cannot see (step 1 and 2 of `snap`; a loose match, a tie or no match prove nothing)."""
+        key = fold(name)
+        return name in self.names or (bool(key) and len(self.by_key.get(key, ())) == 1)
+
     def snap(self, name: str) -> str | None:
         """The roster's name for `name`, or None when there is not exactly one."""
         if name in self.names:
@@ -141,6 +147,11 @@ class NameBook:
         if key not in self.remembered:
             self.remembered[key] = names.snap(name)
         return self.remembered[key]
+
+    def sure(self, name: str, tag: str) -> bool | None:
+        """Whether the alliance's roster proves the OCR read `name` right (`Names.sure`); None if it has no roster."""
+        names = self.alliances.get(spelling_key(tag)) if tag and name != UNREADABLE else None
+        return None if names is None else names.sure(name)
 
     def has(self, name: str, tag: str) -> bool:
         """True if the alliance has a roster and `name` is one of its names."""
