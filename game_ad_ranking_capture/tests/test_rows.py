@@ -72,6 +72,16 @@ def test_refine_takes_the_second_engines_better_reading():
     assert worse is first
 
 
+def test_an_alliance_the_first_engine_did_not_read_is_taken_from_the_second_whatever_wins():
+    full = card(700, 8, "Fury", "Mice", 8)
+    blind = [w for w in full if not w.text.startswith("[")]  # the first engine saw no alliance line
+    first = page_of(blind).rows[0]
+    assert (first.alliance, first.tag, "no alliance" in first.flags) == ("", "", True)
+    worse = [w if w.text.startswith("[") else type(w)(w.text, 0.7, w.x0, w.y0, w.x1, w.y1) for w in full if not w.text.isdigit()]
+    kept = R.refine(first, lambda region: worse, WIDTH, HEIGHT)  # its name is not better, its alliance is all there is
+    assert (kept.name, kept.alliance, kept.tag) == ("Fury", "Mice", "SoIM") and "no alliance" not in kept.flags
+
+
 def test_points_are_only_numbers_with_thousands_separators():
     assert R.parse_points("57,015,464") == 57_015_464
     assert R.parse_points("999") == 999

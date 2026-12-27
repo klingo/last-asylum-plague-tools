@@ -66,6 +66,7 @@ PORTRAIT_X = 0.278  # the player's portrait on a card (its centre line is the ca
 # Doctor Info (a player's card) and the User Profile its three dots open, on top of the Rank screen
 PROFILE_DOTS = (0.872, 0.512)  # Doctor Info: the three dots beside the player's name
 PROFILE_COPY = (0.821, 0.304)  # User Profile: the Copy button beside the username (the OCR finds its label first)
+PROFILE_NAME_REGION = (0.07, 0.305, 0.72, 0.36)  # User Profile: the username's line (x0, y0, x1, y1), left of Copy
 OVERLAY_CLOSE_X = 0.921  # the X of either overlay's heading (its height is the heading's)
 
 # -- OCR

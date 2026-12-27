@@ -101,14 +101,16 @@ class Game:
     """The Rank screen with the two overlays a portrait opens, as a device and its OCR in one. `name` is what the
     profile's Copy puts on the clipboard; each flaw makes one step go wrong."""
 
-    def __init__(self, name="■□■", clipboard=None, opens="doctor", dots="profile", copies=True, closes=True):
-        self.screen, self.taps, self.name, self.clip = "rank", [], name, clipboard
+    def __init__(self, name="■□■", clipboard=None, opens="doctor", dots="profile", copies=True, closes=True, shown=""):
+        self.screen, self.taps, self.name, self.clip, self.shown = "rank", [], name, clipboard, shown
         self.opens, self.dots, self.copies, self.closes = opens, dots, copies, closes
 
     def settled(self):
         return np.zeros((HEIGHT, WIDTH, 3), np.uint8)
 
     def read(self, frame, region=None):
+        if region == C.PROFILE_NAME_REGION:  # the username line of the profile
+            return [word(self.shown, 100, 634)] if self.shown else []
         return SCREENS[self.screen]
 
     def clipboard(self):
@@ -177,8 +179,48 @@ def test_a_copy_that_leaves_the_clipboard_as_it_was_is_pressed_once_more_then_gi
 
 
 def test_a_name_that_is_no_name_is_not_taken():
-    for text in ("a\nb", "x" * 80, "  "):
+    for text in ("a\nb", "x" * 80, "  ", "fix(core): make Stop end the scan", "x" * 21):
         assert copier(Game(name=text)).copy(frame(), 1462) is None
+
+
+class Overwritten(Game):
+    """The Windows clipboard is shared with Android: text copied on the computer replaces what Copy just put there."""
+
+    def __init__(self, foreign, times, **kwargs):
+        super().__init__(**kwargs)
+        self.foreign, self.times = foreign, times
+
+    def tap(self, x, y):
+        super().tap(x, y)
+        if (round(x), round(y)) == COPY and self.times:
+            self.times -= 1
+            self.clip = self.foreign
+
+
+def test_a_text_copied_on_the_computer_meanwhile_is_not_taken_for_the_name():
+    foreign = "fix(core):make-Stop-end-the-scan-at-once"
+    once = Overwritten(foreign, 1, name="DOCang", shown="DOCang")
+    assert copier(once).copy(frame(), 1462) == "DOCang"  # the second press gives the real name
+    assert once.taps.count(COPY) == 2
+    always = Overwritten("Stranger", 2, name="DOCang", shown="DOCang")
+    assert copier(always).copy(frame(), 1462) is None  # a name, but not the one the profile shows
+    assert always.screen == "rank"
+
+
+def test_a_name_must_fit_what_the_profile_shows():
+    from copy_name import consistent
+
+    assert consistent("DOCang", "DOCang") and consistent("Dend1s", "dendIs")  # I l 1 look alike
+    assert consistent("AKYHA-MATATA", "АКУНА-МАТАТА") and consistent("Anna", "꧁Anna꧂")  # Cyrillic look-alikes, decoration
+    assert consistent("Антон", "Антон38rus") and consistent("Антон38rus", "Антон38")  # a part the OCR cannot read, or adds
+    assert not consistent("DOCang", "Stranger")
+    assert consistent("", "■□■") and consistent("", "Марри") and consistent("", "꧁꧂")  # nothing readable: no Latin letter
+    assert not consistent("", "Stranger")
+
+
+def test_a_name_of_squares_is_taken_when_the_profile_shows_nothing_readable():
+    game = Game(name="■□■", shown="")
+    assert copier(game).copy(frame(), 1462) == "■□■"
 
 
 def test_overlays_that_do_not_close_stop_the_scan():

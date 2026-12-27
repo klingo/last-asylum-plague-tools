@@ -112,15 +112,20 @@ def build_row(anchor: Word, points: int, words: list[Word], width: int, height: 
 def refine(row: Row, read, width: int, height: int) -> Row:
     """A row the first engine could not read well, read again by `read(region)` (the second engine) from its card.
 
-    The better reading of name and alliance wins; the rank and the points stay as they were."""
+    The better reading of name and alliance wins; the rank and the points stay as they were. An alliance the first
+    engine did not read at all (it drops Cyrillic text and sees `[]`) is taken from the second one whatever wins."""
     half = C.ROW_PITCH * height / 2
     region = (C.NAME_COLUMN[0], (row.cy - half) / height, C.NAME_COLUMN[1], (row.cy + half) / height)
     again = build_row(row.anchor, row.points, read(region), width, height)
+    kept = row
     if again.name and (not row.name or again.confidence > row.confidence):
         again.rank, again.rank_read = row.rank, row.rank_read
         again.flags += [flag for flag in row.flags if flag.startswith("rank read")]
-        return again
-    return row
+        kept = again
+    if not kept.alliance and again.alliance:
+        kept.alliance, kept.tag, kept.rest_score = again.alliance, again.tag, again.rest_score
+        kept.flags = [flag for flag in kept.flags if flag != "no alliance"]
+    return kept
 
 
 def parse_page(words: list[Word], width: int, height: int) -> Page:

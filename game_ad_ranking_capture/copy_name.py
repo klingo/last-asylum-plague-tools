@@ -6,8 +6,11 @@ clipboard, which `device.clipboard` reads. Both overlays are closed again with t
 was (the list does not move). Every step is checked against the screen the OCR sees: a portrait that opens nothing, a
 profile that has no username or a Copy that leaves the clipboard as it was only cost the name (`copy` returns None and
 the OCR's reading stays); a screen that is none of the expected ones, or overlays that do not close, raise
-`NavigationError`, since the scan must not go on tapping on top of them. A name equal to what the clipboard held before is no answer (the
-game's usernames are unique): the Copy is pressed once more, then given up. A Stop does nothing more (`device.Stopped`):
+`NavigationError`, since the scan must not go on tapping on top of them. A name equal to what the clipboard held before
+is no answer (the game's usernames are unique): the Copy is pressed once more, then given up. BlueStacks shares the
+Windows clipboard with Android, so text copied on the computer meanwhile can replace the name: a text that cannot be a
+username (longer than the game allows, or with a space) or that does not fit the username the profile screen itself
+shows (`consistent`) is no answer either, and the Copy is pressed again. A Stop does nothing more (`device.Stopped`):
 the cards stay open, to be closed by hand.
 """
 
@@ -18,16 +21,29 @@ from collections.abc import Callable
 import numpy as np
 
 import config as C
+from namematch import fold, is_subsequence
 from ocr import Word
 from screens import NavigationError, Screen, identify
 
 MAX_CLOSES = 4  # taps on an X before the overlays count as stuck
-MAX_NAME = 60  # characters: the game's names are far shorter, anything longer was not a name
+MAX_NAME = 20  # characters: the longest of 359 known usernames has 16, none has a space
+
+
+def consistent(shown: str, copied: str) -> bool:
+    """Whether `copied` can be the name the screen shows as `shown` (the OCR's reading of the username line, which the
+    game's font draws with squares for characters it lacks): the letters the OCR saw are in it in that order (or the
+    other way round: the OCR saw more than there is). Where the OCR saw no letter at all, the name is made of
+    symbols or of scripts it cannot read, and has no letter of the Latin alphabet in it."""
+    seen, real = fold(shown), fold(copied)
+    if not seen:
+        return not any(c.isascii() and c.isalpha() for c in copied)
+    return is_subsequence(seen, real) or is_subsequence(real, seen)
 
 
 class NameCopier:
-    def __init__(self, device, ocr, progress: Callable[[str], None] = print):
+    def __init__(self, device, ocr, progress: Callable[[str], None] = print, secondary=None):
         self.device, self.ocr, self.progress = device, ocr, progress
+        self.username_ocr = secondary or ocr  # the Cyrillic engine reads Latin too: it reads the username line
 
     def look(self) -> tuple[np.ndarray, list[Word], Screen]:
         frame = self.device.settled()
@@ -54,10 +70,13 @@ class NameCopier:
         height, width = frame.shape[:2]
         button = next((word for word in words if word.text.strip().lower() == "copy"), None)
         x, y = (button.cx, button.cy) if button else (C.PROFILE_COPY[0] * width, C.PROFILE_COPY[1] * height)
+        line = self.username_ocr.read(frame, C.PROFILE_NAME_REGION)
+        shown = "".join(word.text for word in sorted(line, key=lambda word: word.x0))
         for _ in range(2):
             self.device.tap(x, y)
             text = (self.device.clipboard() or "").strip()
-            if text and text != before and "\n" not in text and len(text) <= MAX_NAME:
+            plain = text and not any(c.isspace() for c in text) and len(text) <= MAX_NAME
+            if plain and text != before and consistent(shown, text):
                 return text
         return None
 

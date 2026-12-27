@@ -99,3 +99,32 @@ def test_the_two_overlays_of_a_players_portrait_and_the_copy_button_are_recognis
     assert abs(copy.cx / WIDTH - 0.821) < 0.02 and abs(copy.cy / HEIGHT - 0.304) < 0.01  # where PROFILE_COPY is
     heading = next(w for w in doctor if w.text.strip().lower() == "doctor info")
     assert abs(heading.cy - 305) < 10  # the height of its X
+
+
+def test_the_username_line_of_the_profile_of_a_name_of_squares_reads_as_nothing():
+    secondary = Ocr(cyrillic=True)
+    try:
+        secondary.read(np.zeros((200, 200, 3), np.uint8))
+    except Exception as error:  # no models and no internet
+        pytest.skip(f"the OCR models are not available: {error}")
+    import config as C
+    from copy_name import consistent
+
+    line = secondary.read(cv2.imread(str(FIXTURES / "user_profile.png")), C.PROFILE_NAME_REGION)
+    shown = "".join(word.text for word in sorted(line, key=lambda word: word.x0))
+    assert consistent(shown, "■□■") and not consistent(shown, "Stranger")
+
+
+def test_an_alliance_the_first_engine_drops_is_read_by_the_second():
+    """The first engine sees `[]` of `[Рус]АнгелыИнквизиции` (it drops Cyrillic text), which used to leave the card with no alliance."""
+    primary, secondary = Ocr(), Ocr(cyrillic=True)
+    try:
+        primary.read(np.zeros((200, 200, 3), np.uint8))
+        secondary.read(np.zeros((200, 200, 3), np.uint8))
+    except Exception as error:  # no models and no internet
+        pytest.skip(f"the OCR models are not available: {error}")
+    card = cv2.imread(str(FIXTURES / "card_cyrillic_alliance.png"))
+    frame = np.full((HEIGHT, WIDTH, 3), (235, 222, 214), np.uint8)
+    frame[700 : 700 + card.shape[0]] = card
+    row = scan.Scanner(NoWords(), primary, secondary).read_page(frame).rows[0]
+    assert (row.name, row.tag, row.alliance, row.flags) == ("-Fury-", "Рус", "АнгелыИнквизиции", [])

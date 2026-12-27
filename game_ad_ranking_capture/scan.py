@@ -77,8 +77,11 @@ class Scanner:
         words = self.primary.read(frame, (0, R.LOOKUP[0], 1, R.LOOKUP[1]))
         page = R.parse_page(words, width, height)
         again = lambda region: self.secondary.read(frame, region)  # noqa: E731
+        second = ("no name", "no alliance")  # what the second engine (Cyrillic) is asked about, besides a weak reading
         page.rows = [
-            R.refine(row, again, width, height) if "no name" in row.flags or row.confidence < C.MIN_CONFIDENCE else row
+            R.refine(row, again, width, height)
+            if any(flag in row.flags for flag in second) or row.confidence < C.MIN_CONFIDENCE
+            else row
             for row in page.rows
         ]
         for row in page.rows:

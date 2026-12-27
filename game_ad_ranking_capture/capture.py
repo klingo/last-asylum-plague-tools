@@ -196,7 +196,7 @@ def run_capture(
         secondary,
         progress,
         should_stop,
-        NameCopier(device, primary, progress),
+        NameCopier(device, primary, progress, secondary),
         lambda name, tag: corrections.load().names.sure(name, tag),  # with the rosters as they are now
     )
     rosters_asked = False
