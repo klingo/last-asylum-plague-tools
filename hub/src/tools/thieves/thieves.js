@@ -1,7 +1,7 @@
 /**
  * The thieves of a server's map, from the tracker's key API (pure, no I/O: index.js does the calls).
  *
- * `GET /v1/map/<server>?layers=thieves` (a Pro key, 1 request; the envelope and the clock are `../caravans/map.js`) has a `thieves`
+ * `GET /v1/map/<server>?layers=thieves` (a Pro key, 1 request; the envelope and the clock are `../map/map.js`) has a `thieves`
  * list: the Thief Leader camps on the map, each with `x`, `y`, `level`, `power`, `leaves_at` (when it is gone, Unix seconds),
  * `protected_until` (not used: the rule below is the page's, from `leaves_at`) and `found_by` (the player who owns it). A thief lives about
  * 3.9 hours. The rows were never seen with data (see map.js), so they are read leniently; `tracker_api/openapi.json` has `MapThief`.
@@ -19,8 +19,8 @@
  * by the page.
  */
 
-import { mapBounds } from '../caravans/bounds.js';
-import { mapClock, namedPlayer, toMs } from '../caravans/map.js';
+import { mapBounds } from '../map/bounds.js';
+import { mapClock, namedPlayer, toMs } from '../map/map.js';
 
 /** How long a thief is on the map (ms). */
 const LIFETIME_MS = 4 * 3_600_000;

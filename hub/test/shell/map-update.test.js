@@ -26,7 +26,7 @@ function element(tag) {
 globalThis.document = { hidden: false, createElement: element, createElementNS: (namespace, tag) => element(tag) };
 const { createMapUpdate } = await import('../../public/shell/map-update.js');
 
-/** The Worker's answer to `GET /api/caravans/update` for a visitor without the action password and a cron that scans (`nextAutoSec` in seconds). */
+/** The Worker's answer to `GET /api/map/update` for a visitor without the action password and a cron that scans (`nextAutoSec` in seconds). */
 const answer = (patch = {}) => ({ kid: 127, job: null, cooldownSec: 0, problem: null, budgetUsed: false, doneAt: 1000, nextAutoSec: 0, behindHome: false, manual: false, auto: false, ...patch });
 
 let reply; // what the next polls answer: a function of the call number
@@ -71,7 +71,7 @@ afterEach(() => {
 test('a visitor without the action password follows the cron: auto=0, a countdown, then the wheel and a poll every ten seconds', async () => {
     reply = (n) => answer({ nextAutoSec: n === 1 ? 120 : 0 });
     await update.load();
-    assert.match(calls[0], /kid=127&auto=0$/);
+    assert.match(calls[0], /^\/api\/map\/update\?kid=127&auto=0$/); // the map tool's route, not the caravans'
     assert.equal(ring(), 'ring state-counting'); // `auto: false` doesn't end the polling or the ring here
     await advance(100);
     assert.equal(calls.length, 1); // until the countdown's end nothing is asked

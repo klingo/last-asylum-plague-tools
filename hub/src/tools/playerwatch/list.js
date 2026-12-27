@@ -32,7 +32,7 @@ export async function watchedUids(env) {
     return Object.keys((await readList(env)).players);
 }
 
-/** Whether Player Watch is on with players to watch: then the home server counts as watched for the scans (`overview` in `../caravans/index.js`). */
+/** Whether Player Watch is on with players to watch: then the home server counts as watched for the scans (`overview` in `../map/index.js`). */
 export async function isStanding(env) {
     return isWatching(await readList(env));
 }

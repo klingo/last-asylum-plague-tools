@@ -1,10 +1,10 @@
 // The update of a server's map, for the pages that show one (Pumpkin Caravans, Visitors, Thief Hunt, Territory Plan): the countdown ring to the next update, what the
-// scan is doing, and the button that starts one early. The state is read from /api/caravans/update (see src/tools/caravans/index.js): every poll
+// scan is doing, and the button that starts one early. The state is read from /api/map/update (see src/tools/map/index.js): every poll
 // with the action password tells the Worker that somebody is watching this server, which is what makes it start the scans by itself (and follow their jobs), so a
 // page that is open is a page that is kept up to date; a hidden tab doesn't poll. Without it (`auto: false` in the answer) nothing is
 // scanned for the visitor: no ring, no button, no more polls, only the link to the tracker's own site (which only the admin sees, see below: the box is then hidden for the others). The Territory Plan (`follow`) is the exception: its server is scanned by Player Watch's cron
 // whether a page is open or not, so every visitor, with or without the action password, follows that scan (the polls are free for the tracker: they read the Worker's state, and a job's status is not charged) and the page loads the new map when it is made. The button (`needs-action`: only the action password and the admin
-// password see it) is `POST /api/caravans/update`: the same scan a little early, never against the kingdom's wait or the keys' slots. The admin
+// password see it) is `POST /api/map/update`: the same scan a little early, never against the kingdom's wait or the keys' slots. The admin
 // also gets a link to the tracker's own map page (`tracker-link`, `needs-admin`: the tracker's own map update is for its Pro members only), where its own "Update Map" button may be tried: its cooldown is not the API key's, so both
 // can be used. A scan started there is not one of ours (the page doesn't follow it; the new map shows once the kept view is renewed). When a scan has ended
 // (the Worker says when: `doneAt`) the page loads its map again. The texts are the page's own (`update.*`, `error.*` in its i18n/<language>.json); the
@@ -81,7 +81,7 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload, waiting = () =
         state.starting = true;
         state.startError = null;
         render();
-        const { status, body } = await api('POST', `/api/caravans/update?kid=${server}`);
+        const { status, body } = await api('POST', `/api/map/update?kid=${server}`);
         state.starting = false;
         if (kid() !== server) return;
         if (status === 200) {
@@ -137,7 +137,7 @@ export function createMapUpdate({ box, t, kid, freshLeft, reload, waiting = () =
             state.timer = setTimeout(load, ms);
         };
         if (document.hidden) return later(IDLE_MS);
-        const { status, body } = await api('GET', `/api/caravans/update?kid=${server}${follow ? '&auto=0' : !manualStart || state.armed ? '&auto=1' : ''}`);
+        const { status, body } = await api('GET', `/api/map/update?kid=${server}${follow ? '&auto=0' : !manualStart || state.armed ? '&auto=1' : ''}`);
         if (kid() !== server) return; // another server was looked up meanwhile: its own look follows
         if (status !== 200) {
             state.update = null;

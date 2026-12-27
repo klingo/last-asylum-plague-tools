@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { getDoc, putDoc } from '../../src/db.js';
-import { handle as caravans } from '../../src/tools/caravans/index.js';
+import { handle as map } from '../../src/tools/map/index.js';
 import { tick } from '../../src/tools/playerwatch/index.js';
 import { isolate, makeEnv, mapApi } from '../helpers.js';
 
@@ -202,7 +202,7 @@ test('a page poll and the cron share the scan: a started scan is not started twi
     await at(0, [city(111, 'Anna', 500, 400, true)]);
     const starts = () => api.calls.filter((c) => c.method === 'POST').length;
     assert.equal(starts(), 1);
-    const poll = await caravans(new Request('https://hub.test/api/caravans/update?kid=127&auto=1', { headers: { Authorization: 'Bearer act' } }), env, '/update', minutes(1)); // a page's poll a minute later, by the same clock
+    const poll = await map(new Request('https://hub.test/api/map/update?kid=127&auto=1', { headers: { Authorization: 'Bearer act' } }), env, '/update', minutes(1)); // a page's poll a minute later, by the same clock
     assert.equal(poll.status, 200);
     await at(2);
     assert.equal(starts(), 1);

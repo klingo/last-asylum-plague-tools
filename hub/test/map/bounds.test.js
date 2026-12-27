@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_BOUNDS, mapBounds } from '../../src/tools/caravans/bounds.js';
+import { DEFAULT_BOUNDS, mapBounds } from '../../src/tools/map/bounds.js';
 
 test('the bounds of the tracker are used: the playable squares are min to max - 1, max is the border', () => {
     assert.deepEqual(mapBounds({ bounds: { min: 1, max: 1000 } }), { min: 1, max: 1000 });

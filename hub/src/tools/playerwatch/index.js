@@ -6,7 +6,7 @@
  *
  * Where the data comes from: a player's position and shield are only as new as the tracker's last scan of the game map (a profile's `?fresh=1` doesn't
  * change that), so the Worker makes the scans: while Player Watch is switched on, the home server counts as watched (`scanForWatch` in
- * `../caravans/index.js`: the same slots, kingdom gap, day's map budget and leases as a page's poll; one scan per key every 10 minutes and the tracker takes a kingdom only every 10 minutes, so a reading about every 10 minutes; with `PLAYERWATCH_API_KEY` set its scans, map reads and
+ * `../map/index.js`: the same slots, kingdom gap, day's map budget and leases as a page's poll; one scan per key every 10 minutes and the tracker takes a kingdom only every 10 minutes, so a reading about every 10 minutes; with `PLAYERWATCH_API_KEY` set its scans, map reads and
  * profile lookups use that key alone) and its map is read once per scan for everything the home pages show; the watched players
  * are the `playerwatch` view of that read (`HOME_VIEW`), which every look at the home map keeps. The cron (`tick`, every minute that is no daily job's: cron.js) follows the scan, takes the
  * new view when its scan is newer than the last one handled and compares each player with the last reading. Players are followed by their `uid`
@@ -30,7 +30,7 @@ import { fail, json } from '../../http.js';
 import { claimLease, releaseLease } from '../../tracker/cache.js';
 import { askApi } from '../../tracker/index.js';
 import { keysOf, watchKeyIndex } from '../../tracker/keys.js';
-import { HOME_VIEW, scanForWatch, viewAfterScan } from '../caravans/index.js';
+import { HOME_VIEW, scanForWatch, viewAfterScan } from '../map/index.js';
 import { parseQuery } from '../plunder/watchlist.js';
 import { detectChanges, readingOfPlayer, readingOfProfile } from './detect.js';
 import { MAX_PLAYERS, isWatching, loadDocs, readList } from './list.js';

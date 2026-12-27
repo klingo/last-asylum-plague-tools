@@ -11,9 +11,9 @@
  * `detectChanges` compares a reading with the one before: the shield dropped (or the player is open at the very first sighting), a move (shielded or
  * not, but not at the drop, whose alert has the new place), a rename and an alliance change (also to or from none).
  */
-import { mapBounds } from '../caravans/bounds.js';
+import { mapBounds } from '../map/bounds.js';
 import { playerOf } from '../caravans/foreigners.js';
-import { mapClock, toMs } from '../caravans/map.js';
+import { mapClock, toMs } from '../map/map.js';
 
 /**
  * What the home map's view keeps for the watched players (`HOME_VIEW`'s `playerwatch`): the map's clock and edges and the players of `uids` that are

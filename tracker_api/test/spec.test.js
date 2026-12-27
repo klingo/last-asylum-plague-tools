@@ -96,7 +96,7 @@ test('a route that starts work is a POST that says who may call it and when, and
         assert.equal(method, 'post');
         assert.match(operation.description, /action password/);
         assert.match(operation.description, /only when somebody with the action password presses/);
-        assert.match(operation.description, /never by a script/); // by itself only for a watched page, within the key's slots (hub/src/tools/caravans/auto.js)
+        assert.match(operation.description, /never by a script/); // by itself only for a watched page, within the key's slots (hub/src/tools/map/auto.js)
         assert.ok(operation['x-used-by'].length > 0);
     }
 });
@@ -116,7 +116,7 @@ test('a route marked never-called is a POST (nothing we only read) and says so',
 
 test('the routes the tools use are all in the spec', () => {
     const used = new Set(operations.flatMap(({ operation }) => operation['x-used-by']));
-    for (const wanted of ['hub/src/tools/squads/job.js#tick', 'hub/src/tools/plunder/index.js#refreshAll', 'hub/src/tools/arena/index.js#refreshAll', 'hub/src/tools/caravans/index.js#handle']) {
+    for (const wanted of ['hub/src/tools/squads/job.js#tick', 'hub/src/tools/plunder/index.js#refreshAll', 'hub/src/tools/arena/index.js#refreshAll', 'hub/src/tools/map/index.js#handle']) {
         assert.ok(used.has(wanted), wanted);
     }
 });

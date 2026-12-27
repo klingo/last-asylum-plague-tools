@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { beforeEach, test } from 'node:test';
 import { putDoc } from '../../src/db.js';
-import { handle } from '../../src/tools/caravans/index.js';
+import { handle as caravans } from '../../src/tools/caravans/index.js';
+import { handle as map } from '../../src/tools/map/index.js';
 import { findRaidTargets } from '../../src/tools/caravans/raid.js';
 import { isRaidDay, offered } from '../../public/caravans/servers.js';
 import { PAGES } from '../../public/shell/pages.js';
@@ -33,8 +34,10 @@ beforeEach(() => {
     env = makeEnv();
 });
 async function look(path, now, password = null, method = 'GET') {
-    const request = new Request(`https://hub.test/api/caravans${path}`, { method, headers: password ? { Authorization: `Bearer ${password}` } : {} });
-    const response = await handle(request, env, path.split('?')[0], now);
+    const route = path.split('?')[0];
+    const tool = route === '/update' ? 'map' : 'caravans'; // the raid's targets are the caravans' tool's, the scans of its server the map tool's
+    const request = new Request(`https://hub.test/api/${tool}${path}`, { method, headers: password ? { Authorization: `Bearer ${password}` } : {} });
+    const response = await (tool === 'map' ? map : caravans)(request, env, route, now);
     return { status: response.status, body: await response.json() };
 }
 

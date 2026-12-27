@@ -8,9 +8,9 @@
  * 127's map a handful of players. Every field: `tracker_api/openapi.json` (`getMap`).
  */
 
-import { mapBounds } from './bounds.js';
+import { mapBounds } from '../map/bounds.js';
 import { HIVE_RULE, findHives } from './hives.js';
-import { mapClock } from './map.js';
+import { mapClock } from '../map/map.js';
 
 /** One city as a player, or null where it isn't what it should be. */
 export function playerOf(city) {

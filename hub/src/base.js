@@ -5,7 +5,7 @@
  * is first looked up by name and the home server until it has been read.
  */
 import { getDoc } from './db.js';
-import { parseKid } from './tools/caravans/caravans.js';
+import { parseKid } from './tools/map/map.js';
 
 /** The player's base as the pages need it (a place, a kingdom and the alliance tag), or null while the Plunder Watch has none. */
 export async function baseOf(env) {

@@ -258,7 +258,7 @@
           "Map"
         ],
         "summary": "A server's map, by layer (Pro)",
-        "description": "One kingdom's map as the tracker last scanned it (`scanned_at`, Unix seconds; `age_sec` is how old that is as it answers), by layer. **Needs a Pro key** (an active Patreon membership of the tracker): any other key gets `403 pro_required` and is not charged. Every call is one request of the key's day, whatever `layers` is. `layers` is a comma list of `cities` (which brings `alliances`), `resources`, `thieves`, `caravans`, `mechs`, `royal_city`; the default is all of them, and a full kingdom is several MB (about 15'000 cities: 3 MB for `cities` alone, 0.5 MB gzipped), so ask for what is needed. The tools use `cities`, `thieves`, `caravans` and `mechs`. `x0`, `y0`, `x1`, `y1` keep only what lies in that box. A kingdom is scanned every 6 hours and whenever somebody runs `postMapUpdate`. An unknown server answers `404 unknown_server`. **Not documented, observed once (2026-12-12): the answer seemed to be reused for about 30 seconds** (the response said `cache-control: private, max-age=30`, which only addresses clients; two reads 21 s apart had the same `age_sec`). The tracker's docs say nothing of caching on the map routes and nothing of how soon a finished scan shows in the map (they say only: when the job is `done`, read its `map_url`). So a map read right after a scan finished may still be the old one: check `scanned_at` against the scan and ask again later (the hub does, `scanMissing`), and read the job's `map_url` once (the hub does, if it is an address of this API's own map: `scanMapPath`).\n\nWhat was seen and what was not: the envelope, `cities`, `alliances` and `bounds` are real answers (server 88, 2026-12-12). The `thieves` and `caravans` lists were EMPTY on every server asked (98, 100, 107, 110, 127, 88: their events were off), so the rows of those two are written from the docs' field names only (`x-meaning: inferred`: the shape of `owner`, `found_by`, `from` and `to` is a guess, which the hub's readers `src/tools/caravans/map.js` accept leniently). `mechs` was EMPTY on server 127 on 2026-12-25 and carries rows since 2026-12-27 (168 territories: 84 cities and 84 strongholds; `MapMech` is written from that real answer, the meaning of `state` and `fight_at` is inferred); `royal_city` was asked for there and answered with the Royal City and its holding alliance; on 2026-12-27 its fields were only `x`, `y` (500, 500), `alliance` and `king` (`player_id`, `name`): **no protection timer or any other time**, and the Royal City is not in `mechs` either. `resources` was never asked for. The hub's Territory Plan reads `mechs` (`src/tools/territory/territory.js`: the holder and the protection timer). This replaces the website's `/api/map`, which answers 403 to everybody but the website since 2026-12.",
+        "description": "One kingdom's map as the tracker last scanned it (`scanned_at`, Unix seconds; `age_sec` is how old that is as it answers), by layer. **Needs a Pro key** (an active Patreon membership of the tracker): any other key gets `403 pro_required` and is not charged. Every call is one request of the key's day, whatever `layers` is. `layers` is a comma list of `cities` (which brings `alliances`), `resources`, `thieves`, `caravans`, `mechs`, `royal_city`; the default is all of them, and a full kingdom is several MB (about 15'000 cities: 3 MB for `cities` alone, 0.5 MB gzipped), so ask for what is needed. The tools use `cities`, `thieves`, `caravans` and `mechs`. `x0`, `y0`, `x1`, `y1` keep only what lies in that box. A kingdom is scanned every 6 hours and whenever somebody runs `postMapUpdate`. An unknown server answers `404 unknown_server`. **Not documented, observed once (2026-12-12): the answer seemed to be reused for about 30 seconds** (the response said `cache-control: private, max-age=30`, which only addresses clients; two reads 21 s apart had the same `age_sec`). The tracker's docs say nothing of caching on the map routes and nothing of how soon a finished scan shows in the map (they say only: when the job is `done`, read its `map_url`). So a map read right after a scan finished may still be the old one: check `scanned_at` against the scan and ask again later (the hub does, `scanMissing`), and read the job's `map_url` once (the hub does, if it is an address of this API's own map: `scanMapPath`).\n\nWhat was seen and what was not: the envelope, `cities`, `alliances` and `bounds` are real answers (server 88, 2026-12-12). The `thieves` and `caravans` lists were EMPTY on every server asked (98, 100, 107, 110, 127, 88: their events were off), so the rows of those two are written from the docs' field names only (`x-meaning: inferred`: the shape of `owner`, `found_by`, `from` and `to` is a guess, which the hub's readers `src/tools/map/map.js` accept leniently). `mechs` was EMPTY on server 127 on 2026-12-25 and carries rows since 2026-12-27 (168 territories: 84 cities and 84 strongholds; `MapMech` is written from that real answer, the meaning of `state` and `fight_at` is inferred); `royal_city` was asked for there and answered with the Royal City and its holding alliance; on 2026-12-27 its fields were only `x`, `y` (500, 500), `alliance` and `king` (`player_id`, `name`): **no protection timer or any other time**, and the Royal City is not in `mechs` either. `resources` was never asked for. The hub's Territory Plan reads `mechs` (`src/tools/territory/territory.js`: the holder and the protection timer). This replaces the website's `/api/map`, which answers 403 to everybody but the website since 2026-12.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Server"
@@ -507,7 +507,7 @@
         "x-cost": 1,
         "x-freshness": "As old as the tracker's last scan of the kingdom (`scanned_at`): every 6 hours, and whenever somebody runs `postMapUpdate`.",
         "x-used-by": [
-          "hub/src/tools/caravans/index.js#handleView",
+          "hub/src/tools/map/index.js#handleView",
           "hub/src/tools/territory/territory.js#findTerritories",
           "hub/src/tools/playerwatch/detect.js#findWatched"
         ]
@@ -638,8 +638,8 @@
         ],
         "x-cost": 1,
         "x-used-by": [
-          "hub/src/tools/caravans/index.js#handle",
-          "hub/src/tools/caravans/index.js#scanForWatch"
+          "hub/src/tools/map/index.js#handle",
+          "hub/src/tools/map/index.js#scanForWatch"
         ]
       }
     },
@@ -707,8 +707,8 @@
         "x-cost": 0,
         "x-freshness": "Live.",
         "x-used-by": [
-          "hub/src/tools/caravans/index.js#handle",
-          "hub/src/tools/caravans/index.js#scanForWatch"
+          "hub/src/tools/map/index.js#handle",
+          "hub/src/tools/map/index.js#scanForWatch"
         ]
       }
     },

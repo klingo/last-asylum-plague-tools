@@ -6,7 +6,7 @@ const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
 const seconds = (ms) => ms / 1000;
 
-/** A thief of the map's `thieves` list, in the shape the docs' field names suggest (not yet seen with data: see src/tools/caravans/map.js). */
+/** A thief of the map's `thieves` list, in the shape the docs' field names suggest (not yet seen with data: see src/tools/map/map.js). */
 const row = (owner, goneInHours, power = 31_500_000, tag = 'AP3X', level = levelOfPower(power)) => ({
     x: 364,
     y: 376,

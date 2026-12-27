@@ -27,7 +27,7 @@ ME = "Klingo"
 # manual calls). Which keys are Pro is MAP_KEYS below. The tracker's own count caps a key whatever is set here.
 PRO_DAILY_BUDGET = 1900
 FREE_DAILY_BUDGET = 900
-# Of those, how many the map pages (every look at a map and every scan started, `src/tools/caravans/usage.js`) may use per UTC day: everybody can
+# Of those, how many the map pages (every look at a map and every scan started, `src/tools/map/usage.js`) may use per UTC day: everybody can
 # cause looks and, with a page open, scans, so they must not use up what the squad snapshot and the Plunder Watch need. Used up: the pages show the
 # last map kept, no scan starts.
 MAP_DAILY_BUDGET = 1000

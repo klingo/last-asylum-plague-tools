@@ -1,7 +1,7 @@
 /**
  * When the Worker starts a map scan by itself (pure, no I/O: index.js does the calls and keeps the documents).
  *
- * A scan is started for the servers somebody has a map page open on (`watched`: the page polls `GET /api/caravans/update` while its tab is
+ * A scan is started for the servers somebody has a map page open on (`watched`: the page polls `GET /api/map/update` while its tab is
  * visible, and every poll marks its server as watched for `WATCH_MS`); nobody watching, nothing is scanned (the one standing watcher is Player Watch: while it is switched on, `scanForWatch` counts the home server as watched). Two rules decide the time:
  *  - the kingdom: it can be scanned only `KINGDOM_GAP_MS` (10 minutes) after its last scan by anybody (`kingdomLeftMs`, from the kept views' scan
  *    times and the server's own state);

@@ -1,19 +1,17 @@
 /**
- * The caravans of a server's map, from the tracker's key API (pure, no I/O: index.js does the calls).
+ * The caravans of a server's map, from the tracker's key API (pure, no I/O: index.js and ../map/index.js do the calls).
  *
- * `GET /v1/map/<server>?layers=caravans` (a Pro key, 1 request; the envelope and the clock are map.js) has a `caravans` list: the
+ * `GET /v1/map/<server>?layers=caravans` (a Pro key, 1 request; the envelope and the clock are ../map/map.js) has a `caravans` list: the
  * caravans and alliance trains on the road, each with `kind`, `quality_name` (`N` to `UR+`, the rarest), `times_plundered`, `owner`,
  * `from`, `to`, `departed_at` and `arrives_at` (Unix seconds) and a `position` the tracker works out for the moment it answers
  * (not used here: the page works its own out from the two ends and the times, `positionAt` in `public/caravans/format.js`). The
- * rows were never seen with data (see map.js), so they are read leniently; `tracker_api/openapi.json` has `MapCaravan`. The finder
+ * rows were never seen with data (see ../map/map.js), so they are read leniently; `tracker_api/openapi.json` has `MapCaravan`. The finder
  * keeps the caravans of `CARAVAN_QUALITY` that nobody has plundered yet (`times_plundered` is `CARAVAN_PLUNDERED`) and that are still
  * on the way, soonest to arrive first.
  */
 
-import { KINGDOM_GAP_MS } from '../../../public/caravans/servers.js';
-import { mapBounds } from './bounds.js';
-import { mapClock, namedPlayer, placeOf, toMs } from './map.js';
-import { API_REUSE_MS } from './update.js';
+import { mapBounds } from '../map/bounds.js';
+import { mapClock, namedPlayer, placeOf, toMs } from '../map/map.js';
 
 /** The quality of the caravans to find (the highest tier). */
 export const CARAVAN_QUALITY = 'UR+';
@@ -23,36 +21,6 @@ export const CARAVAN_PLUNDERED = 0;
 export const TRAIN_KIND = 2;
 /** A Golden Train is listed until it has been plundered this often (twice). */
 export const TRAIN_PLUNDERED_LIMIT = 2;
-/** The least time between two reads of a view (the tracker reuses its answers that long: asking sooner gets the same map). */
-export const REREAD_MIN_MS = API_REUSE_MS;
-/** How often a view whose map is already older than `KINGDOM_GAP_MS` is read again: a newer scan may be there any time, nothing tells. */
-export const OVERDUE_REREAD_MS = 60_000;
-/** A view without a scan time is reused this long (ms). */
-const UNDATED_REUSE_MS = 300_000;
-
-/**
- * When a kept view (`body` as `findCaravans` and the others make it, `fetchedAt` ms) is read again. Every look costs a request of the key's
- * day, but a caravan is on the road for only about 14 minutes (half an hour missed five of them once: a view read from a 3 hour old scan, kept
- * after somebody else's scan had found them), so the view is kept until a newer map can exist, by the map's own clock, not ours: its scan
- * plus `KINGDOM_GAP_MS` (a view read when the map was 9:55 old is read again 30 seconds later, not 10 minutes). A map that is older than
- * that already is read again after `OVERDUE_REREAD_MS`. Never sooner than `REREAD_MIN_MS` after the last read. A scan seen to finish ends
- * it at once (index.js).
- */
-export function viewDueAt(body, fetchedAt) {
-    if (body.scanAt == null) return fetchedAt + UNDATED_REUSE_MS;
-    const ageAtRead = body.serverMs - body.scanAt;
-    return fetchedAt + (ageAtRead >= KINGDOM_GAP_MS ? OVERDUE_REREAD_MS : Math.max(REREAD_MIN_MS, KINGDOM_GAP_MS - ageAtRead));
-}
-/** The highest server number accepted (the tracker knows a few hundred). */
-export const MAX_KID = 9999;
-
-/** A server number from text (1 to `MAX_KID`, digits only), else null. */
-export function parseKid(value) {
-    const text = String(value ?? '').trim();
-    if (!/^\d{1,4}$/.test(text)) return null;
-    const kid = Number(text);
-    return kid >= 1 && kid <= MAX_KID ? kid : null;
-}
 
 /** One row of `caravans` as a caravan, or null where the row isn't what it should be. */
 function caravanOf(row) {

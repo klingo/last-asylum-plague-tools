@@ -7,7 +7,7 @@ import { getDoc } from '../../src/db.js';
 import { tick } from '../../src/tools/ranks/job.js';
 import { findCaravans } from '../../src/tools/caravans/caravans.js';
 import { findForeigners } from '../../src/tools/caravans/foreigners.js';
-import { afterStart } from '../../src/tools/caravans/update.js';
+import { afterStart } from '../../src/tools/map/update.js';
 import { findThieves } from '../../src/tools/thieves/thieves.js';
 import { changeRowId, nextChanges } from '../../src/tools/territory/changes.js';
 import { findTerritories } from '../../src/tools/territory/territory.js';

@@ -148,7 +148,8 @@ test('every text key the page script uses exists', () => {
 });
 
 test('every error the Worker answers with has a text', () => {
-    const source = readFileSync(join(PUBLIC, '..', '..', 'src', 'tools', 'caravans', 'index.js'), 'utf8');
+    const tools = join(PUBLIC, '..', '..', 'src', 'tools');
+    const source = ['caravans', 'map'].map((tool) => readFileSync(join(tools, tool, 'index.js'), 'utf8')).join('\n'); // the views and the scans the page follows
     const names = new Set([...source.matchAll(/fail\('(\w+)'/g)].map((m) => m[1]));
     for (const name of ['unauthorized', 'forbidden', 'too_many']) if ('caravans' !== 'caravans') names.add(name);
     for (const name of names) {

@@ -3,9 +3,9 @@
 // /api/caravans/list and draws them (soonest to arrive first, the order the Worker gives), the Golden Trains (alliance caravans, `trains`) apart from them
 // in a table of their own, numbered G1, G2 ..., and on the map with their own picture. The countdowns are worked out from
 // the Worker's server clock and redrawn every few seconds without asking again. Next to them is the status of the
-// server's map update (/api/caravans/update, polled; shell/map-update.js), with a button that starts a scan for whoever has the action password;
+// server's map update (/api/map/update, polled; shell/map-update.js), with a button that starts a scan for whoever has the action password;
 // when a scan has ended the caravans are loaded again. Every text comes from i18n/<language>.json; names go
-// in as text, never as markup. The language is the masthead's (shell/nav.js). The routes are in src/tools/caravans/index.js.
+// in as text, never as markup. The language is the masthead's (shell/nav.js). The routes are in src/tools/caravans/index.js (the scans: src/tools/map/index.js).
 // Our own server (the kingdom of the player's own profile, else `SERVER` in wrangler.toml; read from /api/config: `state.home`) has a page of its own, visitors.html (the same script, `VISITORS`): no server to pick, and its map shows the
 // players who are from another server (/api/caravans/foreigners) as dots (blue if shielded, red if not) and in the table, not the caravans, and on it the
 // alliance hives (a dashed box with the tag).

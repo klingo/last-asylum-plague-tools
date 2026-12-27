@@ -1,5 +1,5 @@
 /**
- * The territories of the home server's map, from the tracker's key API (pure, no I/O: `../caravans/index.js` does the call).
+ * The territories of the home server's map, from the tracker's key API (pure, no I/O: `../map/index.js` does the call).
  *
  * `GET /v1/map/<server>?layers=mechs` (a Pro key; read together with the cities and the thieves, `HOME_VIEW`) has a `mechs` list: since 2026-12-27 one row
  * for each of the Frozen Era's 168 cities and strongholds (`tracker_api/openapi.json`, `MapMech`). A row is read leniently (its place `x`, `y`, and the
@@ -10,7 +10,7 @@
  * `tag` being `''` where the row names no holder, `allianceName` that holder's name, `protectedUntil` the end of the tile's protection in Unix seconds (compare it with
  * the map's own clock, `serverMs`), `state` the tracker's word for the tile's state and `name` the territory's own name (`Village`), each `null` where the row has none; rows that lie on no tile are only counted. The map's own clock comes with it, as with every view.
  */
-import { mapClock } from '../caravans/map.js';
+import { mapClock } from '../map/map.js';
 import { tagKey } from '../../../public/territory/alliances.js';
 import { isTakeable, tileAt } from '../../../public/territory/grid.js';
 

@@ -117,30 +117,30 @@ test('a map without a `mechs` list, or whose rows lie on no tile, is a changed f
 
 test('the update poll with auto=0 follows a scan but never marks the server as watched or starts one; the usual poll of the home server does', async () => {
     const api = mapApi({ jobs: { 7: { status: 'scanning', progress_pct: 40 } } });
-    const manual = await call(env, '/api/caravans/update?kid=127&auto=0', { password: ACTION });
+    const manual = await call(env, '/api/map/update?kid=127&auto=0', { password: ACTION });
     assert.deepEqual([manual.status, manual.body.manual, manual.body.nextAutoSec, manual.body.job, manual.body.auto], [200, true, null, null, true]);
     assert.deepEqual(api.calls, []);
     assert.equal(await getDoc(env.DB, 'map', 'watch'), null);
-    const usual = await call(env, '/api/caravans/update?kid=127', { password: ACTION });
+    const usual = await call(env, '/api/map/update?kid=127', { password: ACTION });
     assert.equal(usual.body.manual, false);
     assert.deepEqual(api.calls.filter((c) => c.method === 'POST').map((c) => c.path), ['/v1/map/127/update']);
     // once a scan goes, the manual poll still follows it (the job is free)
-    const following = await call(env, '/api/caravans/update?kid=127&auto=0', { password: ACTION });
+    const following = await call(env, '/api/map/update?kid=127&auto=0', { password: ACTION });
     assert.equal(following.body.job.status, 'scanning');
 });
 
 test('with Player Watch on, the auto=0 poll of the home server is not manual: it counts down to the cron\'s scan, for a visitor without the action password too, and still starts nothing', async () => {
     await putDoc(env.DB, 'playerwatch', 'list', { active: true, players: { 111: { name: 'Anna', addedAt: 'x' } } });
     const api = mapApi({});
-    const visitor = await call(env, '/api/caravans/update?kid=127&auto=0', { password: null });
+    const visitor = await call(env, '/api/map/update?kid=127&auto=0', { password: null });
     assert.deepEqual([visitor.status, visitor.body.auto, visitor.body.manual], [200, false, false]); // `auto: false`: nothing is scanned for this visitor, the cron's scans are what it waits for
     assert.equal(typeof visitor.body.nextAutoSec, 'number');
-    const action = await call(env, '/api/caravans/update?kid=127&auto=0', { password: ACTION });
+    const action = await call(env, '/api/map/update?kid=127&auto=0', { password: ACTION });
     assert.deepEqual([action.body.auto, action.body.manual], [true, false]);
     assert.deepEqual(api.calls, []);
     assert.equal(await getDoc(env.DB, 'map', 'watch'), null);
     // another server's poll is no business of the cron's: manual as before
-    const other = await call(env, '/api/caravans/update?kid=98&auto=0', { password: ACTION });
+    const other = await call(env, '/api/map/update?kid=98&auto=0', { password: ACTION });
     assert.equal(other.body.manual, true);
 });
 
@@ -149,18 +149,18 @@ test('the countdown is the key of the cron\'s: its own key (PLAYERWATCH_API_KEY)
     await putDoc(own.DB, 'playerwatch', 'list', { active: true, players: { 111: { name: 'Anna', addedAt: 'x' } } });
     mapApi({});
     await putDoc(own.DB, 'map', 'slots', { nextAt: { 1: Date.now() + 200_000 } }); // the general key (0) is free now, Player Watch's (1) in 200 s
-    const waiting = await call(own, '/api/caravans/update?kid=127&auto=0', { password: null });
+    const waiting = await call(own, '/api/map/update?kid=127&auto=0', { password: null });
     assert.equal(waiting.body.manual, false);
     assert.ok(waiting.body.nextAutoSec >= 199 && waiting.body.nextAutoSec <= 201, String(waiting.body.nextAutoSec));
     await putDoc(own.DB, 'map', 'slots', { nextAt: {}, notPro: { day: new Date().toISOString().slice(0, 10), keys: [1] } });
-    const noPro = await call(own, '/api/caravans/update?kid=127&auto=0', { password: null });
+    const noPro = await call(own, '/api/map/update?kid=127&auto=0', { password: null });
     assert.deepEqual([noPro.body.manual, noPro.body.nextAutoSec], [true, null]);
 });
 
 test('the button still starts a scan with the action password, as on every map page', async () => {
     const api = mapApi({});
-    assert.equal((await call(env, '/api/caravans/update?kid=127', { method: 'POST', password: VIEW })).status, 403);
-    const started = await call(env, '/api/caravans/update?kid=127', { method: 'POST', password: ACTION });
+    assert.equal((await call(env, '/api/map/update?kid=127', { method: 'POST', password: VIEW })).status, 403);
+    const started = await call(env, '/api/map/update?kid=127', { method: 'POST', password: ACTION });
     assert.equal(started.status, 200);
     assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/127/update']);
 });

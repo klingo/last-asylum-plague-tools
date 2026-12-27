@@ -2,7 +2,7 @@
  * The admin page's data, shown by `public/admin/`: `GET /api/admin/status` (admin password) says when each scheduled job
  * starts (cron.js; `jobs`) or that it runs every minute (`recurring`: Player Watch's map scan, whether it is on, the key it scans with and the map it last handled) and what its last run came to, and what is left of every API key today. A key is told by its place in
  * `LAT_API_KEYS`, never by its text. Asking the tracker about a key (`/v1/quota`) is itself one request, so the answer is
- * reused for `QUOTA_MAX_AGE`. `usage` is today's key usage log per key (tracker/keys.js), thinned, for the chart of the day. `maps` is the day's map calls (looks and scans) against their budget of their own, from `../caravans/usage.js`.
+ * reused for `QUOTA_MAX_AGE`. `usage` is today's key usage log per key (tracker/keys.js), thinned, for the chart of the day. `maps` is the day's map calls (looks and scans) against their budget of their own, from `../map/usage.js`.
  */
 import { ADMIN } from '../../auth.js';
 import { RECURRING, SCHEDULE } from '../../cron.js';
@@ -10,7 +10,7 @@ import { getTexts } from '../../db.js';
 import { fail, json } from '../../http.js';
 import { keyStatus } from '../../tracker/index.js';
 import { readLog, watchKeyIndex } from '../../tracker/keys.js';
-import { budgetOf, callsLeft, readUsage } from '../caravans/usage.js';
+import { budgetOf, callsLeft, readUsage } from '../map/usage.js';
 import { isWatching, loadDocs } from '../playerwatch/list.js';
 import { slotOf } from '../squads/job.js';
 

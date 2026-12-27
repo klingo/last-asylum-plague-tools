@@ -8,10 +8,10 @@
  * foreigners.js.
  */
 
-import { mapBounds } from './bounds.js';
+import { mapBounds } from '../map/bounds.js';
 import { byStrength, playerOf } from './foreigners.js';
 import { HIVE_RULE, findHives } from './hives.js';
-import { mapClock } from './map.js';
+import { mapClock } from '../map/map.js';
 
 export const RAID_LEVEL = 30;
 export const RAID_POWER = 100_000_000;

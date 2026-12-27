@@ -8,7 +8,7 @@
     when this was made (their events were off), so they are the places, powers, levels and times of the old website map of 2026-12-10 (`GET
     https://lastasylumtracker.com/api/map?kid=88`, which answers 403 since), written in the fields the docs name (`leaves_at`, `found_by`,
     `quality_name`, `owner`, `from`, `to` ...). The shape of `found_by`, `owner`, `from` and `to` is an assumption (`_mock` in the file says so, and
-    the readers in `src/tools/caravans/map.js` accept the plausible ones). Replace them with a real answer as soon as an event runs again.
+    the readers in `src/tools/map/map.js` accept the plausible ones). Replace them with a real answer as soon as an event runs again.
   - Its clock is `scanned_at + age_sec`: nothing here depends on today's date. The thieves "disappear" in the 4 hours after it.
   - `test/thieves/fixture.test.js` runs the real format through `findThieves`, the three-hour rule and the Worker's route; `dev/mock-map.js` moves
     the whole file to the present for `npm run dev:mock`.

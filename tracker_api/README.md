@@ -34,8 +34,8 @@ easy on them (cache, never poll), and never call what the spec marks `x-never-ca
 | `getQuota` | `GET /v1/quota` | the key's limit and use | |
 | `getStatus`, `getGameStatus` | `GET /v1/status`, `GET /api/game-status` | whether the game is reachable | |
 | `getMap` | `GET /v1/map/{server}?layers=` (Pro) | a server's map by layer: players (`cities`), thief camps, caravans; also `resources`, `mechs`, `royal_city` (never asked for) | hub: caravans, thieves |
-| `postMapUpdate` | `POST /v1/map/{server}/update` (Pro) | starts a scan of the server's map (20 to 40 s); `x-starts-work`, **only on a click** | hub: caravans (action password) |
-| `getMapJob` | `GET /v1/map/jobs/{job_id}` (Pro) | the scan's progress (free, about once a second) | hub: caravans |
+| `postMapUpdate` | `POST /v1/map/{server}/update` (Pro) | starts a scan of the server's map (20 to 40 s); `x-starts-work`, **only on a click** | hub: map (action password) |
+| `getMapJob` | `GET /v1/map/jobs/{job_id}` (Pro) | the scan's progress (free, about once a second) | hub: map |
 | `getSite...` | `GET /api/players/{uid}`, `/trend`, `/arena`, `/refresh/status`; `/api/alliances/{aid}`, `/trend`, `/history`, `/events`, `/refresh/status` | the website's own, **fresher** player and alliance data, charts, arena heroes, joins and leaves | hub: arena (`/api/players/{uid}`, `/arena`, `/api/search`) |
 | `getSiteServer...`, `getSiteServers` | `GET /api/servers`, `/api/servers/catalog...` | server directory, king, growth, top-100 boards | |
 | `searchSite`, `getSiteLeaderboard...`, `getSiteStats` | `GET /api/search`, `/api/leaderboard`, `/api/stats` | name search, strongest players and alliances, totals | |

@@ -1,6 +1,6 @@
 // The countdown ring of the pages that show a server's map (Pumpkin Caravans, Visitors, Thief Hunt, Territory Plan): a circle that fills up to the next automatic
 // update of the map, with the time left in the middle (the look is map-update.css, the state it shows is the Worker's, see `publicState` in
-// src/tools/caravans/update.js). The Territory Plan's ring (`spinner`) turns into a spinning wheel when the countdown is over. `countdownOf` works out what to show (pure); `ringOf` draws it; map-update.js keeps it running.
+// src/tools/map/update.js). The Territory Plan's ring (`spinner`) turns into a spinning wheel when the countdown is over. `countdownOf` works out what to show (pure); `ringOf` draws it; map-update.js keeps it running.
 import { KEY_GAP_MS } from '../caravans/servers.js';
 import { updateKind } from './format.js';
 import { s } from './map.js';
