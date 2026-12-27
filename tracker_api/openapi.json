@@ -2000,8 +2000,7 @@
           "royal_city": {
             "type": "object",
             "additionalProperties": true,
-            "x-meaning": "unknown",
-            "description": "The Royal City at 500, 500 with its holding `alliance` and the `king` (asked for on server 127 on 2026-12-25: an object; the hub reads the holding `alliance` like a `mechs` row, in `src/tools/territory/territory.js` `royalOf`, and keeps no player, so not the `king`)."
+            "description": "The Royal City, seen on server 127 on 2026-12-28 with `layers=royal_city`: `{ x: 500, y: 500, alliance: { id, tag, name, server }, king: { player_id, name } }`, the same `alliance` object as a `mechs` row. No `protected_until`, `state` or `name` were there (they may appear when it is not held, unknown). The hub reads the holding `alliance` like a `mechs` row, in `src/tools/territory/territory.js` `royalOf`, and keeps no player, so not the `king`)."
           }
         }
       },
