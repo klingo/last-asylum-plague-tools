@@ -267,8 +267,6 @@ export const foundation = (owners, steps, index, tag, protection = {}) => chain(
 export const addStep = (state) => (state.steps.length >= MAX_STEPS ? state : { ...state, steps: [...state.steps, emptyStep()] });
 /** The state without its last step (as it is where there is only one). A step in between is never removed. */
 export const removeLastStep = (state) => (state.steps.length <= 1 ? state : { ...state, steps: state.steps.slice(0, -1) });
-/** The state keeping the steps up to `index`: what changing an earlier step does to the ones after it. */
-export const truncateSteps = (state, index) => ({ ...state, steps: state.steps.slice(0, index + 1) });
 /** The step with its day set ("YYYY-MM-DD"), or, for an empty text, without one. */
 export const withDate = (step, date) => {
     const { date: _old, ...rest } = step;

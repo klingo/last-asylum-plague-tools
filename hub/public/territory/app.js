@@ -6,7 +6,7 @@
 // A tile under protection (the tracker's `protected_until`) has a bubble on the map and the time left above its name ("2d 6h"); the checkbox under the map hides both.
 // The target zone's yellow stars (and its legend and tooltip text) show only with the view password, like the plan.
 // Under the map, a table of how many cities and strongholds each alliance holds on the map shown (`tally`), in the map's colours.
-// Changing a step whose later steps have something planned asks first and deletes them. Messages show in the column beside the map, above the plan.
+// Changing a step keeps the later ones: each rests on the steps before it, so what a change no longer allows is marked invalid there (red, with its reason; red dot on its tab). Messages show in the column beside the map, above the plan.
 //
 // Who holds a tile comes from the tracker's map (`GET /api/territory/map`, the `mechs` list, kept and refreshed like the other map pages) and, for the tiles the
 // tracker doesn't list, from the owners the admin set by hand (the state's `owners`): while the tracker's list is empty, that is every tile. The map is
@@ -25,7 +25,7 @@ import { ageTier, mapAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { ALLIANCES, colorOf, tagKey } from './alliances.js';
 import { DAILY_LIMIT, HELD_LIMIT, TARGET_ZONE, TILES, tileById } from './grid.js';
-import { MAX_STEPS, addStep, candidates, chain, emptyState, evaluate, implement, ownersOf, paint, removeLastStep, setStep, tally, toggle, truncateSteps, withDate } from './plan.js';
+import { MAX_STEPS, addStep, candidates, chain, emptyState, evaluate, implement, ownersOf, paint, removeLastStep, setStep, tally, toggle, withDate } from './plan.js';
 import { drawMap } from './render.js';
 
 /** How often the ages are drawn again (ms). */
@@ -37,8 +37,7 @@ const NO_STEP = { take: [], release: [] };
 // map: the last answer of /api/territory/map (null until loaded or where it failed); loadedAt: when it came (the browser's clock); mapError: what the Worker
 // answered when the map could not be loaded; saved / draft: the state as saved and as it is being edited; me: our alliance's tag; kid: our server;
 // showProtection: the checkbox under the map (the protection timers and bubbles; on at every load); canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
-// tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown (`CURRENT`, -1, for the Current tab); pending: an edit of an earlier step that
-// waits for the admin's yes (`{ index, step }`: it would delete the later steps); armed: the button (`implement` / `remove`) that was clicked once and waits for the second click
+// tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown (`CURRENT`, -1, for the Current tab); armed: the button (`implement` / `remove`) that was clicked once and waits for the second click
 const state = {
     lang: 'en',
     map: null,
@@ -56,7 +55,6 @@ const state = {
     paintTag: '',
     selected: null,
     stepIndex: CURRENT,
-    pending: null,
     armed: null,
     notice: null,
     saving: false,
@@ -139,26 +137,10 @@ const shortLabel = (tile) => `${t(`tile.${tile.kind}`)} ${t('tile.level', { leve
 
 // ---- drawing ----------------------------------------------------------------------------------------------------
 
-/** "Step 3", "Steps 3 and 4" or "Steps 3 to 5" for the steps after the one at `index`. */
-function laterSteps(index) {
-    const first = index + 2;
-    const last = state.draft.steps.length;
-    if (last === first) return t('steps.later_one', { n: first });
-    return t(last === first + 1 ? 'steps.later_two' : 'steps.later_range', { a: first, b: last });
-}
-
-/** The note above the plan: the question of a pending edit with its two buttons, else the last notice or the map's error. */
+/** The note above the plan: the last notice or the map's error. */
 function renderMessage() {
     const node = el('message');
     node.replaceChildren();
-    if (state.pending) {
-        node.append(
-            h('div', {}, t('steps.change_asks', { n: state.pending.index + 1, later: laterSteps(state.pending.index) })),
-            h('div', { className: 'buttons' }, h('button', { type: 'button', onclick: confirmPending }, t('steps.change_confirm')), h('button', { type: 'button', onclick: cancelPending }, t('steps.change_cancel'))),
-        );
-        node.hidden = false;
-        return;
-    }
     const text = state.mapError ? errorText(state.mapError) : (state.notice?.text ?? '');
     node.append(text);
     node.hidden = !text;
@@ -222,7 +204,6 @@ function renderAlliances(owners) {
 function onSelect(tile) {
     state.selected = state.selected === tile.id ? null : tile.id; // a second click on the framed tile lets go of it (and, for the admin, still does what a click does)
     state.notice = null;
-    state.pending = null;
     if (state.canEdit && tile.kind !== 'royal') {
         if (state.mode === 'owners') {
             if (apiIds().has(tile.id)) state.notice = { text: t('notice.api_owned') };
@@ -242,22 +223,9 @@ function onSelect(tile) {
 const isCurrent = () => state.stepIndex === CURRENT;
 const currentStep = () => state.draft.steps[state.stepIndex] ?? NO_STEP;
 
-/** The edit of the shown step: made at once, unless later steps have something planned: they rest on this one and go, so that waits for the admin's yes. */
+/** Edits the shown step. The later steps stay: each rests on this one, and what it no longer allows shows as invalid there (plan.js `chain`). */
 function changeStep(step) {
-    if (state.draft.steps.slice(state.stepIndex + 1).some((later) => stepMarks(later) > 0)) state.pending = { index: state.stepIndex, step };
-    else state.draft = setStep(state.draft, state.stepIndex, step);
-}
-
-function confirmPending() {
-    const { index, step } = state.pending;
-    state.draft = setStep(truncateSteps(state.draft, index), index, step);
-    state.pending = null;
-    render();
-}
-
-function cancelPending() {
-    state.pending = null;
-    render();
+    state.draft = setStep(state.draft, state.stepIndex, step);
 }
 
 /** A button's first click arms it for 4 seconds (it then asks "Sure?"), the second one does it. */
@@ -278,7 +246,6 @@ function setEditing(on) {
     state.canEdit = state.isAdmin && on;
     state.selected = null;
     state.notice = null;
-    state.pending = null;
     disarm();
     render();
 }
@@ -297,7 +264,7 @@ function renderToolbar() {
     bar.hidden = !state.canEdit;
     if (!state.canEdit) return;
     const mode = (name) =>
-        h('button', { type: 'button', 'aria-pressed': String(state.mode === name), onclick: () => ((state.mode = name), (state.notice = null), (state.pending = null), render()) }, t(`mode.${name}`));
+        h('button', { type: 'button', 'aria-pressed': String(state.mode === name), onclick: () => ((state.mode = name), (state.notice = null), render()) }, t(`mode.${name}`));
     bar.append(h('div', { className: 'group' }, h('span', { className: 'label' }, t('mode.label')), mode('plan'), mode('owners')));
     if (state.mode === 'owners') {
         const chip = (tag, text, color) =>
@@ -390,7 +357,6 @@ function setDate(day) {
 
 function selectStep(index) {
     state.stepIndex = index;
-    state.pending = null;
     state.notice = null;
     disarm();
     render();
@@ -528,7 +494,6 @@ async function loadState() {
         state.me = tagKey(body.alliance);
         state.paintTag ||= state.me;
         state.notice = null;
-        state.pending = null;
         state.stepIndex = Math.min(state.stepIndex, body.state.steps.length - 1);
     } else if (status !== 401) state.notice = { text: errorText(body) };
     render();
@@ -544,7 +509,6 @@ async function persist(doc) {
         state.saved = body.state;
         state.draft = structuredClone(body.state);
         state.notice = null;
-        state.pending = null;
     } else state.notice = { text: errorText(body) };
     render();
     return status === 200;

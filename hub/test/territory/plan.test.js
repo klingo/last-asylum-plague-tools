@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_STEPS, addStep, withDate, candidates, chain, dayEnd, emptyState, evaluate, foundation, implement, ownersOf, paint, removeLastStep, setStep, tally, toggle, truncateSteps, validState } from '../../public/territory/plan.js';
+import { MAX_STEPS, addStep, withDate, candidates, chain, dayEnd, emptyState, evaluate, foundation, implement, ownersOf, paint, removeLastStep, setStep, tally, toggle, validState } from '../../public/territory/plan.js';
 
 // The east edge of the map (X across, Y up), kinds and levels as the grid has them:
 //   Y 412   C5:662  S4:737  C3:812  S2:887  C1:962
@@ -264,6 +264,18 @@ test('each step rests on the steps before it: the owners at its start are the ow
     assert.deepEqual(chain(owners, [plan(['887:262']), plan(['887:412']), plan(['812:337'])], ME).map((link) => outcome(link.evaluation)), [['ok'], ['ok'], ['ok']]);
 });
 
+test('changing an earlier step keeps the later ones: what it no longer allows turns invalid there, and valid again once it is allowed again', () => {
+    const owners = held(START);
+    const steps = [plan(['887:262']), plan(['812:337']), plan(['812:187'])]; // 812:337 and 812:187 both touch 887:262, which step 1 takes
+    const outcomes = (list) => chain(owners, list, ME).map((link) => outcome(link.evaluation));
+    assert.deepEqual(outcomes(steps), [['ok'], ['ok'], ['ok']]);
+    const changed = setStep({ ...emptyState(), steps }, 0, plan()).steps; // step 1 no longer takes 887:262
+    assert.equal(changed.length, 3);
+    assert.deepEqual(changed.slice(1), steps.slice(1)); // the later steps are untouched
+    assert.deepEqual(outcomes(changed), [[], ['not_adjacent'], ['not_adjacent']]); // both lost the neighbour they rested on
+    assert.deepEqual(outcomes(steps), [['ok'], ['ok'], ['ok']]); // and they work again with step 1 as it was
+});
+
 test('the tiles an earlier step gives up are listed for the steps after it, until somebody takes them again', () => {
     const owners = held(['962:337', '887:412']);
     const links = chain(owners, [plan([], ['887:412']), plan([], []), plan(['887:412'], []), plan([], [])], ME);
@@ -286,7 +298,7 @@ test('"Implemented": step 1 goes into the hand-made owners and the other steps m
     assert.deepEqual(implement({ ...state, steps: [plan(['887:262'])] }, owners, ME).steps, [plan()]);
 });
 
-test('steps are added up to the limit, only the last one is removed, and changing an earlier one keeps the steps up to it', () => {
+test('steps are added up to the limit, only the last one is removed, and changing a step keeps the others', () => {
     let state = emptyState();
     state = addStep(state);
     assert.equal(state.steps.length, 4);
@@ -295,7 +307,6 @@ test('steps are added up to the limit, only the last one is removed, and changin
     let few = { ...emptyState(), steps: [plan(['887:262']), plan(['812:337']), plan(['812:187'])] };
     assert.deepEqual(removeLastStep(few).steps, [plan(['887:262']), plan(['812:337'])]);
     assert.equal(removeLastStep({ ...few, steps: [plan()] }).steps.length, 1);
-    assert.deepEqual(truncateSteps(few, 1).steps, few.steps.slice(0, 2));
     few = setStep(few, 0, plan(['962:412']));
     assert.deepEqual(few.steps.map((step) => step.take), [['962:412'], ['812:337'], ['812:187']]);
 });

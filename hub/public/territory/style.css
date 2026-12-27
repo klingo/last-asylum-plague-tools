@@ -21,7 +21,6 @@ main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 .muted { color: var(--text-2); }
 .small { font-size: 12px; }
 .notice { padding: 8px 12px; border: 1px solid var(--warn); border-radius: 8px; background: var(--map-stat); color: var(--warn); overflow-wrap: anywhere; }
-.notice .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 button { background: var(--surface-2); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 6px 12px; font: inherit; cursor: pointer; }
 button:hover:not(:disabled), button:focus-visible { border-color: var(--link); outline: none; }
 button:disabled { opacity: 0.5; cursor: default; }

@@ -90,12 +90,6 @@
     "broken": "Something in this step no longer works",
     "implemented": "Implemented",
     "implemented_title": "Step 1 is done in the game: its takes become ours and its releases nobody's, the other steps move down and the plan has one step less.",
-    "change_asks": "Changing Step {n} deletes {later}. Continue?",
-    "later_one": "Step {n}",
-    "later_two": "Steps {a} and {b}",
-    "later_range": "Steps {a} to {b}",
-    "change_confirm": "Change and delete later steps",
-    "change_cancel": "Cancel",
     "date_label": "Planned for",
     "date_clear": "Remove the date",
     "date_view": "Planned for {date}"
