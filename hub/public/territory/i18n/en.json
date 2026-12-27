@@ -39,12 +39,12 @@
     "res": "{n} RES",
     "buff": "{type} +{bonus}%",
     "free": "Nobody holds it",
-    "from_api": "held by {tag}, from the tracker",
-    "by_hand": "held by {tag}, set by hand",
-    "from_step": "held by {tag}, after Step {n}",
+    "by_hand": "set by hand",
+    "from_step": "after Step {n}",
     "released_in": "given up in Step {n}",
     "target": "target zone",
-    "protected": "protected for {time}"
+    "protected": "protected for {time}",
+    "protected_until": "protected for {time} until {when}"
   },
   "protection": {
     "days_hours": "{d}d {h}h",

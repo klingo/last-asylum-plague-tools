@@ -179,11 +179,14 @@ function renderCell(owners, released, results, protection) {
     const tile = state.selected && tileById(state.selected);
     if (!tile) return void node.append(t('map.select'));
     const owner = owners[tile.id];
-    node.append(h('div', {}, labelOf(tile, owner, protection[tile.id])));
+    node.append(h('div', {}, labelOf(tile, owner))); // the protection is on the muted line below (the tooltip on the map has its time left in its label)
     if (tile.kind === 'royal') return;
-    const how = { api: 'tile.from_api', hand: 'tile.by_hand', step: 'tile.from_step' };
+    const how = { hand: 'tile.by_hand', step: 'tile.from_step' }; // the tracker's holders need no note: it is where holders come from
     const free = released[tile.id] !== undefined ? t('tile.released_in', { n: released[tile.id] + 1 }) : t('tile.free');
-    node.append(h('div', { className: 'muted small' }, owner ? t(how[owner.source], { tag: owner.tag, n: (owner.step ?? 0) + 1 }) : free));
+    const ends = protection[tile.id] && protectionEnds()[tile.id]; // the end of the protection in the viewer's time, with the time left
+    // one muted line: the protection's end, then a holder that is not the tracker's (set by hand, after a step); a tile nobody holds says so (the holder's tag is in the title)
+    const details = [owner ? null : free, ends ? t('tile.protected_until', { time: protection[tile.id], when: `${formatMoment(ends)} ${zoneName()}` }) : null, owner && how[owner.source] ? t(how[owner.source], { n: (owner.step ?? 0) + 1 }) : null].filter(Boolean);
+    if (details.length > 0) node.append(h('div', { className: 'muted small' }, details.join(' · ')));
     const mark = results.get(`take:${tile.id}`) ?? results.get(`release:${tile.id}`);
     if (mark) node.append(h('div', { className: 'small' }, `${t(`plan.${mark.type}`)}${mark.ok ? '' : ` · ${t(`reason.${mark.reason}`)}`}`));
 }

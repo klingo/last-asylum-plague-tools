@@ -39,12 +39,12 @@
     "res": "{n} RES",
     "buff": "{type} +{bonus}%",
     "free": "Никто не удерживает",
-    "from_api": "удерживает {tag}, по данным трекера",
-    "by_hand": "удерживает {tag}, указано вручную",
-    "from_step": "удерживает {tag}, после шага {n}",
+    "by_hand": "указано вручную",
+    "from_step": "после шага {n}",
     "released_in": "отдано в шаге {n}",
     "target": "целевая зона",
-    "protected": "под защитой ещё {time}"
+    "protected": "под защитой ещё {time}",
+    "protected_until": "под защитой ещё {time}, до {when}"
   },
   "protection": {
     "days_hours": "{d}д {h}ч",
