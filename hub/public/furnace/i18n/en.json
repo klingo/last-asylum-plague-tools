@@ -47,8 +47,6 @@
     "mines": "Iron Ore mines",
     "mine": "Mine {n}",
     "mineRate": "+{n}/h",
-    "bonus": "Extra production +{n}/h",
-    "bonusNote": "Source not known yet",
     "have": "On hand",
     "ore": "Iron Ore",
     "coal": "Charcoal",
@@ -108,7 +106,6 @@
     "build": "Build times are ignored: every upgrade is taken as finished at once.",
     "order": "Charcoal always upgrades your lowest mine, Iron Ore upgrades the Furnace.",
     "rounded": "The upgrade costs are rounded values from lastasylum.gg.",
-    "extra": "The extra {n} Iron Ore per hour has a source we do not know yet: switch it on only if you have it.",
     "events": "The {n} Charcoal a day from Alliance Duel and Survival Battle is spread evenly over the day.",
     "exchange": "Double Exchange is available now and then every {hours} h; exchanges are planned only for those moments."
   },

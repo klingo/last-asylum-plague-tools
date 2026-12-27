@@ -8,7 +8,7 @@ const NOW = Date.UTC(2026, 11, 23);
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const EVENT_PER_HOUR = DAILY_EVENT_CHARCOAL / 24;
-const base = { mines: [10, 10, 8, 5, 0], level: 12, ore: 100_000, coal: 50_000, bonus: false, coalPerHour: 5_000, reduction: 12.5, now: NOW };
+const base = { mines: [10, 10, 8, 5, 0], level: 12, ore: 100_000, coal: 50_000, coalPerHour: 5_000, reduction: 12.5, now: NOW };
 const maxed = Array(5).fill(MAX_MINE_LEVEL);
 
 test('the tables cover every level and add up to the site totals', () => {

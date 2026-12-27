@@ -9,7 +9,6 @@ const NOW = Date.UTC(2026, 11, 23, 12);
 const HOUR = 3_600_000;
 const state = {
     mines: [10, 10, 8, 5, 0],
-    bonus: false,
     reduction: 0,
     level: 12,
     ore: 100_000,

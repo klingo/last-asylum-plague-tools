@@ -47,8 +47,6 @@
     "mines": "Eisenerz-Minen",
     "mine": "Mine {n}",
     "mineRate": "+{n}/Std.",
-    "bonus": "Zusätzliche Produktion +{n}/Std.",
-    "bonusNote": "Quelle noch unklar",
     "have": "Vorhanden",
     "ore": "Eisenerz",
     "coal": "Holzkohle",
@@ -108,7 +106,6 @@
     "build": "Bauzeiten werden ignoriert: Jedes Upgrade gilt sofort als fertig.",
     "order": "Holzkohle verbessert immer deine niedrigste Mine, Eisenerz den Ofen.",
     "rounded": "Die Upgrade-Kosten sind gerundete Werte von lastasylum.gg.",
-    "extra": "Die zusätzlichen {n} Eisenerz pro Stunde haben eine noch unbekannte Quelle: schalte sie nur ein, wenn du sie hast.",
     "events": "Die {n} Holzkohle pro Tag aus Allianz-Duell und Überlebenskampf werden gleichmäßig über den Tag verteilt.",
     "exchange": "Der Doppelte Tausch ist jetzt und dann alle {hours} Std. verfügbar; getauscht wird nur zu diesen Zeitpunkten."
   },

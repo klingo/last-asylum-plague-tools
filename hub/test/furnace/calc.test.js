@@ -1,16 +1,14 @@
 /** The Blazing Furnace's next-upgrade arithmetic: what is missing, how long it takes and when. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BONUS_ORE_PER_HOUR, MAX_FURNACE_LEVEL, MAX_MINE_LEVEL, MINE_COUNT, UPGRADE_ORE, furnaceEta, orePerHour, parseAmount, parseFurnaceLevel, parseMines, parsePercent, reducedCost, stepPercent, upgradeOre } from '../../public/furnace/calc.js';
+import { MAX_FURNACE_LEVEL, MAX_MINE_LEVEL, MINE_COUNT, UPGRADE_ORE, furnaceEta, orePerHour, parseAmount, parseFurnaceLevel, parseMines, parsePercent, reducedCost, stepPercent, upgradeOre } from '../../public/furnace/calc.js';
 
 test('every mine level gives 720 Iron Ore per hour, an inactive mine (0) none', () => {
     assert.equal(orePerHour([0, 0, 0, 0, 0]), 0);
     assert.equal(orePerHour([1, 0, 0, 0, 0]), 720);
     assert.equal(orePerHour([30, 25, 12, 1, 0]), 68 * 720);
     assert.equal(orePerHour(Array(MINE_COUNT).fill(MAX_MINE_LEVEL)), 108_000);
-    assert.equal(orePerHour([0, 0, 0, 0, 0], true), BONUS_ORE_PER_HOUR); // the extra production alone
-    assert.equal(orePerHour([30, 0, 0, 0, 0], true), 21_600 + 1_400);
-    assert.equal(orePerHour([30, 0, 0, 0, 0], false), 21_600);
+    assert.equal(orePerHour([30, 0, 0, 0, 0]), 21_600);
 });
 
 test('the saved mine levels come back as stored, anything else is five inactive mines', () => {

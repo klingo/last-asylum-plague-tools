@@ -74,7 +74,7 @@ const sum = (numbers) => numbers.reduce((total, n) => total + n, 0);
  * the mines' levels added up), `minesMaxedAt` the moment all five mines are at 30 (`null` if they were not when the run ended),
  * `exchanges` the exchanges made as `{ at, direction: 'toCoal' | 'toOre', amount }`.
  */
-export function simulate({ mines, level, ore, coal, bonus = false, coalPerHour, reduction = 0, now, plan = null, tail = false }) {
+export function simulate({ mines, level, ore, coal, coalPerHour, reduction = 0, now, plan = null, tail = false }) {
     const levels = [...mines];
     const coalRate = coalPerHour + DAILY_EVENT_CHARCOAL / 24;
     const horizon = HORIZON_DAYS * 24;
@@ -134,7 +134,7 @@ export function simulate({ mines, level, ore, coal, bonus = false, coalPerHour, 
             due += EXCHANGE.cooldownHours;
             continue;
         }
-        const oreRate = orePerHour(levels, bonus);
+        const oreRate = orePerHour(levels);
         let step = plan !== null ? due - hours : Infinity; // to the next thing that happens: an exchange, or a resource meeting a price
         if (!minesMaxed() && coalRate > 0) step = Math.min(step, (mineCost() - coal) / coalRate);
         if (furnace < MAX_FURNACE_LEVEL && oreRate > 0) step = Math.min(step, (furnaceCost() - ore) / oreRate);

@@ -323,8 +323,7 @@ upgrade**, the **setup** (all inputs), the **Double Exchange** card and the **ke
 follow in that order and a slim bar at the bottom keeps "Level 30 in ..." in view once the headline has scrolled away; from 1000 px the setup is a sticky column of its own
 and the rest the right one. The table loses its Mines column at 640 px and under.
 
-**Setup.** Labelled groups: the five Iron Ore mines (0 = inactive, 30 at most, 720 Iron Ore per hour per level, the total in the heading; a switch adds the extra
-1'400 an hour some players have, **of a source not known yet**, which the page says), the Iron Ore and Charcoal on hand (`82.5k`, `1.2m` or ' , . space thousands work, shown as
+**Setup.** Labelled groups: the five Iron Ore mines (0 = inactive, 30 at most, 720 Iron Ore per hour per level, the total in the heading), the Iron Ore and Charcoal on hand (`82.5k`, `1.2m` or ' , . space thousands work, shown as
 `82'500` once the field is left), the Blazing Furnace level and the cost reduction (percent, one decimal; the up and down arrow keys move it by 0.5), the Charcoal per hour of the
 strongholds (the Alliance Duel and the Survival Battle add a fixed `DAILY_EVENT_CHARCOAL` = 390'000 a day on top, spread evenly over the day; both are listed, with the total per hour) and the
 RES bonuses (Weekly Era Pass +250, Phantom Skin +100). A field that can't be read shows its error under it (`aria-invalid`) and the last good value stays in use.
@@ -354,7 +353,7 @@ and the finish with and without. The switch on the card decides whether the date
 don't matter (checked against trying every combination on a small case in `test/furnace/sim.test.js`; on random cases it matched within a minute in 35 of 36 and was at most 12
 minutes off). It only chooses at the fixed moments (the first now, then every 47.5 hours), not at any time in between.
 
-**Code.** `calc.js` (parsers, the next upgrade's arithmetic), `sim.js` (the way to level 30), `store.js` (the state and its `localStorage` keys: `furnace_mines`, `furnace_bonus`,
+**Code.** `calc.js` (parsers, the next upgrade's arithmetic), `sim.js` (the way to level 30), `store.js` (the state and its `localStorage` keys: `furnace_mines`,
 `furnace_reduction`, `furnace_level`, `furnace_ore`, `furnace_coal`, `furnace_coal_rate`, `furnace_pass`, `furnace_skin`, `furnace_exchange`, `furnace_amounts_at`; the old
 `furnace_last` is dropped) and `model.js` (what each card shows) are pure and tested; `render.js` draws the cards and `app.js` wires the inputs. Nothing is sent. The pictures are
 `assets/buildings/{2001,2009_1,pic_city_15}.png` (the Iron Mine, greyed out at level 0; the Blazing Furnace; the strongholds that make Charcoal) and `assets/icons/{coal,iron,exchange}.png`.

@@ -64,7 +64,7 @@ function keyDates(state, rows, chosen, from, now) {
  */
 export function buildModel(state, now) {
     const from = Math.min(state.amountsAt ?? now, now);
-    const perHour = orePerHour(state.mines, state.bonus);
+    const perHour = orePerHour(state.mines);
     const age = { ms: now - from, stale: now - from > STALE_MS };
     const income = { strongholds: state.coalRate, daily: DAILY_EVENT_CHARCOAL, perHour: state.coalRate + DAILY_EVENT_CHARCOAL / 24 };
     const next = nextUpgrade(state, perHour, from, now);
@@ -76,7 +76,7 @@ export function buildModel(state, now) {
     }
 
     const analysis = analyse(
-        { mines: state.mines, level: state.level, ore: state.ore, coal: state.coal, bonus: state.bonus, coalPerHour: state.coalRate, reduction: state.reduction, now: from },
+        { mines: state.mines, level: state.level, ore: state.ore, coal: state.coal, coalPerHour: state.coalRate, reduction: state.reduction, now: from },
         { pass: state.pass, skin: state.skin, exchange: state.exchange },
     );
     const { chosen } = analysis;

@@ -9,7 +9,7 @@
 import { h } from '../shell/dom.js';
 import { fmt } from '../shell/format.js';
 import { loadTexts } from '../shell/i18n.js';
-import { BONUS_ORE_PER_HOUR, MAX_FURNACE_LEVEL, MAX_MINE_LEVEL, MINE_COUNT, ORE_PER_MINE_LEVEL, orePerHour, parseAmount, parsePercent, stepPercent } from './calc.js';
+import { MAX_FURNACE_LEVEL, MAX_MINE_LEVEL, MINE_COUNT, ORE_PER_MINE_LEVEL, orePerHour, parseAmount, parsePercent, stepPercent } from './calc.js';
 import { buildModel } from './model.js';
 import { createView } from './render.js';
 import { DAILY_EVENT_CHARCOAL, ERA_PASS_RES, EXCHANGE, PHANTOM_SKIN_RES } from './sim.js';
@@ -23,7 +23,6 @@ const state = loadState(localStorage, Date.now());
 document.title = t('header.title');
 el('title').textContent = t('header.title');
 for (const node of document.querySelectorAll('[data-text]')) node.textContent = t(node.dataset.text);
-el('bonus-label').textContent = t('setup.bonus', { n: fmt(BONUS_ORE_PER_HOUR) });
 el('pass-label').textContent = t('setup.pass', { n: ERA_PASS_RES });
 el('skin-label').textContent = t('setup.skin', { n: PHANTOM_SKIN_RES });
 
@@ -65,7 +64,7 @@ function showMines() {
         tile.classList.toggle('off', state.mines[i] === 0);
         rate.textContent = t('setup.mineRate', { n: fmt(state.mines[i] * ORE_PER_MINE_LEVEL) });
     });
-    el('rate').textContent = t('unit.perHour', { n: fmt(orePerHour(state.mines, state.bonus)) });
+    el('rate').textContent = t('unit.perHour', { n: fmt(orePerHour(state.mines)) });
 }
 
 // an amount: the Iron Ore and Charcoal on hand (typing them sets the moment the amounts count from) and the Charcoal per hour
@@ -118,12 +117,11 @@ el('level').addEventListener('change', () => {
     commit();
 });
 
-// the switches: the extra production, the RES bonuses and the Double Exchange
-for (const [id, key] of [['bonus', 'bonus'], ['pass', 'pass'], ['skin', 'skin'], ['exchange-use', 'exchange']]) {
+// the switches: the RES bonuses and the Double Exchange
+for (const [id, key] of [['pass', 'pass'], ['skin', 'skin'], ['exchange-use', 'exchange']]) {
     el(id).checked = state[key];
     el(id).addEventListener('change', () => {
         state[key] = el(id).checked;
-        if (id === 'bonus') showMines();
         commit();
     });
 }
@@ -134,7 +132,6 @@ const ASSUMPTIONS = [
     ['assumptions.build', {}],
     ['assumptions.order', {}],
     ['assumptions.rounded', {}],
-    ['assumptions.extra', { n: fmt(BONUS_ORE_PER_HOUR) }],
     ['assumptions.events', { n: fmt(DAILY_EVENT_CHARCOAL) }],
     ['assumptions.exchange', { hours: EXCHANGE.cooldownHours }],
 ];

@@ -13,7 +13,6 @@ function storage(entries = {}) {
 
 const state = {
     mines: [30, 25, 20, 10, 0],
-    bonus: true,
     reduction: 12.5,
     level: 17,
     ore: 82_500,
@@ -28,7 +27,6 @@ const state = {
 test('nothing saved gives the defaults, with the amounts counted from now', () => {
     assert.deepEqual(loadState(storage(), NOW), {
         mines: [0, 0, 0, 0, 0],
-        bonus: false,
         reduction: 0,
         level: 1,
         ore: 0,
@@ -69,8 +67,9 @@ test('the moment of the amounts is never in the future', () => {
     assert.equal(loadState(saved, NOW).amountsAt, NOW);
 });
 
-test('the snapshot of the old Calculate button is dropped', () => {
-    const saved = storage({ furnace_last: '{"have":5}' });
+test('the snapshot of the old Calculate button and the extra production switch are dropped', () => {
+    const saved = storage({ furnace_last: '{"have":5}', furnace_bonus: '1' });
     loadState(saved, NOW);
     assert.equal(saved.getItem('furnace_last'), null);
+    assert.equal(saved.getItem('furnace_bonus'), null);
 });

@@ -42,10 +42,8 @@ export const MINE_COUNT = 5; // the Iron Ore mines a player can have
 export const MAX_MINE_LEVEL = 30; // a mine's level runs from 0 (inactive) to this
 export const ORE_PER_MINE_LEVEL = 720; // Iron Ore per hour that every level of a mine gives
 
-export const BONUS_ORE_PER_HOUR = 1_400; // an extra production some players have, of a source not known yet: the page lets them switch it on
-
-/** The Iron Ore per hour of the mines, given as their levels, plus the extra production when `bonus` is on. */
-export const orePerHour = (levels, bonus = false) => levels.reduce((sum, level) => sum + level * ORE_PER_MINE_LEVEL, bonus ? BONUS_ORE_PER_HOUR : 0);
+/** The Iron Ore per hour of the mines, given as their levels. */
+export const orePerHour = (levels) => levels.reduce((sum, level) => sum + level * ORE_PER_MINE_LEVEL, 0);
 
 /**
  * The mine levels as the page keeps them in localStorage (a JSON array): `MINE_COUNT` whole numbers from 0 to `MAX_MINE_LEVEL`.
