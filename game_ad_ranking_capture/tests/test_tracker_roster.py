@@ -576,3 +576,20 @@ def test_a_member_who_left_gets_no_zero_for_the_days_after_and_a_card_is_still_a
     later = stored_week(wed=[(1, "Ann", 800)])  # no day left on which she was a member, and no card
     later["meta"]["my_tag"] = "SoIM"
     assert [p["name"] for p in aggregate.week_table(later, fixes, members, utc(2026, 11, 20))["players"]] == ["Ann"]
+
+
+def test_a_tag_the_tracker_spells_with_a_latin_letter_is_the_cyrillic_tag_of_the_ranking(tmp_path):
+    """The tracker has `Pус` (a Latin P), the OCR reads `Рус` (all Cyrillic): the same tag to the eye."""
+    tracker = FakeTracker()
+    tracker.members[3] = alliance_answer(3, "Pус", "АнгелыИнквизиции", 106, "Антон38rus", "Tschiri")
+    week = stored_week(mon=[(1, "Sauron", 900), (2, "Антон38rus", 800)])
+    week["meta"].update(my_tag="SoIM", my_server=127, opponent_server=106, alliances={"SoIM": "Mice", "Рус": "АнгелыИнквизиции"})
+    week["days"]["mon"]["rows"][1].update(alliance="АнгелыИнквизиции", tag="Рус")
+    said = []
+    assert T.refresh("2026-W47", week, said.append, directory=tmp_path, get=tracker) is True
+    assert any("АнгелыИнквизиции [Pус] #106, 2 names" in line for line in said)
+    book = T.load_book(tmp_path)
+    assert book.sure("Антон38rus", "Рус") is True and book.sure("Tschiri", "Рус") is True
+    assert book.sure("Nobody", "Рус") is False  # the alliance has a roster now
+    assert T.refresh("2026-W47", week, said.append, directory=tmp_path, get=tracker) is True
+    assert len(tracker.calls) == 3  # the second run asked nothing: the week has the alliance (found by its look-alike tag)

@@ -24,11 +24,13 @@ from weeks import day_date
 ROW_KEYS = ("rank", "name", "tag", "points")
 UNREADABLE = "?"  # the name of a card whose name the OCR could not read (a name made of symbols)
 CONFUSABLE = str.maketrans({"l": "i", "|": "i", "1": "i", "0": "o"})  # applied to the lower-cased text (I -> i, O -> o)
+LOOK_ALIKES = str.maketrans(dict(zip("аеорсхукмтнвіјѕ", "aeopcxykmthbijs")))  # Cyrillic lower case that looks Latin
 
 
 def spelling_key(text: str) -> str:
-    """The text without spaces or case, with look-alike characters (I l | 1, 0 O) merged: one key is one name."""
-    return re.sub(r"\s+", "", text).lower().translate(CONFUSABLE)
+    """The text without spaces or case, with look-alike characters (I l | 1, 0 O, Cyrillic letters that look Latin) merged:
+    one key is one name. The tracker spells the tag `Pус` with a Latin P where the OCR reads a Cyrillic Р."""
+    return re.sub(r"\s+", "", text).lower().translate(LOOK_ALIKES).translate(CONFUSABLE)
 
 
 def week_path(week: str, directory: Path = C.DATA_DIR) -> Path:

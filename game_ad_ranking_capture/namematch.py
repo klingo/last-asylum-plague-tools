@@ -30,7 +30,7 @@ from collections import Counter
 from collections.abc import Iterable
 from difflib import SequenceMatcher
 
-from store import CONFUSABLE, UNREADABLE, spelling_key
+from store import CONFUSABLE, LOOK_ALIKES, UNREADABLE, spelling_key
 
 CLOSE = 0.85  # how alike (0 to 1) two keys must be for step 3
 MARGIN = 0.08  # how much closer the best name must be than the second best
@@ -38,7 +38,6 @@ SCRAMBLED = 0.8  # the share of a scrambled name's letters that are the roster n
 SUGGEST = 0.6  # how alike a roster name must be to be suggested for a name that is not in the roster
 MIN_KEY = 5  # shorter keys are never matched loosely: one wrong letter is too much of the name
 BLANKS = "ᅟᅠㅤﾠ⠀"  # letters and symbols the game shows as empty space (Hangul fillers, braille blank)
-LOOK_ALIKES = str.maketrans(dict(zip("аеорсхукмтнвіјѕ", "aeopcxykmthbijs")))  # Cyrillic lower case that looks Latin
 
 
 def fold(text: str) -> str:

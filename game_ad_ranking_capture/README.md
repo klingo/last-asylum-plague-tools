@@ -183,7 +183,8 @@ again (`apply_files`), so a new week's files are clean as soon as the scan ends.
   an earlier week has, else by server and tag (case-sensitive), one request of the key each. Without a server number, or
   when the tracker has nothing under it, the alliance is looked up by its full name (`meta.alliances`). Many servers can
   have an alliance of one name, so of those with the tag the one on the server is tried first, and it only counts if it
-  has at least half of the players of the week's ranking (this can take a few requests). The server the tracker gives
+  has at least half of the players of the week's ranking (this can take a few requests). Tags are compared by `store.spelling_key`, which merges look-alike characters, also a Cyrillic letter and the Latin one it
+  looks like (the tracker spells a tag `Pус` with a Latin P, the OCR reads `Рус`). The server the tracker gives
   is written into the week's `meta`. The website's own routes, which needed no key, answer a Cloudflare challenge (403).
 - **The key**: the `LAT_API_KEYS` environment variable (one key, or several separated by commas), else the `LAT_API_KEYS`
   line of `../hub/.dev.vars`, so with the hub set up on this computer there is nothing to do. It is only sent to the key API.

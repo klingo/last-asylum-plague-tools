@@ -88,6 +88,8 @@ def test_tag_spellings_become_the_most_common_one(tmp_path, monkeypatch):
 def test_spelling_key_merges_look_alikes():
     assert store.spelling_key("Bella1401") == store.spelling_key("BellaI401") == store.spelling_key("bellal4o1")
     assert store.spelling_key("Sauron") != store.spelling_key("Sauron2")
+    assert store.spelling_key("Рус") == store.spelling_key("Pус")  # Cyrillic Р and Latin P
+    assert store.spelling_key("Sаuron") == store.spelling_key("Sauron")  # Cyrillic а
 
 
 def test_the_table_has_points_per_day_total_and_average(tmp_path, monkeypatch):
