@@ -152,8 +152,8 @@ function labelOf(tile, owner, shield) {
     return parts.join(' · ');
 }
 
-/** "Stronghold Lv.2 · 887:262" for the plan's list. */
-const shortLabel = (tile) => `${t(`tile.${tile.kind}`)} ${t('tile.level', { level: tile.level })} · ${tile.x}:${tile.y}`;
+/** "Stronghold Lv.2 · 887:262" for the plan's list and the changes (the Royal City has no level). */
+const shortLabel = (tile) => `${t(`tile.${tile.kind}`)}${tile.kind === 'royal' ? '' : ` ${t('tile.level', { level: tile.level })}`} · ${tile.x}:${tile.y}`;
 
 // ---- drawing ----------------------------------------------------------------------------------------------------
 

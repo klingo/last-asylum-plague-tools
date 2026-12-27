@@ -44,6 +44,22 @@ test('a tile the read does not list keeps its holder, so its return is no change
     assert.deepEqual(nextChanges(partial, found(T2 + 1, [tile('962:337', 'SOIM')])).changes, []);
 });
 
+test('the Royal City is a tile like the others: its holder is recorded, a snapshot from before it was read has none (no change), and a read without it keeps it', () => {
+    const royal = (tag) => ({ tag, allianceName: null, protectedUntil: null, state: null, name: null });
+    const withRoyal = (scanAt, tag) => ({ ...found(scanAt, [tile('962:337', 'SOIM')]), royal: tag === undefined ? null : royal(tag) });
+    const first = nextChanges(base, withRoyal(T2, 'SOIM'));
+    assert.deepEqual(first.changes, []); // the baseline snapshot had no entry for it
+    assert.equal(first.snapshot.tags['500:500'], 'SOIM');
+    const T3 = T2 + 6 * 3_600_000;
+    const taken = nextChanges(first.snapshot, withRoyal(T3, 'FLOK'));
+    assert.deepEqual(taken.changes.map((c) => [c.id, c.kind, c.tag, c.from, c.at, c.since]), [['500:500', 'take', 'FLOK', 'SOIM', T3, T2]]);
+    const lost = nextChanges(taken.snapshot, withRoyal(T3 + 1, ''));
+    assert.deepEqual(lost.changes.map((c) => [c.kind, c.tag, c.from]), [['abandon', 'FLOK', null]]);
+    const without = nextChanges(taken.snapshot, withRoyal(T3 + 1, undefined));
+    assert.deepEqual([without.changes, without.snapshot.tags['500:500']], [[], 'FLOK']); // not listed is not a change
+    assert.equal(nextChanges(without.snapshot, withRoyal(T3 + 2, 'FLOK')).changes.length, 0);
+});
+
 test('a change row sorts newest first, and within one read in the map\'s reading order', () => {
     const rows = [
         { id: '962:337', at: T2 },

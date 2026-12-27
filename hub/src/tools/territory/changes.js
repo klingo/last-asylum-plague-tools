@@ -4,7 +4,8 @@
  *
  * The tracker has no capture time for a territory (`fight_at` means something unknown), so a change is dated by the two scans it falls between: it
  * happened after `since` (the scan of the snapshot) and by `at` (the scan that shows it). Rough by design; a tile taken and lost again between two reads
- * is not seen. Hand-made owners never count: they are the admin's guesses, not events.
+ * is not seen. Hand-made owners never count: they are the admin's guesses, not events. The Royal City (`royal` of the territory view, the tile in the middle of the map) is one of the tiles here: its
+ * holder changes like any other's, from the first read that lists it on (the snapshots from before have no entry for it, which is no change).
  *
  * Stored in `documents`, forever (nothing deletes a change): one row per change, `territory_change` / `<at, 13 digits>:<999 - the tile's place in the map's reading order, 3 digits>`
  * = `{ id, kind, tag, from, at, since }` (`id` the tile; `kind` is `take`, `tag` holds it now and `from` held it before, `null` for nobody, or `abandon`, `tag` held it
@@ -22,6 +23,10 @@ import { TILES } from '../../../public/territory/grid.js';
 export const SHOW_CHANGES = 50;
 
 const ORDER = new Map(TILES.map((tile, i) => [tile.id, i]));
+const ROYAL_ID = TILES.find((tile) => tile.kind === 'royal').id;
+
+/** The tiles a read lists with their holders' tags: the territories, and the Royal City where the map has it. */
+const listedOf = (found) => (found.royal ? [...found.tiles, { id: ROYAL_ID, tag: found.royal.tag }] : found.tiles);
 
 /** The change of one tile from holder `before` to `now` ('' for nobody), `null` where there is none. */
 function changeOf(id, before, now, at, since) {
@@ -39,10 +44,12 @@ export const changeRowId = (change) => `${String(change.at).padStart(13, '0')}:$
  */
 export function nextChanges(stored, found) {
     if (!found || !Number.isFinite(found.scanAt)) return { snapshot: stored, changes: [] };
-    const tags = Object.fromEntries(found.tiles.map((tile) => [tile.id, tile.tag]));
+    const listed = listedOf(found);
+    const tags = Object.fromEntries(listed.map((tile) => [tile.id, tile.tag]));
     if (!stored || stored.kid !== found.kid) return { snapshot: { kid: found.kid, scanAt: found.scanAt, tags }, changes: [] };
     if (found.scanAt <= stored.scanAt) return { snapshot: stored, changes: [] };
-    const changes = found.tiles
+    const changes = listed
+        .filter((tile) => tile.id !== ROYAL_ID || tile.id in stored.tags) // the Royal City's first reading is a baseline, not a take
         .map((tile) => changeOf(tile.id, stored.tags[tile.id] ?? '', tile.tag, found.scanAt, stored.scanAt))
         .filter(Boolean)
         .sort((a, b) => ORDER.get(a.id) - ORDER.get(b.id));
