@@ -26,8 +26,8 @@ button:hover:not(:disabled), button:focus-visible { border-color: var(--link); o
 button:disabled { opacity: 0.5; cursor: default; }
 button[aria-pressed='true'] { border-color: var(--link); background: var(--surface-3); }
 
-/* the messages and the plan card: a column of their own beside the map, under it on a phone */
-.side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* the map and the alliances' card in one column, the messages and the plan card in another beside it, under it on a phone */
+.side, .main-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .side .notice[hidden] { display: none; }
 
 /* the map beside the plan and the changes from 940 px, those under the map below that */
@@ -78,9 +78,7 @@ button.change:hover, button.change:focus-visible, button.change[aria-pressed='tr
 .tag.change-take { background: #14301f; color: #6fcf97; }
 .tag.change-abandon { background: #3b1d1d; color: var(--bad); }
 
-/* the alliances' territories under the map */
-.alliances { margin-top: 12px; }
-.sub-title { margin: 0 0 6px; font-size: 15px; }
+/* the alliances' territories in the card under the map */
 .alliances table { width: 100%; border-collapse: collapse; }
 .alliances th, .alliances td { padding: 5px 8px; text-align: left; border-bottom: 1px solid var(--map-border); }
 .alliances th { color: var(--text-2); font-size: 12px; font-weight: 400; }

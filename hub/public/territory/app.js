@@ -267,10 +267,11 @@ function renderChanges() {
     );
 }
 
-/** Under the map: how many cities and strongholds each alliance holds on the map as shown (the shown step's owners), the most territories first, in the map's colours. For the view password or more, two columns add what all its territories give per hour: the Fire Crystals after the Cities, the Charcoal after the Strongholds. */
+/** The card under the map: how many cities and strongholds each alliance holds on the map as shown (the shown step's owners), the most territories first, in the map's colours. For the view password or more, two columns add what all its territories give per hour: the Fire Crystals after the Cities, the Charcoal after the Strongholds. */
 function renderAlliances(owners) {
     const box = el('alliances');
-    box.replaceChildren(h('h3', { className: 'sub-title' }, t('alliances.title')));
+    el('alliances-title').textContent = t('alliances.title');
+    box.replaceChildren();
     const rows = tally(owners);
     if (rows.length === 0) return void box.append(h('p', { className: 'muted small' }, t('alliances.none')));
     const num = (value) => h('td', { className: 'num' }, typeof value === 'number' ? value.toLocaleString(state.lang) : String(value));
