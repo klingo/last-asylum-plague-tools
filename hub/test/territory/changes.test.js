@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { getDoc, latestDocs } from '../../src/db.js';
 import { handle } from '../../src/tools/territory/index.js';
-import { SHOW_CHANGES, changeRowId, nextChanges, readChanges, recordChanges } from '../../src/tools/territory/changes.js';
+import { PROTECT_JITTER_S, SHOW_CHANGES, changeRowId, nextChanges, readChanges, recordChanges } from '../../src/tools/territory/changes.js';
 import { call, isolate, makeEnv, mapApi } from '../helpers.js';
 
 isolate();
@@ -13,11 +14,11 @@ const found = (scanAt, tiles, kid = 127) => ({ kid, scanAt, serverMs: scanAt + 6
 const base = nextChanges(null, found(T1, [tile('962:337', 'SOIM'), tile('887:262', 'FLOK'), tile('812:337'), tile('737:337')])).snapshot;
 
 test('the first read, and the first read of another server, only set the baseline', () => {
-    assert.deepEqual(base, { kid: 127, scanAt: T1, tags: { '962:337': 'SOIM', '887:262': 'FLOK', '812:337': '', '737:337': '' } });
+    assert.deepEqual(base, { kid: 127, scanAt: T1, tags: { '962:337': 'SOIM', '887:262': 'FLOK', '812:337': '', '737:337': '' }, until: {} });
     assert.deepEqual(nextChanges(null, found(T1, [tile('962:337', 'SOIM')])).changes, []);
     const other = nextChanges(base, found(T2, [tile('962:337', 'NSK')], 88));
     assert.deepEqual([other.snapshot.kid, other.changes], [88, []]);
-    assert.deepEqual(nextChanges(null, null), { snapshot: null, changes: [] });
+    assert.deepEqual(nextChanges(null, null), { snapshot: null, changes: [], protections: [] });
 });
 
 test('a take from nobody, a take from another alliance and an abandon are changes between the two scans, in reading order', () => {
@@ -28,12 +29,12 @@ test('a take from nobody, a take from another alliance and an abandon are change
         ['962:337', 'abandon', 'SOIM', null, T2, T1],
         ['887:262', 'take', 'NSK', 'FLOK', T2, T1],
     ]);
-    assert.deepEqual(next.snapshot, { kid: 127, scanAt: T2, tags: { '962:337': '', '887:262': 'NSK', '812:337': 'SOIM', '737:337': '' } });
+    assert.deepEqual(next.snapshot, { kid: 127, scanAt: T2, tags: { '962:337': '', '887:262': 'NSK', '812:337': 'SOIM', '737:337': '' }, until: {} });
 });
 
 test('the same or an older scan, an unknown scan and an unchanged map change nothing', () => {
     const moved = [tile('962:337'), tile('887:262', 'FLOK')];
-    for (const scanAt of [T1, T1 - 1, null]) assert.deepEqual(nextChanges(base, found(scanAt, moved)), { snapshot: base, changes: [] });
+    for (const scanAt of [T1, T1 - 1, null]) assert.deepEqual(nextChanges(base, found(scanAt, moved)), { snapshot: base, changes: [], protections: [] });
     const same = nextChanges(base, found(T2, [tile('962:337', 'SOIM')]));
     assert.deepEqual([same.changes, same.snapshot.scanAt], [[], T2]); // a newer scan with no change still moves the snapshot on
 });
@@ -58,6 +59,42 @@ test('the Royal City is a tile like the others: its holder is recorded, a snapsh
     const without = nextChanges(taken.snapshot, withRoyal(T3 + 1, undefined));
     assert.deepEqual([without.changes, without.snapshot.tags['500:500']], [[], 'FLOK']); // not listed is not a change
     assert.equal(nextChanges(without.snapshot, withRoyal(T3 + 2, 'FLOK')).changes.length, 0);
+});
+
+const shielded = (id, until, tag = '') => ({ ...tile(id, tag), protectedUntil: until });
+const U1 = 1_798_500_000; // a protection end, Unix seconds
+const withUntil = (snapshot, until) => ({ ...snapshot, until });
+
+test('the protection ends are recorded for a replay later: a new end gives a row with the one before it, the first read of a snapshot without ends only sets them', () => {
+    const first = nextChanges(base, found(T2, [shielded('962:337', U1, 'SOIM'), shielded('887:262', U1 + 100, 'FLOK')])); // base knows no ends: both are new
+    assert.deepEqual(first.protections.map((p) => [p.id, p.until, p.was, p.at, p.since]), [['962:337', U1, null, T2, T1], ['887:262', U1 + 100, null, T2, T1]]);
+    assert.deepEqual(first.snapshot.until, { '962:337': U1, '887:262': U1 + 100 });
+    const { until, ...old } = base; // a snapshot from before the protection was recorded
+    const baseline = nextChanges(old, found(T2, [shielded('962:337', U1, 'SOIM'), shielded('887:262', U1 + 100, 'FLOK')]));
+    assert.deepEqual([baseline.protections, baseline.snapshot.until], [[], { '962:337': U1, '887:262': U1 + 100 }]);
+    const other = nextChanges(base, found(T2, [shielded('962:337', U1, 'SOIM')], 88)); // another server: a new baseline
+    assert.deepEqual([other.protections, other.snapshot.until], [[], { '962:337': U1 }]);
+});
+
+test('a renewal is a row with the old end as `was`; the same end, a difference within the jitter, no protection and an unlisted tile write nothing and keep the last end', () => {
+    const held = withUntil(base, { '962:337': U1, '887:262': U1 });
+    const renewal = nextChanges(held, found(T2, [shielded('962:337', U1 + 3600, 'SOIM')]));
+    assert.deepEqual(renewal.protections.map((p) => [p.id, p.until, p.was]), [['962:337', U1 + 3600, U1]]);
+    assert.deepEqual(renewal.snapshot.until, { '962:337': U1 + 3600, '887:262': U1 }); // the unlisted tile keeps its end
+    const quiet = nextChanges(held, found(T2, [shielded('962:337', U1 + PROTECT_JITTER_S, 'SOIM'), shielded('887:262', U1 - PROTECT_JITTER_S, 'FLOK')]));
+    assert.deepEqual([quiet.protections, quiet.snapshot.until], [[], { '962:337': U1, '887:262': U1 }]); // the same protection: the stored end stays
+    const over = nextChanges(held, found(T2, [tile('962:337', 'SOIM')])); // no protection now: expiry is implicit
+    assert.deepEqual([over.protections, over.snapshot.until], [[], { '962:337': U1, '887:262': U1 }]);
+});
+
+test('recordChanges keeps the protection rows in their own kind, so the changes the page lists are not diluted', async () => {
+    const env = makeEnv();
+    await recordChanges(env, found(T1, [shielded('962:337', U1, 'SOIM'), tile('887:262', 'FLOK')])); // the first read: a baseline
+    await recordChanges(env, found(T2, [shielded('962:337', U1, 'SOIM'), shielded('887:262', U1 + 500, 'FLOK')])); // a new protection, no ownership change
+    const rows = await latestDocs(env.DB, 'territory_protect', 10);
+    assert.deepEqual(rows.map((text) => JSON.parse(text)), [{ id: '887:262', until: U1 + 500, was: null, at: T2, since: T1 }]);
+    assert.deepEqual(await readChanges(env), []);
+    assert.deepEqual((await getDoc(env.DB, 'territory', 'snapshot')).until, { '962:337': U1, '887:262': U1 + 500 });
 });
 
 test('a change row sorts newest first, and within one read in the map\'s reading order', () => {
