@@ -94,6 +94,8 @@
     "ring_manual_wait": "until a manual update is possible",
     "ring_starting": "starting the update…",
     "ring_running": "updating the map…",
+    "ring_updating": "updating the map…",
+    "ring_overdue": "no new map yet, the update is delayed",
     "queued": "waiting, place {position}",
     "queued_plain": "waiting",
     "paused": "paused",

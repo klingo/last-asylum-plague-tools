@@ -88,6 +88,8 @@
     "ring_manual_wait": "bis ein manuelles Update möglich ist",
     "ring_starting": "Update startet…",
     "ring_running": "Karte wird aktualisiert…",
+    "ring_updating": "Karte wird aktualisiert…",
+    "ring_overdue": "noch keine neue Karte, das Update verzögert sich",
     "queued": "wartet, Platz {position}",
     "queued_plain": "wartet",
     "paused": "pausiert",

@@ -22,9 +22,10 @@
  *
  * Scans: while somebody has a map page open its poll of `GET /update` marks the server as watched (auto.js), and that same request starts the
  * next scan when one is due: the kingdom's 10 minutes are over, a key's 10 minutes (the slots) are over, the budget has room. Nothing is scanned while nobody
- * watches (except for Player Watch, the one standing watcher: while it is switched on `scanForWatch` counts the home server as watched), and a request starts no more than that, so don't add a way around it. A poll with `auto=0` (the Territory Plan, which only updates by a click) follows the job
- * but neither counts as watching nor starts a scan. Only a poll with the action password counts as watching and may start a scan
- * (a public visitor's poll is answered with `auto: false`, and the page then polls no more and shows only the link to the tracker's own site). The button (`POST /update`, the action password) starts the same
+ * watches (except for Player Watch, the one standing watcher: while it is switched on `scanForWatch` counts the home server as watched), and a request starts no more than that, so don't add a way around it. A poll with `auto=0` (the Territory Plan, which leaves the scans to Player Watch's cron and the button) follows the job
+ * but neither counts as watching nor starts a scan; for the home server it is answered `manual: false` while the cron can scan it (`cronScans`: Player Watch is on and
+ * a key of the cron may scan), with the countdown to that scan, so the page can wait for the new map whoever the visitor is. Only a poll with the action password counts as watching and may start a scan
+ * (a public visitor's poll is answered with `auto: false`, and the page then polls no more and shows only the link to the tracker's own site, unless it is a page with `auto=0` that waits for the cron). The button (`POST /update`, the action password) starts the same
  * scan a little early, never against the kingdom's wait or the key's slot. Anybody's poll follows the job (`GET /v1/map/jobs/<id>` is free) and moves
  * the stored state on.
  */
@@ -281,6 +282,16 @@ async function stepScans(env, kid, home, { looked, state, slots, usage, canScan,
 }
 
 /**
+ * The keys Player Watch's cron scans with, as `overview` takes them: its own key (`PLAYERWATCH_API_KEY`), unless that answered `pro_required` today (none then), the others' keys
+ * are left alone; null where it has no key of its own (the pool's usable keys scan then).
+ */
+function cronKeys(env, slots, now) {
+    const own = watchKeyIndex(env);
+    if (own === null) return null;
+    return slots.notPro?.day === today(now) && slots.notPro.keys.includes(own) ? [] : [own];
+}
+
+/**
  * The scans Player Watch's cron makes (`../playerwatch/index.js`): the home server's job is followed and its next scan started when one is due, by the rules of a page's poll
  * (the kingdom's 10 minutes, the keys' slots, the day's map budget, the leases), with the home server watched whether a page is open or not. A scan it started
  * is followed for up to `waitMs` (the cron's run waits for the 20 to 40 seconds the tracker needs, so the map can be read at once).
@@ -289,10 +300,7 @@ export async function scanForWatch(env, home, now, { waitMs = 0, sleep = (ms) =>
     const nowMs = now.getTime();
     const [usage, storedSlots] = await Promise.all([readUsage(env, now), getDoc(env.DB, 'map', 'slots')]);
     const slots = { nextAt: {}, notPro: null, ...storedSlots };
-    // Player Watch's own key (if it has one) makes these scans, the others' keys are left alone; without it the pool's keys do
-    const own = watchKeyIndex(env);
-    const keys = own === null ? null : slots.notPro?.day === today(now) && slots.notPro.keys.includes(own) ? [] : [own];
-    const looked = await overview(env, home, home, {}, slots, usage, true, now, keys);
+    const looked = await overview(env, home, home, {}, slots, usage, true, now, cronKeys(env, slots, now));
     const stored = looked.found.get(stateKey(home))?.body ?? emptyState();
     let { state } = await stepScans(env, home, home, { looked, state: settle(stored, nowMs), slots, usage, canScan: true, now });
     // a scan takes 20 to 40 seconds: followed in this run (waiting costs no CPU, and job polls are free) so its map is read at once, not at some later run
@@ -327,9 +335,11 @@ async function handleUpdate(request, env, kid, home, now) {
     // Our own server is watched by every poll. A caravan or raid server only by the polls of a page that asks for it (`auto=1`) after somebody started a scan of it by hand
     // (the button arms it, and the page then polls with `auto=1`, which keeps it armed): a page that has just opened it, or changed to it, is manual.
     const wantsAuto = new URL(request.url).searchParams.get('auto') === '1';
-    // A page that only ever updates its map by a click (the Territory Plan, `auto=0`) follows the scan but neither marks the server as watched nor starts a scan itself.
-    const manualOnly = get && new URL(request.url).searchParams.get('auto') === '0';
-    const automatic = viewer && !manualOnly && (kid === home || !get || (wantsAuto && nowMs - (armed[kid] ?? 0) < ARM_MS));
+    // A page that leaves the scans to the cron and the button (the Territory Plan, `auto=0`) follows the scan but neither marks the server as watched nor starts a scan itself.
+    const following = get && new URL(request.url).searchParams.get('auto') === '0';
+    // For the home server the cron's scans are the ones it waits for: its countdown is the cron's key's, and it is manual only where the cron can't scan (Player Watch off, or no key of its own that may)
+    const forCron = following && kid === home && standing;
+    const automatic = viewer && !following && (kid === home || !get || (wantsAuto && nowMs - (armed[kid] ?? 0) < ARM_MS));
     if (automatic && (!get || nowMs - (watching[kid] ?? 0) >= WATCH_WRITE_MS)) {
         watching[kid] = nowMs;
         for (const other of Object.keys(watching)) if (nowMs - watching[other] >= WATCH_MS * 10) delete watching[other];
@@ -341,7 +351,7 @@ async function handleUpdate(request, env, kid, home, now) {
         }
     }
     if (automatic) watching[kid] = nowMs; // the server asked about is watched in what follows
-    const looked = await overview(env, kid, home, watching, slots, usage, standing, now);
+    const looked = await overview(env, kid, home, watching, slots, usage, standing, now, forCron ? cronKeys(env, slots, now) : null);
     const { servers, keys, found } = looked;
     let { slot } = looked;
     const stored = found.get(stateKey(kid))?.body ?? emptyState();
@@ -350,12 +360,12 @@ async function handleUpdate(request, env, kid, home, now) {
         if (state !== stored) await writeCache(env.DB, [[stateKey(kid), state]], now);
     };
     const answer = () => {
-        const plan = planFor({ kid, servers, home, slot, keys: keys.length, nowMs, manual: !automatic });
+        const plan = planFor({ kid, servers, home, slot, keys: keys.length, nowMs, manual: !automatic && !(forCron && keys.length > 0) });
         return json({ ...publicState(kid, state, nowMs, callsLeft(env, usage) <= 0, plan), auto: viewer });
     };
 
     if (get) {
-        ({ state, slots, slot } = await stepScans(env, kid, home, { looked, state, slots, usage, canScan: viewer && !manualOnly, now }));
+        ({ state, slots, slot } = await stepScans(env, kid, home, { looked, state, slots, usage, canScan: viewer && !following, now }));
         await save();
         return answer();
     }

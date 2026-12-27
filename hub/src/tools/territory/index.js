@@ -3,8 +3,8 @@
  * plans to take next and to give up, in steps (the rules: `public/territory/plan.js`).
  *
  * Two parts. The map: `GET /api/territory/map` is the home view of the shared map read (`HOME_VIEW` in `../caravans/index.js`, the layer `mechs`,
- * kept and refreshed like the Thief Hunt's and the Visitors', so it costs no request of its own; a scan is started with the button of
- * `shell/map-update.js`). The state: one document, `documents` 'territory' / 'state' = `{ version, owners, steps }`, with `owners` the holders
+ * kept and refreshed like the Thief Hunt's and the Visitors', so it costs no request of its own; the scans are Player Watch's cron's, and the button of
+ * `shell/map-update.js` starts one early; the page follows them with `GET /api/caravans/update?auto=0`, which never starts one). The state: one document, `documents` 'territory' / 'state' = `{ version, owners, steps }`, with `owners` the holders
  * the admin set by hand for the tiles the tracker's map doesn't list (while the tracker's `mechs` list is empty that is all of them) and
  * `steps` the plan, 1 to 10 steps of `{ take, release }`, one on top of the other (a document saved before the steps, `{ take, release }`, reads as step 1). The map and the hand-made `owners` are public (the page shows the map and its table to everybody); the plan's `steps` are for the view password and up (everybody else gets `steps: []`); only the admin password writes it: `PUT /state` with the whole document
  * and the `version` it was read at (409 `stale` when it was saved elsewhere meanwhile, as the leadership draft does).

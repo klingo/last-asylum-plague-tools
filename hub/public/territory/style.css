@@ -31,6 +31,8 @@ button[aria-pressed='true'] { border-color: var(--link); background: var(--surfa
 .side .notice[hidden] { display: none; }
 
 /* the map beside the plan and the changes from 940 px, those under the map below that */
+/* a gap between the update ring and the bar of the map's age below it (a box with nothing in it for a visitor is display: none, so it leaves no gap) */
+#update { margin-bottom: 14px; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 14px; align-items: start; }
 @media (min-width: 940px) {
     .layout { grid-template-columns: minmax(0, 700px) minmax(300px, 1fr); }

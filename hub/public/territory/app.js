@@ -11,8 +11,9 @@
 //
 // Who holds a tile comes from the tracker's map (`GET /api/territory/map`, the `mechs` list, kept and refreshed like the other map pages) and, for the tiles the
 // tracker doesn't list, from the owners the admin set by hand (the state's `owners`): while the tracker's list is empty, that is every tile. The map is
-// only ever updated by the button of the update box (`shell/map-update.js` with `manualOnly`): the page never starts a scan by itself and reads the map
-// again only when it opens and when a scan has finished. Everybody sees the map, the owners and the table under it; the plan (its card, the steps and what they mark on the map) is for the view password and up (without it the Worker sends no steps and the card is hidden); the admin password edits
+// made by Player Watch's cron (every ten minutes, whether a page is open or not) and, early, by the button of the update box: the page never starts a scan itself. Its update box
+// (`shell/map-update.js` with `follow`, for everybody) counts down to the cron's next scan, turns into a spinning wheel when it is over, and the page reads the map again when it opens, when a scan has finished
+// (and, while the shown map lags behind that scan, every `RETRY_MS`). Everybody sees the map, the owners and the table under it; the plan (its card, the steps and what they mark on the map) is for the view password and up (without it the Worker sends no steps and the card is hidden); the admin password edits
 // (`needs-admin`; the edit tools are hidden for everybody else and the Worker refuses their saves): in "Plan" mode a click marks a tile to be taken (or, for
 // one of ours, to be released) or removes its mark, in "Set owners" mode a click gives the tile to the chosen alliance. The rules are `plan.js`, the same for
 // the page and the tests: a click the rules refuse says why and changes nothing, a mark that a newer map makes invalid is shown red with its reason. Changes
@@ -34,6 +35,8 @@ import { countdown, pendingUnlocks } from './unlocks.js';
 const PROTECTION_KEY = 'tp_protection'; // localStorage: '0' while the protection timers are switched off (no entry: on)
 /** How often the ages are drawn again (ms). */
 const REDRAW_MS = 15_000;
+/** How soon the map is read again while the one that came lags behind a finished scan (`stale: 'pending'`: the tracker still serves its copy of the old one) or another visitor was reading it (`'busy'`). The Worker asks the tracker for it no more than every 30 seconds, so it costs nothing. */
+const RETRY_MS = 10_000;
 /** `stepIndex` of the Current tab, and the plan it shows: nothing planned. */
 const CURRENT = -1;
 const NO_STEP = { take: [], release: [] };
@@ -41,7 +44,7 @@ const NO_STEP = { take: [], release: [] };
 // map: the last answer of /api/territory/map (null until loaded or where it failed); loadedAt: when it came (the browser's clock); mapError: what the Worker
 // answered when the map could not be loaded; saved / draft: the state as saved and as it is being edited; me: our alliance's tag; kid: our server;
 // showProtection: the checkbox under the map (the protection timers and bubbles; on by default, an off is kept in localStorage); changes: the newest ownership changes (up to 50), newest first; showAllChanges: "Show more" is on (else the first 10 show); canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
-// tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown (`CURRENT`, -1, for the Current tab); armed: the button (`implement` / `remove`) that was clicked once and waits for the second click
+// tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown (`CURRENT`, -1, for the Current tab); armed: the button (`implement` / `remove`) that was clicked once and waits for the second click; retryTimer: the next read of a map that lags behind a scan (`RETRY_MS`)
 const state = {
     lang: 'en',
     map: null,
@@ -65,6 +68,7 @@ const state = {
     notice: null,
     saving: false,
     busy: false,
+    retryTimer: 0,
 };
 
 const el = (id) => document.getElementById(id);
@@ -91,6 +95,12 @@ const age = (seconds) => {
 /** The tracker's own clock now (the map's `serverMs` plus what has passed since it was loaded). */
 const serverNow = () => (state.map ? state.map.serverMs + (Date.now() - state.loadedAt) : Date.now());
 const scanGapLeft = () => (state.map?.scanAt == null ? 0 : Math.max(0, (state.map.scanAt + KINGDOM_GAP_MS - serverNow()) / 1000));
+/**
+ * Whether a newer map than the one shown is due, so the update box's wheel keeps turning (it is not the Worker's countdown that says so: that restarts as soon as the next scan
+ * has started, long before its map is here): the map shown is older than the kingdom's gap (a scan is made or on its way), or a scan has finished whose map the tracker doesn't serve yet (`stale: 'pending'`).
+ * Only the new map, which makes the shown one young again, ends it.
+ */
+const newerMapDue = () => state.map?.stale === 'pending' || (state.map?.scanAt != null && scanGapLeft() <= 0);
 
 /** Who holds each tile now: the tracker's rows, else the owners set by hand. */
 const baseOwners = () => ownersOf(state.map?.tiles ?? [], state.draft.owners);
@@ -624,12 +634,14 @@ async function loadChanges() {
 async function loadMap() {
     if (state.busy) return false;
     state.busy = true;
+    clearTimeout(state.retryTimer);
     const { status, body } = await api('GET', '/api/territory/map');
     state.busy = false;
     if (status === 200) {
         state.map = body;
         state.loadedAt = Date.now();
         state.mapError = null;
+        if (body.stale === 'pending' || body.stale === 'busy') state.retryTimer = setTimeout(loadMap, RETRY_MS);
     } else if (status !== 401) state.mapError = body; // a 401 is the masthead's gate: nothing to say here
     render();
     if (status === 200) {
@@ -658,7 +670,7 @@ async function start() {
     exportButton.textContent = t('options.export');
     exportButton.onclick = downloadExport;
     el('options').append(h('label', {}, showProtection, t('options.protection')));
-    mapUpdate = createMapUpdate({ box: el('update'), t, kid: () => state.kid, freshLeft: scanGapLeft, reload: loadMap, manualOnly: true });
+    mapUpdate = createMapUpdate({ box: el('update'), t, kid: () => state.kid, freshLeft: scanGapLeft, reload: loadMap, waiting: newerMapDue, follow: true });
     render();
     setInterval(renderUnlocks, 1000); // the unlock timers run down to the second
     setInterval(() => {
