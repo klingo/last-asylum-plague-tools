@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { KEY_GAP_MS, KINGDOM_GAP_MS } from '../../public/caravans/servers.js';
-import { JOB_STALE_MS, POLL_MIN_MS, PROBLEM_MS, afterJob, afterStart, bodyForLog, emptyState, isActive, keyWait, pollDelayMs, publicState, scanMapPath, settle } from '../../src/tools/map/update.js';
+import { JOB_STALE_MS, POLL_MIN_MS, PROBLEM_MS, afterJob, afterStart, emptyState, isActive, keyWait, pollDelayMs, publicState, scanMapPath, settle } from '../../src/tools/map/update.js';
 
 const NOW = 1_800_000_000_000;
 const queued = { job_id: 36500, status: 'queued', queue_position: 1, eta_sec: 38 };
@@ -125,12 +125,4 @@ test("the finished job's map_url is read only where it is an address of the key 
     assert.equal(scanMapPath('/v1/map/98?v=abc', 'caravans'), '/v1/map/98?v=abc&layers=caravans');
     assert.equal(scanMapPath('https://api.lastasylumtracker.com/v1/map/127?layers=cities', 'cities,thieves'), '/v1/map/127?layers=cities%2Cthieves');
     for (const bad of [null, undefined, '', 42, 'https://evil.example/v1/map/98', 'https://api.lastasylumtracker.com/v1/players/1', '/api/map?kid=98', '//evil.example/v1/map/98', 'http://[']) assert.equal(scanMapPath(bad, 'caravans'), null, String(bad));
-});
-
-test("a tracker answer is logged as its JSON, cut when it is long, so fields the docs leave open show up", () => {
-    assert.equal(bodyForLog({ job_id: 7, status: 'queued', eta_sec: 30 }), '{"job_id":7,"status":"queued","eta_sec":30}');
-    assert.equal(bodyForLog(undefined), 'undefined');
-    const long = bodyForLog({ text: 'x'.repeat(2000) });
-    assert.equal(long.length, 603);
-    assert.ok(long.endsWith('...'));
 });

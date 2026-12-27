@@ -111,22 +111,6 @@ export function keyWait(status, body, nowMs) {
 }
 
 /**
- * A tracker answer as one short log line (its JSON, cut at `LOG_BODY_MAX` characters): the start and job answers may carry fields the docs leave open
- * (`additionalProperties: true`), which the logs show so a later change can use them (a time when the next scan is allowed). An answer has no key or name in it.
- */
-const LOG_BODY_MAX = 600;
-export function bodyForLog(body) {
-    let text;
-    try {
-        text = JSON.stringify(body);
-    } catch {
-        text = undefined;
-    }
-    if (text === undefined) return String(body);
-    return text.length > LOG_BODY_MAX ? `${text.slice(0, LOG_BODY_MAX)}...` : text;
-}
-
-/**
  * Where to read the map of a finished scan: the job's `map_url` (the docs say "when it is done, read `map_url`"; its shape was not seen yet), as a path on the
  * key API with the layers asked for, or null where there is none or it is not an address of the key API's own map (the key is never sent anywhere else).
  */

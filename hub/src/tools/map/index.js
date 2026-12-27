@@ -43,7 +43,7 @@ import { isStanding, watchedUids } from '../playerwatch/list.js';
 import { recordChanges } from '../territory/changes.js';
 import { findTerritories } from '../territory/territory.js';
 import { findThieves } from '../thieves/thieves.js';
-import { API_REUSE_MS, afterJob, afterStart, bodyForLog, emptyState, isActive, keyWait, pollDelayMs, publicState, scanMapPath, scanMissing, settle } from './update.js';
+import { API_REUSE_MS, afterJob, afterStart, emptyState, isActive, keyWait, pollDelayMs, publicState, scanMapPath, scanMissing, settle } from './update.js';
 import { callsLeft, countCall, readUsage } from './usage.js';
 
 /** How long one run holds the right to read a view's map, and one the right to start a scan (ms). */
@@ -229,7 +229,7 @@ async function startScan(env, kid, { state, slots, slot, usage, now }) {
     }
     await Promise.all([writeCache(env.DB, [[stateKey(kid), next]], now), putDoc(env.DB, 'map', 'slots', nextSlots)]);
     const fresh = result.body?.fresh === true ? `, fresh: the tracker allows the next scan in ${result.body.next_update_after_sec ?? '?'} s` : '';
-    console.log(`scan of server ${kid} started with key ${slot.key}, job ${next.job?.id ?? 'none'} (${result.status}${fresh}), answer: ${bodyForLog(result.body)}`);
+    console.log(`scan of server ${kid} started with key ${slot.key}, job ${next.job?.id ?? 'none'} (${result.status}${fresh})`);
     return { state: next, slots: nextSlots };
 }
 
@@ -245,7 +245,7 @@ async function stepScans(env, kid, home, { looked, state, slots, usage, canScan,
     if (isActive(state) && (await claimLease(env.DB, `lease:job:${kid}`, pollDelayMs(state.job), now))) {
         const result = await sendApi(env, 'GET', `/v1/map/jobs/${state.job.id}`, { counted: false, now });
         if (result) state = afterJob(state, result.status, result.body, nowMs);
-        if (state.job?.status === 'done') console.log(`scan job ${state.job.id} of server ${kid} is done, map_url: ${state.job.mapUrl ?? 'none'}, answer: ${bodyForLog(result?.body)}`); // what the tracker calls it and says of it, for the next one who reads the logs
+        if (state.job?.status === 'done') console.log(`scan job ${state.job.id} of server ${kid} is done, map_url: ${state.job.mapUrl ?? 'none'}`); // what the tracker calls it, for the next one who reads the logs
         servers[kid].busy = isActive(state);
     }
     const pick = slot && canScan ? pickScan({ servers, home, slotAt: slot.at, nowMs }) : null;
