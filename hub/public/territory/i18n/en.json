@@ -119,7 +119,7 @@
     "taken_value": "{cities} / {citiesMax} cities · {strongholds} / {strongholdsMax} strongholds"
   },
   "rules": {
-    "note": "Limits: 6 cities and 4 strongholds held at once, 3 cities and 2 strongholds taken per day. A take must touch a tile we hold or take before it (diagonals count). A tile marked for release counts as a neighbour only while we are below the limit."
+    "note": "Limits: 6 cities and 4 strongholds held at once, 3 cities and 2 strongholds taken per day. A take must touch a tile we hold or take before it (diagonals count). A tile marked for release counts as a neighbour only while we are below the limit. A territory under protection can only be taken in a step whose planned day is the day its protection ends or later (a step without a day isn't checked)."
   },
   "reason": {
     "not_adjacent": "No tile we hold, or take before it, touches it.",
@@ -127,7 +127,8 @@
     "daily_limit": "The daily limit of this kind is reached.",
     "already_held": "Already ours: nothing to do.",
     "not_held": "We no longer hold it: nothing to do.",
-    "royal": "The Royal City can't be taken here."
+    "royal": "The Royal City can't be taken here.",
+    "protected": "Still under protection at the end of this step's day."
   },
   "notice": {
     "api_owned": "The tracker lists this tile, so its owner can't be set by hand."

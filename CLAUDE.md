@@ -262,7 +262,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   rests on the owners with steps 1 to n-1 done (`chain` / `foundation`), "Implemented" (`implement`) applies step 1 to the hand-made owners and moves the others down, changing a step
   with later marked steps asks and deletes them, only the last step can be removed. The rules (`public/territory/plan.js`, pure, shared by the page and tests), per step: at most 6 cities + 4 strongholds held at once,
   at most 3 cities + 2 strongholds taken in the step (it is one day's batch), a take must touch (diagonals count) a held tile or an earlier take; a tile marked for
-  abandoning counts as a neighbour only while below the held limit of its kind, at the limit the abandon happens first. Not enforced: staying connected after an abandon, level unlock days, RES.
+  abandoning counts as a neighbour only while below the held limit of its kind, at the limit the abandon happens first. **Protection:** a take on a territory whose `protected_until` is after the end of the step's planned day is refused (`protected`; the day is the game day, ending at 02:00 UTC of the next date, `dayEnd`; a step without a date isn't checked, nor a tile an earlier step gave up). Not enforced: staying connected after an abandon, level unlock days, RES.
   No Fire Crystals, Charcoal, buff sums or day slider, by the user's decision.
 - **Owners** = the tracker's `mechs` layer (`findTerritories`; read with the home map in `HOME_VIEW`, no extra request) where it lists a tile, else the admin's hand-made owner
   (any tile to any alliance: "Owners" mode). `mechs` was EMPTY on server 127 on 2026-12-25 and carries all 168 territories since 2026-12-27 (real rows: `tracker_api/openapi.json`, `MapMech`); the hand-made

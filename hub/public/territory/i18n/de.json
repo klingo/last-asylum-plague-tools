@@ -119,7 +119,7 @@
     "taken_value": "{cities} / {citiesMax} Städte · {strongholds} / {strongholdsMax} Bollwerke"
   },
   "rules": {
-    "note": "Limits: 6 Städte und 4 Bollwerke gleichzeitig gehalten, 3 Städte und 2 Bollwerke pro Tag eingenommen. Eine Einnahme muss ein Gebiet berühren, das wir halten oder vorher einnehmen (Diagonalen zählen). Ein zum Aufgeben markiertes Gebiet zählt nur als Nachbar, solange wir unter dem Limit sind."
+    "note": "Limits: 6 Städte und 4 Bollwerke gleichzeitig gehalten, 3 Städte und 2 Bollwerke pro Tag eingenommen. Eine Einnahme muss ein Gebiet berühren, das wir halten oder vorher einnehmen (Diagonalen zählen). Ein zum Aufgeben markiertes Gebiet zählt nur als Nachbar, solange wir unter dem Limit sind. Ein Gebiet unter Schutz kann nur in einem Schritt genommen werden, dessen geplanter Tag der Tag ist, an dem sein Schutz endet, oder später (ein Schritt ohne Tag wird nicht geprüft)."
   },
   "reason": {
     "not_adjacent": "Kein Gebiet, das wir halten oder vorher einnehmen, berührt es.",
@@ -127,7 +127,8 @@
     "daily_limit": "Das Tageslimit dieser Art ist erreicht.",
     "already_held": "Schon unseres: nichts zu tun.",
     "not_held": "Wir halten es nicht mehr: nichts zu tun.",
-    "royal": "Die Königsstadt kann hier nicht eingenommen werden."
+    "royal": "Die Königsstadt kann hier nicht eingenommen werden.",
+    "protected": "Steht am Ende des Tages dieses Schritts noch unter Schutz."
   },
   "notice": {
     "api_owned": "Der Tracker listet dieses Gebiet, sein Besitzer kann also nicht von Hand gesetzt werden."

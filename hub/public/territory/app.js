@@ -90,7 +90,9 @@ const scanGapLeft = () => (state.map?.scanAt == null ? 0 : Math.max(0, (state.ma
 /** Who holds each tile now: the tracker's rows, else the owners set by hand. */
 const baseOwners = () => ownersOf(state.map?.tiles ?? [], state.draft.owners);
 /** Every step on its foundation (plan.js `chain`). */
-const currentChain = () => chain(baseOwners(), state.draft.steps, state.me);
+/** When each protection on the map ends, `{ id: ms }` (the tracker's `protected_until`): a take on such a tile is only valid in a step whose day ends after it (plan.js). */
+const protectionEnds = () => Object.fromEntries((state.map?.tiles ?? []).filter((tile) => tile.protectedUntil).map((tile) => [tile.id, tile.protectedUntil * 1000]));
+const currentChain = () => chain(baseOwners(), state.draft.steps, state.me, protectionEnds());
 const apiIds = () => new Set((state.map?.tiles ?? []).map((tile) => tile.id));
 const isDirty = () => JSON.stringify([state.draft.owners, state.draft.steps]) !== JSON.stringify([state.saved.owners, state.saved.steps]);
 const stepMarks = (step) => step.take.length + step.release.length;
@@ -228,7 +230,8 @@ function onSelect(tile) {
         } else if (isCurrent()) {
             state.notice = { text: t('plan.current') };
         } else {
-            const result = toggle(currentStep(), currentChain()[state.stepIndex].owners, state.me, tile.id);
+            const link = currentChain()[state.stepIndex];
+            const result = toggle(currentStep(), link.owners, state.me, tile.id, link.protection);
             if (result.step) changeStep(result.step);
             else state.notice = { text: t(`reason.${result.refused}`) };
         }
@@ -406,7 +409,7 @@ function removeStep() {
 /** "Implemented": step 1 is done in the game; its takes and releases go into the hand-made owners, the other steps move down. Saved at once, the editor stays open. */
 async function runImplemented() {
     disarm();
-    const next = implement(state.draft, baseOwners(), state.me);
+    const next = implement(state.draft, baseOwners(), state.me, protectionEnds());
     if (await persist(next)) selectStep(state.draft.steps.length - 1);
 }
 
@@ -464,7 +467,7 @@ function render() {
     el('legend').hidden = !state.canSeePlan; // it explains the star of the target zone
     const links = currentChain();
     state.stepIndex = Math.min(state.stepIndex, links.length - 1);
-    const { owners, released, evaluation } = isCurrent() ? { owners: baseOwners(), released: {}, evaluation: evaluate(NO_STEP, baseOwners(), state.me) } : links[state.stepIndex];
+    const { owners, released, evaluation, protection: shielded } = isCurrent() ? { owners: baseOwners(), released: {}, evaluation: evaluate(NO_STEP, baseOwners(), state.me), protection: {} } : links[state.stepIndex];
     const step = currentStep();
     const results = new Map(evaluation.actions.map((action) => [`${action.type}:${action.id}`, action]));
     const editingPlan = state.canEdit && state.mode === 'plan';
@@ -478,7 +481,7 @@ function render() {
                 take: step.take,
                 release: step.release,
                 results,
-                candidates: editingPlan ? new Set(candidates(step, owners, state.me)) : null,
+                candidates: editingPlan ? new Set(candidates(step, owners, state.me, shielded)) : null,
                 protection,
                 showTarget: state.canSeePlan,
                 selected: state.selected,

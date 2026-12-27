@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_STEPS, addStep, withDate, candidates, chain, emptyState, evaluate, foundation, implement, ownersOf, paint, removeLastStep, setStep, tally, toggle, truncateSteps, validState } from '../../public/territory/plan.js';
+import { MAX_STEPS, addStep, withDate, candidates, chain, dayEnd, emptyState, evaluate, foundation, implement, ownersOf, paint, removeLastStep, setStep, tally, toggle, truncateSteps, validState } from '../../public/territory/plan.js';
 
 // The east edge of the map (X across, Y up), kinds and levels as the grid has them:
 //   Y 412   C5:662  S4:737  C3:812  S2:887  C1:962
@@ -25,6 +25,46 @@ test('the tally counts cities and strongholds per alliance, most territories fir
         { tag: 'NSK', city: 0, stronghold: 2, total: 2 },
     ]);
     assert.deepEqual(tally({}), []);
+});
+
+test('a protected territory can only be taken in a step whose day ends after its protection: the game day, ending at 02:00 UTC of the next date', () => {
+    const owners = held(START);
+    assert.equal(dayEnd('2026-12-28'), Date.UTC(2026, 11, 29, 2));
+    assert.equal(dayEnd('2026-12-31'), Date.UTC(2027, 0, 1, 2)); // over a month's end
+    const at = (iso) => Date.parse(iso);
+    const takes = (date, ends, id = '887:262') => outcome(evaluate({ ...plan([id]), ...(date ? { date } : {}) }, owners, ME, ends === undefined ? {} : { [id]: ends }));
+    assert.deepEqual(takes('2026-12-28', at('2026-12-29T01:59:00Z')), ['ok']); // over before that day's end
+    assert.deepEqual(takes('2026-12-28', at('2026-12-29T02:00:00Z')), ['ok']); // exactly at its end
+    assert.deepEqual(takes('2026-12-28', at('2026-12-29T02:00:01Z')), ['protected']);
+    assert.deepEqual(takes('2026-12-30', at('2026-12-29T02:00:01Z')), ['ok']); // a later day
+    assert.deepEqual(takes(undefined, at('2027-01-30T00:00:00Z')), ['ok']); // no day: nothing to compare with
+    assert.deepEqual(takes('2026-12-28', undefined), ['ok']); // not protected
+    // a refused take counts for nothing: it doesn't use up the daily limit, nor serve a later take as its neighbour
+    const result = evaluate({ ...plan(['887:262', '812:337']), date: '2026-12-28' }, owners, ME, { '887:262': at('2027-01-01T00:00:00Z') });
+    assert.deepEqual(outcome(result), ['protected', 'not_adjacent']);
+    assert.deepEqual(result.taken, { city: 0, stronghold: 0 });
+    // it is not offered as a candidate, and a click on it is refused
+    const shield = { '887:262': at('2027-01-01T00:00:00Z') };
+    assert.ok(candidates(plan(), owners, ME).includes('887:262'));
+    assert.ok(!candidates({ ...plan(), date: '2026-12-28' }, owners, ME, shield).includes('887:262'));
+    assert.deepEqual(toggle({ ...plan(), date: '2026-12-28' }, owners, ME, '887:262', shield), { refused: 'protected' });
+    assert.deepEqual(toggle({ ...plan(), date: '2027-01-02' }, owners, ME, '887:262', shield), { step: { take: ['887:262'], release: [], date: '2027-01-02' } });
+});
+
+test('in a chain each step is checked against its own day, and a tile an earlier step gave up has no protection of interest', () => {
+    const owners = held(['962:337', '887:412']);
+    const shield = { '887:262': Date.parse('2026-12-30T12:00:00Z'), '887:412': Date.parse('2027-02-01T00:00:00Z') };
+    const steps = [{ ...plan(['887:262']), date: '2026-12-29' }, { ...plan(['812:337']), date: '2026-12-31' }, { ...plan(['887:262']), date: '2026-12-31' }];
+    const links = chain(owners, steps, ME, shield);
+    assert.deepEqual(links.map((link) => outcome(link.evaluation)), [['protected'], ['ok'], ['ok']]); // step 1: still protected on the 29th; step 3, on the 31st: over
+    assert.deepEqual(Object.keys(links[0].protection).sort(), ['887:262', '887:412']);
+    // 887:412 is protected for months and ours; step 1 gives it up, step 2 takes it back: the old protection no longer counts
+    const back = chain(owners, [{ ...plan([], ['887:412']), date: '2026-12-29' }, { ...plan(['887:412']), date: '2026-12-30' }], ME, shield);
+    assert.deepEqual(back.map((link) => outcome(link.evaluation)), [['ok'], ['ok']]);
+    assert.deepEqual(Object.keys(back[1].protection), ['887:262']);
+    // "Implemented" makes true only what the rules allow
+    const done = implement({ version: 1, owners: {}, steps: [{ ...plan(['887:262']), date: '2026-12-29' }, plan()] }, owners, ME, shield);
+    assert.deepEqual(done.owners, {});
 });
 
 test('a take must touch a tile we hold, diagonals included', () => {

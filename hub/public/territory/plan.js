@@ -14,6 +14,8 @@
 //  - a take must touch (diagonals count) a tile we hold, or one the plan takes before it;
 //  - a tile marked for release counts as a neighbour only while we are below the limit of its kind: at the limit a release of that kind has to
 //    happen first (it is done right before the take that needs the room, and no longer counts as a neighbour).
+//  - a territory under protection (the tracker's `protected_until`, `protection` below: `{ id: ms }`) can only be taken in a step with a planned `date` whose
+//    day ends after the protection does (`dayEnd`); a step without a date isn't checked, nor is a tile an earlier step gave up (its old timer is of no interest).
 // Not checked: that the territory stays connected after a release, the days the levels open on, the RES.
 
 import { tagKey } from './alliances.js';
@@ -104,6 +106,15 @@ function heldBy(owners, tag) {
     return new Set(TILES.filter((tile) => isTakeable(tile) && owners[tile.id]?.tag === me && me !== '').map((tile) => tile.id));
 }
 
+/**
+ * When the planned day `date` ("YYYY-MM-DD") is over, in ms: the game's day, which starts at the 02:00 UTC reset (server time is UTC-2), so the day D ends at D+1 02:00 UTC.
+ * The same for everybody, whatever their time zone.
+ */
+export const dayEnd = (date) => {
+    const [year, month, day] = date.split('-').map(Number);
+    return Date.UTC(year, month - 1, day + 1, 2);
+};
+
 const countKind = (ids, kind) => [...ids].filter((id) => tileById(id).kind === kind).length;
 const countsOf = (ids) => ({ city: countKind(ids, 'city'), stronghold: countKind(ids, 'stronghold') });
 
@@ -111,11 +122,12 @@ const countsOf = (ids) => ({ city: countKind(ids, 'city'), stronghold: countKind
  * Walks the plan against the rules. Returns `{ actions, held, after, taken }`:
  *  - `actions`, in the order to carry them out: the takes in their order, each preceded by the release that makes room for it (its `releaseFirst`), then the other
  *    releases, each `{ type, id, ok, reason?, via?, releaseFirst? }`: `reason` is `already_held` /
- *    `not_held` (the map moved on: nothing to do, not counted), `daily_limit`, `held_limit` or `not_adjacent` where a take can't be; `via` the neighbour
+ *    `not_held` (the map moved on: nothing to do, not counted), `protected` (still under protection at the end of the step's day), `daily_limit`, `held_limit` or `not_adjacent` where a take can't be; `via` the neighbour
  *    a take rests on, `releaseFirst` the tile that has to be released before it to make room;
  *  - `held` and `after`, how many cities and strongholds are held now and once the whole plan is done, `taken` how many the plan takes.
  */
-export function evaluate({ take, release }, owners, tag) {
+export function evaluate({ take, release, date }, owners, tag, protection = {}) {
+    const deadline = date ? dayEnd(date) : null;
     const held = heldBy(owners, tag);
     const current = new Set(held);
     const pending = { city: [], stronghold: [] };
@@ -131,6 +143,10 @@ export function evaluate({ take, release }, owners, tag) {
         results.set(`take:${id}`, result);
         if (held.has(id)) {
             result.reason = 'already_held';
+            continue;
+        }
+        if (deadline !== null && protection[id] > deadline) {
+            result.reason = 'protected';
             continue;
         }
         const { kind } = tile;
@@ -182,11 +198,11 @@ export function evaluate({ take, release }, owners, tag) {
 }
 
 /** The ids of the tiles a new take, added after the ones already planned in `step`, would be valid on (tiles we don't hold and haven't marked). */
-export function candidates(step, owners, tag) {
+export function candidates(step, owners, tag, protection = {}) {
     const held = heldBy(owners, tag);
     const marked = new Set([...step.take, ...step.release]);
     return TILES.filter((tile) => isTakeable(tile) && !held.has(tile.id) && !marked.has(tile.id)).filter((tile) => {
-        const { actions } = evaluate({ take: [...step.take, tile.id], release: step.release }, owners, tag);
+        const { actions } = evaluate({ ...step, take: [...step.take, tile.id] }, owners, tag, protection);
         return actions.find((action) => action.type === 'take' && action.id === tile.id).ok;
     }).map((tile) => tile.id);
 }
@@ -196,21 +212,21 @@ export function candidates(step, owners, tag) {
  * can't (a reason of `evaluate`, or `royal`). A marked tile is unmarked; a tile we hold is marked for release; any other is marked to be taken if the
  * rules allow it as the last take.
  */
-export function toggle(step, owners, tag, id) {
+export function toggle(step, owners, tag, id, protection = {}) {
     const tile = tileById(id);
     if (!tile || !isTakeable(tile)) return { refused: 'royal' };
     if (step.take.includes(id)) return { step: { ...step, take: step.take.filter((other) => other !== id) } };
     if (step.release.includes(id)) return { step: { ...step, release: step.release.filter((other) => other !== id) } };
     if (heldBy(owners, tag).has(id)) return { step: { ...step, release: [...step.release, id] } };
     const next = { ...step, take: [...step.take, id] };
-    const { actions } = evaluate(next, owners, tag);
+    const { actions } = evaluate(next, owners, tag, protection);
     const added = actions.find((action) => action.type === 'take' && action.id === id);
     return added.ok ? { step: next } : { refused: added.reason };
 }
 
 /** The owners once a step is done: its takes are ours (`source: 'step'`, `step` its index), the tiles it releases nobody's. Actions the rules refuse change nothing. */
-function applyStep(step, owners, tag, index) {
-    const evaluation = evaluate(step, owners, tag);
+function applyStep(step, owners, tag, index, protection) {
+    const evaluation = evaluate(step, owners, tag, protection);
     const next = { ...owners };
     for (const action of evaluation.actions) {
         if (!action.ok) continue;
@@ -223,15 +239,16 @@ function applyStep(step, owners, tag, index) {
 /**
  * Every step on its foundation: `[{ owners, released, evaluation }]`, `owners` being who holds what when the step starts (the owners given, with the steps
  * before it done), `released` the tiles an earlier step gave up and nobody has taken since (`{ id: index of that step }`) and `evaluation` the step's
- * `evaluate` answer on them.
+ * `evaluate` answer on them, `protection` the protection that counted in it. `protection` is `{ id: ms }`, the end of each tile's protection (none: no tile is protected).
  */
-export function chain(owners, steps, tag) {
+export function chain(owners, steps, tag, protection = {}) {
     const out = [];
     let current = owners;
     let gone = {};
     steps.forEach((step, index) => {
-        const done = applyStep(step, current, tag, index);
-        out.push({ owners: current, released: gone, evaluation: done.evaluation });
+        const open = Object.fromEntries(Object.entries(protection).filter(([id]) => gone[id] === undefined)); // a tile an earlier step gave up has no protection of interest
+        const done = applyStep(step, current, tag, index, open);
+        out.push({ owners: current, released: gone, evaluation: done.evaluation, protection: open });
         gone = { ...gone };
         for (const action of done.evaluation.actions) {
             if (!action.ok) continue;
@@ -244,7 +261,7 @@ export function chain(owners, steps, tag) {
 }
 
 /** Who holds what when step `index` starts. */
-export const foundation = (owners, steps, index, tag) => chain(owners, steps.slice(0, index + 1), tag)[index].owners;
+export const foundation = (owners, steps, index, tag, protection = {}) => chain(owners, steps.slice(0, index + 1), tag, protection)[index].owners;
 
 /** The state with an empty step added at the end (as it is where there are `MAX_STEPS` already). */
 export const addStep = (state) => (state.steps.length >= MAX_STEPS ? state : { ...state, steps: [...state.steps, emptyStep()] });
@@ -266,10 +283,10 @@ export const setStep = (state, index, step) => ({ ...state, steps: state.steps.m
  * a tile its row still wins, until the next scan), step 1 is dropped and the later steps move down, so there is one step less (a plan with only that step keeps an
  * empty one: a plan has at least one). `owners` is who holds what now (`ownersOf`).
  */
-export function implement(state, owners, tag) {
+export function implement(state, owners, tag, protection = {}) {
     const [first, ...rest] = state.steps;
     const hand = { ...state.owners };
-    for (const action of evaluate(first, owners, tag).actions) {
+    for (const action of evaluate(first, owners, tag, protection).actions) {
         if (!action.ok) continue;
         if (action.type === 'take') hand[action.id] = tagKey(tag);
         else delete hand[action.id];
