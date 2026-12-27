@@ -75,7 +75,7 @@ npx wrangler d1 execute last-asylum --local --file .wrangler/live.sql
 
 ## How it is put together
 
-- `src/index.js` routes `/api/<tool>/…` to `src/tools/<tool>/`; `src/cron.js` runs the scheduled jobs; `src/auth.js` is the three
+- `src/index.js` routes `/api/<tool>/…` to `src/tools/<tool>/`; `src/cron.js` runs the scheduled jobs (the admin page lists them all: the daily ones of `SCHEDULE` and the recurring `RECURRING`, Player Watch's map scan with the key it uses; a new job goes onto the page too); `src/auth.js` is the three
   passwords; `src/tracker/` is the one client, key pool and cache every tool uses.
 - `public/` is the pages. `public/shell/` is what they share: the top bar and its password gate, the texts, the number
   formats, the map. A few pure modules live there because the Worker and a page both import them

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { nextRun } from '../public/admin/schedule.js';
 import { lookup } from '../public/shell/i18n.js';
-import { SCHEDULE, runCron } from '../src/cron.js';
+import { RECURRING, SCHEDULE, runCron } from '../src/cron.js';
 import { getDoc, putDoc } from '../src/db.js';
 import { QUOTA_MAX_AGE, handle } from '../src/tools/admin/index.js';
 import { writeCache } from '../src/tracker/cache.js';
@@ -79,6 +79,19 @@ test('the jobs come with their times, and with no run before the first one', asy
     tracker();
     const { jobs } = await status(makeEnv());
     assert.deepEqual(jobs, Object.entries(SCHEDULE).map(([name, at]) => ({ name, at, last: null })));
+});
+
+test("the recurring jobs are listed: Player Watch's map scan with whether it is on, the key it scans with and the last map it handled", async () => {
+    tracker();
+    const env = makeEnv({ LAT_API_KEYS: 'lap_one', PLAYERWATCH_API_KEY: 'lap_watch' });
+    const expected = (fields) => [{ name: 'playerwatch', everyMinutes: RECURRING.playerwatch.everyMinutes, ...fields }];
+    assert.deepEqual((await status(env)).recurring, expected({ on: false, key: 2, last: null })); // its own key is the second of the pool
+    await putDoc(env.DB, 'playerwatch', 'list', { active: true, players: { 7: { name: 'Anna' } } });
+    await putDoc(env.DB, 'playerwatch', 'seen', { scanAt: Date.parse('2026-12-08T11:50:00Z'), stalledAt: null });
+    assert.deepEqual((await status(env)).recurring, expected({ on: true, key: 2, last: { at: '2026-12-08T11:50:00.000Z', state: 'ok' } }));
+    await putDoc(env.DB, 'playerwatch', 'seen', { scanAt: Date.parse('2026-12-08T09:00:00Z'), stalledAt: Date.parse('2026-12-08T10:30:00Z') });
+    assert.equal((await status(env)).recurring[0].last.state, 'stalled');
+    assert.equal((await status(makeEnv({ LAT_API_KEYS: 'lap_one' }))).recurring[0].key, null); // no key of its own: any key
 });
 
 test('a daily run is kept with what came of it', async () => {
@@ -157,8 +170,8 @@ test('the page has a text for everything it can show', () => {
     const read = (file) => readFileSync(new URL(`../public/admin/${file}`, import.meta.url), 'utf8');
     const english = JSON.parse(read('i18n/en.json'));
     const used = new Set([...read('app.js').matchAll(/'((?:jobs|job|result|keys|usage|maps)\.[\w.]+|title|error)'/g)].map((m) => m[1]));
-    for (const name of Object.keys(SCHEDULE)) for (const part of ['name', 'text']) used.add(`job.${name}.${part}`);
-    for (const state of ['never', 'ok', 'failed', 'running', 'unfinished']) used.add(`result.${state}`);
+    for (const name of [...Object.keys(SCHEDULE), ...Object.keys(RECURRING)]) for (const part of ['name', 'text']) used.add(`job.${name}.${part}`); // a new job, daily or recurring, needs its texts
+    for (const state of ['never', 'ok', 'failed', 'running', 'unfinished', 'stalled']) used.add(`result.${state}`);
     for (const error of ['rejected', 'used_up', 'unreachable']) used.add(`keys.error.${error}`);
     for (const kind of ['list', 'foreigners', 'thieves', 'raid', 'scan']) used.add(`maps.kind.${kind}`);
     for (const key of used) assert.notEqual(lookup(english, key), undefined, key);

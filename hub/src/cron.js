@@ -9,6 +9,9 @@
  *   02:40          the cache clean-up: tracker answers older than a day are dropped (tracker/cache.js), as is the key usage log of earlier days (tracker/keys.js)
  *   09:xx, 21:xx   the next part of the squad snapshot (tools/squads/job.js, which records its own state)
  *
+ * Player Watch's `tick` is the one recurring job (`RECURRING`): every firing that is no daily job's. The admin page lists it next to the daily ones, so a new
+ * recurring job goes into `RECURRING` too, and the page shows it (tools/admin/index.js, public/admin/).
+ *
  * The other firings of the 02:00 hour do nothing. What the daily runs came to is kept ('runs' / name).
  * Two jobs are paused since 2026-12-13, because the tracker's website routes they read (`/api/...`) answer the Worker a
  * Cloudflare challenge (403). To bring one back, put its time into `SCHEDULE`
@@ -29,6 +32,12 @@ export const CRON = '* * * * *';
 
 /** When each daily job starts, UTC. A new one goes here and into `runCron`, on an even minute. */
 export const SCHEDULE = { plunder: ['02:30'], cleanup: ['02:40'], squads: ['09:00', '21:00'] };
+
+/**
+ * The jobs that run on every firing that is no daily job's, not at a time of day (`everyMinutes`); the admin page lists them with the daily ones. A new one goes here, into `runCron`
+ * and into `recurringJobs` (tools/admin/index.js), which tells the page whether it is on and what its last run came to.
+ */
+export const RECURRING = { playerwatch: { everyMinutes: 1 } };
 
 /** The second run of the Plunder Watch's refresh (`refreshBase`): not a job of its own. */
 const PLUNDER_BASE = '02:32';

@@ -1,4 +1,4 @@
-// The admin page: the scheduled jobs (when they run, in the viewer's own time and in UTC, and what the last run came to)
+// The admin page: the scheduled jobs (when they run, in the viewer's own time and in UTC, and what the last run came to; the recurring ones, Player Watch's map scan, every minute)
 // what is left of every API key today, with a chart of each key's day (calls left, the soft cap, the pace so far: usage-chart.js), and the day's
 // map calls (looks and scans) against their budget, from /api/admin/status. It needs the admin password (shell/nav.js).
 // The Worker's side is src/tools/admin/index.js.
@@ -48,6 +48,16 @@ function jobRow({ name, at, last }, now) {
             result(name, last),
             ...(last?.failures ?? []).map(({ uid, nick, status, answer }) => h('div', { className: 'muted' }, `${nick ?? uid} (${uid}): ${status || '—'} ${answer}`)),
         ),
+    ];
+}
+
+/** A recurring job (cron.js `RECURRING`): every minute while it is on, the key it uses, and the last map it handled. */
+function recurringRow({ name, on, key, last }) {
+    return [
+        h('td', { className: 'what' }, h('strong', {}, t(`job.${name}.name`)), h('div', { className: 'muted' }, t(`job.${name}.text`))),
+        h('td', {}, t('jobs.every_minute'), h('div', { className: 'muted' }, key === null ? t('jobs.key_any') : t('keys.name', { n: key }))),
+        h('td', {}, on ? t('jobs.next_minute') : h('span', { className: 'muted' }, t('jobs.off'))),
+        h('td', { className: 'what' }, last ? h('div', {}, moment(last.at)) : null, result(name, last)),
     ];
 }
 
@@ -120,11 +130,11 @@ function mapsSection({ budget, views, scans, left, recent }) {
     ];
 }
 
-function render({ jobs, keys, usage, maps }) {
+function render({ jobs, recurring, keys, usage, maps }) {
     const now = new Date();
     el('jobs').replaceChildren(
         h('h2', {}, t('jobs.title')),
-        table(['jobs.job', 'jobs.runs', 'jobs.next', 'jobs.last'], jobs.map((job) => jobRow(job, now))),
+        table(['jobs.job', 'jobs.runs', 'jobs.next', 'jobs.last'], [...jobs.map((job) => jobRow(job, now)), ...recurring.map(recurringRow)]),
         h('p', { className: 'muted' }, t('jobs.note')),
     );
     const reset = localTime(nextRun(['00:00'], now));

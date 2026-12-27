@@ -48,7 +48,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   raw `fetch` of the tracker in a tool.
 - Free plan: 50 outgoing requests, 50 database queries and 10 ms CPU per run, and 5 cron triggers across all of the account's
   Workers (not all of them from this repository), so the hub has one and `src/cron.js` picks the job by the time: a new scheduled
-  job goes there, not into another trigger. Several rows are written in one `batch()`. The rules of each tool (limits, cooldowns,
+  job goes there, not into another trigger, **and onto the admin page**: a daily job into `SCHEDULE`, a recurring one (Player Watch's map scan, every minute, with the key it uses) into `RECURRING`, with its row's texts (`job.<name>.name` / `text`, en, de, ru) and its state in `recurringJobs` (`tools/admin/index.js`); a test fails without the texts. Several rows are written in one `batch()`. The rules of each tool (limits, cooldowns,
   cache guards, what is read-only) are in its section below and in its module headers.
 - SoIM 2.0 (`/leadership/`): the plan's rules are `public/leadership/plan.js`, used by Worker and page. Draft and published
   are two documents; only the admin password reads and writes them (the whole page is the admin's). Its people come from the squad snapshot (no tracker call, except an

@@ -1,16 +1,17 @@
 /**
  * The admin page's data, shown by `public/admin/`: `GET /api/admin/status` (admin password) says when each scheduled job
- * starts (cron.js) and what its last run came to, and what is left of every API key today. A key is told by its place in
+ * starts (cron.js; `jobs`) or that it runs every minute (`recurring`: Player Watch's map scan, whether it is on, the key it scans with and the map it last handled) and what its last run came to, and what is left of every API key today. A key is told by its place in
  * `LAT_API_KEYS`, never by its text. Asking the tracker about a key (`/v1/quota`) is itself one request, so the answer is
  * reused for `QUOTA_MAX_AGE`. `usage` is today's key usage log per key (tracker/keys.js), thinned, for the chart of the day. `maps` is the day's map calls (looks and scans) against their budget of their own, from `../caravans/usage.js`.
  */
 import { ADMIN } from '../../auth.js';
-import { SCHEDULE } from '../../cron.js';
+import { RECURRING, SCHEDULE } from '../../cron.js';
 import { getTexts } from '../../db.js';
 import { fail, json } from '../../http.js';
 import { keyStatus } from '../../tracker/index.js';
-import { readLog } from '../../tracker/keys.js';
+import { readLog, watchKeyIndex } from '../../tracker/keys.js';
 import { budgetOf, callsLeft, readUsage } from '../caravans/usage.js';
+import { isWatching, loadDocs } from '../playerwatch/list.js';
 import { slotOf } from '../squads/job.js';
 
 export const QUOTA_MAX_AGE = 10 * 60_000;
@@ -52,6 +53,19 @@ async function mapCalls(env, now) {
     return { budget: budgetOf(env), views: usage.views, scans: usage.scans, left: callsLeft(env, usage), recent: usage.recent };
 }
 
+/**
+ * The recurring jobs (cron.js `RECURRING`) as `{ name, everyMinutes, ...state }`. Player Watch: `on` (switched on with players to watch, else its ticks do nothing), `key` (the number of the key its scans use, 1-based like the keys table;
+ * null where it has no key of its own and takes any), `last` the map it last handled: `ok`, or `stalled` while no new map came for a long time.
+ */
+async function recurringJobs(env) {
+    const { list, seen } = await loadDocs(env);
+    const key = watchKeyIndex(env);
+    const state = {
+        playerwatch: { on: isWatching(list), key: key === null ? null : key + 1, last: seen.scanAt ? { at: new Date(seen.scanAt).toISOString(), state: seen.stalledAt === null ? 'ok' : 'stalled' } : null },
+    };
+    return Object.entries(RECURRING).map(([name, { everyMinutes }]) => ({ name, everyMinutes, ...state[name] }));
+}
+
 async function status(env, now) {
     const docs = new Map((await getTexts(env.DB, 'runs', 'squads')).map((row) => [`${row.tool}/${row.id}`, JSON.parse(row.json)]));
     const last = {
@@ -62,6 +76,7 @@ async function status(env, now) {
     const keys = await keyStatus(env, { maxAge: QUOTA_MAX_AGE, now });
     return json({
         jobs: Object.entries(SCHEDULE).map(([name, at]) => ({ name, at, last: last[name] })),
+        recurring: await recurringJobs(env),
         keys,
         usage: thinLog(await readLog(env, now), keys.length), // after the keys: asking them is a request too, and is in it
         maps: await mapCalls(env, now),
