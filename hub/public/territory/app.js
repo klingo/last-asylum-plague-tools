@@ -65,7 +65,7 @@ const state = {
 const el = (id) => document.getElementById(id);
 let t = (key) => key; // set in start(), once the texts are loaded
 let mapUpdate; // the update box (shell/map-update.js), made in start()
-let exportButton; // "Export JSON" under the map, made in start(); disabled until the map is loaded
+let exportButton; // the "Export JSON" button (styled as a link) in the map card's top right corner, disabled until the map is loaded
 
 // ---- small pieces -----------------------------------------------------------------------------------------------
 
@@ -568,8 +568,10 @@ async function start() {
     state.canSeePlan = allows(auth.body.level ?? 'public', 'view');
     state.kid = Number.isInteger(Number(site.server)) && Number(site.server) > 0 ? Number(site.server) : null;
     const showProtection = h('input', { type: 'checkbox', checked: state.showProtection, onchange: () => ((state.showProtection = showProtection.checked), render()) });
-    exportButton = h('button', { type: 'button', onclick: downloadExport }, t('options.export'));
-    el('options').append(h('label', {}, showProtection, t('options.protection')), exportButton);
+    exportButton = el('export');
+    exportButton.textContent = t('options.export');
+    exportButton.onclick = downloadExport;
+    el('options').append(h('label', {}, showProtection, t('options.protection')));
     mapUpdate = createMapUpdate({ box: el('update'), t, kid: () => state.kid, freshLeft: scanGapLeft, reload: loadMap, manualOnly: true });
     render();
     setInterval(() => {
