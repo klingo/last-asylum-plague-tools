@@ -29,6 +29,7 @@ import { DAILY_LIMIT, HELD_LIMIT, TARGET_ZONE, TILES, tileById } from './grid.js
 import { MAX_STEPS, addStep, candidates, chain, emptyState, evaluate, implement, ownersOf, paint, removeLastStep, setStep, tally, toggle, withDate } from './plan.js';
 import { buildExport, exportFileName } from './export.js';
 import { drawMap } from './render.js';
+import { countdown, pendingUnlocks } from './unlocks.js';
 
 const PROTECTION_KEY = 'tp_protection'; // localStorage: '0' while the protection timers are switched off (no entry: on)
 /** How often the ages are drawn again (ms). */
@@ -198,6 +199,26 @@ const zoneName = () => new Intl.DateTimeFormat(state.lang, { timeZoneName: 'shor
 
 /** "27 Dec, 10:12" (local), the page's language. */
 const formatMoment = (ms) => new Date(ms).toLocaleString(state.lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** The unlock timers (`unlocks.js`): a row for each city level (and the Royal City) not unlocked yet, the time left running down to the second; a row goes when its moment is reached, the box when none is left. Public: the unlocks are the kingdom's. */
+function renderUnlocks() {
+    const pending = pendingUnlocks(serverNow());
+    el('unlocks-card').hidden = pending.length === 0;
+    if (pending.length === 0) return;
+    el('unlocks-title').textContent = t('unlocks.title');
+    const zone = zoneName();
+    el('unlocks').replaceChildren(
+        ...pending.map((unlock) => {
+            const { days, time } = countdown(unlock.atMs - serverNow());
+            return h(
+                'li',
+                {},
+                h('div', { className: 'left' }, h('div', {}, unlock.kind === 'royal' ? t('tile.royal') : t('unlocks.city', { level: unlock.level })), h('div', { className: 'muted small' }, `${formatMoment(unlock.atMs)} ${zone}`)),
+                h('div', { className: 'count' }, days > 0 ? t('unlocks.days_time', { d: days, time }) : time),
+            );
+        }),
+    );
+}
 
 const CHANGES_SHOWN = 10; // the changes the card shows until "Show more"
 
@@ -511,6 +532,7 @@ function render() {
     renderStepDate();
     renderCell(owners, released, results, protection);
     renderAlliances(owners);
+    renderUnlocks();
     renderChanges();
     renderPlan(evaluation);
     mapUpdate.render();
@@ -635,6 +657,7 @@ async function start() {
     el('options').append(h('label', {}, showProtection, t('options.protection')));
     mapUpdate = createMapUpdate({ box: el('update'), t, kid: () => state.kid, freshLeft: scanGapLeft, reload: loadMap, manualOnly: true });
     render();
+    setInterval(renderUnlocks, 1000); // the unlock timers run down to the second
     setInterval(() => {
         renderAge();
         mapUpdate.render();

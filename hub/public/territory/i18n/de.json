@@ -21,6 +21,11 @@
     "total": "Gesamt",
     "none": "Noch wird kein Territorium gehalten."
   },
+  "unlocks": {
+    "title": "Freischaltungen",
+    "city": "Städte Lv.{level}",
+    "days_time": "{d}T {time}"
+  },
   "changes": {
     "title": "Letzte Änderungen",
     "from": "von {from} eingenommen",

@@ -56,6 +56,13 @@ button.export-link { position: absolute; top: 12px; right: 12px; }
 .options { margin-top: 8px; }
 .options label { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); cursor: pointer; }
 
+/* the unlock timers between the plan and the changes */
+.unlocks { list-style: none; margin: 0; padding: 0; }
+.unlocks li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 4px; border-bottom: 1px solid var(--map-border); }
+.unlocks li:last-child { border-bottom: 0; }
+.unlocks .left { min-width: 0; }
+.unlocks .count { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+
 /* the recent changes under the plan */
 .changes { list-style: none; margin: 0; padding: 0; }
 #changes-more { margin-top: 6px; }

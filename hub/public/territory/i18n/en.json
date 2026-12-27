@@ -21,6 +21,11 @@
     "total": "Total",
     "none": "No territory is held yet."
   },
+  "unlocks": {
+    "title": "Unlocks",
+    "city": "Lv.{level} cities",
+    "days_time": "{d}d {time}"
+  },
   "changes": {
     "title": "Recent changes",
     "from": "taken from {from}",
