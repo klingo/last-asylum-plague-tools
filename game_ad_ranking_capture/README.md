@@ -16,7 +16,8 @@ In the window:
    *Settings > Advanced > Android Debug Bridge* switched on and the game running.
 2. **Scan** opens the Rank screen by itself (from the map, or from wherever the game is) and reads every ticked day that has
    data. **Do not touch the emulator while it runs.** One day with 160 players takes about 3.5 minutes. **Stop** ends it
-   after the current page; days already read stay.
+   at once: from the click nothing more is sent to the game (no tap, no swipe, not even closing a player's card that is
+   open: close it by hand). Rows read so far stay (an unfinished day is stored as not complete).
 3. **Scan alliance members** reads the alliance's member list (Alliance > Alliance Members) for the zero-point days, see
    below. Run it when someone joined or left, not every day. It also reads both alliances' rosters from the tracker again
    (see **Names: the tracker's rosters**).

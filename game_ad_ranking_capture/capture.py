@@ -36,7 +36,7 @@ import store
 import tracker_roster
 import weeks
 from copy_name import NameCopier
-from device import AdbDevice
+from device import AdbDevice, Stopped
 from ocr import Ocr
 from members import MemberScan, MemberScanner
 from scan import Scanner, missing_ranks, ranks_text
@@ -199,52 +199,55 @@ def run_capture(
         NameCopier(device, primary, progress),
         lambda name, tag: corrections.load().names.sure(name, tag),  # with the rosters as they are now
     )
-    read_servers(navigator, week, force, progress, directory)
-    frame, words = navigator.open_rank()
-    tabs = day_tabs(words, frame.shape[0])
-    if len(tabs) < len(C.DAYS):
-        raise RuntimeError(f"Only {len(tabs)} of the {len(C.DAYS)} day tabs were found on the Rank screen.")
-    daily = [word for word in words if word.text.strip().lower() == "daily"]
-    if daily:  # the Weekly tab has no day tabs: make sure the Daily one is showing
-        device.tap(daily[0].cx, daily[0].cy)
-
     rosters_asked = False
 
     def read_rosters() -> None:  # once, when the own tag is known: the opponent's is the other one in the rows
         nonlocal rosters_asked
-        if not rosters_asked and week["meta"].get("my_tag"):
+        if not rosters_asked and not should_stop() and week["meta"].get("my_tag"):
             rosters_asked = True
             tracker_roster.refresh(week_name, week, progress)
 
     results: list[DayResult] = []
-    for day in days:
-        if should_stop():
-            break
-        if store.is_final(week, day) and not force:
-            results.append(DayResult(day, "final", missing=missing_ranks(week["days"][day]["rows"])))
-        elif navigator.select_day(day, tabs) is None:
-            results.append(DayResult(day, "no data yet"))
-        else:
-            progress(f"{C.DAY_LABELS[day]}: reading the list ...")
-            started = weeks.now_utc()  # a day is final only if the scan began after its game day ended
-            results.append(
-                store_day(
-                    week,
-                    day,
-                    monday,
-                    scanner.scan_day(),
-                    week_name,
-                    directory,
-                    started,
-                    review_directory,
-                    roster_directory,
-                    read_rosters,
+    try:
+        read_servers(navigator, week, force, progress, directory)
+        frame, words = navigator.open_rank()
+        tabs = day_tabs(words, frame.shape[0])
+        if len(tabs) < len(C.DAYS):
+            raise RuntimeError(f"Only {len(tabs)} of the {len(C.DAYS)} day tabs were found on the Rank screen.")
+        daily = [word for word in words if word.text.strip().lower() == "daily"]
+        if daily:  # the Weekly tab has no day tabs: make sure the Daily one is showing
+            device.tap(daily[0].cx, daily[0].cy)
+        for day in days:
+            if should_stop():
+                break
+            if store.is_final(week, day) and not force:
+                results.append(DayResult(day, "final", missing=missing_ranks(week["days"][day]["rows"])))
+            elif navigator.select_day(day, tabs) is None:
+                results.append(DayResult(day, "no data yet"))
+            else:
+                progress(f"{C.DAY_LABELS[day]}: reading the list ...")
+                started = weeks.now_utc()  # a day is final only if the scan began after its game day ended
+                results.append(
+                    store_day(
+                        week,
+                        day,
+                        monday,
+                        scanner.scan_day(),
+                        week_name,
+                        directory,
+                        started,
+                        review_directory,
+                        roster_directory,
+                        read_rosters,
+                    )
                 )
-            )
-        progress(results[-1].line())
-    navigator.go_home()
+            progress(results[-1].line())
+        navigator.go_home()
+    except Stopped:
+        pass  # Stop: whatever was stored stays; the game is left where it is
     if week["days"]:
-        tracker_roster.refresh(week_name, week, progress)  # what the week has already is left alone
+        if not should_stop():  # no network after a Stop
+            tracker_roster.refresh(week_name, week, progress)  # what the week has already is left alone
         store.save(week, directory)  # with the servers the tracker knows, if the Details tab gave none
     apply_files(progress, directory, roster_directory)  # with the rosters just read
     return results
@@ -349,9 +352,14 @@ def run_members(
     stored, a wrong roster would put wrong zeros in the table."""
     primary, secondary = primary or Ocr(), secondary or Ocr(cyrillic=True)
     navigator = Navigator(device, primary, progress)
-    navigator.open_members()
-    scan = MemberScanner(device, primary, secondary, progress, should_stop).scan()
-    navigator.go_home()
+    try:
+        navigator.open_members()
+        scan = MemberScanner(device, primary, secondary, progress, should_stop).scan()
+        if should_stop():  # Stop: nothing is stored, the game is left where it is
+            return scan, False
+        navigator.go_home()
+    except Stopped:
+        return MemberScan([], None, False), False
     tracker_roster.refresh_now(progress, force=True)  # someone joined or left: the tracker's names are read again too
     fixes = corrections.load()
     weeks_stored = store.list_weeks()

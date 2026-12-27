@@ -18,7 +18,7 @@ import numpy as np
 
 import config as C
 import symbols
-from device import difference
+from device import Stopped, difference
 from ocr import Word
 
 CONTENT_TOP, CONTENT_BOTTOM = 0.422, 0.964  # the scrolling part of the screen, of height: the leader stays above it
@@ -207,8 +207,6 @@ class MemberScanner:
         return frame
 
     def scan(self) -> MemberScan:
-        frame = self.to_top()
-        height, width = frame.shape[:2]
         found: dict[int, dict] = {}
         names: set[str] = set()
         powers: set[int | None] = set()
@@ -217,38 +215,43 @@ class MemberScanner:
         expanded: list[str] = []
         leader, total, group = "", None, None
         complete = False
-        for _ in range(MAX_PAGES):
-            if self.should_stop():
-                break
-            page = self.page(frame)
-            leader, total = leader or page.leader, total or page.total
-            # a folded group is told by its arrow, not by its count (which the OCR may misread)
-            folded = [h for h in page.headers if h.collapsed and len(expanded) < MAX_EXPANDS]
-            if folded:  # open it and read the page again: its cards are below
-                self.device.tap(ARROW_X * width, folded[0].cy)
-                expanded.append(f"R{folded[0].group}")
-                self.progress(f"Opened the folded group R{folded[0].group}.")
-                frame = self.device.settled()
-                continue
-            for item in sorted([*page.headers, *page.cards], key=lambda i: i.cy):
-                if isinstance(item, Header):
-                    group = item.group
-                    if item.total:
-                        group_totals[group] = item.total
+        try:
+            frame = self.to_top()
+            height, width = frame.shape[:2]
+            for _ in range(MAX_PAGES):
+                if self.should_stop():
+                    break
+                page = self.page(frame)
+                leader, total = leader or page.leader, total or page.total
+                # a folded group is told by its arrow, not by its count (which the OCR may misread)
+                folded = [h for h in page.headers if h.collapsed and len(expanded) < MAX_EXPANDS]
+                if folded:  # open it and read the page again: its cards are below
+                    self.device.tap(ARROW_X * width, folded[0].cy)
+                    expanded.append(f"R{folded[0].group}")
+                    self.progress(f"Opened the folded group R{folded[0].group}.")
+                    frame = self.device.settled()
                     continue
-                # the same card seen on two pages: the same name, or (a name read twice differently) the same power
-                if (item.name != "?" and item.name in names) or (item.power is not None and item.power in powers):
-                    continue
-                names.add(item.name)
-                powers.add(item.power)
-                found[len(found)] = {"name": item.name, "rank": f"R{group}"}
-                if item.flags and item.flags != ["low confidence"]:
-                    warnings.append(f"a card's name was read with: {', '.join(item.flags)} ({item.name})")
-            self.progress(f"{len(found) + 1} members so far")
-            frame, scrolled = self.push(frame)
-            if not scrolled:  # the end: not a single start height moved the list
-                complete = True
-                break
+                for item in sorted([*page.headers, *page.cards], key=lambda i: i.cy):
+                    if isinstance(item, Header):
+                        group = item.group
+                        if item.total:
+                            group_totals[group] = item.total
+                        continue
+                    # the same card seen on two pages: the same name, or (a name read twice differently) the same power
+                    if (item.name != "?" and item.name in names) or (item.power is not None and item.power in powers):
+                        continue
+                    names.add(item.name)
+                    powers.add(item.power)
+                    found[len(found)] = {"name": item.name, "rank": f"R{group}"}
+                    if item.flags and item.flags != ["low confidence"]:
+                        warnings.append(f"a card's name was read with: {', '.join(item.flags)} ({item.name})")
+                self.progress(f"{len(found) + 1} members so far")
+                frame, scrolled = self.push(frame)
+                if not scrolled:  # the end: not a single start height moved the list
+                    complete = True
+                    break
+        except Stopped:
+            pass  # Stop: the list so far is not complete, so it is not stored
         members = [{"name": leader or "?", "rank": "R5"}, *found.values()]
         if total is not None and len(members) != total:
             warnings.append(f"{len(members)} members read, the screen says {total}")

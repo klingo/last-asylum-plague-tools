@@ -10,11 +10,11 @@ ranks: the list is moved so that the card sits elsewhere on the screen and read 
 way (the first move has no room at the list's top or end); a rank still missing then is warned about. So the list is read without gaps. The end
 is reached when two swipes in a row bring no new rank on pages that could be read, or at `MAX_ROWS`; a list that
 ends while a skipped page has not been followed by new ranks is not complete (the end was not seen). Rows the OCR was
-unsure about (or had to read with the second engine) are returned with a
-picture of their card, so they can be looked at. A card whose name might be misread (`needs_copy`: the tracker's roster
-does not prove it, or without a roster the OCR's signs doubt it) is opened once, when it is first read, and its exact
-name copied from the game (`copy_name.py`, if the scanner has a copier); then the list is as it was. Apart from that
-nothing here taps anything but the list itself.
+unsure about (or had to read with the second engine) are returned with a picture of their card, so they can be looked
+at. A card whose name might be misread (`needs_copy`: the tracker's roster does not prove it, or without a roster the
+OCR's signs doubt it) is opened once, when it is first read, and its exact name copied from the game (`copy_name.py`,
+if the scanner has a copier); then the list is as it was. Apart from that nothing here taps anything but the list
+itself. A Stop ends the scan at its next action (`device.Stopped`), with the rows read so far.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ import numpy as np
 import config as C
 import rows as R
 import symbols
-from device import STABLE, difference
+from device import STABLE, Stopped, difference
 
 MAX_UP_BATCHES = 20  # from the bottom of a 200 row list, four rows a swipe, is about 50 swipes: 13 batches
 READ_TRIES = 3  # times a page without readable ranks is looked at before it is given up
@@ -139,7 +139,6 @@ class Scanner:
 
     # -- the day
     def scan_day(self) -> DayScan:
-        frame = self.to_top()
         found: dict[int, dict] = {}
         review: dict[int, Review] = {}
         warnings: list[str] = []
@@ -156,87 +155,91 @@ class Scanner:
         previous_lowest: int | None = None
         unreadable: list[np.ndarray] = []
         complete = False
-        while not self.should_stop():
-            page, frame = self.read_numbered(frame, found)
-            height = frame.shape[0]
-            if page.me:
-                me = page.me.as_dict()
-            if page.rows and page.rows[0].rank is None:
-                # a page that cannot be read says nothing about the list's end: keep its picture, move on
-                unreadable.append(frame)
-                unverified = True
-                warnings.append(f"a page without a readable rank was skipped (after rank {max(found, default=0)})")
-                if len(unreadable) > MAX_UNREADABLE:
-                    break  # incomplete: something is wrong with the screen
-                # back to the last page that could be placed (a card read before is on it again), then in shorter steps
-                back = drift if drift > 0 else 2 / gain
-                step = max(step - 1, MIN_STEP)
-                drift -= back
-                self.swipe(frame, -back)
-                returning = True
-                asked = None  # the page after a swipe back says nothing about how far the forward swipe went
-                frame = self.device.settled()
-                continue
-            drift = 0.0
-            lowest = min((row.rank for row in page.rows), default=None)
-            at = {row.rank: row.cy for row in page.rows}
-            pitch = C.ROW_PITCH * height
-            moved = [(previous_at[rank] - cy) / pitch for rank, cy in at.items() if rank in previous_at]
-            if asked and moved and sum(moved) / len(moved) >= 0.5:
-                gain = sum(moved) / len(moved) / asked  # the same cards, a few pixels apart: the swipe's real length
-            elif asked and lowest is not None and previous_lowest is not None and lowest > previous_lowest:
-                gain = (lowest - previous_lowest) / asked  # no card in common: only the ranks tell, to a card
-            previous_at = at or previous_at
-            previous_lowest = lowest if lowest is not None else previous_lowest
-            asked = None
-            if found and lowest is not None and lowest > max(found) + 1 and recoveries < MAX_RECOVERIES:
-                recoveries += 1  # cards were skipped: back to just above them and read again
-                back = (lowest - max(found) - 1 + 1.5) / gain
-                drift -= back
-                self.swipe(frame, -back)
-                returning = True
-                frame = self.device.settled()
-                continue
-            new = 0
-            for row in page.rows:
-                if row.rank is None or row.rank in found:
+        try:
+            frame = self.to_top()
+            while not self.should_stop():
+                page, frame = self.read_numbered(frame, found)
+                height = frame.shape[0]
+                if page.me:
+                    me = page.me.as_dict()
+                if page.rows and page.rows[0].rank is None:
+                    # a page that cannot be read says nothing about the list's end: keep its picture, move on
+                    unreadable.append(frame)
+                    unverified = True
+                    warnings.append(f"a page without a readable rank was skipped (after rank {max(found, default=0)})")
+                    if len(unreadable) > MAX_UNREADABLE:
+                        break  # incomplete: something is wrong with the screen
+                    # back to the last page that could be placed (a card read before is on it again), then in shorter steps
+                    back = drift if drift > 0 else 2 / gain
+                    step = max(step - 1, MIN_STEP)
+                    drift -= back
+                    self.swipe(frame, -back)
+                    returning = True
+                    asked = None  # the page after a swipe back says nothing about how far the forward swipe went
+                    frame = self.device.settled()
                     continue
-                if self.copier and self.needs_copy(row) and not (me and row.rank == me["rank"]):
-                    self.copy_name(row, frame)
-                found[row.rank] = row.as_dict()
-                new += 1
-                if row.flags:
-                    half = round(C.ROW_PITCH * height / 2)
-                    crop = frame[max(round(row.cy) - half, 0) : round(row.cy) + half]
-                    review[row.rank] = Review(row.rank, row.name, row.alliance, row.flags, crop.copy())
-            self.progress(f"{len(found)} rows, up to rank {max(found, default=0)}")
-            unverified = unverified and not (new and not returning)
-            stalled = 0 if new else stalled + (not returning)
-            returning = False
-            hole = next((rank for rank in missing_ranks(found.values()) if sought.get(rank) != 0), None)
-            if hole is not None and lowest is not None:
-                self.progress(f"rank {hole} was not read: looking again")
-                first = sought.get(hole)
-                if first is None:  # to the third card of the screen (a card further, if it is there already)
-                    back = sought[hole] = lowest - hole + 2 or 1
-                else:
-                    back, sought[hole] = (-1 if first > 0 else 1), 0
-                back = max(min(back, C.SWIPE_ROWS + 1), -C.SWIPE_ROWS - 1) / gain
-                drift -= back
-                self.swipe(frame, -back)
-                returning = True
+                drift = 0.0
+                lowest = min((row.rank for row in page.rows), default=None)
+                at = {row.rank: row.cy for row in page.rows}
+                pitch = C.ROW_PITCH * height
+                moved = [(previous_at[rank] - cy) / pitch for rank, cy in at.items() if rank in previous_at]
+                if asked and moved and sum(moved) / len(moved) >= 0.5:
+                    gain = sum(moved) / len(moved) / asked  # the same cards, a few pixels apart: the swipe's real length
+                elif asked and lowest is not None and previous_lowest is not None and lowest > previous_lowest:
+                    gain = (lowest - previous_lowest) / asked  # no card in common: only the ranks tell, to a card
+                previous_at = at or previous_at
+                previous_lowest = lowest if lowest is not None else previous_lowest
+                asked = None
+                if found and lowest is not None and lowest > max(found) + 1 and recoveries < MAX_RECOVERIES:
+                    recoveries += 1  # cards were skipped: back to just above them and read again
+                    back = (lowest - max(found) - 1 + 1.5) / gain
+                    drift -= back
+                    self.swipe(frame, -back)
+                    returning = True
+                    frame = self.device.settled()
+                    continue
+                new = 0
+                for row in page.rows:
+                    if row.rank is None or row.rank in found:
+                        continue
+                    if self.copier and self.needs_copy(row) and not (me and row.rank == me["rank"]):
+                        self.copy_name(row, frame)
+                    found[row.rank] = row.as_dict()
+                    new += 1
+                    if row.flags:
+                        half = round(C.ROW_PITCH * height / 2)
+                        crop = frame[max(round(row.cy) - half, 0) : round(row.cy) + half]
+                        review[row.rank] = Review(row.rank, row.name, row.alliance, row.flags, crop.copy())
+                self.progress(f"{len(found)} rows, up to rank {max(found, default=0)}")
+                unverified = unverified and not (new and not returning)
+                stalled = 0 if new else stalled + (not returning)
+                returning = False
+                hole = next((rank for rank in missing_ranks(found.values()) if sought.get(rank) != 0), None)
+                if hole is not None and lowest is not None:
+                    self.progress(f"rank {hole} was not read: looking again")
+                    first = sought.get(hole)
+                    if first is None:  # to the third card of the screen (a card further, if it is there already)
+                        back = sought[hole] = lowest - hole + 2 or 1
+                    else:
+                        back, sought[hole] = (-1 if first > 0 else 1), 0
+                    back = max(min(back, C.SWIPE_ROWS + 1), -C.SWIPE_ROWS - 1) / gain
+                    drift -= back
+                    self.swipe(frame, -back)
+                    returning = True
+                    frame = self.device.settled()
+                    continue
+                if found and max(found) >= C.MAX_ROWS:
+                    complete = True
+                    break
+                if stalled >= 2:
+                    complete = not unverified
+                    break
+                asked = step / gain
+                drift += asked
+                self.swipe(frame, asked)
                 frame = self.device.settled()
-                continue
-            if found and max(found) >= C.MAX_ROWS:
-                complete = True
-                break
-            if stalled >= 2:
-                complete = not unverified
-                break
-            asked = step / gain
-            drift += asked
-            self.swipe(frame, asked)
-            frame = self.device.settled()
+        except Stopped:
+            pass  # Stop: what has been read stays, the list is not complete
         rows = [found[rank] for rank in sorted(found)]
         if me and me["rank"] not in found and me["rank"] and me["rank"] <= C.MAX_ROWS:
             warnings.append(f"the own row (rank {me['rank']}) was not read in the list")

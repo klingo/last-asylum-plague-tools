@@ -6,8 +6,9 @@ clipboard, which `device.clipboard` reads. Both overlays are closed again with t
 was (the list does not move). Every step is checked against the screen the OCR sees: a portrait that opens nothing, a
 profile that has no username or a Copy that leaves the clipboard as it was only cost the name (`copy` returns None and
 the OCR's reading stays); a screen that is none of the expected ones, or overlays that do not close, raise
-`NavigationError`, since the scan must not go on tapping on top of them. A name equal to what the clipboard held before is
-no answer (the game's usernames are unique): the Copy is pressed once more, then given up.
+`NavigationError`, since the scan must not go on tapping on top of them. A name equal to what the clipboard held before is no answer (the
+game's usernames are unique): the Copy is pressed once more, then given up. A Stop does nothing more (`device.Stopped`):
+the cards stay open, to be closed by hand.
 """
 
 from __future__ import annotations
@@ -38,9 +39,9 @@ class NameCopier:
         copied."""
         height, width = frame.shape[:2]
         before = self.device.clipboard()
+        name = None
         self.device.tap(C.PORTRAIT_X * width, cy)
         frame, words, screen = self.look()
-        name = None
         if screen is Screen.DOCTOR_INFO:
             self.device.tap(C.PROFILE_DOTS[0] * width, C.PROFILE_DOTS[1] * height)
             frame, words, screen = self.look()

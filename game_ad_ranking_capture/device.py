@@ -3,7 +3,9 @@
 Frames are cropped to the non-black content (a portrait game in a landscape emulator), and `tap` / `swipe` take
 coordinates in the cropped frame and add the offset themselves. The game lags behind a tap, so `settled` waits until
 two frames in a row show the same picture. A stalled connection is re-opened and retried; `DeviceUnavailable` means it
-stayed silent. `clipboard` reads the Android clipboard (what the game's Copy buttons fill) through the clipboard service.
+stayed silent. A stop request (`should_stop`, the window's Stop button) makes the next frame, tap or swipe raise `Stopped`: from
+that moment nothing more is sent to the game, whatever state it is in (a player's card may stay open). `clipboard` reads the Android clipboard (what the
+game's Copy buttons fill) through the clipboard service.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import struct
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import cv2
@@ -29,6 +32,10 @@ ANIMATED = 3.0  # ... a screen that never gets below STABLE (the world map) is j
 
 
 _PARCEL_LINE = re.compile(r"^\s*0x[0-9a-f]{8}:((?: [0-9a-f]{8}){1,4})", re.MULTILINE)
+
+
+class Stopped(Exception):
+    """The user pressed Stop: whatever was going on ends here."""
 
 
 class DeviceUnavailable(RuntimeError):
@@ -121,7 +128,13 @@ def difference(a: np.ndarray, b: np.ndarray) -> float:
 class AdbDevice:
     """Frames and taps through ADB (BlueStacks: enable "Android Debug Bridge" in Settings > Advanced)."""
 
-    def __init__(self, serial: str = C.DEFAULT_SERIAL, adb: str | None = None):
+    def __init__(
+        self,
+        serial: str = C.DEFAULT_SERIAL,
+        adb: str | None = None,
+        should_stop: Callable[[], bool] = lambda: False,
+    ):
+        self.should_stop = should_stop
         self.adb = find_adb(adb)
         if self.adb is None:
             raise RuntimeError("adb not found: pass its path, or put BlueStacks' HD-Adb.exe on the PATH.")
@@ -131,6 +144,10 @@ class AdbDevice:
             if "connected" not in out:
                 raise RuntimeError(f"adb could not connect to {serial}: {out.strip()} (is ADB enabled in BlueStacks?)")
         self.box: tuple[int, int, int, int] | None = None
+
+    def check_stop(self) -> None:
+        if self.should_stop():
+            raise Stopped
 
     def _run(self, *args: str, device: bool = True, timeout: float = 15) -> bytes:
         cmd = [self.adb, *(["-s", self.serial] if device else []), *args]
@@ -157,6 +174,7 @@ class AdbDevice:
 
     def grab(self) -> np.ndarray:
         """One frame. A stall or an error reconnects and retries; DeviceUnavailable if the device stays silent."""
+        self.check_stop()
         last: Exception | None = None
         for attempt in range(GRAB_TRIES):
             try:
@@ -185,11 +203,13 @@ class AdbDevice:
 
     def tap(self, x: float, y: float) -> None:
         """Tap at (x, y) in the coordinates of the frames `grab` returns, then give the game time to answer."""
+        self.check_stop()
         ox, oy = (self.box or (0, 0, 0, 0))[:2]
         self._input("tap", round(x + ox), round(y + oy))
         time.sleep(C.TAP_PAUSE)
 
     def swipe(self, x0: float, y0: float, x1: float, y1: float, ms: int = C.SWIPE_MS) -> None:
+        self.check_stop()
         ox, oy = (self.box or (0, 0, 0, 0))[:2]
         self._input("swipe", round(x0 + ox), round(y0 + oy), round(x1 + ox), round(y1 + oy), ms, lasts=ms / 1000)
 

@@ -306,3 +306,75 @@ def test_a_roster_proves_a_name_only_by_the_same_text_or_the_same_look():
     assert book.sure("", "SoIM") is False
     assert book.sure("Klingo", "Other") is None and book.sure("Klingo", "") is None  # no roster
     assert book.sure("?", "SoIM") is None
+
+
+# -- Stop
+class Halted(Game):
+    """A game that is stopped after `taps` taps: the device then refuses every action, as `AdbDevice` does."""
+
+    def __init__(self, taps, **kwargs):
+        super().__init__(**kwargs)
+        self.allowed = taps
+
+    def tap(self, x, y):
+        if len(self.taps) >= self.allowed:
+            raise D.Stopped
+        super().tap(x, y)
+
+
+def test_a_stop_in_the_middle_of_a_copy_sends_nothing_more_not_even_the_closing_taps():
+    game = Halted(2)  # portrait, dots, then Stop
+    with pytest.raises(D.Stopped):
+        copier(game).copy(frame(), 1462)
+    assert game.taps == [PORTRAIT, DOTS] and game.screen == "profile"  # the cards stay open
+
+
+def test_the_device_refuses_every_action_once_stop_is_pressed():
+    device = D.AdbDevice.__new__(D.AdbDevice)
+    device.box, device.should_stop, sent = None, lambda: True, []
+    device._input = lambda *args, **kwargs: sent.append(args)
+    for act in (device.grab, device.settled, lambda: device.tap(1, 1), lambda: device.swipe(1, 1, 2, 2)):
+        with pytest.raises(D.Stopped):
+            act()
+    assert sent == []
+    device.should_stop = lambda: False  # not pressed: taps go through
+    device.tap(1, 1)
+    assert sent[0][:3] == ("tap", 1, 1)
+
+
+def test_a_stop_ends_the_scan_of_a_day_with_the_rows_read_so_far():
+    virtual = VirtualList(30)
+    swipes = []
+    original = virtual.swipe
+
+    def swipe(*args, **kwargs):
+        swipes.append(args)
+        if len(swipes) == 7:  # four flings to the top, then three pages
+            raise D.Stopped
+        original(*args, **kwargs)
+
+    virtual.swipe = swipe
+    result = scan.Scanner(virtual, virtual, NoWords(), lambda text: None).scan_day()
+    assert 0 < len(result.rows) < 30 and not result.complete
+    assert len(swipes) == 7  # nothing was done after the stop
+
+
+def test_a_stop_during_the_capture_returns_what_was_stored_and_does_nothing_more(tmp_path):
+    class Device:
+        def __init__(self):
+            self.actions = 0
+
+        def settled(self):
+            self.actions += 1
+            raise D.Stopped
+
+        tap = swipe = settled
+
+    device = Device()
+    primary = secondary = NoWords()
+    import capture
+
+    assert capture.run_capture(device, ("mon",), progress=lambda text: None, directory=tmp_path,
+                               review_directory=tmp_path / "r", roster_directory=tmp_path / "m",
+                               primary=primary, secondary=secondary) == []
+    assert device.actions == 1  # the first look at the screen ended it

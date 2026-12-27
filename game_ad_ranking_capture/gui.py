@@ -4,8 +4,9 @@
 
 "Check again" tests adb, the device, the game and the screen it shows (it runs when the window opens). "Scan" opens the
 Alliance Duel's Rank screen by itself and reads every chosen day that has data; days already final are skipped unless
-"Read final days again" is ticked, and "Stop" ends the scan after the current page. "Open rankings in browser" shows
-the weekly files in the local viewer. Do not touch the emulator while a scan runs: it taps and swipes the game.
+"Read final days again" is ticked, and "Stop" ends the scan at once: nothing more is sent to the game (an open player
+card stays open, close it by hand). "Open rankings in browser" shows the weekly files in the local viewer. Do not touch
+the emulator while a scan runs: it taps and swipes the game.
 """
 
 from __future__ import annotations
@@ -169,7 +170,7 @@ class App:
         self.stop_flag.clear()
 
         def work():
-            return capture.run_capture(AdbDevice(serial, adb), days, force, self.say, self.stop_flag.is_set)
+            return capture.run_capture(AdbDevice(serial, adb, self.stop_flag.is_set), days, force, self.say, self.stop_flag.is_set)
 
         self.background(work, self.show_results, scanning=True)
 
@@ -178,7 +179,7 @@ class App:
         self.stop_flag.clear()
 
         def work():
-            return capture.run_members(AdbDevice(serial, adb), None, self.say, self.stop_flag.is_set)
+            return capture.run_members(AdbDevice(serial, adb, self.stop_flag.is_set), None, self.say, self.stop_flag.is_set)
 
         self.background(work, self.show_members, scanning=True)
 
@@ -188,6 +189,9 @@ class App:
 
     def show_members(self, result) -> None:
         scan, stored = result
+        if self.stop_flag.is_set():
+            self.log("Stopped: nothing was stored.")
+            return
         ranks: dict[str, int] = {}
         for member in scan.members:
             ranks[member["rank"]] = ranks.get(member["rank"], 0) + 1
@@ -203,7 +207,7 @@ class App:
 
     def stop_scan(self) -> None:
         self.stop_flag.set()
-        self.log("Stopping after the current page ...")
+        self.log("Stopping ...")
 
     def show_results(self, results: list[capture.DayResult]) -> None:
         self.log("")
