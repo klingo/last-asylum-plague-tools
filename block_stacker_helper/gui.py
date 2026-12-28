@@ -35,7 +35,7 @@ HOW_IT_WORKS = (
     "The advisor takes a picture of BlueStacks after every move (through ADB), reads the three groups and every stack on "
     "the board, and works out where each group should go. It marks it on top of the game: numbered arrows from the "
     "group to its tile (green 1 first, then 2 and 3), and a red DESTROY box when an event item would help. You drag the "
-    "groups yourself, or let it drag with Auto-drag.\n"
+    "groups yourself, press F9 to let it drag the first step once, or let it drag everything with Auto-drag.\n"
     "First time: switch on BlueStacks > Settings > Advanced > Android Debug Bridge, then click Check ADB."
 )
 
@@ -46,10 +46,11 @@ TIPS = {
     "check": "Connects to BlueStacks, takes one picture and tells whether the game board is on screen. "
              "Use it first when something does not respond.",
     "advisor": "Starts the advisor: open the minigame and keep the BlueStacks window visible (not minimised). The "
-               "badge at the top says WAITING (board moving), ANALYZING... or READY.",
+               "badge at the top says WAITING (board moving), ANALYZING... or READY. While it runs, F9 drags the first "
+               "step of the advice once (sends a real swipe to the game, only when you press it).",
     "auto": "The advisor drags the groups for you, but only when it is sure (the board matches what it expected, no "
             "event item needed); otherwise it waits for you. Sends real swipes to the game: it is untested, watch it. "
-            "F8 pauses / resumes.",
+            "F8 pauses / resumes. F9 (also without Auto-drag) drags one step.",
     "rec_run": "Saves every stage you play with the advisor as a recording (one folder per stage), the test data for "
                "checking the rules. If you drag by hand, wait for READY: boards you pass while it is still ANALYZING are "
                "not recorded.",
@@ -195,7 +196,7 @@ class Launcher:
         tip(ttk.Button(play, text="Start advisor", command=self.start_run), "advisor").grid(row=0, column=0, **pad)
         tip(ttk.Checkbutton(play, text="Auto-drag", variable=self.auto_drag), "auto").grid(row=0, column=1, sticky="w")
         tip(ttk.Checkbutton(play, text="Record stages", variable=self.record), "rec_run").grid(row=0, column=2, sticky="w")
-        note(play, "Start the advisor, open the minigame and play. F8 pauses Auto-drag. Each stage is recorded unless "
+        note(play, "Start the advisor, open the minigame and play. F8 pauses Auto-drag, F9 drags one step. Each stage is recorded unless "
                    "Record stages is off.", row=1)
 
         data = ttk.LabelFrame(root, text="Improve the rules")

@@ -317,7 +317,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 `.venv/Scripts/python -m pip install -r requirements.txt`; use `python -m pip`, a moved venv's `pip.exe` points at the old path).
 
 ```bash
-.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 82, game_ad_ranking_capture: 174)
+.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 83, game_ad_ranking_capture: 174)
 .venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong and block_stacker_helper: gui.py / start_gui.bat)
 ```
 
@@ -420,7 +420,9 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 - The advisor tells the full-screen dialogs apart (`vision.read_screen`, points in the profile's `screens`): "won" (Victory) and
   "lost" (LOSE!) end the stage, are logged and written as `"result": "won"` / `"lost"` into the recording's `game.json` (the
   launcher counts them); "no_room" (the Notice "Not enough empty slots" dialog) shows "NO ROOM" and keeps the tracker.
-- Auto-drag sends real swipes to the game: do not run `run --auto-drag` (or anything that drags) unless asked. The swipe gesture
+- Auto-drag sends real swipes to the game: do not run `run --auto-drag` (or anything that drags) unless asked. The advisor's F9
+  (works with or without `--auto-drag`) drags the first move of the advice on screen once, so it is the way to test a swipe one step
+  at a time; F8 pauses / resumes auto-drag. The swipe gesture
   itself is untested against the game.
 
 ## Game AD Ranking Capture

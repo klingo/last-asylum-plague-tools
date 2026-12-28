@@ -6,6 +6,7 @@ BlueStacks window on screen by itself; keep it visible. `start_gui.bat` opens a 
 
     python main.py run                            # live overlay (Ctrl+C in the console to stop)
     python main.py run --auto-drag                # also drags the groups while it is confident (F8 = pause)
+                                                  # (F9 drags one step of the advice, with or without --auto-drag)
     python main.py run --no-record                # without recording the stages (recorded by default)
     python main.py record                         # save every settled screen while you play (test data)
     python main.py evaluate [folders...]          # replay recorded stages: which merge rule predicts the game best
@@ -178,9 +179,11 @@ def cmd_run(args: argparse.Namespace) -> int:
     tracker = T.Tracker(prof)
     last_window_check = time.monotonic()
     prev = analysed = None  # signatures of the previous grab / of the frame last analysed
-    auto = {"on": args.auto_drag, "drags": 0, "awaiting": None, "start": time.monotonic() + 3, "f8": False, "pending": None}
+    auto = {"on": args.auto_drag, "drags": 0, "awaiting": None, "start": time.monotonic() + 3, "f8": False, "f9": False, "pending": None, "advice": None}
+    # "advice": (analysis, screen signature) of the settled board the marks are shown for, what F9 drags
     if args.auto_drag:
         print(f"auto-drag ON: starts in 3 s, F8 pauses / resumes, at most {args.max_drags} drags. Ctrl+C stops.")
+    print("F9 drags the first step of the advice once (also without auto-drag).")
     rec = None
     if not args.no_record:
         import recorder
@@ -225,16 +228,35 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     def auto_note() -> str:
         if not args.auto_drag:
-            return ""
+            return " | F9 drags step 1"
         if auto["drags"] >= args.max_drags:
             return " | AUTO: drag limit reached"
         return f" | AUTO {'ON' if auto['on'] else 'PAUSED (F8)'} {auto['drags']}"
 
-    def maybe_drag(a: A.Analysis, shot_sig: np.ndarray) -> bool:
-        """Drag the plan's first group if auto-drag is on and the advisor is confident. The next ticks see the game react,
-        settle and analyse the new board before anything is dragged again. True when the same advice should be offered
-        again on a later tick (paused, start-up delay)."""
+    def drag_now(a: A.Analysis, shot_sig: np.ndarray) -> str:
+        """Drag the plan's first group to its tile: "sent", "changed" (the board changed while we were thinking: nothing was
+        sent) or "failed" (the device did not take the drag). The next ticks see the game react, settle and analyse the new
+        board before anything is dragged again."""
         nonlocal analysed
+        if C.difference(C.signature(source.grab()), shot_sig) > C.CHANGED:
+            analysed = None
+            return "changed"
+        move = a.plan.moves[0]
+        x0, y0, x1, y1 = A.drag_for(a, prof, move)
+        scale = a.frame.image.shape[1] / prof.canon_w  # canonical px -> device px
+        show(view[0], view[1], ("DRAGGING", BUSY))
+        if not source.drag(x0 * scale, y0 * scale, x1 * scale, y1 * scale, args.drag_ms):
+            return "failed"
+        auto["drags"] += 1
+        auto["advice"] = None
+        say(f"drag {auto['drags']}: {A.group_name(prof, a.groups[move.slot].colors)} -> {A.tile_name(a, move.cell)}")
+        auto["awaiting"] = time.monotonic()
+        time.sleep(args.drag_delay)
+        return "sent"
+
+    def maybe_drag(a: A.Analysis, shot_sig: np.ndarray) -> bool:
+        """Drag the plan's first group if auto-drag is on and the advisor is confident. True when the same advice should be
+        offered again on a later tick (paused, start-up delay, the device did not take the drag)."""
         if auto["drags"] >= args.max_drags:
             say(f"auto-drag stopped: {args.max_drags} drags reached (the limit). Start the advisor again to go on")
             return False
@@ -246,21 +268,30 @@ def cmd_run(args: argparse.Namespace) -> int:
             if not auto["on"]:
                 say("auto-drag paused (F8 resumes)")
             return True
-        if C.difference(C.signature(source.grab()), shot_sig) > C.CHANGED:  # the board changed while we were thinking
-            analysed = None
-            return False
-        x0, y0, x1, y1 = A.drag_for(a, prof, a.plan.moves[0])
-        scale = a.frame.image.shape[1] / prof.canon_w  # canonical px -> device px
-        show(view[0], view[1], ("DRAGGING", BUSY))
-        if not source.drag(x0 * scale, y0 * scale, x1 * scale, y1 * scale, args.drag_ms):
+        if drag_now(a, shot_sig) == "failed":
             say("the drag did not reach the device, retrying")
             return True
-        auto["drags"] += 1
-        move = a.plan.moves[0]
-        say(f"drag {auto['drags']}: {A.group_name(prof, a.groups[move.slot].colors)} -> {A.tile_name(a, move.cell)}")
-        auto["awaiting"] = time.monotonic()
-        time.sleep(args.drag_delay)
         return False
+
+    def one_step() -> None:
+        """F9: drag the first move of the advice on screen once, with auto-drag on or off. The advisor's doubts do not stop it
+        (the person pressing the key sees the arrow), but the log names them."""
+        if auto["advice"] is None:
+            say("F9: no advice for a settled board yet, wait for READY")
+            return
+        a, shot_sig = auto["advice"]
+        if not a.plan.moves:
+            say("F9: nothing to place")
+            return
+        ok, why = A.confidence(a, tracker)
+        if not ok:
+            say(f"F9 drags although {why}")
+        auto["pending"] = None  # (auto-drag must not drag this advice as well)
+        result = drag_now(a, shot_sig)
+        if result == "changed":
+            say("F9: the board changed meanwhile, nothing was dragged; press F9 again for the new advice")
+        elif result == "failed":
+            say("F9: the drag did not reach the device")
 
     def step() -> None:
         nonlocal prev, analysed
@@ -274,21 +305,30 @@ def cmd_run(args: argparse.Namespace) -> int:
         if time.monotonic() - last_window_check > 2:
             follow_window(shot)
         if args.auto_drag:
-            pressed = hotkeys.key_down(hotkeys.VK_F8)
+            pressed = hotkeys.key_pressed(hotkeys.VK_F8)
             if pressed and not auto["f8"]:  # F8 toggles
                 auto["on"] = not auto["on"]
                 say("auto-drag resumed (F8)" if auto["on"] else "auto-drag paused (F8 resumes)")
                 show(view[0], view[1].split(" | AUTO")[0] + auto_note(), view[3])
             auto["f8"] = pressed
-            if auto["awaiting"] is not None:
-                if changed:
-                    auto["awaiting"] = None  # the game reacted to the drag
-                elif time.monotonic() - auto["awaiting"] > 4.0:
-                    auto["on"], auto["awaiting"], analysed = False, None, None
-                    show([], "the drag had no effect: auto-drag paused (F8 resumes)", ("NO RESPONSE", ERROR))
-                    say("the last drag had no effect (a dialog in the way?): auto-drag paused, F8 resumes")
+        pressed = hotkeys.key_pressed(hotkeys.VK_F9)
+        if pressed and not auto["f9"]:
+            one_step()
+        auto["f9"] = pressed
+        if auto["awaiting"] is not None:
+            if changed:
+                auto["awaiting"] = None  # the game reacted to the drag
+            elif time.monotonic() - auto["awaiting"] > 4.0:
+                auto["awaiting"], analysed = None, None
+                paused = ": auto-drag paused (F8 resumes)" if args.auto_drag else ""
+                if args.auto_drag:
+                    auto["on"] = False
+                show([], f"the drag had no effect{paused}", ("NO RESPONSE", ERROR))
+                say(f"the last drag had no effect (a dialog in the way?){paused}")
         if stable or not changed:
             said["moving"] = None
+        if changed:
+            auto["advice"] = None  # (set again below once the new board has its marks)
         if changed and not stable:
             if view[3][0] != "WAITING":
                 show([], "the board is moving", ("WAITING", WAIT))
@@ -340,6 +380,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                             "what it shows, with doubt (a stack may be misread)")
                     if a.tip:
                         say(a.tip)
+                    auto["advice"] = (a, sig)
                 analysed = sig
                 auto["pending"] = None
                 if a is not None and args.auto_drag and maybe_drag(a, sig):

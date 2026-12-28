@@ -32,3 +32,17 @@ def test_analyze_says_when_there_is_no_board(tmp_path, capsys):
     cv2.imwrite(str(shot), np.full((1920, 1080, 3), 40, np.uint8))
     assert run_analyze(shot) == 1 and "no game board" in capsys.readouterr().out
     assert run_analyze(tmp_path / "missing.png") == 1 and "cannot read" in capsys.readouterr().out
+
+
+def test_a_key_tapped_between_two_looks_counts_as_pressed(monkeypatch):
+    from types import SimpleNamespace
+
+    import hotkeys
+
+    def fake(state):
+        return SimpleNamespace(windll=SimpleNamespace(user32=SimpleNamespace(GetAsyncKeyState=lambda vk: state)))
+
+    for state, expected in ((0x8000, True), (0x0001, True), (0x8001, True), (0, False)):
+        monkeypatch.setattr(hotkeys, "ctypes", fake(state))
+        assert hotkeys.key_pressed(hotkeys.VK_F9) is expected
+    assert hotkeys.VK_F9 == hotkeys.VK_F8 + 1
