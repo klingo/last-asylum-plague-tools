@@ -247,6 +247,10 @@
   "source": "pictures/Banners/pic_zl_banner1_2",
   "synced": "80e775abfc9426d73a00fc814021670a"
  },
+ "events/fortunes_bloom.webp": {
+  "source": "pictures/Banners/img_yd_banner_bp",
+  "synced": "1daa4330c3fc7e8621d31f6840ecfd03"
+ },
  "events/gear_pass.webp": {
   "source": "pictures/Banners/pic_zl_banner1_3",
   "synced": "8b9c67e1b4c69ed0349dd892c8db80b2"
@@ -1451,6 +1455,10 @@
  "items/march_queue_dmg_reduction_up.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_yuekajianshangbuff",
   "synced": "fe32c29fe5f8c989af70cb4766cec439"
+ },
+ "items/market_coins.png": {
+  "source": "pictures/Zombie_ItemIcon144/icon_yd_zksd_db",
+  "synced": "6ba17342c70250dba6bf402bd58864de"
  },
  "items/material/brass.png": {
   "source": "pictures/Zombie_ItemIcon144/icon_equip_dazaocailiao3",

@@ -1735,6 +1735,93 @@
  "pack_data:items.lv2_alliance_chest.name": {
   "source": "tables/UnionGiftCfg:1002.name"
  },
+ "pack_data:items.lv2_attackers_claw.name": {
+  "parts": [
+   {
+    "source": "language/Common:TxtLv",
+    "fill": {
+     "0": "2"
+    }
+   },
+   " ",
+   {
+    "source": "tables/Item:item_uav_component_5_1.name"
+   }
+  ]
+ },
+ "pack_data:items.lv2_eye_of_perception.name": {
+  "parts": [
+   {
+    "source": "language/Common:TxtLv",
+    "fill": {
+     "0": "2"
+    }
+   },
+   " ",
+   {
+    "source": "tables/Item:item_uav_component_6_1.name"
+   }
+  ]
+ },
+ "pack_data:items.lv2_feather_of_the_night.name": {
+  "parts": [
+   {
+    "source": "language/Common:TxtLv",
+    "fill": {
+     "0": "2"
+    }
+   },
+   " ",
+   {
+    "source": "tables/Item:item_uav_component_2_1.name"
+   }
+  ]
+ },
+ "pack_data:items.lv2_heart_of_wisdom.name": {
+  "parts": [
+   {
+    "source": "language/Common:TxtLv",
+    "fill": {
+     "0": "2"
+    }
+   },
+   " ",
+   {
+    "source": "tables/Item:item_uav_component_1_1.name"
+   }
+  ]
+ },
+ "pack_data:items.lv2_raven_gear_chest.name": {
+  "source": "tables/Item:item_drone_componentBox_2.name"
+ },
+ "pack_data:items.lv2_sharp_beak.name": {
+  "parts": [
+   {
+    "source": "language/Common:TxtLv",
+    "fill": {
+     "0": "2"
+    }
+   },
+   " ",
+   {
+    "source": "tables/Item:item_uav_component_3_1.name"
+   }
+  ]
+ },
+ "pack_data:items.lv2_tail_of_wind.name": {
+  "parts": [
+   {
+    "source": "language/Common:TxtLv",
+    "fill": {
+     "0": "2"
+    }
+   },
+   " ",
+   {
+    "source": "tables/Item:item_uav_component_4_1.name"
+   }
+  ]
+ },
  "pack_data:items.lv3_alliance_chest.name": {
   "source": "tables/UnionGiftCfg:1003.name"
  },
@@ -2016,6 +2103,9 @@
  },
  "pack_data:items.magic_hat_lucky_box.name": {
   "source": "tables/Item:halloween_lucky_box1.name"
+ },
+ "pack_data:items.market_coins.name": {
+  "source": "tables/Item:item_discount_shop_coin.name"
  },
  "pack_data:items.moon_coin.name": {
   "source": "tables/Item:mid_autumn_raffle_ticket.name"
@@ -2488,6 +2578,9 @@
  },
  "pack_data:packages.falcon_tower_pass.name": {
   "source": "tables/ActivityDisplay:3100000.name"
+ },
+ "pack_data:packages.fortunes_bloom.name": {
+  "source": "tables/ActivityDisplay:8200801.name"
  },
  "pack_data:packages.gear_enhancement.name": {
   "source": "tables/GiftBase:900901061.giftName"
