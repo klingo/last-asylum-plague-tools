@@ -2,6 +2,7 @@
 
 import pytest
 
+import cv2
 import conftest
 import replay
 import track as T
@@ -61,3 +62,13 @@ def test_which_groups_left_the_tray():
     a, b, c = V.Group(("red",)), V.Group(("blue", "blue")), V.Group(("green",))
     assert T.left_the_tray((a, b, c), (a, None, c)) == [b]
     assert T.left_the_tray((a, b, c), (c, a, b)) == []  # the same groups, shifted
+
+
+def test_a_still_screen_that_never_looks_at_rest_is_taken_in_by_force(prof, frames):
+    """A misread stack made a still board look like a merge in progress and the advisor waited for ever."""
+    stuck = V.read_frame(cv2.imread(str(conftest.RECORDING / "038.png")), prof)  # ten of a colour on a tile
+    tracker = T.Tracker(prof)
+    tracker.update(frames[0][1])
+    assert not tracker.update(stuck) and not tracker.guessed
+    assert tracker.update(stuck, force=True) and tracker.guessed
+    assert tracker.update(frames[0][1]) and not tracker.guessed  # a board at rest again: sure again

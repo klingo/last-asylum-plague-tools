@@ -50,3 +50,13 @@ def test_auto_drag_is_not_confident_when_the_board_is_in_trouble(prof):
     a.tip = "board nearly full"
     ok, why = A.confidence(a, T.Tracker(prof))
     assert not ok and "event items" in why
+
+
+def test_auto_drag_does_not_act_on_a_guessed_board(prof, recorded):
+    frame = V.read_frame(recorded(19), prof)
+    tracker = T.Tracker(prof)
+    tracker.update(frame)
+    a = A.analyze(frame, tracker)
+    tracker.guessed = True
+    ok, why = A.confidence(a, tracker)
+    assert not ok and "at rest" in why

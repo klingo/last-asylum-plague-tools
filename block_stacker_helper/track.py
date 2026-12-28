@@ -8,7 +8,9 @@ screen disagree and nothing explains it, the memory is replaced by what the scre
 one colour all through, the layers under its top are unknown).
 
 `Tracker.update` is called with every frame; it only changes the board on a screen that shows a board at rest (a
-screen in the middle of a merge or a clear is read as a half-merged board).
+screen in the middle of a merge or a clear is read as a half-merged board). A screen that stays the same for seconds
+without ever looking at rest is a misreading, not an animation: the caller then passes `force` and the screen is
+taken as it is (`guessed`), so the advisor never waits for a board it cannot read.
 """
 
 from __future__ import annotations
@@ -152,6 +154,7 @@ class Tracker:
         self.tray: tuple = ()
         self.pending: list[V.Group] = []
         self.rested = False  # has a screen at rest been taken in since the last reset?
+        self.guessed = False  # was the last screen taken in by force, though it did not look at rest?
 
     def _start(self, frame: V.Frame) -> None:
         self.base = R.make_layout(frame.cells)
@@ -160,8 +163,9 @@ class Tracker:
         self.tray = frame.tray
         self.pending = []
 
-    def update(self, frame: V.Frame) -> bool:
-        """Take a screen in. True when it showed a board at rest and `stacks` now describe it."""
+    def update(self, frame: V.Frame, force: bool = False) -> bool:
+        """Take a screen in. True when it showed a board at rest (or `force`: take it in as it is) and `stacks` now
+        describe it."""
         known = {(c.col, c.row) for c in frame.cells}
         if self.base is None or not known <= set(self.index) or len(known) < 0.7 * len(self.index):
             self.reset()  # another board: a new stage (a tile missed by vision now and then is no reason)
@@ -170,8 +174,10 @@ class Tracker:
         self.layout = replace(self.base, locked=locked)  # tiles open up as the score rises
         self.pending += left_the_tray(self.tray, frame.tray)
         self.tray = frame.tray
-        if not at_rest(frame, self.prof.clear_size):
+        resting = at_rest(frame, self.prof.clear_size)
+        if not resting and not force:
             return False
+        self.guessed = not resting
         seen = observed(frame, self.index, self.layout.size)
         if self.pending:
             found = best_placement(self.layout, self.stacks, self.pending, seen, self.prof.clear_size, self.policy)

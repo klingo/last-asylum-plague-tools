@@ -40,6 +40,7 @@ import track as T  # noqa: E402
 import vision as V  # noqa: E402
 
 MOVING_TOO_LONG = 5.0  # s of a moving screen after which the log says why the marks are gone
+STUCK_AFTER = 3.0  # s a still screen may look "not at rest" before it is read as it is (a misreading, not an animation)
 RECORD_AFTER = 5.0  # s after the board left the screen that the advisor still records (the result screen)
 
 
@@ -179,6 +180,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     game = {"board": False, "gone": 0.0}  # a board on screen now?, and since when not
     view: tuple = ([], "", screen_scale, ("STARTING", BUSY))  # what the overlay currently shows
     said = {"last": "", "moving": None}
+    waiting = {"since": None}  # since when the screen is still but not at rest (the advisor shows WAITING)
 
     def say(msg: str) -> None:
         """A line in the console: why the advisor does what it does. Not repeated while the reason stays the same."""
@@ -256,6 +258,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         stable = prev is not None and C.difference(sig, prev) < C.STABLE
         changed = analysed is None or C.difference(sig, analysed) > C.CHANGED
         prev = sig
+        stuck = waiting["since"] is not None and stable and time.monotonic() - waiting["since"] > STUCK_AFTER
+        changed = changed or stuck  # a screen that stays "not at rest" is looked at again, taken as it is
         if time.monotonic() - last_window_check > 2:
             follow_window(shot)
         if args.auto_drag:
@@ -277,7 +281,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         if changed and not stable:
             if view[3][0] != "WAITING":
                 show([], "the board is moving", ("WAITING", WAIT))
-            analysed = None
+            analysed = waiting["since"] = None  # (the screen moves: not "stuck", the wait starts again once it is still)
             said["moving"] = said["moving"] or time.monotonic()
             if time.monotonic() - said["moving"] > MOVING_TOO_LONG:
                 say(f"the screen has kept moving for {MOVING_TOO_LONG:.0f} s (an animation?): no marks until it is still")
@@ -291,18 +295,24 @@ def cmd_run(args: argparse.Namespace) -> int:
                 show([], "no game board on the device screen - open the minigame", ("NO BOARD", ERROR))
                 say("no game board on the device screen (a dialog, a menu or the result screen)")
                 tracker.reset()
+                waiting["since"] = None
                 analysed = sig
                 auto["pending"] = None
             else:
                 if not game["board"] and game["gone"] and time.monotonic() - game["gone"] > RECORD_AFTER and rec is not None:
                     rec.new_game()
                 game["board"] = True
-                a = A.analyze(frame, tracker) if tracker.update(frame) else None
+                a = A.analyze(frame, tracker) if tracker.update(frame, force=stuck) else None
+                waiting["since"] = (waiting["since"] or time.monotonic()) if a is None else None
                 if a is None:
                     show([], "the board is changing (a merge or a clear)", ("WAITING", WAIT))
                 else:
-                    show(A.build_marks(a, prof), f"{A.status_line(a, prof)} | {time.monotonic() - started:.1f}s{auto_note()}",
-                         ("READY", READY))
+                    doubt = " | read with doubt: it looked like a merge in progress" if tracker.guessed else ""
+                    show(A.build_marks(a, prof),
+                         f"{A.status_line(a, prof)}{doubt} | {time.monotonic() - started:.1f}s{auto_note()}", ("READY", READY))
+                    if tracker.guessed:
+                        say(f"the screen stood still for {STUCK_AFTER:.0f} s but never looked like a board at rest: advice from "
+                            "what it shows, with doubt (a stack may be misread)")
                     if a.tip:
                         say(a.tip)
                 analysed = sig

@@ -1,6 +1,7 @@
 """Reading the screen: the tray and the board of the recorded Stage 4 (skipped without `recordings/`)."""
 
 import numpy as np
+import pytest
 
 import vision as V
 
@@ -45,3 +46,18 @@ def test_block_colours_are_told_by_hue_whatever_the_shading(prof):
     assert V.block_color((255, 221, 47), prof) == "yellow"
     assert V.block_color((187, 181, 203), prof) is None  # an empty tile
     assert V.tile_kind((123, 117, 139), prof) == "locked" and V.tile_kind((187, 181, 203), prof) == "empty"
+
+
+def test_a_tall_stack_is_not_mistaken_for_the_face_above_it(prof, recorded):
+    """Stage 5: the green stack on (0,3) sits right under a yellow one (0,2); the icon glyph of the yellow face makes its
+    colour run start where a nine-block stack's top edge would be. Frame 003 of the second recording is that board."""
+    import cv2
+
+    from conftest import ROOT
+
+    path = ROOT / "recordings" / "joy_multiplied" / "20261228-182237" / "003.png"
+    if not path.exists():
+        pytest.skip("recordings/ is not on this machine")
+    frame = V.read_frame(cv2.imread(str(path)), prof)
+    by_tile = {(c.col, c.row): (prof.letter(c.top), c.n) for c in frame.cells if c.kind == "stack"}
+    assert by_tile == {(0, 1): ("B", 6), (0, 2): ("Y", 5), (0, 3): ("G", 5)}

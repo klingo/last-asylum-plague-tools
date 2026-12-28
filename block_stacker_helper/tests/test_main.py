@@ -23,7 +23,7 @@ def test_analyze_writes_an_annotated_screenshot(recorded, tmp_path, capsys):
 
 def test_analyze_says_when_the_board_is_still_moving(recorded, tmp_path, capsys):
     shot = tmp_path / "moving.png"
-    cv2.imwrite(str(shot), recorded(26))
+    cv2.imwrite(str(shot), recorded(38))  # ten of a colour stand on a tile, about to clear
     assert run_analyze(shot) == 1 and "not at rest" in capsys.readouterr().out
 
 

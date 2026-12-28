@@ -115,6 +115,8 @@ def confidence(a: Analysis, tracker: T.Tracker) -> tuple[bool, str]:
     """May auto-drag act on this advice? (ok, why not)"""
     if not a.plan.moves:
         return False, "nothing to place"
+    if tracker.guessed:
+        return False, "the screen could not be read as a board at rest"
     if a.tip:
         return False, "the board is in trouble: decide about the event items yourself"
     if tracker.steps and tracker.steps[-1].mismatch > T.MAX_MISMATCH:

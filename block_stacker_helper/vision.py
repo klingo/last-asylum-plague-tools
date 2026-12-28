@@ -145,27 +145,39 @@ def read_tray(img: np.ndarray, prof: G.Profile) -> tuple[Group | None, ...]:
     return tuple(read_group(img, prof, x) for x in prof.tray["slots"])
 
 
+RUN_DX = 25  # px: the middle one of the three places along a face's top edge where `stack_top` tests where the run starts
+
+
+def _run_start(img: np.ndarray, prof: G.Profile, x: int, y: int, name: str) -> int | None:
+    """The top of the run of colour `name` going up from (x, y); None if (x, y) is not that colour."""
+    if block_color(rgb_at(img, x, y), prof) != name:
+        return None
+    while y > 0 and block_color(rgb_at(img, x, y - 1), prof) == name:
+        y -= 1
+    return y
+
+
 def stack_top(img: np.ndarray, prof: G.Profile, cx: int, cy: int) -> tuple[str, int] | None:
     """(top colour, number of blocks) of the stack on the tile centred at (cx, cy), None if it cannot be read.
 
     The top face of a stack of n blocks has its top edge at `cy - (face_h - base) - band * n`. For every n the face
     colour is tested at three points below that edge (the face goes on for at least that far, which rules out the
-    side bands of the stack behind) and the run of that colour must start at the edge. The largest n that fits
+    side bands of the stack behind) and the run of that colour must start at the edge, at three places along it (the icon
+    glyph of a face above can end a run at the wrong height at one place, not at all three). The largest n that fits
     is the stack's: a smaller n puts the test lower in the face, where the icon glyph can end the run at a wrong place,
     while a larger n than the true one never fits (a face of one colour never touches another face of the same colour
     at rest: those merge)."""
     t = prof.tile
-    x = cx + t["probe_dx"]
+    xs = (cx + t["probe_dx"], cx + RUN_DX, cx - t["probe_dx"])
+    x = xs[0]
     for n in range(12, 0, -1):
         top_edge = cy - (t["face_h"] - t["base"]) - t["band"] * n
         name = block_color(rgb_at(img, x, top_edge + 25), prof)
         if name is None or any(block_color(rgb_at(img, x, top_edge + d), prof) != name for d in (35, 45)):
             continue
-        a = top_edge + 25
-        while a > 0 and block_color(rgb_at(img, x, a - 1), prof) == name:
-            a -= 1
-        if abs(a - top_edge) <= 4:
-            return face_color(img, prof, name, x, a + 6, a + 40), n
+        if all(_run_start(img, prof, px, top_edge + 25, name) is not None
+               and abs(_run_start(img, prof, px, top_edge + 25, name) - top_edge) <= 4 for px in xs):
+            return face_color(img, prof, name, x, top_edge + 6, top_edge + 40), n
     return None
 
 
