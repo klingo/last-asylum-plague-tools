@@ -62,11 +62,35 @@ def test_the_benchmark_stage_has_21_tiles_and_3_locks():
 def test_random_groups_look_like_the_spawns():
     rng = random.Random(1)
     for _ in range(200):
-        g = B.random_group(rng)
+        g = S.sample_group(rng, B.COLORS)
         assert 2 <= len(g) <= 6 and set(g) <= set(B.COLORS)
+        assert 1 <= 1 + sum(a != b for a, b in zip(g, g[1:])) <= 3  # 1 to 3 colour segments
 
 
 def test_the_solver_beats_random_placement_on_a_stage():
-    solver = [B.play(random.Random(s))[0] for s in range(3)]
-    chance = [B.play(random.Random(s), use_solver=False)[0] for s in range(3)]
+    solver = [B.play(random.Random(s), "quick")[0] for s in range(3)]
+    chance = [B.play(random.Random(s), "random")[0] for s in range(3)]
     assert sum(solver) > sum(chance)
+
+
+def test_the_lookahead_plans_a_whole_tray_and_never_beats_the_one_turn_value():
+    layout, _ = B.hex_layout(B.STAGE_4)
+    rng = random.Random(3)
+    stacks = [()] * layout.size
+    for turn in range(4):  # a half-full board, played by the quick solver
+        tray = [SimpleNamespace(colors=S.sample_group(rng, B.COLORS), locked=False) for _ in range(3)]
+        stacks = S.plan(layout, stacks, tray, CLEAR, lookahead=False).board
+    tray = [SimpleNamespace(colors=S.sample_group(rng, B.COLORS), locked=False) for _ in range(3)]
+    quick = S.plan(layout, stacks, tray, CLEAR, lookahead=False)
+    look = S.plan(layout, stacks, tray, CLEAR)
+    assert len(look.moves) == 3 and sorted(m.slot for m in look.moves) == [0, 1, 2]
+    assert look.value <= quick.value + 1e-9  # the quick plan is the best for this turn alone
+    assert S.plan(layout, stacks, tray, CLEAR).moves == look.moves  # the same advice for the same board
+
+
+def test_the_win_rate_comes_with_an_interval_that_narrows_with_more_games():
+    low, high = B.win_interval(15, 30)
+    assert low < 0.5 < high
+    low2, high2 = B.win_interval(150, 300)
+    assert high2 - low2 < high - low
+    assert B.win_interval(0, 30)[0] == 0.0 and B.win_interval(30, 30)[1] == 1.0

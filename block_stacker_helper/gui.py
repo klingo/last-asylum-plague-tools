@@ -22,6 +22,7 @@ from tkinter import filedialog, ttk
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import benchmark  # noqa: E402
 import capture as C  # noqa: E402
 import game_profile as G  # noqa: E402
 
@@ -56,6 +57,8 @@ TIPS = {
               "the result screen. The advisor records by itself (Record stages).",
     "evaluate": "Replays every recorded stage and compares the game's merge rules the advisor could use: the one that "
                 "predicts the recorded boards best is the one in use. Shows the table below.",
+    "benchmark": "Plays 100 simulated Stage 4 games with the solver (and two weaker players to compare) on all processors and "
+                 "shows how often the solver wins. A few minutes. Use it after the solver changed.",
     "folder": "Opens the folder with this profile's recordings.",
     "analyse": "Picks a screenshot of the game, marks the advice on it and opens the result.",
 }
@@ -206,6 +209,14 @@ class Launcher:
         ttk.Label(data, textvariable=self.data_status, wraplength=WRAP, justify="left", font=("Segoe UI", 9, "bold")).grid(
             row=2, column=0, columnspan=5, sticky="w", padx=8, pady=(0, 6))
 
+        quality = ttk.LabelFrame(root, text="How good is the solver?")
+        quality.pack(fill="x", **pad)
+        tip(ttk.Button(quality, text="Test the solver", command=lambda: self.start("benchmark")), "benchmark").grid(
+            row=0, column=0, sticky="w", **pad)
+        self.solver_status = tk.StringVar(value="")
+        ttk.Label(quality, textvariable=self.solver_status, wraplength=WRAP - 140, justify="left", font=("Segoe UI", 9, "bold")).grid(
+            row=0, column=1, sticky="w", padx=8)
+
         bar = ttk.Frame(root)
         bar.pack(fill="x", **pad)
         self.status = tk.StringVar(value="Idle")
@@ -236,6 +247,7 @@ class Launcher:
 
     def refresh_data(self) -> None:
         self.data_status.set(recordings_summary(self.profile.get()))
+        self.solver_status.set(benchmark.summary())
 
     def start_run(self) -> None:
         self.start("run", auto_drag=self.auto_drag.get(), record=self.record.get())
@@ -254,7 +266,7 @@ class Launcher:
                                      text=True, creationflags=NO_WINDOW, bufsize=1, encoding="utf-8", errors="replace", env=env)
         threading.Thread(target=self.read, args=(self.proc,), daemon=True).start()
         self.status.set(f"Running: {action}")
-        if action in ("record", "run"):
+        if action in ("record", "run", "benchmark"):
             self.after_finish = self.refresh_data
         self.stop_button.configure(state="normal")
 

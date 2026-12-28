@@ -317,7 +317,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 `.venv/Scripts/python -m pip install -r requirements.txt`; use `python -m pip`, a moved venv's `pip.exe` points at the old path).
 
 ```bash
-.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 79, game_ad_ranking_capture: 174)
+.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 82, game_ad_ranking_capture: 174)
 .venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong and block_stacker_helper: gui.py / start_gui.bat)
 ```
 
@@ -397,9 +397,12 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 
 - Pipeline: `capture.py` (frames and drags through ADB) > `vision.py` (the tray's groups and every tile's stack, read by colour
   from the picture) > `track.py` (the advisor's memory of the board: simulates every placement with `rules.py` and checks it
-  against the screen, the screen wins where they differ) > `solver.py` (beam search over which group goes on which tile) >
+  against the screen, the screen wins where they differ) > `solver.py` (beam search over which group goes on which tile, plus a lookahead over sampled next trays) >
   `advice.py` and `overlay.py` (the marks over the game window). `replay.py` / `main.py evaluate` measure the merge rule against
-  recorded stages; `benchmark.py` plays whole stages on random spawns to measure the solver. `gui.py` is the tkinter launcher
+  recorded stages; `benchmark.py [games]` (`main.py benchmark`, the launcher's "Test the solver") plays simulated Stage 4 games on all
+  processors and prints the win rate with its 95 % interval for random placement, the solver on this turn only (about 63 %) and
+  the solver as the advisor uses it, with its one-turn lookahead (about 89 %); the last result is kept in the git-ignored
+  `benchmark_result.json` and shown in the launcher. Compare solver changes on 100+ games: 30 is noise. `gui.py` is the tkinter launcher
   (`start_gui.bat`, runs `main.py` commands in the background; its Stop closes the command's input, which `main.py` takes as
   Ctrl+C); `make_icon.py` draws `icon.ico`.
 - The game text does not say which stack receives a merge; `MERGE_POLICY` in `rules.py` ("pure") is the best fit to all three

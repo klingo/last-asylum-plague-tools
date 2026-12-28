@@ -9,6 +9,7 @@ BlueStacks window on screen by itself; keep it visible. `start_gui.bat` opens a 
     python main.py run --no-record                # without recording the stages (recorded by default)
     python main.py record                         # save every settled screen while you play (test data)
     python main.py evaluate [folders...]          # replay recorded stages: which merge rule predicts the game best
+    python main.py benchmark [--games 100]        # how often the solver wins simulated stages (the launcher shows it)
     python main.py analyze --image shot.png --out annotated.png
 
 Every command takes `--profile NAME` (default: joy_multiplied, the game settings in profiles/NAME/), and the device
@@ -134,6 +135,14 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                 totals[policy][k] += v
     for policy, (n, clean, wrong) in sorted(totals.items(), key=lambda kv: -kv[1][1]):
         print(f"{policy:8s} {n:10d} {clean:10d} {wrong:12d}")
+    return 0
+
+
+def cmd_benchmark(args: argparse.Namespace) -> int:
+    import benchmark
+
+    print(f"playing {args.games} simulated Stage 4 games with each player (all processors, this can take a few minutes)...", flush=True)
+    benchmark.main(args.games)
     return 0
 
 
@@ -423,6 +432,9 @@ def main() -> int:
     ev = sub.add_parser("evaluate", help="which merge rule predicts the recorded stages best")
     ev.add_argument("recordings", nargs="*", help="recording folders (default: all of the profile)")
     ev.set_defaults(fn=cmd_evaluate)
+    bm = sub.add_parser("benchmark", help="how well the solver plays simulated stages (win rate)")
+    bm.add_argument("--games", type=int, default=100, help="games per player (more: a narrower interval, longer)")
+    bm.set_defaults(fn=cmd_benchmark)
     an = sub.add_parser("analyze", help="analyse one screenshot")
     an.add_argument("--image", required=True)
     an.add_argument("--out", help="annotated PNG")

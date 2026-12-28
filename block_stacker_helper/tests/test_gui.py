@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import benchmark
 import capture as C
 import game_profile as G
 import gui
@@ -19,6 +20,7 @@ def test_launcher_buttons_build_the_right_commands():
     assert "--auto-drag" not in plain and plain[-1] == "--no-record" and plain[-3:-1] == ["--serial", C.DEFAULT_SERIAL]
     assert gui.build_command("record", "p", serial="")[-2:] == ["--serial", C.DEFAULT_SERIAL]
     assert gui.build_command("evaluate", "p")[-1] == "evaluate"
+    assert gui.build_command("benchmark", "p")[-1] == "benchmark"
     assert gui.build_command("analyze", "p", image="a.png", out="b.png")[-4:] == ["--image", "a.png", "--out", "b.png"]
 
 
@@ -44,6 +46,14 @@ def test_the_recordings_summary(tmp_path, monkeypatch):
     broken.mkdir()
     (broken / "game.json").write_text("{", encoding="utf-8")  # a recording cut off while being written
     assert gui.recordings_summary("joy_multiplied") == "3 recorded stages (1 won, 1 lost), 6 boards."
+
+
+def test_the_solver_summary_reads_the_last_benchmark(tmp_path, monkeypatch):
+    monkeypatch.setattr(benchmark, "RESULT_FILE", tmp_path / "benchmark_result.json")
+    assert "not tested yet" in benchmark.summary()
+    benchmark.RESULT_FILE.write_text(json.dumps({"won": 90, "games": 100, "date": "2026-12-28"}), encoding="utf-8")
+    text = benchmark.summary()
+    assert "90% won (90 of 100" in text and "tested 2026-12-28" in text
 
 
 def test_the_window_builds():

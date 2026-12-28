@@ -3,3 +3,4 @@ __pycache__/
 .pytest_cache/
 recordings/
 .venv/
+benchmark_result.json

@@ -4,13 +4,20 @@ The three groups of a turn are placed one after the other on free tiles. The sea
 every group on every free tile, keep the `BEAM` best boards, go on with the next group. A board is scored by the
 blocks cleared on the way (the stage is won by points) plus how healthy it is (`board_value`): free tiles to put the
 next groups on, long runs of one colour on top (they are close to the 10 that clear), few layers of mixed colours
-(they hide what is under them). The groups that come after the current three are not known, so nothing is assumed
-about them. The weights were tuned by `benchmark.py` (a random-spawn stage 4: about 58 % won, random placement none).
+(they hide what is under them).
+
+The groups of the next turn are not known, but the board decides how well they can be used, so `plan` also looks one
+turn ahead: the best few boards of the search are each tried against a few random trays drawn like the game's spawns
+(`sample_group`, the colours are the ones in play) and the plan whose boards cope best wins. The weights and the
+lookahead were tuned by `benchmark.py` (a random-spawn stage 4: about 90 % won with the lookahead, 60 % without it,
+random placement none).
 """
 
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 
 import rules as R
 
@@ -20,6 +27,12 @@ W_FREE = 6.0  # per free tile left
 W_RUN = 0.1  # per (top run length) squared
 W_MIX = 1.5  # per change of colour inside a stack
 DEAD = -400.0  # no free tile and nothing to merge: the stage is lost without an item
+LOOK_BOARDS = 8  # boards of this turn's search that the lookahead tries (the search's best first)
+LOOK_TRAYS = 6  # random trays of the next turn each of them is tried against
+LOOK_BEAM = 4  # boards kept per step of the search for the next turn
+
+SIZES, SIZE_WEIGHTS = (2, 3, 4, 5, 6), (7, 18, 22, 30, 22)  # blocks in a group, as the first recording showed them
+SEGMENTS, SEGMENT_WEIGHTS = (1, 2, 3), (25, 58, 17)  # colour segments in a group
 
 
 @dataclass(frozen=True)
@@ -51,12 +64,13 @@ def board_value(layout: R.Layout, stacks, clear_size: int) -> float:
     return value
 
 
-def plan(layout: R.Layout, stacks, groups, clear_size: int, policy: str | None = None, beam: int = BEAM) -> Plan:
-    """The best placement of `groups` (a list; None or locked entries are skipped): which group goes on which tile,
-    in which order. The tray slot of a group is its index in `groups`."""
+def _search(layout: R.Layout, stacks, groups, clear_size: int, policy: str | None, beam: int | None) -> list[tuple]:
+    """The beam search: the boards kept after the last round, best first, as (value, board, moves, groups used,
+    cleared); empty when no group could be placed."""
+    beam = beam or BEAM
     avail = [i for i, g in enumerate(groups) if g is not None and not g.locked and g.colors]
-    states = [(0.0, list(stacks), [], frozenset(), 0)]  # (value, board, moves, groups used, cleared)
-    result = Plan(value=board_value(layout, stacks, clear_size), board=list(stacks))
+    states = [(0.0, list(stacks), [], frozenset(), 0)]
+    last: list[tuple] = []
     for _ in avail:
         grown = []
         for _, board, moves, used, cleared in states:
@@ -72,23 +86,62 @@ def plan(layout: R.Layout, stacks, groups, clear_size: int, policy: str | None =
         if not grown:
             break  # no free tile for the groups that are left
         grown.sort(key=lambda state: -state[0])
-        states = grown[:beam]
-        value, board, moves, _, cleared = states[0]
-        result = Plan(moves, value, board, cleared)  # every round places one more group
-    return result
+        states = last = grown[:beam]  # every round places one more group
+    return last
+
+
+def sample_group(rng: random.Random, colors) -> tuple[str, ...]:
+    """A random group drawn like the game's spawns: 2 to 6 blocks in 1 to 3 colour segments, neighbouring segments of
+    different colours (`colors` needs two or more)."""
+    n = rng.choices(SIZES, SIZE_WEIGHTS)[0]
+    k = min(n, rng.choices(SEGMENTS, SEGMENT_WEIGHTS)[0])
+    cuts = sorted(rng.sample(range(1, n), k - 1))
+    lengths = [b - a for a, b in zip([0] + cuts, cuts + [n])]
+    out: list[str] = []
+    for length in lengths:
+        color = rng.choice([c for c in colors if not out or c != out[-1]])
+        out += [color] * length
+    return tuple(out)
+
+
+def _next_turn(layout: R.Layout, stacks, trays, clear_size: int, policy: str | None) -> float:
+    """How well a board copes with the next turn: the mean value of the best one-turn plan against each tray."""
+    total = 0.0
+    for tray in trays:
+        best = _search(layout, stacks, tray, clear_size, policy, LOOK_BEAM)
+        total += best[0][0] if best else DEAD
+    return total / len(trays)
+
+
+def plan(layout: R.Layout, stacks, groups, clear_size: int, policy: str | None = None, beam: int | None = None,
+         lookahead: bool = True) -> Plan:
+    """The best placement of `groups` (a list; None or locked entries are skipped): which group goes on which tile,
+    in which order. The tray slot of a group is its index in `groups`. `lookahead` also weighs how each of the best
+    boards copes with a random next tray (several times slower; `value` stays the one-turn value either way)."""
+    last = _search(layout, stacks, groups, clear_size, policy, beam)
+    if not last:
+        return Plan(value=board_value(layout, stacks, clear_size), board=list(stacks))
+    best = last[0]
+    colors = sorted({c for stack in stacks for c in stack} | {c for g in groups if g is not None for c in g.colors})
+    if lookahead and len(last) > 1 and len(colors) >= 2:
+        rng = random.Random(0)  # the same trays for every candidate, and the same advice for the same board
+        trays = [[SimpleNamespace(colors=sample_group(rng, colors), locked=False) for _ in range(3)] for _ in range(LOOK_TRAYS)]
+        best = max(last[:LOOK_BOARDS], key=lambda state: state[0] + _next_turn(layout, state[1], trays, clear_size, policy))
+    value, board, moves, _, cleared = best
+    return Plan(moves, value, board, cleared)
 
 
 def destroy_gain(layout: R.Layout, stacks, groups, clear_size: int, policy: str | None = None) -> tuple[int, float] | None:
     """The tile whose stack the Destroy item should remove, with how much better the plan gets: (tile, gain), None
     when no tile helps. Only worth it when the board is in trouble (the caller decides)."""
-    base = plan(layout, stacks, groups, clear_size, policy).value
+    base = plan(layout, stacks, groups, clear_size, policy, lookahead=False).value
     best = None
     for i, stack in enumerate(stacks):
         if not stack:
             continue
         after = list(stacks)
         after[i] = ()
-        gain = plan(layout, after, groups, clear_size, policy, beam=12).value - base
+        gain = plan(layout, after, groups, clear_size, policy, beam=12, lookahead=False).value - base
         if gain > 0 and (best is None or gain > best[1]):
             best = (i, gain)
     return best
