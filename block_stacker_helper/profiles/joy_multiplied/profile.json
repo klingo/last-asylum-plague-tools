@@ -1,15 +1,9 @@
 {
   "canon_w": 1080,
-  "lattice": {"x0": 240, "y0": 569, "pitch_x": 150, "pitch_y": 150, "cols": [-1, 5], "y_min": 440, "y_max": 1330},
+  "lattice": {"x0": 240, "y0": 569, "pitch_x": 148.75, "pitch_y": 149.75, "cols": [-1, 5], "y_min": 440, "y_max": 1330},
   "tile": {"half_h": 66, "base": 71, "band": 13, "face_h": 140, "probe_dx": -40},
   "tray": {"slots": [310, 540, 770], "base_y": 1578, "y0": 1330, "y1": 1640},
   "anchors": [{"x": 260, "y": 1760, "rgb": [237, 178, 57]}, {"x": 820, "y": 1760, "rgb": [237, 169, 49]}],
-  "result_screens": {
-    "won": [
-      {"x": 150, "y": 610, "rgb": [229, 101, 41]}, {"x": 930, "y": 610, "rgb": [229, 101, 41]},
-      {"x": 300, "y": 560, "rgb": [247, 129, 41]}, {"x": 780, "y": 660, "rgb": [247, 129, 43]}
-    ]
-  },
   "tile_colors": {"empty": [187, 181, 203], "locked": [123, 117, 139]},
   "colors": {
     "blue": {"letter": "B", "side": [12, 67, 127], "face": [30, 100, 171]},
@@ -17,18 +11,28 @@
     "red": {"letter": "R", "side": [179, 38, 11], "face": [239, 68, 32]},
     "yellow": {"letter": "Y", "side": [207, 159, 13], "face": [255, 221, 47]},
     "orange": {"letter": "O", "side": [204, 84, 12], "face": [255, 124, 33]},
-    "green": {"letter": "G", "side": [2, 105, 66], "face": [16, 169, 120]}
+    "green": {"letter": "G", "side": [2, 105, 66], "face": [16, 169, 120]},
+    "pink": {"letter": "P", "side": [170, 84, 127], "face": [214, 116, 163]},
+    "black": {"letter": "K", "side": [62, 65, 76], "face": [85, 88, 110]}
   },
   "hsv": {
-    "min_sat": 90, "min_val": 70,
+    "min_sat": 90,
+    "min_val": 70,
     "ranges": [
       {"color": "red", "hue": [-8, 8]},
+      {"color": "pink", "hue": [-26, -10]},
       {"color": "orange", "hue": [9, 18]},
       {"color": "yellow", "hue": [19, 35]},
       {"color": "green", "hue": [70, 95]},
       {"color": "blue", "hue": [96, 112], "alt": "cyan", "alt_median_r": 55}
-    ]
+    ],
+    "dark": [{"color": "black", "hue": [100, 135], "min_sat": 25, "min_val": 55, "max_val": 125}]
   },
   "rules": {"clear_size": 10, "tray_size": 3},
-  "notes": {"source": "measured on the first recording (Stage 4, 1080x1920); colours are RGB"}
+  "notes": {"source": "measured on Stages 4 to 6 (1080x1920); colours are RGB; the board's x origin differs per stage (found per screen)"},
+  "screens": {
+    "won": [{"x": 150, "y": 610, "rgb": [229, 101, 41]}, {"x": 930, "y": 610, "rgb": [229, 101, 41]}, {"x": 300, "y": 560, "rgb": [247, 129, 41]}, {"x": 780, "y": 660, "rgb": [247, 129, 43]}],
+    "lost": [{"x": 150, "y": 610, "rgb": [115, 121, 139]}, {"x": 930, "y": 610, "rgb": [115, 121, 139]}, {"x": 300, "y": 560, "rgb": [131, 137, 155]}, {"x": 780, "y": 660, "rgb": [131, 137, 155]}],
+    "no_room": [{"x": 150, "y": 610, "rgb": [197, 205, 211]}, {"x": 930, "y": 610, "rgb": [197, 205, 211]}, {"x": 780, "y": 660, "rgb": [197, 205, 211]}, {"x": 300, "y": 560, "rgb": [68, 85, 106]}]
+  }
 }

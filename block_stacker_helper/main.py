@@ -40,6 +40,7 @@ import track as T  # noqa: E402
 import vision as V  # noqa: E402
 
 MOVING_TOO_LONG = 5.0  # s of a moving screen after which the log says why the marks are gone
+RESULTS = {"won": "Back or Next Stage", "lost": "Back or Challenge Again"}  # result screens, and what they offer
 STUCK_AFTER = 3.0  # s a still screen may look "not at rest" before it is read as it is (a misreading, not an animation)
 RECORD_AFTER = 5.0  # s after the board left the screen that the advisor still records (the result screen)
 
@@ -180,6 +181,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     game = {"board": False, "gone": 0.0}  # a board on screen now?, and since when not
     view: tuple = ([], "", screen_scale, ("STARTING", BUSY))  # what the overlay currently shows
     said = {"last": "", "moving": None}
+    seen_origin = {"xy": None}  # where the lattice of the stage was found last
     waiting = {"since": None}  # since when the screen is still but not at rest (the advisor shows WAITING)
 
     def say(msg: str) -> None:
@@ -246,7 +248,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             return True
         auto["drags"] += 1
         move = a.plan.moves[0]
-        say(f"drag {auto['drags']}: {A.group_name(prof, a.groups[move.slot].colors)} -> {A.tile_name(a.frame, move.cell)}")
+        say(f"drag {auto['drags']}: {A.group_name(prof, a.groups[move.slot].colors)} -> {A.tile_name(a, move.cell)}")
         auto["awaiting"] = time.monotonic()
         time.sleep(args.drag_delay)
         return False
@@ -288,20 +290,26 @@ def cmd_run(args: argparse.Namespace) -> int:
         elif changed:
             show([], "reading the board and thinking", ("ANALYZING...", BUSY))
             started = time.monotonic()
-            frame = V.read_frame(shot, prof)
+            frame = V.read_frame(shot, prof, seen_origin["xy"])
+            if frame is not None:
+                seen_origin["xy"] = frame.origin
             if frame is None:
                 if game["board"]:
                     game["board"], game["gone"] = False, time.monotonic()
-                result = V.read_result(shot, prof)
-                if result:
-                    show([], f"stage {result}: Back or Next Stage", (result.upper(), READY))
-                    say(f"stage {result} (result screen)")
+                screen = V.read_screen(shot, prof)
+                if screen in RESULTS:
+                    show([], f"stage {screen}: {RESULTS[screen]}", (screen.upper(), READY if screen == "won" else ERROR))
+                    say(f"stage {screen} (result screen)")
                     if rec is not None:
-                        rec.result = result
+                        rec.result = screen
+                elif screen == "no_room":
+                    show([], "no room for the groups: Cancel and use an item, or OK loses the stage", ("NO ROOM", ERROR))
+                    say("the game says: not enough empty slots (Cancel and use an item, or OK loses the stage)")
                 else:
                     show([], "no game board on the device screen - open the minigame", ("NO BOARD", ERROR))
-                    say("no game board on the device screen (a dialog, a menu or the result screen)")
-                tracker.reset()
+                    say("no game board on the device screen (a dialog or a menu)")
+                if screen != "no_room":  # (Cancel brings the same board back)
+                    tracker.reset()
                 waiting["since"] = None
                 analysed = sig
                 auto["pending"] = None

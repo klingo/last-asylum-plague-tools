@@ -37,15 +37,19 @@ class Layout:
         return len(self.xy)
 
 
-def make_layout(cells, pitch_x: int = 150, pitch_y: int = 150) -> Layout:
+NEAR = 20  # px: how far a tile's place may be from the lattice's for it to count as that neighbour
+
+
+def make_layout(cells, pitch_x: float = 148.75, pitch_y: float = 149.75) -> Layout:
     """A `Layout` from vision's cells (anything with `x`, `y` and `kind`)."""
     xy = tuple((c.x, c.y) for c in cells)
-    half = pitch_y // 2
+    half = pitch_y / 2
     near = []
     for i, (x, y) in enumerate(xy):
         near.append(tuple(
             j for j, (a, b) in enumerate(xy)
-            if j != i and ((a == x and abs(b - y) == pitch_y) or (abs(a - x) == pitch_x and abs(b - y) == half))
+            if j != i and ((abs(a - x) < NEAR and abs(abs(b - y) - pitch_y) < NEAR)
+                           or (abs(abs(a - x) - pitch_x) < NEAR and abs(abs(b - y) - half) < NEAR))
         ))
     return Layout(xy, tuple(near), frozenset(i for i, c in enumerate(cells) if c.kind == "locked"))
 

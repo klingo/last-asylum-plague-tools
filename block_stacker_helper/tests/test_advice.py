@@ -93,3 +93,28 @@ def test_a_mark_on_a_taken_tile_is_always_the_waiting_kind_on_the_stage_5_board(
         if m["type"] == "rect" and m["color"] != A.DESTROY_COLOR and ((m["x0"] + m["x1"]) // 2, (m["y0"] + m["y1"]) // 2) in taken:
             assert m["width"] == 2
     assert "once the merge of move 1 has freed it" in A.status_line(a, prof)
+
+
+def test_a_tile_missing_from_a_screen_does_not_shift_the_plans_tiles(prof):
+    """The plan's tile numbers are the tracker's, not positions in a screen's list of cells: when a screen misses a tile
+    (hidden by a tall stack) every later number pointed at the wrong tile, a locked or taken one."""
+    import cv2
+
+    from conftest import STAGE_5
+
+    full = V.read_frame(cv2.imread(str(STAGE_5)), prof)
+    tracker = T.Tracker(prof)
+    assert tracker.update(full)
+    gone = next(i for i, c in enumerate(full.cells) if c.kind == "empty")  # an early tile vanishes from the next screen
+    fewer = V.Frame(full.image, full.cells[:gone] + full.cells[gone + 1:], full.tray, full.origin)
+    assert tracker.update(fewer)
+    a = A.analyze(fewer, tracker)
+    seen = {(c.col, c.row): c for c in fewer.cells}
+    assert a.plan.moves
+    for k, m in enumerate(a.plan.moves):
+        key = a.keys[m.cell]
+        assert key in seen  # a tile that is on the screen
+        assert seen[key].kind == "empty" or A.freed_by(a, prof, k)  # and free, or one a merge of an earlier move frees
+        assert a.layout.xy[m.cell] == (seen[key].x, seen[key].y)  # the marks go where that tile is
+        assert A.tile_name(a, m.cell) == f"({key[0]},{key[1]})"
+    assert tracker.keys[gone] not in {a.keys[m.cell] for m in a.plan.moves}  # the hidden tile is no place for a group

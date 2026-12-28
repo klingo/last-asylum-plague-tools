@@ -3,7 +3,8 @@
 Everything works in canonical px (the frame rescaled to the profile's `canon_w` wide). The numbers live in the profile.
 
 The board is a hex lattice of flat-topped tiles: columns `pitch_x` apart, every other column half a `pitch_y` lower,
-so the board's shape is whatever tiles are on the lattice (it changes per stage). A tile is empty, locked (a lock with
+so the board's shape is whatever tiles are on the lattice (it changes per stage, and so does where the lattice sits by a
+few pixels: `find_origin` measures it from the empty tiles). A tile is empty, locked (a lock with
 the score that opens it) or holds a stack of blocks. Stacks are drawn as columns of thin bands (`band` px per block)
 with the top block's face on top, standing on the tile's base; a stack in a lower tile is drawn in front of the one
 above it. That decides what can be read:
@@ -18,6 +19,8 @@ above it. That decides what can be read:
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+import math
 
 import cv2
 import numpy as np
@@ -61,6 +64,7 @@ class Frame:
     image: np.ndarray  # canonical frame
     cells: tuple[Cell, ...]
     tray: tuple[Group | None, ...]  # per slot: a group, or None (empty slot)
+    origin: tuple[int, int] = (0, 0)  # (dx, dy) px the stage's lattice lies from the profile's
 
 
 def canonical(img: np.ndarray, prof: G.Profile) -> np.ndarray:
@@ -91,6 +95,9 @@ def block_color(rgb: tuple[int, int, int], prof: G.Profile) -> str | None:
     h, s, v = cv2.cvtColor(np.uint8([[[b, g, r]]]), cv2.COLOR_BGR2HSV)[0, 0]
     hsv = prof.hsv
     if s < hsv["min_sat"] or v < hsv["min_val"]:
+        for rule in hsv.get("dark", ()):  # black: a dark, weakly coloured blue-grey (lighter grays are tiles)
+            if rule["hue"][0] <= h <= rule["hue"][1] and s >= rule["min_sat"] and rule["min_val"] <= v <= rule["max_val"]:
+                return rule["color"]
         return None
     hue = int(h) - 180 if h >= 150 else int(h)  # red wraps around 0
     for rule in hsv["ranges"]:
@@ -147,7 +154,8 @@ def read_tray(img: np.ndarray, prof: G.Profile) -> tuple[Group | None, ...]:
 
 RUN_DX = 25  # px: the middle one of the three places along a face's top edge where `stack_top` tests where the run starts
 FACE_TESTS = (12, 20, 28, 36, 44)  # px below a face's top edge where its colour is tested (those a stack in front leaves visible)
-MIN_TESTS = 2  # of them that must be visible and agree
+MIN_TESTS = 2  # of them that must be visible
+MATCHES = 3  # of them that must show the face's colour (the others may fall on the icon glyph)
 MAX_BLOCKS = 14  # the tallest stack looked for (13 was seen; a face this high on the screen is hardly a stack)
 
 
@@ -194,38 +202,74 @@ def stack_top(img: np.ndarray, prof: G.Profile, cx: int, cy: int, covered_from: 
         offsets = [d for d in FACE_TESTS if top_edge + d < limit - 2]
         if len(offsets) < MIN_TESTS:
             continue
-        name = block_color(rgb_at(img, x, top_edge + offsets[0]), prof)
-        if name is None or any(block_color(rgb_at(img, x, top_edge + d), prof) != name for d in offsets[1:]):
+        seen = [block_color(rgb_at(img, x, top_edge + d), prof) for d in offsets]
+        name = next((c for c in seen if c is not None), None)  # (a point on the icon glyph shows no block colour)
+        if name is None or any(c not in (None, name) for c in seen) or seen.count(name) < min(MATCHES, len(offsets)):
             continue
-        y0 = top_edge + offsets[0]
+        y0 = top_edge + offsets[seen.index(name)]
         starts = [_run_start(img, prof, px, y0, name) for px in xs]
         under = top_edge + t["face_h"] + 4  # just below the face: the stack's side band, of the same hue, unless covered
         side_ok = (covered_from is not None and under >= covered_from - 2) or block_color(rgb_at(img, x, under), prof) == name
         if side_ok and all(a is not None and abs(a - top_edge) <= 4 for a in starts):
-            return face_color(img, prof, name, x, top_edge + offsets[0] - 4, top_edge + offsets[0] + 15), n
+            return face_color(img, prof, name, x, y0 - 4, y0 + 15), n
     return None
 
 
-def lattice_cells(prof: G.Profile):
-    """(col, row, x, y) of every lattice position of the board area."""
+def lattice_cells(prof: G.Profile, origin: tuple[int, int] = (0, 0)):
+    """(col, row, x, y) of every lattice position of the board area, the lattice shifted by `origin`. Row 0 is the row of
+    the profile's `y0`; a tile above it (a stage with one) has a negative row."""
     lat = prof.lattice
     lo, hi = lat["cols"]
     for col in range(lo, hi + 1):
-        x = lat["x0"] + lat["pitch_x"] * col
-        y = lat["y0"] + (lat["pitch_y"] // 2) * (col % 2)
-        row = 0
-        while y <= lat["y_max"]:
-            if y >= lat["y_min"]:
-                yield col, row, x, y
-            y += lat["pitch_y"]
+        x = round(lat["x0"] + origin[0] + lat["pitch_x"] * col)
+        base = lat["y0"] + origin[1] + (lat["pitch_y"] / 2) * (col % 2)
+        row = math.ceil((lat["y_min"] - base) / lat["pitch_y"])
+        while round(base + lat["pitch_y"] * row) <= lat["y_max"]:
+            yield col, row, x, round(base + lat["pitch_y"] * row)
             row += 1
+
+
+TOP_ROW = (90, 104)  # px: the width of a tile's gray 4 px below its top edge when nothing covers the edge (about 97)
+TOP_TO_CENTER = 68.5  # px from a tile's top edge to its centre (as the lattice counts it)
+ORIGIN_SPREAD = 6  # px the tiles may disagree about the lattice's place
+
+
+def find_origin(img: np.ndarray, prof: G.Profile) -> tuple[int, int] | None:
+    """(dx, dy) the lattice of this stage lies from the profile's, measured on the top edges of the board's empty and locked
+    tiles (a stack hides most of a tile, but rarely its flat top edge); None when no tile shows its edge or they disagree."""
+    lat = prof.lattice
+    rgb = img[:, :, ::-1].astype(np.int16)
+    dxs, dys = [], []
+    for kind in (EMPTY, LOCKED):
+        mask = (np.sqrt(((rgb - np.array(prof.tile_colors[kind])) ** 2).sum(axis=2)) <= TILE_TOL).astype(np.uint8)
+        mask[:lat["y_min"] - 20] = 0
+        mask[lat["y_max"] + 20:] = 0
+        n, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
+        for i in range(1, n):
+            top, area = int(stats[i, cv2.CC_STAT_TOP]), int(stats[i, cv2.CC_STAT_AREA])
+            if area < 2500:
+                continue
+            xs = np.where(labels[top + 4] == i)[0]
+            if not TOP_ROW[0] <= xs.max() - xs.min() <= TOP_ROW[1]:
+                continue  # the edge is covered (or it is no tile)
+            cx, cy = (xs.min() + xs.max()) / 2, top + TOP_TO_CENTER
+            col = round((cx - lat["x0"]) / lat["pitch_x"])
+            dxs.append(cx - (lat["x0"] + lat["pitch_x"] * col))
+            up = cy - lat["y0"] - lat["pitch_y"] / 2 * (col % 2)
+            dys.append(up - lat["pitch_y"] * round(up / lat["pitch_y"]))
+    if not dxs:
+        return None
+    dx, dy = float(np.median(dxs)), float(np.median(dys))
+    if max(abs(v - dx) for v in dxs) > ORIGIN_SPREAD or max(abs(v - dy) for v in dys) > ORIGIN_SPREAD:
+        return None
+    return round(dx), round(dy)
 
 
 PROBES = ((-40, -58), (40, -58), (-40, -52), (40, -52), (-25, -58), (25, -58))  # (dx, dy) from a tile's centre: points on
 # its flat top edge, inside the tile and clear of the neighbours drawn over its corners and of a face's icon glyph
 
 
-def read_board(img: np.ndarray, prof: G.Profile) -> tuple[Cell, ...]:
+def read_board(img: np.ndarray, prof: G.Profile, origin: tuple[int, int] = (0, 0)) -> tuple[Cell, ...]:
     """The tiles of the board: every lattice position that shows a tile (empty, locked or with a stack).
 
     A column is read from the bottom up: a stack hides what is behind it (the tiles above), so each stack is read with the
@@ -233,7 +277,7 @@ def read_board(img: np.ndarray, prof: G.Profile) -> tuple[Cell, ...]:
     front of it (nothing readable of its own) is not a tile that can be seen, it is left out."""
     t = prof.tile
     columns: dict[int, list[tuple[int, int, int]]] = {}
-    for col, row, x, y in lattice_cells(prof):
+    for col, row, x, y in lattice_cells(prof, origin):
         columns.setdefault(col, []).append((row, x, y))
     cells = []
     for col, tiles in columns.items():
@@ -255,25 +299,30 @@ def read_board(img: np.ndarray, prof: G.Profile) -> tuple[Cell, ...]:
                 cells.append(Cell(col, row, x, y, "locked"))
             elif EMPTY in kinds:
                 cells.append(Cell(col, row, x, y, "empty"))
-    return tuple(sorted(cells, key=lambda c: (c.col, c.row)))
+    # a column of nothing but stacks without a readable height is no column of the board (the red glow around the screen
+    # when the board is nearly full looks like pink stacks at its edge)
+    real = {c.col for c in cells if c.kind != "stack" or c.n > 0}
+    return tuple(sorted((c for c in cells if c.col in real), key=lambda c: (c.col, c.row)))
 
 
-def read_result(img: np.ndarray, prof: G.Profile) -> str | None:
-    """How the stage ended when the screenshot shows its result dialog ("won": Victory, Stage Cleared), else None. Only the
-    results whose screen is in the profile are known: a lost stage shows another dialog nobody has recorded yet."""
+def read_screen(img: np.ndarray, prof: G.Profile) -> str | None:
+    """Which of the profile's dialogs the screenshot shows: "won" (Victory, Stage Cleared), "lost" (LOSE!), "no_room" (the
+    notice that there is no room for the groups: an item, or the stage is lost); None for anything else."""
     img = canonical(img, prof)
-    for result, points in prof.result_screens.items():
+    for name, points in prof.screens.items():
         if all(_dist(rgb_at(img, a["x"], a["y"]), a["rgb"]) <= ANCHOR_TOL for a in points):
-            return result
+            return name
     return None
 
 
-def read_frame(img: np.ndarray, prof: G.Profile) -> Frame | None:
-    """The board and tray of a screenshot; None when no board is on screen (a menu, the result screen)."""
+def read_frame(img: np.ndarray, prof: G.Profile, origin: tuple[int, int] | None = None) -> Frame | None:
+    """The board and tray of a screenshot; None when no board is on screen (a menu, the result screen). `origin` is where
+    the stage's lattice was last found: it is used when this screen shows no tile in full view to measure it from."""
     img = canonical(img, prof)
     if any(_dist(rgb_at(img, a["x"], a["y"]), a["rgb"]) > ANCHOR_TOL for a in prof.anchors):
         return None  # not the board screen (a menu, the result dialog)
-    cells = read_board(img, prof)
+    found = find_origin(img, prof) or origin or (0, 0)
+    cells = read_board(img, prof, found)
     if len(cells) < 5:
         return None
-    return Frame(img, cells, read_tray(img, prof))
+    return Frame(img, cells, read_tray(img, prof), found)

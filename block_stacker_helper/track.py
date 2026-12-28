@@ -150,6 +150,7 @@ class Tracker:
     def reset(self) -> None:
         """Forget the stage (a new one starts: the next frame is read afresh)."""
         self.base: R.Layout | None = None
+        self.keys: tuple[tuple[int, int], ...] = ()  # (column, row) of every tile of the layout, by tile index
         self.layout: R.Layout | None = None
         self.index: dict[tuple[int, int], int] = {}
         self.stacks: list[R.Stack] = []
@@ -161,6 +162,7 @@ class Tracker:
     def _start(self, frame: V.Frame) -> None:
         self.base = R.make_layout(frame.cells)
         self.index = {(c.col, c.row): i for i, c in enumerate(frame.cells)}
+        self.keys = tuple((c.col, c.row) for c in frame.cells)
         self.stacks = [() for _ in range(self.base.size)]
         self.tray = frame.tray
         self.pending = []
@@ -172,8 +174,12 @@ class Tracker:
         if self.base is None or not known <= set(self.index) or len(known) < 0.7 * len(self.index):
             self.reset()  # another board: a new stage (a tile missed by vision now and then is no reason)
             self._start(frame)
-        locked = frozenset(self.index[(c.col, c.row)] for c in frame.cells if c.kind == "locked")
-        self.layout = replace(self.base, locked=locked)  # tiles open up as the score rises
+        # (a tile that is not on this screen, hidden by a stack in front of it, is no place to put a group either)
+        locked = frozenset(self.index[(c.col, c.row)] for c in frame.cells if c.kind == "locked") | frozenset(
+            i for i, key in enumerate(self.keys) if key not in {(c.col, c.row) for c in frame.cells})
+        here = {(c.col, c.row): (c.x, c.y) for c in frame.cells}  # where the tiles are on this screen
+        xy = tuple(here.get(key, self.base.xy[i]) for i, key in enumerate(self.keys))
+        self.layout = replace(self.base, xy=xy, locked=locked)  # tiles open up as the score rises
         self.pending += left_the_tray(self.tray, frame.tray)
         self.tray = frame.tray
         resting = at_rest(frame)

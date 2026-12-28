@@ -26,7 +26,7 @@ class Profile:
     tile: dict
     tray: dict
     anchors: list  # points of the bottom event-item buttons: bright only on the board screen (not under a dialog)
-    result_screens: dict  # result -> points of the screen that tells it ("won": the Victory ribbon), same shape as `anchors`
+    screens: dict  # name -> points of a dialog that tells it ("won": the Victory ribbon, "lost", "no_room"), shaped like `anchors`
     tile_colors: dict
     colors: dict  # name -> {"letter", "side", "face"}
     hsv: dict  # how a pixel is told to be a block colour whatever its shading (hue ranges)
@@ -52,7 +52,7 @@ def load(name: str = DEFAULT_NAME) -> Profile:
     raw = json.loads(path.read_text(encoding="utf-8"))
     return Profile(
         name=name, dir=folder, canon_w=raw["canon_w"], lattice=raw["lattice"], tile=raw["tile"], tray=raw["tray"], anchors=raw["anchors"],
-        result_screens=raw.get("result_screens", {}),
+        screens=raw.get("screens", {}),
         tile_colors=raw["tile_colors"], colors=raw["colors"], hsv=raw["hsv"], rules=raw["rules"],
     )
 

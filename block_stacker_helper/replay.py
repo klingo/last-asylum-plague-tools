@@ -21,11 +21,12 @@ POLICIES = ("pure", "upper", "run", "tall", "few")  # the merge policies of `rul
 
 
 def load_frames(folder: Path, prof: G.Profile) -> list[tuple[str, V.Frame]]:
-    out = []
+    out, origin = [], None
     for path in sorted(folder.glob("[0-9][0-9][0-9].png")):
-        frame = V.read_frame(cv2.imread(str(path)), prof)
+        frame = V.read_frame(cv2.imread(str(path)), prof, origin)
         if frame is not None:
             out.append((path.stem, frame))
+            origin = frame.origin  # (a screen without a tile in full view goes by the one before)
     return out
 
 

@@ -1,6 +1,7 @@
 """Reading the screen: the tray and the board of the recorded Stage 4 (skipped without `recordings/`) and of Stage 5 (tests/fixtures)."""
 
 import numpy as np
+import pytest
 
 import vision as V
 from conftest import STAGE_5
@@ -87,18 +88,65 @@ def test_a_tall_stack_covering_the_tile_above_it_leaves_that_tile_out(prof):
     assert all(n > 0 for _, n in stacks.values())
 
 
-def test_the_victory_screen_is_recognised_as_a_won_stage(prof):
-    """The dialog's orange ribbon: an image with just those colours at the profile's points."""
+def screen_with(prof, name):
+    """An image with just the colours of dialog `name` at the profile's points for it."""
     img = np.full((1920, 1080, 3), 40, np.uint8)
-    assert V.read_result(img, prof) is None
-    for a in prof.result_screens["won"]:
+    for a in prof.screens[name]:
         r, g, b = a["rgb"]
         img[a["y"] - 3:a["y"] + 4, a["x"] - 3:a["x"] + 4] = (b, g, r)
-    assert V.read_result(img, prof) == "won"
-    assert V.read_frame(img, prof) is None  # and it is no board
+    return img
+
+
+@pytest.mark.parametrize("name", ["won", "lost", "no_room"])
+def test_the_dialogs_are_told_apart(prof, name):
+    """Victory (orange ribbon), LOSE! (gray ribbon) and the "not enough empty slots" notice."""
+    assert V.read_screen(np.full((1920, 1080, 3), 40, np.uint8), prof) is None
+    assert V.read_screen(screen_with(prof, name), prof) == name
+    assert V.read_frame(screen_with(prof, name), prof) is None  # and none of them is a board
 
 
 def test_a_board_is_no_result_screen(prof):
     import cv2
 
-    assert V.read_result(cv2.imread(str(STAGE_5)), prof) is None
+    assert V.read_screen(cv2.imread(str(STAGE_5)), prof) is None
+
+
+def test_the_lattice_of_a_stage_sits_where_its_empty_tiles_are(prof):
+    """Stage 6 lies 13 px left of Stages 4 and 5: the origin is found from the tiles in full view."""
+    import cv2
+
+    from conftest import FIXTURES
+
+    stage5 = V.read_frame(cv2.imread(str(STAGE_5)), prof)
+    stage6 = V.read_frame(cv2.imread(str(FIXTURES / "stage6_black_stack_shifted_board.png")), prof)
+    assert abs(stage5.origin[0]) <= 2 and abs(stage6.origin[0] + 13) <= 2 and abs(stage6.origin[1]) <= 2
+    assert abs(stage6.cells[0].x - 227) <= 3  # the first tile's centre, in px
+    # a screen without a tile in full view goes by the origin given
+    full = np.full((1920, 1080, 3), 40, np.uint8)
+    assert V.find_origin(full, prof) is None
+
+
+def test_black_and_pink_blocks_are_read(prof):
+    """Stage 6 brings black (a dark blue-gray) and pink blocks: a black stack on (4,4), pink and black stacks later on."""
+    import cv2
+
+    from conftest import FIXTURES
+
+    frame = V.read_frame(cv2.imread(str(FIXTURES / "stage6_black_stack_shifted_board.png")), prof)
+    stacks = {(c.col, c.row): (prof.letter(c.top), c.n) for c in frame.cells if c.kind == "stack"}
+    assert stacks == {(0, 0): ("Y", 6), (0, 1): ("R", 5), (4, 4): ("K", 6)}
+    assert sum(c.kind == "locked" for c in frame.cells) == 2  # the 200 and 350 locks
+    full = V.read_frame(cv2.imread(str(FIXTURES / "stage6_pink_stacks_red_glow.png")), prof)
+    colours = {prof.letter(c.top) for c in full.cells if c.kind == "stack"}
+    assert {"P", "K"} <= colours
+    assert letters(prof, full.tray) == ["BBBR", "GYB", "YRRR"]
+
+
+def test_the_red_glow_around_the_screen_is_no_column_of_pink_stacks(prof):
+    """When the board is nearly full the screen's edge glows red: it must not read as a column of stacks at the left."""
+    import cv2
+
+    from conftest import FIXTURES
+
+    frame = V.read_frame(cv2.imread(str(FIXTURES / "stage6_pink_stacks_red_glow.png")), prof)
+    assert all(c.col >= 0 for c in frame.cells)

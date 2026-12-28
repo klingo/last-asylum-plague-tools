@@ -30,6 +30,11 @@ class Analysis:
     tip: str = ""
     destroy: int | None = None  # tile the Destroy item should clear, if that is the tip
     policy: str | None = None  # the merge rule the plan was made with
+    keys: tuple | None = None  # (column, row) of every tile of the layout, by tile index (the plan's tile numbers)
+
+    def __post_init__(self):
+        if self.keys is None:  # a layout made from this screen's cells, in their order
+            self.keys = tuple((c.col, c.row) for c in self.frame.cells)
 
 
 def freed_by(a: Analysis, prof: G.Profile, k: int) -> int | None:
@@ -47,9 +52,10 @@ def freed_by(a: Analysis, prof: G.Profile, k: int) -> int | None:
     return k  # (the plan was made on the same rules: it cannot get here; the move before is the sensible answer)
 
 
-def tile_name(frame: V.Frame, cell: int) -> str:
-    c = frame.cells[cell]
-    return f"({c.col},{c.row})"
+def tile_name(a: Analysis, cell: int) -> str:
+    """The tile as (column,row). The plan's tile numbers are those of the layout (the tracker's board), not positions in
+    this screen's list of cells: a screen may miss a tile that is hidden by a stack."""
+    return "({},{})".format(*a.keys[cell])
 
 
 def group_name(prof: G.Profile, colors: tuple[str, ...]) -> str:
@@ -63,7 +69,7 @@ def analyze(frame: V.Frame, tracker: T.Tracker, think: bool = True) -> Analysis 
     prof, layout, stacks = tracker.prof, tracker.layout, tracker.stacks
     groups = tracker.tray
     plan = S.plan(layout, stacks, groups, prof.clear_size, tracker.policy)
-    a = Analysis(frame, layout, list(stacks), groups, plan, policy=tracker.policy)
+    a = Analysis(frame, layout, list(stacks), groups, plan, policy=tracker.policy, keys=tracker.keys)
     if think:
         a.tip, a.destroy = item_tip(a, prof, tracker.policy)
     return a
@@ -79,7 +85,7 @@ def item_tip(a: Analysis, prof: G.Profile, policy: str | None) -> tuple[str, int
         return "", None
     best = S.destroy_gain(a.layout, a.stacks, a.groups, prof.clear_size, policy)
     if best is not None:
-        return f"board nearly full: use Destroy on {tile_name(a.frame, best[0])}", best[0]
+        return f"board nearly full: use Destroy on {tile_name(a, best[0])}", best[0]
     return "board nearly full: use Refresh (or Move)", None
 
 
@@ -91,7 +97,7 @@ def status_line(a: Analysis, prof: G.Profile) -> str:
         gain = f" +{m.cleared}" if m.cleared else ""
         first = freed_by(a, prof, k - 1)
         later = f" once the merge of move {first} has freed it" if first else ""
-        parts.append(f"{k}: {group_name(prof, g.colors)} -> {tile_name(a.frame, m.cell)}{later}{gain}")
+        parts.append(f"{k}: {group_name(prof, g.colors)} -> {tile_name(a, m.cell)}{later}{gain}")
     if not a.plan.moves:
         parts.append("no group can be placed")
     if a.tip:
@@ -108,7 +114,7 @@ def build_marks(a: Analysis, prof: G.Profile) -> list[dict]:
     marks: list[dict] = []
     for k, m in enumerate(a.plan.moves):
         color = MOVE_COLORS[min(k, len(MOVE_COLORS) - 1)]
-        x, y = a.frame.cells[m.cell].x, a.frame.cells[m.cell].y
+        x, y = a.layout.xy[m.cell]
         sx, sy = slot_point(prof, m.slot)
         first = freed_by(a, prof, k)  # a tile that is taken now: thin lines (the status line says which move it waits for)
         width = 2 if first else 4
@@ -117,18 +123,17 @@ def build_marks(a: Analysis, prof: G.Profile) -> list[dict]:
         marks.append({"type": "text", "x": x - 16, "y": y - 30, "text": str(k + 1), "color": color, "big": True})
         marks.append({"type": "text", "x": sx - 10, "y": sy - 90, "text": str(k + 1), "color": color, "big": True})
     if a.destroy is not None:
-        c = a.frame.cells[a.destroy]
-        marks.append({"type": "rect", "x0": c.x - 75, "y0": c.y - 70, "x1": c.x + 75, "y1": c.y + 70, "color": DESTROY_COLOR,
-                      "width": 5})
-        marks.append({"type": "text", "x": c.x - 60, "y": c.y, "text": "DESTROY", "color": DESTROY_COLOR, "big": True})
+        x, y = a.layout.xy[a.destroy]
+        marks.append({"type": "rect", "x0": x - 75, "y0": y - 70, "x1": x + 75, "y1": y + 70, "color": DESTROY_COLOR, "width": 5})
+        marks.append({"type": "text", "x": x - 60, "y": y, "text": "DESTROY", "color": DESTROY_COLOR, "big": True})
     return marks
 
 
 def drag_for(a: Analysis, prof: G.Profile, move: S.Move) -> tuple[int, int, int, int]:
     """(x0, y0, x1, y1) in canonical px of the drag that puts the move's group on its tile."""
     sx, sy = slot_point(prof, move.slot)
-    c = a.frame.cells[move.cell]
-    return sx, sy, c.x, c.y
+    x, y = a.layout.xy[move.cell]
+    return sx, sy, x, y
 
 
 def confidence(a: Analysis, tracker: T.Tracker) -> tuple[bool, str]:
