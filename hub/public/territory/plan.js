@@ -62,7 +62,7 @@ export function validState(doc) {
     const cleaned = {};
     for (const [id, tag] of Object.entries(owners)) {
         const key = typeof tag === 'string' ? tagKey(tag) : '';
-        if (!takeableId(id) || !/^[A-Z0-9]{1,12}$/.test(key)) return null;
+        if (!takeableId(id) || !/^[\p{L}\p{N}]{1,12}$/u.test(key)) return null;
         cleaned[id] = key;
     }
     return { version: doc.version, owners: cleaned, steps };

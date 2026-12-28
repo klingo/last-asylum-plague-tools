@@ -205,6 +205,7 @@ test("the tracker's rows are the owners of the tiles they list; any other tile h
 test('the state is checked before it is kept: tiles that can be taken, listed alliances\' tags, no tile twice in a step, 1 to ${MAX_STEPS} steps', () => {
     const good = { version: 3, owners: { '962:337': 'soim' }, steps: [{ take: ['887:262'], release: ['962:187'] }, { take: ['887:262'], release: [] }] };
     assert.deepEqual(validState(good), { version: 3, owners: { '962:337': 'SOIM' }, steps: good.steps }); // a tile may come up in several steps
+    assert.deepEqual(validState({ ...good, owners: { '962:337': 'бой1' } }).owners, { '962:337': 'БОЙ1' }); // a tag may be in another script
     const step = good.steps[0];
     const bad = [
         null,
