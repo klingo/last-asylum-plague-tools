@@ -95,18 +95,21 @@ def describe_screen(img, profile: str) -> str:
 
 
 def recordings_summary(profile: str) -> str:
-    """How many stages are recorded for the profile (`recordings/<profile>/<run>/game.json`), and their boards."""
+    """How many stages are recorded for the profile (`recordings/<profile>/<run>/game.json`), how many of them were won
+    (the advisor saw the Victory screen), and their boards."""
     folder = G.recordings_dir(profile)
-    boards = stages = 0
+    boards = stages = won = 0
     for meta in sorted(folder.glob("*/game.json")) if folder.exists() else []:
         try:
-            boards += len(json.loads(meta.read_text(encoding="utf-8")).get("frames", []))
-            stages += 1
+            data = json.loads(meta.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        boards += len(data.get("frames", []))
+        stages += 1
+        won += data.get("result") == "won"
     if not stages:
         return "No recordings yet. Play with the advisor (Record stages is on) or click Start recording."
-    return f"{stages} recorded stage{'s' if stages != 1 else ''}, {boards} boards."
+    return f"{stages} recorded stage{'s' if stages != 1 else ''} ({won} won), {boards} boards."
 
 
 def note(parent: tk.Widget, text: str, row: int) -> None:

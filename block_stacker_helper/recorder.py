@@ -150,6 +150,7 @@ class AutoRecorder:
         self.thread = None
         self.folder: Path | None = None
         self.saved = 0
+        self.result: str | None = None  # how the stage ended ("won"), once the advisor has seen the result screen
 
     def feed(self, img) -> None:
         import queue
@@ -177,12 +178,21 @@ class AutoRecorder:
         record(source, folder, interval=0, on_save=saved, sleep=lambda s: None, on_event=self.on_event, extra=self.extra)
 
     def new_game(self) -> None:
-        """Finish the current folder; the next frame starts a new one."""
+        """Finish the current folder (its `game.json` gets the `result`, if one was seen); the next frame starts a new one."""
         if self.source is not None:
             self.source.queue.put(None)
             self.thread.join(timeout=10)
-            self.on_event(f"recorded {self.folder.name} ({self.saved} boards)")
+            if self.result:
+                meta_path = self.folder / "game.json"
+                try:
+                    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                    write_json(meta_path, {**meta, "result": self.result})
+                except (OSError, ValueError):
+                    pass  # the recording stays, without its result
+            ended = f", {self.result}" if self.result else ""
+            self.on_event(f"recorded {self.folder.name} ({self.saved} boards{ended})")
         self.source = self.thread = None
         self.saved = 0
+        self.result = None
 
     close = new_game

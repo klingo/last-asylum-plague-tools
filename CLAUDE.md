@@ -317,7 +317,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 `.venv/Scripts/python -m pip install -r requirements.txt`; use `python -m pip`, a moved venv's `pip.exe` points at the old path).
 
 ```bash
-.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 67, game_ad_ranking_capture: 174)
+.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 73, game_ad_ranking_capture: 174)
 .venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong and block_stacker_helper: gui.py / start_gui.bat)
 ```
 
@@ -407,6 +407,9 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   rests on the game's text only. Record more stages (`record`) and run `evaluate` to refine both.
 - The game's numbers live in `profiles/<name>/profile.json` (default `joy_multiplied`); stage layouts differ, so the board's
   tiles are found per screen. `record` saves settled screens as `recordings/<profile>/<run>/` (git-ignored: the test data).
+- The advisor recognises the Victory screen (`vision.read_result`, points in the profile's `result_screens`), logs "stage won" and
+  writes `"result": "won"` into the recording's `game.json`; a lost stage's screen was never recorded, so it ends without a result
+  (record one, then add its points to `result_screens`).
 - Auto-drag sends real swipes to the game: do not run `run --auto-drag` (or anything that drags) unless asked. The swipe gesture
   itself is untested against the game.
 

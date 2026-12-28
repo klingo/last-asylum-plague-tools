@@ -292,15 +292,23 @@ def cmd_run(args: argparse.Namespace) -> int:
             if frame is None:
                 if game["board"]:
                     game["board"], game["gone"] = False, time.monotonic()
-                show([], "no game board on the device screen - open the minigame", ("NO BOARD", ERROR))
-                say("no game board on the device screen (a dialog, a menu or the result screen)")
+                result = V.read_result(shot, prof)
+                if result:
+                    show([], f"stage {result}: Back or Next Stage", (result.upper(), READY))
+                    say(f"stage {result} (result screen)")
+                    if rec is not None:
+                        rec.result = result
+                else:
+                    show([], "no game board on the device screen - open the minigame", ("NO BOARD", ERROR))
+                    say("no game board on the device screen (a dialog, a menu or the result screen)")
                 tracker.reset()
                 waiting["since"] = None
                 analysed = sig
                 auto["pending"] = None
             else:
-                if not game["board"] and game["gone"] and time.monotonic() - game["gone"] > RECORD_AFTER and rec is not None:
-                    rec.new_game()
+                if rec is not None and not game["board"] and (
+                        rec.result or (game["gone"] and time.monotonic() - game["gone"] > RECORD_AFTER)):
+                    rec.new_game()  # the stage is over (its result seen, or the board long gone): the next board is a new stage
                 game["board"] = True
                 a = A.analyze(frame, tracker) if tracker.update(frame, force=stuck) else None
                 waiting["since"] = (waiting["since"] or time.monotonic()) if a is None else None

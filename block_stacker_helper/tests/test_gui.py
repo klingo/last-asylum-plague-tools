@@ -36,14 +36,14 @@ def test_describe_screen(prof, recorded):
 def test_the_recordings_summary(tmp_path, monkeypatch):
     monkeypatch.setattr(G, "HERE", tmp_path)
     assert gui.recordings_summary("joy_multiplied").startswith("No recordings yet")
-    for name, frames in (("a", 3), ("b", 2)):
+    for name, frames, result in (("a", 3, "won"), ("b", 2, None)):
         folder = tmp_path / "recordings" / "joy_multiplied" / name
         folder.mkdir(parents=True)
-        (folder / "game.json").write_text(json.dumps({"frames": [{}] * frames}), encoding="utf-8")
+        (folder / "game.json").write_text(json.dumps({"frames": [{}] * frames, **({"result": result} if result else {})}), encoding="utf-8")
     broken = tmp_path / "recordings" / "joy_multiplied" / "c"
     broken.mkdir()
     (broken / "game.json").write_text("{", encoding="utf-8")  # a recording cut off while being written
-    assert gui.recordings_summary("joy_multiplied") == "2 recorded stages, 5 boards."
+    assert gui.recordings_summary("joy_multiplied") == "2 recorded stages (1 won), 5 boards."
 
 
 def test_the_window_builds():

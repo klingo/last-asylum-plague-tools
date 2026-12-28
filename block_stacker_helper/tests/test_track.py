@@ -53,9 +53,10 @@ def test_mid_animation_screens_are_not_at_rest(prof):
         return V.Cell(col, row, 240 + 150 * col, 569 + 150 * row + 75 * (col % 2), "stack", color, n)
 
     two_reds = V.Frame(None, (stack(0, 0, "red", 3), stack(0, 1, "red", 2)), ())
-    assert not T.at_rest(two_reds, 10)  # touching stacks with the same top: a merge is under way
-    assert not T.at_rest(V.Frame(None, (stack(0, 0, "red", 12),), ()), 10)  # a clear is under way
-    assert T.at_rest(V.Frame(None, (stack(0, 0, "red", 3), stack(0, 1, "blue", 2)), ()), 10)
+    assert not T.at_rest(two_reds)  # touching stacks with the same top: a merge is under way
+    assert not T.at_rest(V.Frame(None, (stack(0, 0, "red", 0),), ()))  # a stack whose height could not be read
+    assert T.at_rest(V.Frame(None, (stack(0, 0, "red", 3), stack(0, 1, "blue", 2)), ()))
+    assert T.at_rest(V.Frame(None, (stack(0, 0, "red", 12),), ()))  # ten or more blocks of mixed colours are a stack like any
 
 
 def test_which_groups_left_the_tray():

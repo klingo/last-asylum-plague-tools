@@ -146,38 +146,63 @@ def read_tray(img: np.ndarray, prof: G.Profile) -> tuple[Group | None, ...]:
 
 
 RUN_DX = 25  # px: the middle one of the three places along a face's top edge where `stack_top` tests where the run starts
+FACE_TESTS = (12, 20, 28, 36, 44)  # px below a face's top edge where its colour is tested (those a stack in front leaves visible)
+MIN_TESTS = 2  # of them that must be visible and agree
+MAX_BLOCKS = 14  # the tallest stack looked for (13 was seen; a face this high on the screen is hardly a stack)
+
+
+SHADE_MARGIN = 10  # red values around the blue / cyan threshold that do not end a run (a face's shading)
 
 
 def _run_start(img: np.ndarray, prof: G.Profile, x: int, y: int, name: str) -> int | None:
-    """The top of the run of colour `name` going up from (x, y); None if (x, y) is not that colour."""
+    """The top of the run of colour `name` going up from (x, y); None if (x, y) is not that colour. Blue and cyan are of one
+    hue: their run also ends where the red value crosses the threshold between them (the edge between a cyan face and the
+    dark blue stack above it, or a blue face under a cyan one)."""
     if block_color(rgb_at(img, x, y), prof) != name:
         return None
+    pair = next((r["alt_median_r"] for r in prof.hsv["ranges"] if r["color"] == name and "alt" in r), None)
+    cyan = pair is not None and rgb_at(img, x, y)[0] >= pair
     while y > 0 and block_color(rgb_at(img, x, y - 1), prof) == name:
+        if pair is not None:
+            red = rgb_at(img, x, y - 1)[0]
+            if (cyan and red < pair - SHADE_MARGIN) or (not cyan and red > pair + SHADE_MARGIN):
+                break
         y -= 1
     return y
 
 
-def stack_top(img: np.ndarray, prof: G.Profile, cx: int, cy: int) -> tuple[str, int] | None:
+def stack_top(img: np.ndarray, prof: G.Profile, cx: int, cy: int, covered_from: int | None = None) -> tuple[str, int] | None:
     """(top colour, number of blocks) of the stack on the tile centred at (cx, cy), None if it cannot be read.
 
     The top face of a stack of n blocks has its top edge at `cy - (face_h - base) - band * n`. For every n the face
-    colour is tested at three points below that edge (the face goes on for at least that far, which rules out the
-    side bands of the stack behind) and the run of that colour must start at the edge, at three places along it (the icon
-    glyph of a face above can end a run at the wrong height at one place, not at all three). The largest n that fits
-    is the stack's: a smaller n puts the test lower in the face, where the icon glyph can end the run at a wrong place,
-    while a larger n than the true one never fits (a face of one colour never touches another face of the same colour
-    at rest: those merge)."""
+    colour is tested at points below that edge (the face goes on for at least that far, which rules out the side bands
+    of the stack behind) and the run of that colour must start at the edge, at three places along it (the icon glyph of a
+    face above can end a run at the wrong height at one place, not at all three). The largest n that fits is the stack's:
+    a smaller n puts the test lower in the face, where the icon glyph can end the run at a wrong place, while a larger n
+    than the true one never fits (a face of one colour never touches another face of the same colour at rest: those merge).
+
+    A stack in front (lower on the screen) hides the face from `covered_from` (its own top edge) down: the points
+    below that are not tested, and an n with fewer than `MIN_TESTS` visible points does not count. Under the face the
+    stack's side band of the same hue must follow (unless the stack in front covers it): a sliver of a stack peeking out
+    from behind another one is not the top of a taller stack on the tile below."""
     t = prof.tile
     xs = (cx + t["probe_dx"], cx + RUN_DX, cx - t["probe_dx"])
     x = xs[0]
-    for n in range(12, 0, -1):
+    for n in range(MAX_BLOCKS, 0, -1):
         top_edge = cy - (t["face_h"] - t["base"]) - t["band"] * n
-        name = block_color(rgb_at(img, x, top_edge + 25), prof)
-        if name is None or any(block_color(rgb_at(img, x, top_edge + d), prof) != name for d in (35, 45)):
+        limit = covered_from if covered_from is not None else top_edge + 60
+        offsets = [d for d in FACE_TESTS if top_edge + d < limit - 2]
+        if len(offsets) < MIN_TESTS:
             continue
-        if all(_run_start(img, prof, px, top_edge + 25, name) is not None
-               and abs(_run_start(img, prof, px, top_edge + 25, name) - top_edge) <= 4 for px in xs):
-            return face_color(img, prof, name, x, top_edge + 6, top_edge + 40), n
+        name = block_color(rgb_at(img, x, top_edge + offsets[0]), prof)
+        if name is None or any(block_color(rgb_at(img, x, top_edge + d), prof) != name for d in offsets[1:]):
+            continue
+        y0 = top_edge + offsets[0]
+        starts = [_run_start(img, prof, px, y0, name) for px in xs]
+        under = top_edge + t["face_h"] + 4  # just below the face: the stack's side band, of the same hue, unless covered
+        side_ok = (covered_from is not None and under >= covered_from - 2) or block_color(rgb_at(img, x, under), prof) == name
+        if side_ok and all(a is not None and abs(a - top_edge) <= 4 for a in starts):
+            return face_color(img, prof, name, x, top_edge + offsets[0] - 4, top_edge + offsets[0] + 15), n
     return None
 
 
@@ -201,21 +226,46 @@ PROBES = ((-40, -58), (40, -58), (-40, -52), (40, -52), (-25, -58), (25, -58))  
 
 
 def read_board(img: np.ndarray, prof: G.Profile) -> tuple[Cell, ...]:
-    """The tiles of the board: every lattice position that shows a tile (empty, locked or with a stack)."""
-    cells = []
+    """The tiles of the board: every lattice position that shows a tile (empty, locked or with a stack).
+
+    A column is read from the bottom up: a stack hides what is behind it (the tiles above), so each stack is read with the
+    top edge of the highest stack below it as the limit of what is visible, and a tile whose probes only show the stack in
+    front of it (nothing readable of its own) is not a tile that can be seen, it is left out."""
+    t = prof.tile
+    columns: dict[int, list[tuple[int, int, int]]] = {}
     for col, row, x, y in lattice_cells(prof):
-        rgbs = [rgb_at(img, x + dx, y + dy) for dx, dy in PROBES]
-        colors = [c for c in (block_color(rgb, prof) for rgb in rgbs) if c is not None]
-        kinds = [k for k in (tile_kind(rgb, prof) for rgb in rgbs) if k is not None]
-        if colors:
-            read = stack_top(img, prof, x, y)
-            top, n = read if read else (face_color(img, prof, max(set(colors), key=colors.count), x - 40, y - 58, y - 30), 0)
-            cells.append(Cell(col, row, x, y, "stack", top, n))
-        elif LOCKED in kinds:
-            cells.append(Cell(col, row, x, y, "locked"))
-        elif EMPTY in kinds:
-            cells.append(Cell(col, row, x, y, "empty"))
-    return tuple(cells)
+        columns.setdefault(col, []).append((row, x, y))
+    cells = []
+    for col, tiles in columns.items():
+        in_front: int | None = None  # the top edge of the highest stack below the tile being read
+        for row, x, y in sorted(tiles, reverse=True):
+            rgbs = [rgb_at(img, x + dx, y + dy) for dx, dy in PROBES]
+            colors = [c for c in (block_color(rgb, prof) for rgb in rgbs) if c is not None]
+            kinds = [k for k in (tile_kind(rgb, prof) for rgb in rgbs) if k is not None]
+            if colors:
+                read = stack_top(img, prof, x, y, in_front)
+                if read is None and in_front is not None and in_front <= y + PROBES[-1][1] + 14:  # (+14: the outline of a face reaches above its edge)
+                    continue  # the probes only show the stack in front
+                top, n = read if read else (face_color(img, prof, max(set(colors), key=colors.count), x - 40, y - 58, y - 30), 0)
+                cells.append(Cell(col, row, x, y, "stack", top, n))
+                if n:
+                    edge = y - (t["face_h"] - t["base"]) - t["band"] * n
+                    in_front = edge if in_front is None else min(in_front, edge)
+            elif LOCKED in kinds:
+                cells.append(Cell(col, row, x, y, "locked"))
+            elif EMPTY in kinds:
+                cells.append(Cell(col, row, x, y, "empty"))
+    return tuple(sorted(cells, key=lambda c: (c.col, c.row)))
+
+
+def read_result(img: np.ndarray, prof: G.Profile) -> str | None:
+    """How the stage ended when the screenshot shows its result dialog ("won": Victory, Stage Cleared), else None. Only the
+    results whose screen is in the profile are known: a lost stage shows another dialog nobody has recorded yet."""
+    img = canonical(img, prof)
+    for result, points in prof.result_screens.items():
+        if all(_dist(rgb_at(img, a["x"], a["y"]), a["rgb"]) <= ANCHOR_TOL for a in points):
+            return result
+    return None
 
 
 def read_frame(img: np.ndarray, prof: G.Profile) -> Frame | None:

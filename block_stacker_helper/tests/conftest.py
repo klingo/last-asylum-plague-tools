@@ -10,7 +10,8 @@ sys.path.insert(0, str(ROOT))
 
 import game_profile as G  # noqa: E402
 
-STAGE_5 = ROOT / "tests" / "fixtures" / "stage5_green_under_yellow.png"  # Stage 5 at 0/400, a tall stack under another
+FIXTURES = ROOT / "tests" / "fixtures"  # screens of Stage 5, each one a board that was once misread
+STAGE_5 = FIXTURES / "stage5_green_under_yellow.png"  # 0/400, a tall stack under another
 RECORDING = ROOT / "recordings" / "joy_multiplied" / "20261228-171114"  # Stage 4, won, no event items used
 
 

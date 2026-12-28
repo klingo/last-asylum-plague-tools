@@ -37,13 +37,14 @@ class Step:
     seen: int  # tiles that were compared
 
 
-def at_rest(frame: V.Frame, clear_size: int) -> bool:
+def at_rest(frame: V.Frame) -> bool:
     """Does the board look like one the game is waiting on? Mid-merge and mid-clear screens do not: a stack whose height
-    could not be read, two touching stacks with the same top colour, or a stack that should have been cleared."""
+    could not be read, or two touching stacks with the same top colour. (A stack of ten or more blocks is no sign of a
+    clear: its colours are mixed as often as not, only the top colour and the height are seen.)"""
     layout = R.make_layout(frame.cells)
     tops = [(c.top if c.kind == "stack" else None) for c in frame.cells]
     for i, c in enumerate(frame.cells):
-        if c.kind == "stack" and (c.n <= 0 or c.n >= clear_size):
+        if c.kind == "stack" and c.n <= 0:
             return False
         if tops[i] is not None and any(tops[j] == tops[i] for j in layout.neighbors[i]):
             return False
@@ -138,7 +139,8 @@ class Tracker:
     """The advisor's memory of one stage's board (see the module doc)."""
 
     def __init__(self, prof: G.Profile, policy: str | None = None, resync: bool = True):
-        """`resync` False keeps the memory whatever the screen shows (`replay` measures the rules that way)."""
+        """`resync` False keeps the memory whatever the screen shows once the stage's first board at rest is taken in (`replay`
+        measures the rules that way)."""
         self.prof = prof
         self.policy = policy
         self.resync = resync
@@ -174,7 +176,7 @@ class Tracker:
         self.layout = replace(self.base, locked=locked)  # tiles open up as the score rises
         self.pending += left_the_tray(self.tray, frame.tray)
         self.tray = frame.tray
-        resting = at_rest(frame, self.prof.clear_size)
+        resting = at_rest(frame)
         if not resting and not force:
             return False
         self.guessed = not resting
@@ -185,7 +187,7 @@ class Tracker:
             if found is not None and (not self.resync or found[0] <= MAX_MISMATCH or found[0] < mismatch(self.stacks, seen)):
                 bad, chosen, self.stacks, cleared = found
                 self.steps += [Step(g.colors, cell, cleared, bad, len(seen)) for g, cell in chosen]
-        if self.resync:
+        if self.resync or not self.rested:  # (the first board at rest is the starting position, whatever `resync` says)
             self._resync(seen)
         self.rested = True
         return True

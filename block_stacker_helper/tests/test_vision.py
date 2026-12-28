@@ -56,3 +56,49 @@ def test_a_tall_stack_is_not_mistaken_for_the_face_above_it(prof):
     frame = V.read_frame(cv2.imread(str(STAGE_5)), prof)
     by_tile = {(c.col, c.row): (prof.letter(c.top), c.n) for c in frame.cells if c.kind == "stack"}
     assert by_tile == {(0, 1): ("B", 6), (0, 2): ("Y", 5), (0, 3): ("G", 5)}
+
+
+def read_stacks(prof, name):
+    import cv2
+
+    from conftest import FIXTURES
+
+    frame = V.read_frame(cv2.imread(str(FIXTURES / name)), prof)
+    return {(c.col, c.row): (prof.letter(c.top), c.n) for c in frame.cells if c.kind == "stack"}, frame
+
+
+def test_a_cyan_stack_under_a_blue_one_is_not_one_stack_with_it(prof):
+    """Blue and cyan are of one hue: the colour run of the cyan face on (0,2) ran up through the blue stack on (0,1)."""
+    stacks, _ = read_stacks(prof, "stage5_cyan_under_blue.png")
+    assert stacks[(0, 1)] == ("B", 8) and stacks[(0, 2)][0] == "C" and stacks[(0, 3)] == ("G", 6)
+    assert {(1, 0): ("C", 4), (1, 1): ("R", 5), (1, 2): ("Y", 3), (1, 3): ("B", 2)}.items() <= stacks.items()
+
+
+def test_a_sliver_of_a_stack_behind_another_is_not_a_tall_stack_below(prof):
+    """A cyan stack on (0,2) shows only a strip above the red stack on (0,3): not a 13-block cyan stack on (0,3)."""
+    stacks, _ = read_stacks(prof, "stage5_cyan_sliver_behind_red.png")
+    assert stacks[(0, 3)] == ("R", 9) and stacks[(0, 2)][0] == "C" and stacks[(0, 1)] == ("Y", 9)
+
+
+def test_a_tall_stack_covering_the_tile_above_it_leaves_that_tile_out(prof):
+    """The last board of Stage 5: a ten-block stack on (0,3) covers the empty tile (0,2), which is not a stack."""
+    stacks, frame = read_stacks(prof, "stage5_tall_stacks_last_board.png")
+    assert stacks[(0, 3)] == ("Y", 10) and (0, 2) not in {(c.col, c.row) for c in frame.cells}
+    assert all(n > 0 for _, n in stacks.values())
+
+
+def test_the_victory_screen_is_recognised_as_a_won_stage(prof):
+    """The dialog's orange ribbon: an image with just those colours at the profile's points."""
+    img = np.full((1920, 1080, 3), 40, np.uint8)
+    assert V.read_result(img, prof) is None
+    for a in prof.result_screens["won"]:
+        r, g, b = a["rgb"]
+        img[a["y"] - 3:a["y"] + 4, a["x"] - 3:a["x"] + 4] = (b, g, r)
+    assert V.read_result(img, prof) == "won"
+    assert V.read_frame(img, prof) is None  # and it is no board
+
+
+def test_a_board_is_no_result_screen(prof):
+    import cv2
+
+    assert V.read_result(cv2.imread(str(STAGE_5)), prof) is None

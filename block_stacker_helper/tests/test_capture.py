@@ -199,3 +199,19 @@ def test_the_profile_and_its_recordings_folder():
     assert G.recordings_dir("joy_multiplied").name == "joy_multiplied" and G.recordings_dir("joy_multiplied").parent.name == "recordings"
     with pytest.raises(SystemExit):
         G.load("nonexistent")
+
+
+def test_the_result_of_a_stage_is_written_into_its_recording(tmp_path):
+    rec = recorder.AutoRecorder(tmp_path, "test", {"profile": "p"}, on_event=lambda m: None)
+    for img in (board(200), board(200), board(90), board(90)):
+        rec.feed(img)
+    rec.result = "won"
+    rec.new_game()
+    folder = next(tmp_path.iterdir())
+    import json
+
+    assert json.loads((folder / "game.json").read_text(encoding="utf-8"))["result"] == "won"
+    assert rec.result is None  # the next stage starts without one
+    rec.feed(board(250))
+    rec.close()
+    assert "result" not in json.loads((sorted(tmp_path.iterdir())[1] / "game.json").read_text(encoding="utf-8"))
