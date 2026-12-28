@@ -7,6 +7,7 @@ of the webapp and never deployed with it.
 | ------------------------- | --------------------------------------------------------------------------------------------------- |
 | `game_asset_extractor/`   | Takes the game's pictures from BlueStacks (ADB) and makes the webapp's images from them.            |
 | `mahjong_minigame_helper/`| Reads the Halloween Ball (mahjong) minigame's board and suggests the next move.                      |
+| `block_stacker_helper/`   | Reads the Joy Multiplied (block stacking) minigame's board and suggests which group goes on which tile. |
 | `game_ad_ranking_capture/`| Reads the Alliance Duel's daily ranking from the game (ADB + OCR) into weekly files and shows it; the hub publishes those files at `/duel/`. |
 | `hub/`                    | One site for every web tool (Cloudflare Worker + D1): the squad ranking, the Pumpkin Caravans and the Visitor Finder, the Plunder Watch, the Arena Compare, the SoIM 2.0 leadership plan and the Alliance Duel rankings. See its README. |
 | `tracker_api/`            | Our own OpenAPI reference of the Last Asylum Tracker (key API and website routes, every field explained) and a probe that finds drift. |

@@ -1,0 +1,5 @@
+# local state of the Block Stacker Helper
+__pycache__/
+.pytest_cache/
+recordings/
+.venv/

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Last Asylum: Plague - tools
 
-Three local Python helper tools for the mobile game "Last Asylum: Plague" and its webapp, Klingo's Companion (repository
+Four local Python helper tools for the mobile game "Last Asylum: Plague" and its webapp, Klingo's Companion (repository
 `last-asylum-plague`, checked out next to this one as `../last-asylum-pack-solver`), plus the `hub/` site with every web tool
 and the `tracker_api/` reference of the API they use. They are not part of the webapp and are never deployed with it. Each tool
 is a self-contained folder with its own requirements (`requirements.txt` and `.venv`; `package.json` for the JavaScript ones),
@@ -14,6 +14,9 @@ tests and `.gitignore`; they share no code. The Python tools run on Windows with
   Its `README.md` explains the workflow; each module's header comment says what it does, read it before changing the module.
 - `mahjong_minigame_helper/` reads a tile-matching minigame's board (Phantom Treasure of the Halloween Ball) and advises
   the next tap. Advisory only by default, it taps only with `--auto-click`. Usage is in the header of `main.py`.
+- `block_stacker_helper/` reads the stacking minigame's board (Joy Multiplied: hex tiles, three block groups per turn, ten of a
+  colour clear) and advises which group goes on which tile. Advisory only by default, it drags only with `--auto-drag`. Usage is
+  in the header of `main.py`; `start_gui.bat` opens its launcher window (`gui.py`).
 - `game_ad_ranking_capture/` reads the Alliance Duel's daily ranking from the game (ADB screenshots + OCR; the names are then snapped to the alliances' rosters from the tracker) into one file per
   calendar week and shows it in a local browser page. Usage is in the header of `main.py`, details in its `README.md`.
 - `hub/` is the one site of every web tool, a Cloudflare Worker with static pages and a D1 database: the squad ranking, the world ranks, the
@@ -314,16 +317,16 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 `.venv/Scripts/python -m pip install -r requirements.txt`; use `python -m pip`, a moved venv's `pip.exe` points at the old path).
 
 ```bash
-.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, game_ad_ranking_capture: 174)
-.venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong: gui.py)
+.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 62, game_ad_ranking_capture: 174)
+.venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong and block_stacker_helper: gui.py / start_gui.bat)
 ```
 
 `hub/` (Node 22+, no dependencies): `npm test` (`node:test`, no network and no Cloudflare needed); `npm run dev` runs the Worker and the pages locally,
 `npm run heroes` / `npm run skills` regenerate the hero and skill names after a game update (see its README).
 `tracker_api/` (the same: `npm test`, 27 tests on the spec and the checks; `npm run probe` calls the live API, about 9 requests of the key, see its README).
 
-Tests use small inline data and need neither the game nor a device. The Mahjong tests on recorded games skip themselves when
-the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the three Python suites on Windows with no
+Tests use small inline data and need neither the game nor a device. The Mahjong and Block Stacker tests on recorded games skip themselves when
+the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the four Python suites on Windows with no
 webapp checkout and a small screen (tests stub the webapp's folder and size the editor window themselves), and the JavaScript tests (`hub/` and `tracker_api/`) on Linux.
 
 ## Tracker API reference
@@ -389,6 +392,23 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 - `record` saves settled boards as `recordings/<profile>/<run>/` (git-ignored: the test data and what `train`, `evaluate` and
   `advice` read). `truth.py` derives the ground truth from a recorded game.
 - Auto-click sends real taps to the game: do not run `run --auto-click` (or anything that taps) unless asked.
+
+## Block Stacker Helper
+
+- Pipeline: `capture.py` (frames and drags through ADB) > `vision.py` (the tray's groups and every tile's stack, read by colour
+  from the picture) > `track.py` (the advisor's memory of the board: simulates every placement with `rules.py` and checks it
+  against the screen, the screen wins where they differ) > `solver.py` (beam search over which group goes on which tile) >
+  `advice.py` and `overlay.py` (the marks over the game window). `replay.py` / `main.py evaluate` measure the merge rule against
+  recorded stages; `benchmark.py` plays whole stages on random spawns to measure the solver. `gui.py` is the tkinter launcher
+  (`start_gui.bat`, runs `main.py` commands in the background; its Stop closes the command's input, which `main.py` takes as
+  Ctrl+C); `make_icon.py` draws `icon.ico`.
+- The game text does not say which stack receives a merge; `MERGE_POLICY` in `rules.py` is the best fit to the one recorded stage
+  (Stage 4, no event items used) and is not certain. The event items (Destroy, Move, Refresh) were never recorded: their advice
+  rests on the game's text only. Record more stages (`record`) and run `evaluate` to refine both.
+- The game's numbers live in `profiles/<name>/profile.json` (default `joy_multiplied`); stage layouts differ, so the board's
+  tiles are found per screen. `record` saves settled screens as `recordings/<profile>/<run>/` (git-ignored: the test data).
+- Auto-drag sends real swipes to the game: do not run `run --auto-drag` (or anything that drags) unless asked. The swipe gesture
+  itself is untested against the game.
 
 ## Game AD Ranking Capture
 

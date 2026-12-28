@@ -1,0 +1,63 @@
+"""The launcher window: the commands its buttons run, its summaries, and that it builds."""
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import capture as C
+import game_profile as G
+import gui
+
+
+def test_launcher_buttons_build_the_right_commands():
+    run = gui.build_command("run", "joy_multiplied", serial="127.0.0.1:5555", auto_drag=True)
+    assert run[0] == sys.executable and run[3:] == ["--profile", "joy_multiplied", "run", "--serial", "127.0.0.1:5555", "--auto-drag"]
+    plain = gui.build_command("run", "p", serial="", record=False)
+    assert "--auto-drag" not in plain and plain[-1] == "--no-record" and plain[-3:-1] == ["--serial", C.DEFAULT_SERIAL]
+    assert gui.build_command("record", "p", serial="")[-2:] == ["--serial", C.DEFAULT_SERIAL]
+    assert gui.build_command("evaluate", "p")[-1] == "evaluate"
+    assert gui.build_command("analyze", "p", image="a.png", out="b.png")[-4:] == ["--image", "a.png", "--out", "b.png"]
+
+
+def test_the_icon_and_main_exist_and_every_tip_is_used():
+    assert gui.ICON.exists() and gui.MAIN.exists()
+    source = Path(gui.__file__).read_text(encoding="utf-8")
+    assert all(source.count(f'"{key}"') >= 2 for key in gui.TIPS)  # defined once, attached to a button at least once
+
+
+def test_describe_screen(prof, recorded):
+    assert "no game board" in gui.describe_screen(np.full((1920, 1080, 3), 40, np.uint8), "joy_multiplied").lower()
+    assert "21 tiles" in gui.describe_screen(recorded(19), "joy_multiplied")
+
+
+def test_the_recordings_summary(tmp_path, monkeypatch):
+    monkeypatch.setattr(G, "HERE", tmp_path)
+    assert gui.recordings_summary("joy_multiplied").startswith("No recordings yet")
+    for name, frames in (("a", 3), ("b", 2)):
+        folder = tmp_path / "recordings" / "joy_multiplied" / name
+        folder.mkdir(parents=True)
+        (folder / "game.json").write_text(json.dumps({"frames": [{}] * frames}), encoding="utf-8")
+    broken = tmp_path / "recordings" / "joy_multiplied" / "c"
+    broken.mkdir()
+    (broken / "game.json").write_text("{", encoding="utf-8")  # a recording cut off while being written
+    assert gui.recordings_summary("joy_multiplied") == "2 recorded stages, 5 boards."
+
+
+def test_the_window_builds():
+    import tkinter as tk
+
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip("Tk cannot start here")
+    root.withdraw()
+    try:
+        launcher = gui.Launcher(root)
+        assert launcher.status.get() == "Idle" and launcher.profile.get() == G.DEFAULT_NAME
+        launcher.write("hello\n")
+        root.update()
+    finally:
+        root.destroy()

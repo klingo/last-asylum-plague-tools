@@ -1,0 +1,63 @@
+"""The tracker's memory of the board, on the recorded Stage 4 (skipped without `recordings/`)."""
+
+import pytest
+
+import conftest
+import replay
+import track as T
+import vision as V
+
+
+@pytest.fixture(scope="module")
+def frames():
+    import game_profile as G
+
+    if not conftest.RECORDING.exists():
+        pytest.skip("recordings/ is not on this machine")
+    return replay.load_frames(conftest.RECORDING, G.load())
+
+
+def test_the_merge_rule_predicts_the_recorded_game_for_a_long_stretch(prof, frames):
+    steps = replay.replay(frames, prof, "pure")
+    clean = next((i for i, s in enumerate(steps) if s.mismatch >= 2), len(steps))
+    assert len(steps) >= 50 and clean >= 20
+
+
+def test_the_chosen_policy_fits_best(prof, frames):
+    def clean(policy):
+        steps = replay.replay(frames, prof, policy)
+        return next((i for i, s in enumerate(steps) if s.mismatch >= 2), len(steps))
+
+    assert clean("pure") == max(clean(p) for p in replay.POLICIES)
+
+
+def test_the_tracker_follows_the_stage_and_resyncs(prof, frames):
+    tracker = T.Tracker(prof)
+    rested = [tracker.update(f) for _, f in frames]
+    assert any(rested) and tracker.steps
+    assert tracker.layout is not None and len(tracker.stacks) == tracker.layout.size
+
+
+def test_a_different_board_starts_a_new_stage(prof, frames):
+    tracker = T.Tracker(prof)
+    tracker.update(frames[0][1])
+    assert tracker.rested and tracker.layout.size == 21
+    far = V.Frame(frames[0][1].image, tuple(V.Cell(9, r, 100 + 150 * r, 600, "empty") for r in range(4)), frames[0][1].tray)
+    tracker.update(far)
+    assert tracker.layout.size == 4
+
+
+def test_mid_animation_screens_are_not_at_rest(prof):
+    def stack(col, row, color, n):
+        return V.Cell(col, row, 240 + 150 * col, 569 + 150 * row + 75 * (col % 2), "stack", color, n)
+
+    two_reds = V.Frame(None, (stack(0, 0, "red", 3), stack(0, 1, "red", 2)), ())
+    assert not T.at_rest(two_reds, 10)  # touching stacks with the same top: a merge is under way
+    assert not T.at_rest(V.Frame(None, (stack(0, 0, "red", 12),), ()), 10)  # a clear is under way
+    assert T.at_rest(V.Frame(None, (stack(0, 0, "red", 3), stack(0, 1, "blue", 2)), ()), 10)
+
+
+def test_which_groups_left_the_tray():
+    a, b, c = V.Group(("red",)), V.Group(("blue", "blue")), V.Group(("green",))
+    assert T.left_the_tray((a, b, c), (a, None, c)) == [b]
+    assert T.left_the_tray((a, b, c), (c, a, b)) == []  # the same groups, shifted

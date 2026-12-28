@@ -1,0 +1,28 @@
+{
+  "canon_w": 1080,
+  "lattice": {"x0": 240, "y0": 569, "pitch_x": 150, "pitch_y": 150, "cols": [-1, 5], "y_min": 440, "y_max": 1330},
+  "tile": {"half_h": 66, "base": 71, "band": 13, "face_h": 140, "probe_dx": -40},
+  "tray": {"slots": [310, 540, 770], "base_y": 1578, "y0": 1330, "y1": 1640},
+  "anchors": [{"x": 260, "y": 1760, "rgb": [237, 178, 57]}, {"x": 820, "y": 1760, "rgb": [237, 169, 49]}],
+  "tile_colors": {"empty": [187, 181, 203], "locked": [123, 117, 139]},
+  "colors": {
+    "blue": {"letter": "B", "side": [12, 67, 127], "face": [30, 100, 171]},
+    "cyan": {"letter": "C", "side": [43, 131, 183], "face": [75, 183, 243]},
+    "red": {"letter": "R", "side": [179, 38, 11], "face": [239, 68, 32]},
+    "yellow": {"letter": "Y", "side": [207, 159, 13], "face": [255, 221, 47]},
+    "orange": {"letter": "O", "side": [204, 84, 12], "face": [255, 124, 33]},
+    "green": {"letter": "G", "side": [2, 105, 66], "face": [16, 169, 120]}
+  },
+  "hsv": {
+    "min_sat": 90, "min_val": 70,
+    "ranges": [
+      {"color": "red", "hue": [-8, 8]},
+      {"color": "orange", "hue": [9, 18]},
+      {"color": "yellow", "hue": [19, 35]},
+      {"color": "green", "hue": [70, 95]},
+      {"color": "blue", "hue": [96, 112], "alt": "cyan", "alt_median_r": 55}
+    ]
+  },
+  "rules": {"clear_size": 10, "tray_size": 3},
+  "notes": {"source": "measured on the first recording (Stage 4, 1080x1920); colours are RGB"}
+}
