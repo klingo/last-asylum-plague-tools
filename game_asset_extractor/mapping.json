@@ -317,7 +317,8 @@
   "focus": [
    0.5,
    0.01
-  ]
+  ],
+  "synced": "e97241fa28f949e12b1e3b772735a0db"
  },
  "events/origin_of_the_curse.webp": {
   "source": "pictures/Volcano/pic_yszdz_bg",
@@ -2218,6 +2219,10 @@
  "packages/gear_enhancement_pack.webp": {
   "source": "pictures/BigBg/banner016",
   "synced": "28af78da04dc5301e414bd9477873642"
+ },
+ "packages/hero_awakening_pack.webp": {
+  "source": "pictures/BigBg/banner031",
+  "synced": "a39f22d6016ef1d7aa3366ca0add2964"
  },
  "packages/hero_growth_pack_special.webp": {
   "source": "pictures/BigBg/banner007",

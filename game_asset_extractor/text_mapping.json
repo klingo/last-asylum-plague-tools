@@ -2552,6 +2552,9 @@
  "pack_data:packages.hero_awaken.name": {
   "source": "tables/GiftBase:900903015.giftName"
  },
+ "pack_data:packages.hero_awakening_pack.name": {
+  "source": "tables/GiftBase:900902530.giftName"
+ },
  "pack_data:packages.hero_exclusive_weapon_pack.name": {
   "parts": [
    "<",
@@ -2563,6 +2566,9 @@
     "source": "tables/GiftBase:800015001.giftName"
    }
   ]
+ },
+ "pack_data:packages.hero_exclusive_weapon_pass.name": {
+  "source": "tables/ActivityDisplay:3004300.name"
  },
  "pack_data:packages.hero_growth_pack.name": {
   "source": "tables/GiftBase:910901071.giftName"
