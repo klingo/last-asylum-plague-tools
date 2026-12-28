@@ -60,3 +60,36 @@ def test_auto_drag_does_not_act_on_a_guessed_board(prof, recorded):
     tracker.guessed = True
     ok, why = A.confidence(a, tracker)
     assert not ok and "at rest" in why
+
+
+def test_a_move_to_a_tile_that_a_merge_frees_says_which_move_comes_first(prof):
+    """Stage 5: the plan drops YYYY next to a yellow stack, expects the merge to empty that tile and puts RRR there. The
+    overlay must show that this drag has to wait for move 1, not offer it as a free tile."""
+    cells = tuple(V.Cell(0, r, 240, 569 + 150 * r, "empty") for r in range(3))
+    frame = V.Frame(None, cells, (V.Group(("red",) * 3), V.Group(("yellow",) * 4)))
+    layout = R.make_layout(cells)
+    stacks = [("yellow",) * 5, (), ()]
+    plan = S.Plan([S.Move(1, 1, 0), S.Move(0, 0, 0)])  # YYYY on tile 1, then RRR on tile 0, which holds the yellow stack
+    a = A.Analysis(frame, layout, stacks, frame.tray, plan)
+    assert A.freed_by(a, prof, 0) is None and A.freed_by(a, prof, 1) == 1
+    marks = A.build_marks(a, prof)
+    assert [m["text"] for m in marks if m["type"] == "text"] == ["1", "1", "2", "2"]  # on the tile, at the group
+    assert [m["width"] for m in marks if m["type"] == "rect"] == [4, 2]  # the waiting move is drawn thin
+    status = A.status_line(a, prof)
+    assert "2: RRR -> (0,0) once the merge of move 1 has freed it" in status and "1: YYYY -> (0,1) |" in status
+
+
+def test_a_mark_on_a_taken_tile_is_always_the_waiting_kind_on_the_stage_5_board(prof):
+    import cv2
+
+    from conftest import STAGE_5
+
+    frame = V.read_frame(cv2.imread(str(STAGE_5)), prof)
+    tracker = T.Tracker(prof)
+    assert tracker.update(frame)
+    a = A.analyze(frame, tracker)
+    taken = [(c.x, c.y) for i, c in enumerate(frame.cells) if a.stacks[i]]
+    for m in A.build_marks(a, prof):
+        if m["type"] == "rect" and m["color"] != A.DESTROY_COLOR and ((m["x0"] + m["x1"]) // 2, (m["y0"] + m["y1"]) // 2) in taken:
+            assert m["width"] == 2
+    assert "once the merge of move 1 has freed it" in A.status_line(a, prof)

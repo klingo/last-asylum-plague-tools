@@ -29,6 +29,22 @@ class Analysis:
     plan: S.Plan
     tip: str = ""
     destroy: int | None = None  # tile the Destroy item should clear, if that is the tip
+    policy: str | None = None  # the merge rule the plan was made with
+
+
+def freed_by(a: Analysis, prof: G.Profile, k: int) -> int | None:
+    """For the k-th move (0-based) of the plan: the number (1-based) of the move after which its tile is empty, when the tile
+    is still taken on the screen (the plan expects a merge to empty it, and the game takes no drag onto a taken tile before);
+    None when the tile is free now."""
+    move = a.plan.moves[k]
+    if not a.stacks[move.cell]:
+        return None
+    board = list(a.stacks)
+    for j, m in enumerate(a.plan.moves[:k], start=1):
+        board, _ = R.place(a.layout, board, m.cell, a.groups[m.slot].colors, prof.clear_size, a.policy)
+        if not board[move.cell]:
+            return j
+    return k  # (the plan was made on the same rules: it cannot get here; the move before is the sensible answer)
 
 
 def tile_name(frame: V.Frame, cell: int) -> str:
@@ -47,7 +63,7 @@ def analyze(frame: V.Frame, tracker: T.Tracker, think: bool = True) -> Analysis 
     prof, layout, stacks = tracker.prof, tracker.layout, tracker.stacks
     groups = tracker.tray
     plan = S.plan(layout, stacks, groups, prof.clear_size, tracker.policy)
-    a = Analysis(frame, layout, list(stacks), groups, plan)
+    a = Analysis(frame, layout, list(stacks), groups, plan, policy=tracker.policy)
     if think:
         a.tip, a.destroy = item_tip(a, prof, tracker.policy)
     return a
@@ -73,7 +89,9 @@ def status_line(a: Analysis, prof: G.Profile) -> str:
     for k, m in enumerate(a.plan.moves, start=1):
         g = a.groups[m.slot]
         gain = f" +{m.cleared}" if m.cleared else ""
-        parts.append(f"{k}: {group_name(prof, g.colors)} -> {tile_name(a.frame, m.cell)}{gain}")
+        first = freed_by(a, prof, k - 1)
+        later = f" once the merge of move {first} has freed it" if first else ""
+        parts.append(f"{k}: {group_name(prof, g.colors)} -> {tile_name(a.frame, m.cell)}{later}{gain}")
     if not a.plan.moves:
         parts.append("no group can be placed")
     if a.tip:
@@ -92,8 +110,10 @@ def build_marks(a: Analysis, prof: G.Profile) -> list[dict]:
         color = MOVE_COLORS[min(k, len(MOVE_COLORS) - 1)]
         x, y = a.frame.cells[m.cell].x, a.frame.cells[m.cell].y
         sx, sy = slot_point(prof, m.slot)
-        marks.append({"type": "rect", "x0": x - 70, "y0": y - 60, "x1": x + 70, "y1": y + 60, "color": color, "width": 4})
-        marks.append({"type": "arrow", "x0": sx, "y0": sy - 60, "x1": x, "y1": y + 20, "color": color, "width": 5})
+        first = freed_by(a, prof, k)  # a tile that is taken now: thin lines (the status line says which move it waits for)
+        width = 2 if first else 4
+        marks.append({"type": "rect", "x0": x - 70, "y0": y - 60, "x1": x + 70, "y1": y + 60, "color": color, "width": width})
+        marks.append({"type": "arrow", "x0": sx, "y0": sy - 60, "x1": x, "y1": y + 20, "color": color, "width": 2 if first else 5})
         marks.append({"type": "text", "x": x - 16, "y": y - 30, "text": str(k + 1), "color": color, "big": True})
         marks.append({"type": "text", "x": sx - 10, "y": sy - 90, "text": str(k + 1), "color": color, "big": True})
     if a.destroy is not None:
