@@ -317,7 +317,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 `.venv/Scripts/python -m pip install -r requirements.txt`; use `python -m pip`, a moved venv's `pip.exe` points at the old path).
 
 ```bash
-.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 83, game_ad_ranking_capture: 174)
+.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 95, game_ad_ranking_capture: 174)
 .venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong and block_stacker_helper: gui.py / start_gui.bat)
 ```
 
@@ -397,14 +397,28 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 
 - Pipeline: `capture.py` (frames and drags through ADB) > `vision.py` (the tray's groups and every tile's stack, read by colour
   from the picture) > `track.py` (the advisor's memory of the board: simulates every placement with `rules.py` and checks it
-  against the screen, the screen wins where they differ) > `solver.py` (beam search over which group goes on which tile, plus a lookahead over sampled next trays) >
-  `advice.py` and `overlay.py` (the marks over the game window). `replay.py` / `main.py evaluate` measure the merge rule against
-  recorded stages; `benchmark.py [games]` (`main.py benchmark`, the launcher's "Test the solver") plays simulated Stage 4 games on all
-  processors and prints the win rate with its 95 % interval for random placement, the solver on this turn only (about 63 %) and
-  the solver as the advisor uses it, with its one-turn lookahead (about 89 %); the last result is kept in the git-ignored
-  `benchmark_result.json` and shown in the launcher. Compare solver changes on 100+ games: 30 is noise. `gui.py` is the tkinter launcher
+  against the screen, the screen wins where they differ) > the solver > `advice.py` and `overlay.py` (the marks over the game
+  window). `replay.py` / `main.py evaluate` measure the merge rule against recorded stages. `gui.py` is the tkinter launcher
   (`start_gui.bat`, runs `main.py` commands in the background; its Stop closes the command's input, which `main.py` takes as
   Ctrl+C); `make_icon.py` draws `icon.ico`.
+- The solver is `solver_fast.py`, compiled with numba (required, like in the mahjong tool: `main.py` says so when it is missing,
+  the first start after editing the file compiles for about 15 s, then it is cached in `__pycache__`): a beam search over
+  which group goes on which tile, then a lookahead that tries the best boards against sampled random next trays. `solver.py` +
+  `rules.py` are the readable Python model and the reference the tests compare it with (also what `evaluate` uses for the other
+  merge rules; the compiled one knows "pure" only). The boards of the search are judged by a small network
+  (`profiles/<name>/value_net.npy`: colour-blind features of the board > 64 tanh units > the points still to come), fitted by
+  `train_value.py` (fitted value iteration on simulated games of Stages 4, 5 and 6, about an hour; it only overwrites the
+  file with a better network, `--fresh` starts over). Without the file the formula of `solver.board_value` plays. Retrain
+  after changing the features (`solver_fast.NF`), the stage table, the spawn model or the rules model: an old file no longer
+  fits a changed `NF` / `HID`.
+- `benchmark.py [games]` (`main.py benchmark`, the launcher's "Test the solver") plays simulated Stages 4, 5 and 6
+  (`benchmark.STAGES`, from the recordings; Stage 5 starts empty) on all processors and prints, per stage, the win rate with its
+  95 % interval for random placement, the solver with the formula and the solver as the advisor plays; the solver's result is
+  kept in the git-ignored `benchmark_result.json` and shown in the launcher. Last measured (500 games each): Stage 4 99 %,
+  Stage 5 97 %, Stage 6 (8 colours) 66 % (formula alone: 91 %, 100 %, 14 %). The simulation plays no event items and draws
+  the colours uniformly; the real spawn odds may differ. Compare solver changes on 200+ games: 30 is noise. Everything that
+  runs many games uses `solver_fast.run_threads`, which opts the process out of Windows' efficiency-core pinning
+  (`prefer_fast_cores`): a background process otherwise runs on the efficiency cores only, half the speed on a hybrid CPU.
 - The game text does not say which stack receives a merge; `MERGE_POLICY` in `rules.py` ("pure") is the best fit to all three
   recorded stages (Stages 4, 5, 6; `main.py evaluate <folder>` compares the rules) and is not certain. The event items (Destroy,
   Move, Refresh) were never recorded: their advice rests on the game's text only. Record more stages (`record`) and run

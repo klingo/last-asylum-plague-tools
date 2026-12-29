@@ -9,6 +9,7 @@ input, which `main.py` watches when started from here.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import queue
@@ -22,7 +23,6 @@ from tkinter import filedialog, ttk
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import benchmark  # noqa: E402
 import capture as C  # noqa: E402
 import game_profile as G  # noqa: E402
 
@@ -58,8 +58,8 @@ TIPS = {
               "the result screen. The advisor records by itself (Record stages).",
     "evaluate": "Replays every recorded stage and compares the game's merge rules the advisor could use: the one that "
                 "predicts the recorded boards best is the one in use. Shows the table below.",
-    "benchmark": "Plays 100 simulated Stage 4 games with the solver (and two weaker players to compare) on all processors and "
-                 "shows how often the solver wins. A few minutes. Use it after the solver changed.",
+    "benchmark": "Plays simulated games of Stages 4, 5 and 6 with the solver (and two weaker players to compare) on all "
+                 "processors and shows how often the solver wins on each. A few minutes. Use it after the solver changed.",
     "folder": "Opens the folder with this profile's recordings.",
     "analyse": "Picks a screenshot of the game, marks the advice on it and opens the result.",
 }
@@ -115,6 +115,20 @@ def recordings_summary(profile: str) -> str:
     if not stages:
         return "No recordings yet. Play with the advisor (Record stages is on) or click Start recording."
     return f"{stages} recorded stage{'s' if stages != 1 else ''} ({won} won, {lost} lost), {boards} boards."
+
+
+def missing_numba() -> bool:
+    """numba compiles the solver; the commands run with this same Python."""
+    return importlib.util.find_spec("numba") is None
+
+
+def solver_summary() -> str:
+    """The solver's last benchmark result as text (the benchmark module needs numba, like everything that plays)."""
+    if missing_numba():
+        return "numba is missing: install it to test the solver."
+    import benchmark
+
+    return benchmark.summary()
 
 
 def note(parent: tk.Widget, text: str, row: int) -> None:
@@ -188,6 +202,10 @@ class Launcher:
         tip(ttk.Entry(dev, textvariable=self.serial, width=18), "serial").pack(side="left")
         tip(ttk.Button(dev, text="Check ADB", command=self.check_adb), "check").pack(side="left", padx=6)
         note(top, "Hover over any button for details.", row=2)
+        if missing_numba():  # the solver needs it: say so where it cannot be missed
+            ttk.Label(top, text=f"numba is missing - the advisor cannot start. Install it with:\n"
+                                f"{sys.executable} -m pip install numba",
+                      foreground="#b00020", wraplength=WRAP, justify="left").grid(row=3, column=0, columnspan=3, sticky="w")
 
         play = ttk.LabelFrame(root, text="Play")
         play.pack(fill="x", **pad)
@@ -248,7 +266,7 @@ class Launcher:
 
     def refresh_data(self) -> None:
         self.data_status.set(recordings_summary(self.profile.get()))
-        self.solver_status.set(benchmark.summary())
+        self.solver_status.set(solver_summary())
 
     def start_run(self) -> None:
         self.start("run", auto_drag=self.auto_drag.get(), record=self.record.get())

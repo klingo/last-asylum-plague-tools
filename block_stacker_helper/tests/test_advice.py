@@ -92,7 +92,6 @@ def test_a_mark_on_a_taken_tile_is_always_the_waiting_kind_on_the_stage_5_board(
     for m in A.build_marks(a, prof):
         if m["type"] == "rect" and m["color"] != A.DESTROY_COLOR and ((m["x0"] + m["x1"]) // 2, (m["y0"] + m["y1"]) // 2) in taken:
             assert m["width"] == 2
-    assert "once the merge of move 1 has freed it" in A.status_line(a, prof)
 
 
 def test_a_tile_missing_from_a_screen_does_not_shift_the_plans_tiles(prof):

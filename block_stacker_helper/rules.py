@@ -16,7 +16,8 @@ recorded games and the best one is `MERGE_POLICY`.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import lru_cache
 
 Stack = tuple[str, ...]
 
@@ -31,6 +32,10 @@ class Layout:
     xy: tuple[tuple[int, int], ...]
     neighbors: tuple[tuple[int, ...], ...]
     locked: frozenset[int] = frozenset()
+    edges: tuple[tuple[int, int], ...] = field(init=False, repr=False, compare=False)  # every touching pair once
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "edges", tuple((i, j) for i, near in enumerate(self.neighbors) for j in near if j > i))
 
     @property
     def size(self) -> int:
@@ -54,6 +59,7 @@ def make_layout(cells, pitch_x: float = 148.75, pitch_y: float = 149.75) -> Layo
     return Layout(xy, tuple(near), frozenset(i for i, c in enumerate(cells) if c.kind == "locked"))
 
 
+@lru_cache(maxsize=None)  # (the search asks the same stacks over and over)
 def top_run(stack: Stack) -> tuple[str | None, int]:
     """(colour, length) of the run of equal blocks on top of a stack; (None, 0) for an empty one."""
     if not stack:
@@ -85,18 +91,24 @@ def _receiver(policy: str, group: list[int], stacks: list[Stack], layout: Layout
 
 def _merge_group(layout: Layout, stacks: list[Stack]) -> list[int] | None:
     """A set of at least two touching stacks with the same top colour (the first one found), None if there is none."""
+    tops = [stack[-1] if stack else None for stack in stacks]
+    for i, j in layout.edges:  # (a plain loop: this is the search's hottest line)
+        if tops[i] is not None and tops[i] == tops[j]:
+            break
+    else:
+        return None
     for a in range(layout.size):
-        if not stacks[a]:
+        color = tops[a]
+        if color is None or not any(tops[j] == color for j in layout.neighbors[a]):
             continue
         group, todo = [a], [a]
         while todo:
             i = todo.pop()
             for j in layout.neighbors[i]:
-                if j not in group and stacks[j] and stacks[j][-1] == stacks[a][-1]:
+                if j not in group and tops[j] == color:
                     group.append(j)
                     todo.append(j)
-        if len(group) > 1:
-            return group
+        return group
     return None
 
 
@@ -114,7 +126,7 @@ def resolve(layout: Layout, stacks: list[Stack], fresh: set[int], clear_size: in
                     stacks[to] = stacks[to] + stacks[i][-n:]
                     stacks[i] = stacks[i][:-n]
         any_clear = False
-        for i in range(layout.size):
+        for i in [i for i, stack in enumerate(stacks) if len(stack) >= clear_size]:  # (a shorter stack holds no clear)
             n = top_run(stacks[i])[1]
             if n >= clear_size:
                 stacks[i] = stacks[i][:-n]

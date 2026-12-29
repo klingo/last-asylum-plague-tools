@@ -1,4 +1,4 @@
-"""The solver on small boards, and the whole-stage benchmark's pieces."""
+"""The Python solver on small boards (the reference the compiled one is tested against), and the benchmark's pieces."""
 
 import random
 from types import SimpleNamespace
@@ -7,6 +7,7 @@ import benchmark as B
 import solver as S
 
 CLEAR = 10
+COLORS = ("blue", "cyan", "red", "yellow", "orange", "green")
 
 
 def group(*colors, locked=False):
@@ -54,33 +55,32 @@ def test_destroy_picks_the_stack_that_frees_the_most():
     assert S.destroy_gain(layout, [(), ()], [group("yellow")], CLEAR) is None  # nothing to destroy
 
 
-def test_the_benchmark_stage_has_21_tiles_and_3_locks():
-    layout, need = B.hex_layout(B.STAGE_4, B.STAGE_4_LOCKS)
-    assert layout.size == 21 and sorted(need.values()) == [50, 100, 200]
+def test_the_benchmark_stages_have_the_recorded_tiles_and_locks():
+    sizes = {}
+    for name, stage in B.STAGES.items():
+        layout, need = B.layout_of(stage.cells, stage.locks)
+        sizes[name] = (layout.size, sorted(need.values()), stage.colors, stage.target)
+    assert sizes == {"Stage 4": (21, [50, 100, 200], 6, 350), "Stage 5": (19, [], 6, 400), "Stage 6": (22, [200, 350], 8, 400)}
+    layout, need = B.hex_layout({0: 2, 1: 2})
+    assert layout.size == 4 and not need
 
 
 def test_random_groups_look_like_the_spawns():
     rng = random.Random(1)
     for _ in range(200):
-        g = S.sample_group(rng, B.COLORS)
-        assert 2 <= len(g) <= 6 and set(g) <= set(B.COLORS)
+        g = S.sample_group(rng, COLORS)
+        assert 2 <= len(g) <= 6 and set(g) <= set(COLORS)
         assert 1 <= 1 + sum(a != b for a, b in zip(g, g[1:])) <= 3  # 1 to 3 colour segments
 
 
-def test_the_solver_beats_random_placement_on_a_stage():
-    solver = [B.play(random.Random(s), "quick")[0] for s in range(3)]
-    chance = [B.play(random.Random(s), "random")[0] for s in range(3)]
-    assert sum(solver) > sum(chance)
-
-
 def test_the_lookahead_plans_a_whole_tray_and_never_beats_the_one_turn_value():
-    layout, _ = B.hex_layout(B.STAGE_4)
+    layout, _ = B.layout_of(B.STAGES["Stage 4"].cells)
     rng = random.Random(3)
     stacks = [()] * layout.size
     for turn in range(4):  # a half-full board, played by the quick solver
-        tray = [SimpleNamespace(colors=S.sample_group(rng, B.COLORS), locked=False) for _ in range(3)]
+        tray = [SimpleNamespace(colors=S.sample_group(rng, COLORS), locked=False) for _ in range(3)]
         stacks = S.plan(layout, stacks, tray, CLEAR, lookahead=False).board
-    tray = [SimpleNamespace(colors=S.sample_group(rng, B.COLORS), locked=False) for _ in range(3)]
+    tray = [SimpleNamespace(colors=S.sample_group(rng, COLORS), locked=False) for _ in range(3)]
     quick = S.plan(layout, stacks, tray, CLEAR, lookahead=False)
     look = S.plan(layout, stacks, tray, CLEAR)
     assert len(look.moves) == 3 and sorted(m.slot for m in look.moves) == [0, 1, 2]

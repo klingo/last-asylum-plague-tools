@@ -51,9 +51,10 @@ def test_the_recordings_summary(tmp_path, monkeypatch):
 def test_the_solver_summary_reads_the_last_benchmark(tmp_path, monkeypatch):
     monkeypatch.setattr(benchmark, "RESULT_FILE", tmp_path / "benchmark_result.json")
     assert "not tested yet" in benchmark.summary()
-    benchmark.RESULT_FILE.write_text(json.dumps({"won": 90, "games": 100, "date": "2026-12-28"}), encoding="utf-8")
+    benchmark.RESULT_FILE.write_text(json.dumps({"games": 100, "date": "2026-12-28", "won": {"Stage 4": 90, "Stage 6": 40}}), encoding="utf-8")
     text = benchmark.summary()
-    assert "90% won (90 of 100" in text and "tested 2026-12-28" in text
+    assert "Stage 4: 90% won" in text and "Stage 6: 40% won" in text and "100 games each, tested 2026-12-28" in text
+    assert gui.solver_summary() == text
 
 
 def test_the_window_builds():

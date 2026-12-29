@@ -8,15 +8,18 @@ next groups on, long runs of one colour on top (they are close to the 10 that cl
 
 The groups of the next turn are not known, but the board decides how well they can be used, so `plan` also looks one
 turn ahead: the best few boards of the search are each tried against a few random trays drawn like the game's spawns
-(`sample_group`, the colours are the ones in play) and the plan whose boards cope best wins. The weights and the
-lookahead were tuned by `benchmark.py` (a random-spawn stage 4: about 90 % won with the lookahead, 60 % without it,
-random placement none).
+(`sample_group`, the colours are the ones in play) and the plan whose boards cope best wins.
+
+This is the readable model of the solver, and the reference the compiled one (`solver_fast.py`, what the advisor runs, with
+a learned `board_value`) is tested against. With this formula and lookahead the 8-colour Stage 6 is won in 14 % of the
+simulated games (`benchmark.py`), the 6-colour Stages 4 and 5 in 91 % and 100 %.
 """
 
 from __future__ import annotations
 
 import random
 from dataclasses import dataclass, field
+from functools import lru_cache
 from types import SimpleNamespace
 
 import rules as R
@@ -50,15 +53,21 @@ class Plan:
     cleared: int = 0  # blocks cleared by all the moves
 
 
+@lru_cache(maxsize=None)
+def _shape(stack: R.Stack) -> tuple[int, int]:
+    """(top run length, changes of colour inside) of a stack: what `board_value` weighs."""
+    return R.top_run(stack)[1], sum(a != b for a, b in zip(stack, stack[1:]))
+
+
 def board_value(layout: R.Layout, stacks, clear_size: int) -> float:
     """How good a board at rest is for what comes next (higher is better)."""
     free = len(R.free_cells(layout, stacks))
     value = W_FREE * free
     for stack in stacks:
         if stack:
-            run = R.top_run(stack)[1]
+            run, changes = _shape(stack)
             value += W_RUN * run * run
-            value -= W_MIX * sum(a != b for a, b in zip(stack, stack[1:]))
+            value -= W_MIX * changes
     if free == 0:
         value += DEAD
     return value

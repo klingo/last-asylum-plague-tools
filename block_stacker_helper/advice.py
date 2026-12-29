@@ -68,7 +68,13 @@ def analyze(frame: V.Frame, tracker: T.Tracker, think: bool = True) -> Analysis 
         return None
     prof, layout, stacks = tracker.prof, tracker.layout, tracker.stacks
     groups = tracker.tray
-    plan = S.plan(layout, stacks, groups, prof.clear_size, tracker.policy)
+    policy = tracker.policy or R.MERGE_POLICY
+    if policy == "pure":  # (the compiled search knows this merge rule only; the others are for `evaluate`)
+        import solver_fast as SF  # (the commands that analyse checked that numba is installed)
+
+        plan = SF.plan(layout, stacks, groups, prof.clear_size, SF.load_net(prof.dir))
+    else:
+        plan = S.plan(layout, stacks, groups, prof.clear_size, policy)
     a = Analysis(frame, layout, list(stacks), groups, plan, policy=tracker.policy, keys=tracker.keys)
     if think:
         a.tip, a.destroy = item_tip(a, prof, tracker.policy)

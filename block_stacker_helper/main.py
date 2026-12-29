@@ -10,7 +10,7 @@ BlueStacks window on screen by itself; keep it visible. `start_gui.bat` opens a 
     python main.py run --no-record                # without recording the stages (recorded by default)
     python main.py record                         # save every settled screen while you play (test data)
     python main.py evaluate [folders...]          # replay recorded stages: which merge rule predicts the game best
-    python main.py benchmark [--games 100]        # how often the solver wins simulated stages (the launcher shows it)
+    python main.py benchmark [--games 200]        # how often the solver wins simulated stages (the launcher shows it)
     python main.py analyze --image shot.png --out annotated.png
 
 Every command takes `--profile NAME` (default: joy_multiplied, the game settings in profiles/NAME/), and the device
@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import _thread
+import importlib.util
 import os
 import signal
 import sys
@@ -63,6 +64,19 @@ def render(frame: V.Frame, analysis: A.Analysis, prof: G.Profile) -> np.ndarray:
     return out
 
 
+def prepare_solver() -> bool:
+    """numba must be installed (the solver is compiled); compile it now, or load the compilation cached on disk (the first
+    start after an update takes a few seconds, the next ones do not). False, with the reason printed, when it cannot."""
+    if importlib.util.find_spec("numba") is None:
+        print(f"numba is missing (the solver is compiled with it). Install it with:\n  {sys.executable} -m pip install numba", flush=True)
+        return False
+    import solver_fast
+
+    print("preparing the solver (compiled once after an update, then cached)...", flush=True)
+    solver_fast.warm_up()
+    return True
+
+
 def open_adb(args: argparse.Namespace) -> C.AdbCapture | None:
     try:
         return C.AdbCapture(args.serial, args.adb_exe)
@@ -73,6 +87,8 @@ def open_adb(args: argparse.Namespace) -> C.AdbCapture | None:
 
 
 def cmd_analyze(args: argparse.Namespace) -> int:
+    if not prepare_solver():
+        return 1
     prof = G.load(args.profile)
     img = cv2.imread(args.image)
     if img is None:
@@ -140,9 +156,11 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
 
 
 def cmd_benchmark(args: argparse.Namespace) -> int:
+    if not prepare_solver():
+        return 1
     import benchmark
 
-    print(f"playing {args.games} simulated Stage 4 games with each player (all processors, this can take a few minutes)...", flush=True)
+    print(f"playing {args.games} simulated games per stage with each player (all processors, a few minutes)...", flush=True)
     benchmark.main(args.games)
     return 0
 
@@ -151,6 +169,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     import hotkeys
     from overlay import BUSY, ERROR, READY, WAIT, Overlay
 
+    if not prepare_solver():
+        return 1
     prof = G.load(args.profile)
     C.set_dpi_aware()
     source = open_adb(args)
@@ -474,7 +494,7 @@ def main() -> int:
     ev.add_argument("recordings", nargs="*", help="recording folders (default: all of the profile)")
     ev.set_defaults(fn=cmd_evaluate)
     bm = sub.add_parser("benchmark", help="how well the solver plays simulated stages (win rate)")
-    bm.add_argument("--games", type=int, default=100, help="games per player (more: a narrower interval, longer)")
+    bm.add_argument("--games", type=int, default=200, help="games per stage and player (more: a narrower interval, longer)")
     bm.set_defaults(fn=cmd_benchmark)
     an = sub.add_parser("analyze", help="analyse one screenshot")
     an.add_argument("--image", required=True)
