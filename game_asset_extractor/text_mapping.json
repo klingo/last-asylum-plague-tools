@@ -2567,6 +2567,9 @@
  "pack_data:packages.exclusive_weapon.name": {
   "source": "tables/GiftBase:900903016.giftName"
  },
+ "pack_data:packages.exclusive_weapon_daily_offer.name": {
+  "source": "tables/GiftBase:900903016.giftName"
+ },
  "pack_data:packages.exclusive_weapon_pack.name": {
   "source": "tables/GiftBase:800015001.giftName"
  },
