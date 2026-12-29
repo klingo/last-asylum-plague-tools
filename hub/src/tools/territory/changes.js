@@ -14,7 +14,7 @@
  * tile's holder's tag, `{ id: tag }`, `''` for nobody, and alliance id, `{ id: alliance id }`, `null` for nobody, and each tile's last known protection end, `{ id: Unix seconds }`). The page gets the newest `SHOW_CHANGES` (`readChanges`).
  *
  * A holder is the alliance's id, not its tag: an alliance that renames itself (WLV became WINK) is no change, the snapshot only takes the new tag. Where a side has no id (nobody, a
- * row without one, a snapshot from before the ids were kept: it has no `ids`) the tags are compared instead. Rows from before the ids were kept were given theirs by the migration `0003_territory_alliance_ids.sql`.
+ * row without one, a snapshot from before the ids were kept: it has no `ids`) the tags are compared instead.
  *
  * The protection timers are recorded too, for a replay of the map's history later (nothing reads them yet): a tile whose `protectedUntil` is a new end gives a row of its own kind,
  * `territory_protect` / the same id scheme as a change's = `{ id, until, was, at, since }` (`until` the new end in Unix seconds, `was` the last known one, `null` for none), so that undoing the

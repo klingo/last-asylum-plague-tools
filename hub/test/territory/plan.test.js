@@ -221,7 +221,7 @@ test('the state is checked before it is kept: tiles that can be taken, alliance 
         { ...good, owners: [] },
         { ...good, owners: { '500:500': ME } }, // the Royal City
         { ...good, owners: { '1:1': ME } },
-        { ...good, owners: { '962:337': 'SOIM' } }, // a tag is no id (the migration made the old ones ids)
+        { ...good, owners: { '962:337': 'SOIM' } }, // a tag is no id (owners are alliance ids)
         { ...good, owners: { '962:337': 0 } },
         { ...good, owners: { '962:337': -5 } },
         { ...good, owners: { '962:337': 1.5 } },
