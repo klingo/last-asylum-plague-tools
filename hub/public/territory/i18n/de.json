@@ -25,7 +25,7 @@
     "none": "Noch wird kein Territorium gehalten."
   },
   "unlocks": {
-    "title": "Freischaltungen",
+    "title": "Zeit, bis Städte umkämpfbar werden",
     "city": "Städte Lv.{level}",
     "days_time": "{d}T {time}"
   },

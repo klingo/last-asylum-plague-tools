@@ -25,7 +25,7 @@
     "none": "No territory is held yet."
   },
   "unlocks": {
-    "title": "Unlocks",
+    "title": "Time until cities become contestable",
     "city": "Lv.{level} cities",
     "days_time": "{d}d {time}"
   },

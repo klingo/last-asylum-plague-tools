@@ -25,7 +25,7 @@
     "none": "Aún no se mantiene ningún territorio."
   },
   "unlocks": {
-    "title": "Desbloqueos",
+    "title": "Tiempo hasta que las ciudades sean disputables",
     "city": "Ciudades Nv.{level}",
     "days_time": "{d} d {time}"
   },
