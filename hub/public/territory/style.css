@@ -89,9 +89,14 @@ button.change:hover, button.change:focus-visible, button.change[aria-pressed='tr
 .tag.change-abandon { background: #3b1d1d; color: var(--bad); }
 
 /* the alliances' territories in the card under the map */
+.alliances { overflow-x: auto; } /* a table wider than its card (the admin's six columns on a phone) scrolls inside it and never widens the page */
 .alliances table { width: 100%; border-collapse: collapse; }
-.alliances th, .alliances td { padding: 5px 8px; text-align: left; border-bottom: 1px solid var(--map-border); }
+.alliances th, .alliances td { padding: 5px 4px; text-align: left; border-bottom: 1px solid var(--map-border); }
+.alliances td:first-child { white-space: nowrap; }
 .alliances th { color: var(--text-2); font-size: 12px; font-weight: 400; }
+@media (max-width: 640px) {
+    .alliances th { font-size: 11px; }
+}
 .alliances .num { text-align: right; font-variant-numeric: tabular-nums; }
 .alliances td .swatch { display: inline-block; vertical-align: -1px; margin-right: 8px; }
 .alliances tbody tr:last-child td { border-bottom: 0; }
