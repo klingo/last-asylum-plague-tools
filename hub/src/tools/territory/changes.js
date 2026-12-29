@@ -8,10 +8,13 @@
  * holder changes like any other's, from the first read that lists it on (the snapshots from before have no entry for it, which is no change).
  *
  * Stored in `documents`, forever (nothing deletes a change): one row per change, `territory_change` / `<at, 13 digits>:<999 - the tile's place in the map's reading order, 3 digits>`
- * = `{ id, kind, tag, from, at, since }` (`id` the tile; `kind` is `take`, `tag` holds it now and `from` held it before, `null` for nobody, or `abandon`, `tag` held it
- * and nobody does now, `from` `null`; `at` and `since` are scans in ms), so that the ids sort newest first and, within one read, in the map's reading order;
- * and the snapshot the next read is compared with, `territory` / `snapshot` = `{ kid, scanAt, tags, until }` (the server and the scan, ms, of the last read, each listed
- * tile's holder's tag, `{ id: tag }`, `''` for nobody, and each tile's last known protection end, `{ id: Unix seconds }`). The page gets the newest `SHOW_CHANGES` (`readChanges`).
+ * = `{ id, kind, tag, from, aid, fromAid, at, since }` (`id` the tile; `kind` is `take`, `tag` holds it now and `from` held it before, `null` for nobody, or `abandon`, `tag` held it
+ * and nobody does now, `from` `null`; `aid` and `fromAid` are those holders' alliance ids, `null` where there is none; `at` and `since` are scans in ms), so that the ids sort newest first and, within one read, in the map's reading order;
+ * and the snapshot the next read is compared with, `territory` / `snapshot` = `{ kid, scanAt, tags, ids, until }` (the server and the scan, ms, of the last read, each listed
+ * tile's holder's tag, `{ id: tag }`, `''` for nobody, and alliance id, `{ id: alliance id }`, `null` for nobody, and each tile's last known protection end, `{ id: Unix seconds }`). The page gets the newest `SHOW_CHANGES` (`readChanges`).
+ *
+ * A holder is the alliance's id, not its tag: an alliance that renames itself (WLV became WINK) is no change, the snapshot only takes the new tag. Where a side has no id (nobody, a
+ * row without one, a snapshot from before the ids were kept: it has no `ids`) the tags are compared instead. Rows from before the ids were kept were given theirs by the migration `0003_territory_alliance_ids.sql`.
  *
  * The protection timers are recorded too, for a replay of the map's history later (nothing reads them yet): a tile whose `protectedUntil` is a new end gives a row of its own kind,
  * `territory_protect` / the same id scheme as a change's = `{ id, until, was, at, since }` (`until` the new end in Unix seconds, `was` the last known one, `null` for none), so that undoing the
@@ -33,14 +36,17 @@ export const PROTECT_JITTER_S = 60;
 const ORDER = new Map(TILES.map((tile, i) => [tile.id, i]));
 const ROYAL_ID = TILES.find((tile) => tile.kind === 'royal').id;
 
-/** The tiles a read lists with their holders' tags: the territories, and the Royal City where the map has it. */
-const listedOf = (found) => (found.royal ? [...found.tiles, { id: ROYAL_ID, tag: found.royal.tag }] : found.tiles);
+/** The tiles a read lists with their holders: `{ id, tag, aid }` (`aid` the alliance id, `null` for nobody or where the row has none): the territories, and the Royal City where the map has it. */
+const listedOf = (found) => [...found.tiles, ...(found.royal ? [{ id: ROYAL_ID, ...found.royal }] : [])].map((tile) => ({ id: tile.id, tag: tile.tag, aid: tile.allianceId ?? null }));
 
-/** The change of one tile from holder `before` to `now` ('' for nobody), `null` where there is none. */
+/**
+ * The change of one tile from the holder `before` (`{ tag, aid }`, `tag` '' for nobody) to `now`, `null` where there is none. Two holders are the same alliance when
+ * their ids are (an alliance that renames itself changes its tag, not its id), or, where one side has no id (nobody, a row without one, a snapshot from before the ids were kept), when their tags are.
+ */
 function changeOf(id, before, now, at, since) {
-    if (before === now) return null;
-    if (now) return { id, kind: 'take', tag: now, from: before || null, at, since };
-    return { id, kind: 'abandon', tag: before, from: null, at, since };
+    if (before.aid !== null && now.aid !== null ? before.aid === now.aid : before.tag === now.tag) return null;
+    if (now.tag) return { id, kind: 'take', tag: now.tag, from: before.tag || null, aid: now.aid, fromAid: before.aid, at, since };
+    return { id, kind: 'abandon', tag: before.tag, from: null, aid: before.aid, fromAid: null, at, since };
 }
 
 /** The id of a change's row: newest first when sorted downwards, the map's reading order within one read. */
@@ -68,17 +74,18 @@ export function nextChanges(stored, found) {
     if (!found || !Number.isFinite(found.scanAt)) return { snapshot: stored, changes: [], protections: [] };
     const listed = listedOf(found);
     const tags = Object.fromEntries(listed.map((tile) => [tile.id, tile.tag]));
-    if (!stored || stored.kid !== found.kid) return { snapshot: { kid: found.kid, scanAt: found.scanAt, tags, until: endsOf(found.tiles) }, changes: [], protections: [] };
+    const ids = Object.fromEntries(listed.map((tile) => [tile.id, tile.aid]));
+    if (!stored || stored.kid !== found.kid) return { snapshot: { kid: found.kid, scanAt: found.scanAt, tags, ids, until: endsOf(found.tiles) }, changes: [], protections: [] };
     if (found.scanAt <= stored.scanAt) return { snapshot: stored, changes: [], protections: [] };
     // a snapshot from before the protection was recorded has no ends: the first read only sets them (a baseline, no rows)
     const protections = stored.until ? protectionsOf(found.tiles, stored.until, found.scanAt, stored.scanAt) : [];
     const until = stored.until ? { ...stored.until, ...Object.fromEntries(protections.map((row) => [row.id, row.until])) } : endsOf(found.tiles);
     const changes = listed
         .filter((tile) => tile.id !== ROYAL_ID || tile.id in stored.tags) // the Royal City's first reading is a baseline, not a take
-        .map((tile) => changeOf(tile.id, stored.tags[tile.id] ?? '', tile.tag, found.scanAt, stored.scanAt))
+        .map((tile) => changeOf(tile.id, { tag: stored.tags[tile.id] ?? '', aid: stored.ids?.[tile.id] ?? null }, tile, found.scanAt, stored.scanAt))
         .filter(Boolean)
         .sort((a, b) => ORDER.get(a.id) - ORDER.get(b.id));
-    return { snapshot: { kid: found.kid, scanAt: found.scanAt, tags: { ...stored.tags, ...tags }, until }, changes, protections };
+    return { snapshot: { kid: found.kid, scanAt: found.scanAt, tags: { ...stored.tags, ...tags }, ids: { ...stored.ids, ...ids }, until }, changes, protections };
 }
 
 /** Records what the territory view `found` changed (null: the read had none): the changes, the protection rows and the snapshot in one batch. */

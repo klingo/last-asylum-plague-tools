@@ -41,8 +41,8 @@ const bubble = (r, c) => [
 const outline = (r, c, size, attrs) => s('rect', { x: cx(c) - size / 2, y: cy(r) - size / 2, width: size, height: size, fill: 'none', 'stroke-width': 2, 'pointer-events': 'none', ...attrs });
 
 /**
- * The map's SVG. `view`: `{ owners, released, take, release, results, candidates, protection, showTarget, selected, ourTag, label, onSelect }`:
- *  - `owners`: `{ id: { tag, source } }` (plan.js `ownersOf`), `released` the tiles earlier steps gave up (`{ id: step }`, plan.js `chain`), `take` / `release` the planned ids in their order, `results` the `evaluate` answers by
+ * The map's SVG. `view`: `{ owners, released, take, release, results, candidates, protection, showTarget, selected, ourAid, label, onSelect }`:
+ *  - `owners`: `{ id: { aid, tag, source } }` (plan.js `ownersOf`), `released` the tiles earlier steps gave up (`{ id: step }`, plan.js `chain`), `take` / `release` the planned ids in their order, `results` the `evaluate` answers by
  *    `type:id`, `candidates` a set of ids to outline faintly, `selected` the id of the framed tile;
  *  - `showTarget` says whether the target zone's stars are drawn (the plan's viewers only);
  *  - `protection` is `{ id: text }` for the tiles under protection (the time left, ready to show: app.js words it);
@@ -56,16 +56,16 @@ export function drawMap(view, { aria, north }) {
         const owner = view.owners[tile.id];
         const label = view.label(tile, owner);
         const g = s('g', { tabindex: 0, role: 'button', 'aria-label': label, 'data-id': tile.id });
-        const mine = owner && owner.tag === view.ourTag;
+        const mine = owner?.aid != null && owner.aid === view.ourAid;
         const takeAt = view.take.indexOf(tile.id);
         const releaseAt = view.release.indexOf(tile.id);
         const dimmed = owner && !mine && takeAt >= 0; // the plan takes it from another alliance: that alliance's colour is dimmed
-        const fill = owner ? colorOf(owner.tag) : tile.kind === 'royal' ? ROYAL : SHADES[tile.level - 1];
+        const fill = owner ? colorOf(owner.aid, owner.tag) : tile.kind === 'royal' ? ROYAL : SHADES[tile.level - 1];
         g.append(s('rect', { x: cx(c) - 20, y: cy(r) - 20, width: 40, height: 40, fill, 'fill-opacity': dimmed ? DIMMED : owner?.source === 'step' ? 0.6 : undefined, stroke: '#111e2c' })); // ours only after an earlier step: faded
         if (owner?.source === 'hand') g.append(outline(r, c, 36, { stroke: '#102030', 'stroke-width': 1, 'stroke-dasharray': '1 3' }));
         if (!owner && view.released?.[tile.id] !== undefined) {
             const reach = 11; // a faint cross in our colour: an earlier step of the plan gave this tile up
-            g.append(s('path', { d: `M${cx(c) - reach} ${cy(r) - reach}L${cx(c) + reach} ${cy(r) + reach}M${cx(c) + reach} ${cy(r) - reach}L${cx(c) - reach} ${cy(r) + reach}`, stroke: colorOf(view.ourTag), 'stroke-width': 2, 'stroke-opacity': 0.6, 'stroke-linecap': 'round', fill: 'none', 'pointer-events': 'none' }));
+            g.append(s('path', { d: `M${cx(c) - reach} ${cy(r) - reach}L${cx(c) + reach} ${cy(r) + reach}M${cx(c) + reach} ${cy(r) - reach}L${cx(c) - reach} ${cy(r) + reach}`, stroke: colorOf(view.ourAid), 'stroke-width': 2, 'stroke-opacity': 0.6, 'stroke-linecap': 'round', fill: 'none', 'pointer-events': 'none' }));
         }
         const text = owner ? owner.tag : tile.kind === 'royal' ? 'R' : tile.kind === 'city' ? String(tile.level) : '◆';
         const shield = view.protection?.[tile.id]; // the time left of its protection, if it has one
@@ -76,7 +76,7 @@ export function drawMap(view, { aria, north }) {
         if (shield) g.append(s('text', { x: cx(c), y: cy(r) - 6, 'text-anchor': 'middle', fill: owner && !dimmed ? SHIELD_INK : SHIELD_INK_LIGHT, 'font-size': 7.5, 'font-weight': 700, 'pointer-events': 'none' }, shield)); // above the name, or above the icon of a tile nobody holds
         const mark = takeAt >= 0 ? view.results.get(`take:${tile.id}`) : releaseAt >= 0 ? view.results.get(`release:${tile.id}`) : null;
         if (mark) {
-            const color = mark.ok ? (takeAt >= 0 ? colorOf(view.ourTag) : RED) : RED;
+            const color = mark.ok ? (takeAt >= 0 ? colorOf(view.ourAid) : RED) : RED;
             if (mark.ok && releaseAt >= 0) {
                 // a planned release is darkened and crossed out over the whole tile: red on the alliance colour alone is hard to see
                 g.append(s('rect', { x: cx(c) - 20, y: cy(r) - 20, width: 40, height: 40, fill: '#16191e', 'fill-opacity': 0.55, 'pointer-events': 'none' }));

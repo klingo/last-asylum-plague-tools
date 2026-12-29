@@ -25,7 +25,7 @@ import { loadTexts } from '../shell/i18n.js';
 import { KINGDOM_GAP_MS } from '../caravans/servers.js';
 import { ageTier, mapAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
-import { ALLIANCES, colorOf, tagKey } from './alliances.js';
+import { ALLIANCES, allianceByTag, colorOf, tagKey } from './alliances.js';
 import { DAILY_LIMIT, HELD_LIMIT, TARGET_ZONE, TILES, tileById } from './grid.js';
 import { MAX_STEPS, addStep, candidates, chain, emptyState, evaluate, implement, ownersOf, paint, removeLastStep, setStep, tally, toggle, withDate } from './plan.js';
 import { buildExport, exportFileName } from './export.js';
@@ -42,8 +42,8 @@ const CURRENT = -1;
 const NO_STEP = { take: [], release: [] };
 
 // map: the last answer of /api/territory/map (null until loaded or where it failed); loadedAt: when it came (the browser's clock); mapError: what the Worker
-// answered when the map could not be loaded; saved / draft: the state as saved and as it is being edited; me: our alliance's tag; kid: our server;
-// showProtection: the checkbox under the map (the protection timers and bubbles; on by default, an off is kept in localStorage); changes: the newest ownership changes (up to 50), newest first; showAllChanges: "Show more" is on (else the first 10 show); canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintTag: the alliance a click gives a tile to in `owners` mode ('' for nobody); selected: the framed
+// answered when the map could not be loaded; saved / draft: the state as saved and as it is being edited; me: our alliance's tag (`ourAid` is its id); kid: our server;
+// showProtection: the checkbox under the map (the protection timers and bubbles; on by default, an off is kept in localStorage); changes: the newest ownership changes (up to 50), newest first; showAllChanges: "Show more" is on (else the first 10 show); canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintAid: the alliance (its id) a click gives a tile to in `owners` mode (0 for nobody); selected: the framed
 // tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown (`CURRENT`, -1, for the Current tab); armed: the button (`implement` / `remove`) that was clicked once and waits for the second click; retryTimer: the next read of a map that lags behind a scan (`RETRY_MS`)
 const state = {
     lang: 'en',
@@ -59,7 +59,7 @@ const state = {
     isAdmin: false,
     canEdit: false,
     mode: 'plan',
-    paintTag: '',
+    paintAid: 0,
     selected: null,
     changes: [],
     showAllChanges: false,
@@ -74,7 +74,7 @@ const state = {
 const el = (id) => document.getElementById(id);
 let t = (key) => key; // set in start(), once the texts are loaded
 let mapUpdate; // the update box (shell/map-update.js), made in start()
-let exportButton; // the "Export JSON" button (styled as a link) in the map card's top right corner, disabled until the map is loaded
+let exportButtons; // the "Export JSON V1" and "V2" buttons (styled as links) in the map card's top right corner, disabled until the map is loaded
 
 // ---- small pieces -----------------------------------------------------------------------------------------------
 
@@ -105,12 +105,16 @@ const newerMapDue = () => state.map?.stale === 'pending' || (state.map?.scanAt !
 /** Who holds each tile now: the tracker's rows, else the owners set by hand. */
 /** The owners with the Royal City's holder, as the tracker's `royal_city` names it: shown on the map and the framed tile only, the plan never sees it (it can't be taken here). */
 const royalTile = TILES.find((tile) => tile.kind === 'royal');
-const withRoyal = (owners) => (state.map?.royal?.tag ? { ...owners, [royalTile.id]: { tag: state.map.royal.tag, source: 'api' } } : owners);
+const withRoyal = (owners) => (state.map?.royal?.tag ? { ...owners, [royalTile.id]: { aid: state.map.royal.allianceId ?? null, tag: state.map.royal.tag, source: 'api' } } : owners);
+/** Our alliance's id: the listed alliance of our tag, else whoever holds that tag on the map (`null` where neither is known). */
+const ourAid = () => allianceByTag(state.me)?.id ?? [...(state.map?.tiles ?? []), state.map?.royal].find((row) => row?.allianceId && tagKey(row.tag) === state.me)?.allianceId ?? null;
+/** The tag each alliance goes by on the map now, `{ alliance id: tag }` as a Map (the tracker's: an alliance that renamed itself shows its new one on the old changes too). */
+const liveTags = () => new Map([...(state.map?.tiles ?? []), ...(state.map?.royal ? [state.map.royal] : [])].filter((row) => row.allianceId && row.tag).map((row) => [row.allianceId, row.tag]));
 const baseOwners = () => ownersOf(state.map?.tiles ?? [], state.draft.owners);
 /** Every step on its foundation (plan.js `chain`). */
 /** When each protection on the map ends, `{ id: ms }` (the tracker's `protected_until`): a take on such a tile is only valid in a step whose day ends after it (plan.js). */
 const protectionEnds = () => Object.fromEntries((state.map?.tiles ?? []).filter((tile) => tile.protectedUntil).map((tile) => [tile.id, tile.protectedUntil * 1000]));
-const currentChain = () => chain(baseOwners(), state.draft.steps, state.me, protectionEnds());
+const currentChain = () => chain(baseOwners(), state.draft.steps, ourAid(), protectionEnds());
 const apiIds = () => new Set((state.map?.tiles ?? []).map((tile) => tile.id));
 const isDirty = () => JSON.stringify([state.draft.owners, state.draft.steps]) !== JSON.stringify([state.saved.owners, state.saved.steps]);
 const stepMarks = (step) => step.take.length + step.release.length;
@@ -249,17 +253,21 @@ function renderChanges() {
     more.hidden = all.length <= CHANGES_SHOWN;
     more.textContent = state.showAllChanges ? t('changes.fewer') : t('changes.more', { n: all.length - CHANGES_SHOWN });
     more.onclick = () => ((state.showAllChanges = !state.showAllChanges), render());
+    const live = liveTags();
+    const goesBy = (aid, stored) => (aid && live.get(aid)) || stored; // the tag of the alliance on the map now, else the one stored with the change
     el('changes').replaceChildren(
         ...(rows.length === 0
             ? [h('li', { className: 'muted small' }, t('changes.none'))]
             : rows.map((change) => {
+                  const tag = goesBy(change.aid, change.tag);
+                  const from = change.from && goesBy(change.fromAid, change.from);
                   return h(
                       'li',
                       {},
                       h(
                           'button',
                           { type: 'button', className: 'change', 'aria-pressed': String(state.selected === change.id), title: t('changes.between', { from: formatMoment(change.since), to: formatMoment(change.at) }), onclick: () => ((state.selected = state.selected === change.id ? null : change.id), render()) },
-                          h('div', {}, h('span', { className: `tag change-${change.kind}` }, t(change.kind === 'abandon' ? 'changes.kindAbandon' : 'changes.kindTake')), h('span', { className: 'swatch', style: `background:${colorOf(change.tag)}` }), h('strong', {}, change.tag), ` · ${shortLabel(tileById(change.id))}`, ...(change.from ? [' ', h('span', { className: 'change-from', title: t('changes.from', { from: change.from }) }, '← ', h('strong', {}, change.from))] : [])),
+                          h('div', {}, h('span', { className: `tag change-${change.kind}` }, t(change.kind === 'abandon' ? 'changes.kindAbandon' : 'changes.kindTake')), h('span', { className: 'swatch', style: `background:${colorOf(change.aid, tag)}` }), h('strong', {}, tag), ` · ${shortLabel(tileById(change.id))}`, ...(from ? [' ', h('span', { className: 'change-from', title: t('changes.from', { from }) }, '← ', h('strong', {}, from))] : [])),
                           h('div', { className: 'muted small' }, t('changes.by', { time: formatMoment(change.at) })),
                       ),
                   );
@@ -283,7 +291,7 @@ function renderAlliances(owners) {
             'table',
             {},
             h('thead', {}, h('tr', {}, h('th', {}, t('alliances.alliance')), ...columns.map(([, label]) => h('th', { className: 'num' }, t(`alliances.${label}`))))),
-            h('tbody', {}, ...rows.map((row) => h('tr', {}, h('td', {}, h('span', { className: 'swatch', style: `background:${colorOf(row.tag)}` }), row.tag), ...columns.map(([field]) => num(row[field]))))),
+            h('tbody', {}, ...rows.map((row) => h('tr', {}, h('td', {}, h('span', { className: 'swatch', style: `background:${colorOf(row.aid, row.tag)}` }), row.tag), ...columns.map(([field]) => num(row[field]))))),
         ),
     );
 }
@@ -294,12 +302,12 @@ function onSelect(tile) {
     if (state.canEdit && tile.kind !== 'royal') {
         if (state.mode === 'owners') {
             if (apiIds().has(tile.id)) state.notice = { text: t('notice.api_owned') };
-            else state.draft = paint(state.draft, tile.id, state.paintTag);
+            else state.draft = paint(state.draft, tile.id, state.paintAid);
         } else if (isCurrent()) {
             state.notice = { text: t('plan.current') };
         } else {
             const link = currentChain()[state.stepIndex];
-            const result = toggle(currentStep(), link.owners, state.me, tile.id, link.protection);
+            const result = toggle(currentStep(), link.owners, ourAid(), tile.id, link.protection);
             if (result.step) changeStep(result.step);
             else state.notice = { text: t(`reason.${result.refused}`) };
         }
@@ -354,10 +362,10 @@ function renderToolbar() {
         h('button', { type: 'button', 'aria-pressed': String(state.mode === name), onclick: () => ((state.mode = name), (state.notice = null), render()) }, t(`mode.${name}`));
     bar.append(h('div', { className: 'group' }, h('span', { className: 'label' }, t('mode.label')), mode('plan'), mode('owners')));
     if (state.mode === 'owners') {
-        const chip = (tag, text, color) =>
+        const chip = (aid, text, color) =>
             h(
                 'button',
-                { type: 'button', 'aria-pressed': String(state.paintTag === tag), onclick: () => ((state.paintTag = tag), render()) },
+                { type: 'button', 'aria-pressed': String(state.paintAid === aid), onclick: () => ((state.paintAid = aid), render()) },
                 color ? h('span', { className: 'swatch', style: `background:${color}` }) : null,
                 text,
             );
@@ -366,8 +374,8 @@ function renderToolbar() {
                 'div',
                 { className: 'group palette' },
                 h('span', { className: 'label' }, t('palette.label')),
-                ...ALLIANCES.map((alliance) => chip(alliance.tag, alliance.tag, alliance.color)),
-                chip('', t('palette.nobody'), null),
+                ...ALLIANCES.map((alliance) => chip(alliance.id, alliance.tag, alliance.color)),
+                chip(0, t('palette.nobody'), null),
             ),
         );
     }
@@ -462,7 +470,7 @@ function removeStep() {
 /** "Implemented": step 1 is done in the game; its takes and releases go into the hand-made owners, the other steps move down. Saved at once, the editor stays open. */
 async function runImplemented() {
     disarm();
-    const next = implement(state.draft, baseOwners(), state.me, protectionEnds());
+    const next = implement(state.draft, baseOwners(), ourAid(), protectionEnds());
     if (await persist(next)) selectStep(state.draft.steps.length - 1);
 }
 
@@ -517,10 +525,10 @@ function render() {
     el('plan-card').hidden = !state.canSeePlan;
     el('legend').textContent = t('map.legend');
     el('legend').hidden = !state.canSeePlan; // it explains the star of the target zone
-    exportButton.disabled = !state.map;
+    for (const button of exportButtons) button.disabled = !state.map;
     const links = currentChain();
     state.stepIndex = Math.min(state.stepIndex, links.length - 1);
-    const { owners, released, evaluation, protection: shielded } = isCurrent() ? { owners: baseOwners(), released: {}, evaluation: evaluate(NO_STEP, baseOwners(), state.me), protection: {} } : links[state.stepIndex];
+    const { owners, released, evaluation, protection: shielded } = isCurrent() ? { owners: baseOwners(), released: {}, evaluation: evaluate(NO_STEP, baseOwners(), ourAid()), protection: {} } : links[state.stepIndex];
     const step = currentStep();
     const results = new Map(evaluation.actions.map((action) => [`${action.type}:${action.id}`, action]));
     const editingPlan = state.canEdit && state.mode === 'plan';
@@ -530,11 +538,11 @@ function render() {
             {
                 owners: withRoyal(owners),
                 released,
-                ourTag: state.me,
+                ourAid: ourAid(),
                 take: step.take,
                 release: step.release,
                 results,
-                candidates: editingPlan ? new Set(candidates(step, owners, state.me, shielded)) : null,
+                candidates: editingPlan ? new Set(candidates(step, owners, ourAid(), shielded)) : null,
                 protection,
                 showTarget: state.canSeePlan,
                 selected: state.selected,
@@ -581,7 +589,7 @@ async function loadState() {
         state.saved = body.state;
         state.draft = structuredClone(body.state);
         state.me = tagKey(body.alliance);
-        state.paintTag ||= state.me;
+        state.paintAid ||= ourAid() ?? 0;
         state.notice = null;
         state.stepIndex = Math.min(state.stepIndex, body.state.steps.length - 1);
     } else if (status !== 401) state.notice = { text: errorText(body) };
@@ -611,14 +619,14 @@ async function save() {
 }
 
 /**
- * Downloads the current situation as a JSON file (`export.js` has the format): the map and the hand-made owners, never a plan step, with the protection
+ * Downloads the current situation as a JSON file in `version` 1 or 2 (`export.js` has the formats): the map and the hand-made owners, never a plan step, with the protection
  * times whether or not the timers are drawn. Public, like the map.
  */
-function downloadExport() {
+function downloadExport(version) {
     const now = serverNow();
-    const text = JSON.stringify(buildExport({ map: state.map, handOwners: state.draft.owners, now }), null, 2);
+    const text = JSON.stringify(buildExport({ map: state.map, handOwners: state.draft.owners, now, version }), null, 2);
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const link = h('a', { href: url, download: exportFileName(now, state.map.kid) });
+    const link = h('a', { href: url, download: exportFileName(now, state.map.kid, version) });
     document.body.append(link);
     link.click();
     link.remove();
@@ -673,9 +681,12 @@ async function start() {
             else localStorage.setItem(PROTECTION_KEY, '0');
             render();
         } });
-    exportButton = el('export');
-    exportButton.textContent = t('options.export');
-    exportButton.onclick = downloadExport;
+    exportButtons = [1, 2].map((version) => {
+        const button = el(`export-v${version}`);
+        button.textContent = t(`options.exportV${version}`);
+        button.onclick = () => downloadExport(version);
+        return button;
+    });
     el('options').append(h('label', {}, showProtection, t('options.protection')));
     mapUpdate = createMapUpdate({ box: el('update'), t, kid: () => state.kid, freshLeft: scanGapLeft, reload: loadMap, waiting: newerMapDue, follow: true });
     render();

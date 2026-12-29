@@ -1,7 +1,7 @@
 // The territory planner's state and the game's rules for it (pure, no DOM: the page, the Worker and the tests use it).
 //
 // The state is one document, `{ version, owners, steps }`:
-//  - `owners` is who holds a tile by hand (`{ "x:y": TAG }`), a fallback for what the tracker's map doesn't say (`ownersOf`: a tile the tracker's
+//  - `owners` is who holds a tile by hand (`{ "x:y": alliance id }`, the tracker's id: a tag changes when an alliance renames itself), a fallback for what the tracker's map doesn't say (`ownersOf`: a tile the tracker's
 //    map lists is always the tracker's);
 //  - `steps` is the plan, a list of 1 to `MAX_STEPS` steps, each `{ take, release }`: what our alliance means to take next, in the order the admin
 //    chose it, and what it means to give up, and an optional `date` ("YYYY-MM-DD", the day it is meant to be carried out; only a note: the rules don't use it). Step 1 starts from the owners as they are now, step 2 from them with step 1 done, step 3 with steps 1 and
@@ -18,7 +18,7 @@
 //    day ends after the protection does (`dayEnd`); a step without a date isn't checked, nor is a tile an earlier step gave up (its old timer is of no interest).
 // Not checked: that the territory stays connected after a release, the days the levels open on, the RES.
 
-import { tagKey } from './alliances.js';
+import { allianceById, tagKey } from './alliances.js';
 import { DAILY_LIMIT, HELD_LIMIT, TILES, isTakeable, neighbours, tileById } from './grid.js';
 
 /** The longest a list of a step may be (the rules refuse far fewer: this only keeps a broken document out). */
@@ -48,7 +48,7 @@ function validStep(step) {
 }
 
 /**
- * The document as it is kept, or null where it isn't one: a version, owners that are takeable tiles with an alliance tag (made upper case), and 1 to
+ * The document as it is kept, or null where it isn't one: a version, owners that are takeable tiles with an alliance id (a positive integer), and 1 to
  * `MAX_STEPS` steps (a tile may come up in several steps: taken in one, released in a later one). The older `{ take, release }` is step 1 of three.
  */
 export function validState(doc) {
@@ -60,52 +60,53 @@ export function validState(doc) {
     const steps = given.map(validStep);
     if (steps.includes(null)) return null;
     const cleaned = {};
-    for (const [id, tag] of Object.entries(owners)) {
-        const key = typeof tag === 'string' ? tagKey(tag) : '';
-        if (!takeableId(id) || !/^[\p{L}\p{N}]{1,12}$/u.test(key)) return null;
-        cleaned[id] = key;
+    for (const [id, aid] of Object.entries(owners)) {
+        if (!takeableId(id) || !Number.isInteger(aid) || aid <= 0) return null;
+        cleaned[id] = aid;
     }
     return { version: doc.version, owners: cleaned, steps };
 }
 
 /**
- * Who holds each tile: `{ "x:y": { tag, source } }` with `source` `api` or `hand`. A tile the tracker's map lists (`api`: `[{ id, tag }]`, an empty tag for
- * a tile nobody holds) is the tracker's; any other tile is the hand-made owner, if there is one.
+ * Who holds each tile: `{ "x:y": { aid, tag, source } }` with `source` `api` or `hand`, `aid` the alliance id (`null` where the tracker's row has none) and `tag` the one to show. A tile the tracker's map lists
+ * (`api`: `[{ id, tag, allianceId }]`, an empty tag for a tile nobody holds) is the tracker's; any other tile is the hand-made owner, if there is one: its tag is the tracker's current one
+ * for that alliance where the map shows it somewhere, else the listed one (`ALLIANCES`).
  */
 export function ownersOf(api, hand) {
     const owners = {};
-    for (const [id, tag] of Object.entries(hand ?? {})) owners[id] = { tag: tagKey(tag), source: 'hand' };
+    const live = new Map((api ?? []).filter((row) => row.allianceId && tagKey(row.tag)).map((row) => [row.allianceId, tagKey(row.tag)]));
+    for (const [id, aid] of Object.entries(hand ?? {})) owners[id] = { aid, tag: live.get(aid) ?? allianceById(aid)?.tag ?? '', source: 'hand' };
     for (const row of api ?? []) {
         const tag = tagKey(row.tag);
-        if (tag) owners[row.id] = { tag, source: 'api' };
+        if (tag) owners[row.id] = { aid: row.allianceId ?? null, tag, source: 'api' };
         else delete owners[row.id];
     }
     return owners;
 }
 
 /**
- * How many cities and strongholds each alliance holds (the Royal City is nobody's here) and what they give per hour: `[{ tag, city, stronghold, total, charcoal, crystals }]`, the most territories
- * first, then the most cities, then by tag. Alliances that hold nothing are left out. `owners` is `ownersOf`'s or a step's.
+ * How many cities and strongholds each alliance holds (the Royal City is nobody's here) and what they give per hour: `[{ aid, tag, city, stronghold, total, charcoal, crystals }]`, the most territories
+ * first, then the most cities, then by tag. An alliance is its id (a holder without one: its tag), so a renamed alliance is one row. Alliances that hold nothing are left out. `owners` is `ownersOf`'s or a step's.
  */
 export function tally(owners) {
     const rows = new Map();
     for (const tile of TILES) {
         const owner = isTakeable(tile) ? owners[tile.id] : null;
         if (!owner) continue;
-        const row = rows.get(owner.tag) ?? { tag: owner.tag, city: 0, stronghold: 0, total: 0, charcoal: 0, crystals: 0 };
+        const key = owner.aid ?? owner.tag;
+        const row = rows.get(key) ?? { aid: owner.aid, tag: owner.tag, city: 0, stronghold: 0, total: 0, charcoal: 0, crystals: 0 };
         row[tile.kind]++;
         row.total++;
         row.charcoal += tile.income.charcoal;
         row.crystals += tile.income.crystals;
-        rows.set(owner.tag, row);
+        rows.set(key, row);
     }
     return [...rows.values()].sort((a, b) => b.total - a.total || b.city - a.city || a.tag.localeCompare(b.tag));
 }
 
-/** The tiles `tag` holds, as a set of ids. */
-function heldBy(owners, tag) {
-    const me = tagKey(tag);
-    return new Set(TILES.filter((tile) => isTakeable(tile) && owners[tile.id]?.tag === me && me !== '').map((tile) => tile.id));
+/** The tiles the alliance `aid` holds, as a set of ids. */
+function heldBy(owners, aid) {
+    return new Set(TILES.filter((tile) => isTakeable(tile) && aid != null && owners[tile.id]?.aid === aid).map((tile) => tile.id));
 }
 
 /**
@@ -128,9 +129,9 @@ const countsOf = (ids) => ({ city: countKind(ids, 'city'), stronghold: countKind
  *    a take rests on, `releaseFirst` the tile that has to be released before it to make room;
  *  - `held` and `after`, how many cities and strongholds are held now and once the whole plan is done, `taken` how many the plan takes.
  */
-export function evaluate({ take, release, date }, owners, tag, protection = {}) {
+export function evaluate({ take, release, date }, owners, aid, protection = {}) {
     const deadline = date ? dayEnd(date) : null;
-    const held = heldBy(owners, tag);
+    const held = heldBy(owners, aid);
     const current = new Set(held);
     const pending = { city: [], stronghold: [] };
     const results = new Map();
@@ -200,11 +201,11 @@ export function evaluate({ take, release, date }, owners, tag, protection = {}) 
 }
 
 /** The ids of the tiles a new take, added after the ones already planned in `step`, would be valid on (tiles we don't hold and haven't marked). */
-export function candidates(step, owners, tag, protection = {}) {
-    const held = heldBy(owners, tag);
+export function candidates(step, owners, aid, protection = {}) {
+    const held = heldBy(owners, aid);
     const marked = new Set([...step.take, ...step.release]);
     return TILES.filter((tile) => isTakeable(tile) && !held.has(tile.id) && !marked.has(tile.id)).filter((tile) => {
-        const { actions } = evaluate({ ...step, take: [...step.take, tile.id] }, owners, tag, protection);
+        const { actions } = evaluate({ ...step, take: [...step.take, tile.id] }, owners, aid, protection);
         return actions.find((action) => action.type === 'take' && action.id === tile.id).ok;
     }).map((tile) => tile.id);
 }
@@ -214,25 +215,26 @@ export function candidates(step, owners, tag, protection = {}) {
  * can't (a reason of `evaluate`, or `royal`). A marked tile is unmarked; a tile we hold is marked for release; any other is marked to be taken if the
  * rules allow it as the last take.
  */
-export function toggle(step, owners, tag, id, protection = {}) {
+export function toggle(step, owners, aid, id, protection = {}) {
     const tile = tileById(id);
     if (!tile || !isTakeable(tile)) return { refused: 'royal' };
     if (step.take.includes(id)) return { step: { ...step, take: step.take.filter((other) => other !== id) } };
     if (step.release.includes(id)) return { step: { ...step, release: step.release.filter((other) => other !== id) } };
-    if (heldBy(owners, tag).has(id)) return { step: { ...step, release: [...step.release, id] } };
+    if (heldBy(owners, aid).has(id)) return { step: { ...step, release: [...step.release, id] } };
     const next = { ...step, take: [...step.take, id] };
-    const { actions } = evaluate(next, owners, tag, protection);
+    const { actions } = evaluate(next, owners, aid, protection);
     const added = actions.find((action) => action.type === 'take' && action.id === id);
     return added.ok ? { step: next } : { refused: added.reason };
 }
 
 /** The owners once a step is done: its takes are ours (`source: 'step'`, `step` its index), the tiles it releases nobody's. Actions the rules refuse change nothing. */
-function applyStep(step, owners, tag, index, protection) {
-    const evaluation = evaluate(step, owners, tag, protection);
+function applyStep(step, owners, aid, index, protection) {
+    const evaluation = evaluate(step, owners, aid, protection);
     const next = { ...owners };
+    const tag = Object.values(owners).find((owner) => owner.aid === aid)?.tag ?? allianceById(aid)?.tag ?? ''; // the tag to show on what the step takes: ours as the map has it now
     for (const action of evaluation.actions) {
         if (!action.ok) continue;
-        if (action.type === 'take') next[action.id] = { tag: tagKey(tag), source: 'step', step: index };
+        if (action.type === 'take') next[action.id] = { aid, tag, source: 'step', step: index };
         else delete next[action.id];
     }
     return { evaluation, owners: next };
@@ -243,13 +245,13 @@ function applyStep(step, owners, tag, index, protection) {
  * before it done), `released` the tiles an earlier step gave up and nobody has taken since (`{ id: index of that step }`) and `evaluation` the step's
  * `evaluate` answer on them, `protection` the protection that counted in it. `protection` is `{ id: ms }`, the end of each tile's protection (none: no tile is protected).
  */
-export function chain(owners, steps, tag, protection = {}) {
+export function chain(owners, steps, aid, protection = {}) {
     const out = [];
     let current = owners;
     let gone = {};
     steps.forEach((step, index) => {
         const open = Object.fromEntries(Object.entries(protection).filter(([id]) => gone[id] === undefined)); // a tile an earlier step gave up has no protection of interest
-        const done = applyStep(step, current, tag, index, open);
+        const done = applyStep(step, current, aid, index, open);
         out.push({ owners: current, released: gone, evaluation: done.evaluation, protection: open });
         gone = { ...gone };
         for (const action of done.evaluation.actions) {
@@ -263,7 +265,7 @@ export function chain(owners, steps, tag, protection = {}) {
 }
 
 /** Who holds what when step `index` starts. */
-export const foundation = (owners, steps, index, tag, protection = {}) => chain(owners, steps.slice(0, index + 1), tag, protection)[index].owners;
+export const foundation = (owners, steps, index, aid, protection = {}) => chain(owners, steps.slice(0, index + 1), aid, protection)[index].owners;
 
 /** The state with an empty step added at the end (as it is where there are `MAX_STEPS` already). */
 export const addStep = (state) => (state.steps.length >= MAX_STEPS ? state : { ...state, steps: [...state.steps, emptyStep()] });
@@ -283,22 +285,21 @@ export const setStep = (state, index, step) => ({ ...state, steps: state.steps.m
  * a tile its row still wins, until the next scan), step 1 is dropped and the later steps move down, so there is one step less (a plan with only that step keeps an
  * empty one: a plan has at least one). `owners` is who holds what now (`ownersOf`).
  */
-export function implement(state, owners, tag, protection = {}) {
+export function implement(state, owners, aid, protection = {}) {
     const [first, ...rest] = state.steps;
     const hand = { ...state.owners };
-    for (const action of evaluate(first, owners, tag, protection).actions) {
+    for (const action of evaluate(first, owners, aid, protection).actions) {
         if (!action.ok) continue;
-        if (action.type === 'take') hand[action.id] = tagKey(tag);
+        if (action.type === 'take') hand[action.id] = aid;
         else delete hand[action.id];
     }
     return { ...state, owners: hand, steps: rest.length > 0 ? rest : [emptyStep()] };
 }
 
-/** The state with a tile given to an alliance by hand (`tag` an alliance's tag), or, for an empty tag, left to nobody. */
-export function paint(state, id, tag) {
+/** The state with a tile given to an alliance by hand (`aid` an alliance's id), or, for no id, left to nobody. */
+export function paint(state, id, aid) {
     const owners = { ...state.owners };
-    const key = tagKey(tag);
-    if (key) owners[id] = key;
+    if (aid) owners[id] = aid;
     else delete owners[id];
     return { ...state, owners };
 }

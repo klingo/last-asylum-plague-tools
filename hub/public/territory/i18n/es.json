@@ -11,7 +11,8 @@
   },
   "options": {
     "protection": "Mostrar temporizadores de protección",
-    "export": "Exportar JSON"
+    "exportV1": "Exportar JSON V1",
+    "exportV2": "Exportar JSON V2"
   },
   "alliances": {
     "title": "Territorios por alianza",

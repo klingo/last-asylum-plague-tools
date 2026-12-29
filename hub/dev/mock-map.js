@@ -2,11 +2,16 @@
 // scans as the mock answers them. The map is test/fixtures/map-88.json moved to the present: every time in it is shifted by the same amount,
 // so it looks as it did when it was taken (its thieves have the same time left) however old the file gets.
 
+import { allianceByTag } from '../public/territory/alliances.js';
+
 // The tracker's two rules, as the real ones: a key starts one scan per ten minutes across all servers, and a kingdom is scanned at most every five.
 const KEY_COOLDOWN_MS = 600_000;
 const KINGDOM_GAP_MS = 300_000;
 // A mock scan's phases, in seconds after it was asked: queued, logging in, scanning, saving, done.
 const SCAN_PHASES = [4, 8, 26, 30];
+
+/** The id of the alliance with this tag as the mock gives it: the listed alliance's own (so the ids are the live ones), `null` for nobody. */
+const idOf = (tag) => (tag ? (allianceByTag(tag)?.id ?? 1) : null);
 
 /** A few territories for the Territory Plan, made up (in the shape of the live `mechs` rows): x, y, holder's tag ('' for nobody), level and, where there is one, the hours of protection left. */
 const MOCK_TERRITORIES = [
@@ -14,8 +19,8 @@ const MOCK_TERRITORIES = [
     [887, 337, 'SoIM', 2],
     [962, 412, 'SoIM', 1, 54],
     [887, 412, 'SoIM', 2],
-    [962, 187, 'WLV', 1],
-    [887, 262, 'WLV', 2, 30.5],
+    [962, 187, 'WINK', 1],
+    [887, 262, 'WINK', 2, 30.5],
     [812, 262, 'FLOK', 3],
     [737, 337, 'NSK', 4, 5],
     [812, 337, '', 3, 80],
@@ -35,15 +40,16 @@ export function mockChanges(nowMs, kid) {
     const was = { '962:412': 'FLOK', '812:337': 'NSK', '962:187': '' };
     const tags = Object.fromEntries(MOCK_TERRITORIES.map(([x, y, tag]) => [`${x}:${y}`, was[`${x}:${y}`] ?? tag.toUpperCase()]));
     const places = MOCK_TERRITORIES.map(([x, y]) => `${x}:${y}`);
-    const alliances = ['SOIM', 'WLV', 'FLOK', 'NSK', 'VCS', 'VXTR'];
+    const ids = Object.fromEntries(Object.entries(tags).map(([place, tag]) => [place, idOf(tag)]));
+    const alliances = ['SOIM', 'WINK', 'FLOK', 'NSK', 'VCS', 'VXTR'];
     const changes = Array.from({ length: 26 }, (_, i) => {
         const hoursAgo = 7 + i * 11 + (i % 3);
         const tag = alliances[(i * 5) % alliances.length];
         const kind = i % 4 === 1 ? 'abandon' : 'take';
         const from = kind === 'take' && i % 3 === 0 ? alliances[(i * 5 + 2) % alliances.length] : null;
-        return { id: places[(i * 7) % places.length], kind, tag, from, at: nowMs - hoursAgo * H, since: nowMs - (hoursAgo + 6) * H };
+        return { id: places[(i * 7) % places.length], kind, tag, from, aid: idOf(tag), fromAid: idOf(from), at: nowMs - hoursAgo * H, since: nowMs - (hoursAgo + 6) * H };
     });
-    return { snapshot: { kid, scanAt: nowMs - 6 * H, tags }, changes };
+    return { snapshot: { kid, scanAt: nowMs - 6 * H, tags, ids }, changes };
 }
 
 /**
@@ -71,10 +77,10 @@ export function mapAt(fixture, nowMs, layers = '', scanAgeSec = fixture.age_sec)
             x,
             y,
             state: tag ? (hours ? 'occupied_protected' : 'occupied') : hours ? 'protected' : 'open',
-            alliance: tag ? { id: 1, tag, name: 'Made-up ' + tag, server: fixture.server } : null,
+            alliance: tag ? { id: idOf(tag), tag, name: 'Made-up ' + tag, server: fixture.server } : null,
             protected_until: hours ? Math.round(nowMs / 1000 + hours * 3600) : null,
         }));
-    if (asked.includes('royal_city')) map.royal_city = { x: 500, y: 500, alliance: { id: 2, tag: 'FLOK', name: 'Made-up FLOK', server: fixture.server }, king: { name: 'Made-up king' } };
+    if (asked.includes('royal_city')) map.royal_city = { x: 500, y: 500, alliance: { id: idOf('FLOK'), tag: 'FLOK', name: 'Made-up FLOK', server: fixture.server }, king: { name: 'Made-up king' } };
     if (asked.includes('caravans')) map.caravans = fixture.caravans.map((c) => ({ ...c, departed_at: c.departed_at + delta, arrives_at: c.arrives_at + delta }));
     return map;
 }

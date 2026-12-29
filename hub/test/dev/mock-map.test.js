@@ -94,8 +94,9 @@ test('the seeded changes are older ones, and the first read of the mock map find
     assert.deepEqual(next.changes.map((c) => [c.id, c.kind, c.tag, c.from]), [
         ['962:412', 'take', 'SOIM', 'FLOK'],
         ['812:337', 'abandon', 'NSK', null],
-        ['962:187', 'take', 'WLV', null],
+        ['962:187', 'take', 'WINK', null],
     ]);
+    assert.ok(seeded.changes.every((c) => c.aid > 1 && (c.from === null) === (c.fromAid === null)), 'the seeded changes carry the alliances\' ids');
     const later = nextChanges(next.snapshot, findTerritories(mapAt(FIXTURE, NOW + 60_000, 'cities,thieves,mechs,royal_city'), NOW + 60_000));
     assert.deepEqual(later.changes, [], 'the holders stay: a later read adds nothing');
 });

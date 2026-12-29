@@ -8,8 +8,12 @@ import { MAX_STEPS, addStep, withDate, candidates, chain, dayEnd, emptyState, ev
 //   Y 262   C4:662  S4:737  C3:812  S2:887  C1:962
 //   Y 187   S3:662  C3:737  S3:812  C2:887  S1:962
 //   Y 112   C2:662  S2:737  C2:812  S2:887  C1:962
-const ME = 'SOIM';
-/** Who holds what: the ids SoIM holds, and others `{ id: tag }`, as the map has them from the hand-made owners. */
+// the alliances by their tracker id
+const ME = 16_805_095; // SoIM
+const FLOK = 16_806_461;
+const NSK = 16_805_816;
+const VCS = 16_807_618;
+/** Who holds what: the ids SoIM holds, and others `{ id: alliance id }`, as the map has them from the hand-made owners. */
 const held = (ids, others = {}) => ownersOf([], { ...Object.fromEntries(ids.map((id) => [id, ME])), ...others });
 const plan = (take = [], release = []) => ({ take, release });
 const run = (take, release, owners) => evaluate(plan(take, release), owners, ME);
@@ -18,11 +22,11 @@ const outcome = (result) => result.actions.map((action) => (action.ok ? 'ok' : a
 const START = ['962:337'];
 
 test('the tally counts cities and strongholds per alliance, most territories first (then most cities, then tag)', () => {
-    const owners = held(['962:337', '887:337', '962:412'], { '887:412': 'NSK', '812:337': 'NSK', '812:262': 'FLOK', '812:187': 'FLOK' }); // SOIM S1 C2 C1, NSK S2 S3, FLOK C3 S3
+    const owners = held(['962:337', '887:337', '962:412'], { '887:412': NSK, '812:337': NSK, '812:262': FLOK, '812:187': FLOK }); // SOIM S1 C2 C1, NSK S2 S3, FLOK C3 S3
     assert.deepEqual(tally(owners), [
-        { tag: 'SOIM', city: 2, stronghold: 1, total: 3, charcoal: 2736, crystals: 850 }, // S1 + C2 + C1
-        { tag: 'FLOK', city: 1, stronghold: 1, total: 2, charcoal: 3024, crystals: 570 }, // ties NSK on 2, but has more cities
-        { tag: 'NSK', city: 0, stronghold: 2, total: 2, charcoal: 5904, crystals: 230 },
+        { aid: ME, tag: 'SOIM', city: 2, stronghold: 1, total: 3, charcoal: 2736, crystals: 850 }, // S1 + C2 + C1
+        { aid: FLOK, tag: 'FLOK', city: 1, stronghold: 1, total: 2, charcoal: 3024, crystals: 570 }, // ties NSK on 2, but has more cities
+        { aid: NSK, tag: 'NSK', city: 0, stronghold: 2, total: 2, charcoal: 5904, crystals: 230 },
     ]);
     assert.deepEqual(tally({}), []);
 });
@@ -153,7 +157,7 @@ test('a mark the map has overtaken is nothing to do and counts for nothing', () 
 });
 
 test('taking a tile another alliance holds is allowed: it only has to touch ours', () => {
-    const owners = held(START, { '887:262': 'FLOK' });
+    const owners = held(START, { '887:262': FLOK });
     assert.deepEqual(outcome(run(['887:262'], [], owners)), ['ok']);
 });
 
@@ -194,27 +198,33 @@ test('the tiles a new take is valid on: neighbours of ours and of the takes befo
 });
 
 test("the tracker's rows are the owners of the tiles they list; any other tile has its hand-made owner", () => {
-    const hand = { '887:262': 'flok', '962:337': 'SoIM', '812:337': 'NSK' };
-    const owners = ownersOf([{ id: '887:262', tag: 'VCS' }, { id: '812:337', tag: '' }], hand);
-    assert.deepEqual(owners['887:262'], { tag: 'VCS', source: 'api' }); // the tracker wins
+    const hand = { '887:262': FLOK, '962:337': ME, '812:337': NSK };
+    const owners = ownersOf([{ id: '887:262', tag: 'VCS', allianceId: VCS }, { id: '812:337', tag: '', allianceId: null }], hand);
+    assert.deepEqual(owners['887:262'], { aid: VCS, tag: 'VCS', source: 'api' }); // the tracker wins
     assert.equal(owners['812:337'], undefined); // the tracker lists it as nobody's
-    assert.deepEqual(owners['962:337'], { tag: 'SOIM', source: 'hand' });
+    assert.deepEqual(owners['962:337'], { aid: ME, tag: 'SOIM', source: 'hand' }); // the listed alliance's tag
+    assert.deepEqual(ownersOf([{ id: '887:262', tag: 'WLV', allianceId: 16_806_738 }, { id: '962:337', tag: 'SOIM', allianceId: null }], {}), { '887:262': { aid: 16_806_738, tag: 'WLV', source: 'api' }, '962:337': { aid: null, tag: 'SOIM', source: 'api' } }); // a row without an id has none
     assert.deepEqual(ownersOf(null, null), {});
+    // a hand-made owner wears the tag the tracker gives its alliance now, so a rename shows at once; the list is the fallback
+    const renamed = ownersOf([{ id: '887:262', tag: 'NEWTAG', allianceId: FLOK }], { '962:337': FLOK, '812:337': 16_806_738 });
+    assert.deepEqual([renamed['962:337'].tag, renamed['812:337'].tag], ['NEWTAG', 'WINK']);
 });
 
-test('the state is checked before it is kept: tiles that can be taken, listed alliances\' tags, no tile twice in a step, 1 to ${MAX_STEPS} steps', () => {
-    const good = { version: 3, owners: { '962:337': 'soim' }, steps: [{ take: ['887:262'], release: ['962:187'] }, { take: ['887:262'], release: [] }] };
-    assert.deepEqual(validState(good), { version: 3, owners: { '962:337': 'SOIM' }, steps: good.steps }); // a tile may come up in several steps
-    assert.deepEqual(validState({ ...good, owners: { '962:337': 'бой1' } }).owners, { '962:337': 'БОЙ1' }); // a tag may be in another script
+test('the state is checked before it is kept: tiles that can be taken, alliance ids, no tile twice in a step, 1 to ${MAX_STEPS} steps', () => {
+    const good = { version: 3, owners: { '962:337': ME }, steps: [{ take: ['887:262'], release: ['962:187'] }, { take: ['887:262'], release: [] }] };
+    assert.deepEqual(validState(good), { version: 3, owners: { '962:337': ME }, steps: good.steps }); // a tile may come up in several steps
     const step = good.steps[0];
     const bad = [
         null,
         { ...good, version: -1 },
         { ...good, version: 1.5 },
         { ...good, owners: [] },
-        { ...good, owners: { '500:500': 'SOIM' } }, // the Royal City
-        { ...good, owners: { '1:1': 'SOIM' } },
-        { ...good, owners: { '962:337': 'bad tag!' } },
+        { ...good, owners: { '500:500': ME } }, // the Royal City
+        { ...good, owners: { '1:1': ME } },
+        { ...good, owners: { '962:337': 'SOIM' } }, // a tag is no id (the migration made the old ones ids)
+        { ...good, owners: { '962:337': 0 } },
+        { ...good, owners: { '962:337': -5 } },
+        { ...good, owners: { '962:337': 1.5 } },
         { ...good, steps: [] },
         { ...good, steps: Array.from({ length: MAX_STEPS + 1 }, () => step) },
         { ...good, steps: [null] },
@@ -252,8 +262,8 @@ test('each step rests on the steps before it: the owners at its start are the ow
     const links = chain(owners, steps, ME);
     assert.deepEqual(links.map((link) => outcome(link.evaluation)), [['ok', 'ok'], ['ok', 'ok'], ['ok']]); // step 2 rests on 887:262 (taken in step 1)
     assert.equal(links[0].owners['887:262'], undefined);
-    assert.deepEqual(links[1].owners['887:262'], { tag: ME, source: 'step', step: 0 });
-    assert.deepEqual(links[1].owners['962:337'], { tag: ME, source: 'hand' });
+    assert.deepEqual(links[1].owners['887:262'], { aid: ME, tag: 'SOIM', source: 'step', step: 0 });
+    assert.deepEqual(links[1].owners['962:337'], { aid: ME, tag: 'SOIM', source: 'hand' });
     assert.equal(links[2].owners['962:337'], undefined); // released in step 2
     assert.deepEqual(foundation(owners, steps, 2, ME), links[2].owners);
     // a step the rules refuse changes nothing for the next one: 812:187 needs 887:262 or a neighbour of it
@@ -286,9 +296,9 @@ test('the tiles an earlier step gives up are listed for the steps after it, unti
 
 test('"Implemented": step 1 goes into the hand-made owners and the other steps move down, one step less (a lone step leaves an empty one)', () => {
     const owners = held(START);
-    const state = { version: 4, owners: { '962:337': 'SOIM', '812:187': 'FLOK' }, steps: [plan(['887:262'], ['962:337']), plan(['812:337'], []), plan(['812:187'], [])] };
+    const state = { version: 4, owners: { '962:337': ME, '812:187': FLOK }, steps: [plan(['887:262'], ['962:337']), plan(['812:337'], []), plan(['812:187'], [])] };
     const done = implement(state, owners, ME);
-    assert.deepEqual(done.owners, { '887:262': 'SOIM', '812:187': 'FLOK' }); // the take is ours, the release is gone, the rest untouched
+    assert.deepEqual(done.owners, { '887:262': ME, '812:187': FLOK }); // the take is ours, the release is gone, the rest untouched
     assert.deepEqual(done.steps, [plan(['812:337'], []), plan(['812:187'], [])]);
     assert.equal(done.version, 4);
     // the new step 1 starts where the old step 2 started
@@ -313,9 +323,23 @@ test('steps are added up to the limit, only the last one is removed, and changin
 });
 
 test('giving a tile to an alliance by hand, or to nobody', () => {
-    let state = paint(emptyState(), '887:262', 'flok');
-    assert.deepEqual(state.owners, { '887:262': 'FLOK' });
-    state = paint(state, '887:262', 'NSK');
-    assert.deepEqual(state.owners, { '887:262': 'NSK' });
-    assert.deepEqual(paint(state, '887:262', '').owners, {});
+    let state = paint(emptyState(), '887:262', FLOK);
+    assert.deepEqual(state.owners, { '887:262': FLOK });
+    state = paint(state, '887:262', NSK);
+    assert.deepEqual(state.owners, { '887:262': NSK });
+    assert.deepEqual(paint(state, '887:262', 0).owners, {});
+});
+
+test('an alliance is its id: a renamed alliance is one row of the tally and holds what it held, and a row without an id is told apart by its tag', () => {
+    const owners = ownersOf(
+        [
+            { id: '962:337', tag: 'WINK', allianceId: 16_806_738 },
+            { id: '887:262', tag: 'WINK', allianceId: 16_806_738 },
+            { id: '812:337', tag: 'XYZ', allianceId: null },
+        ],
+        { '962:412': 16_806_738 }, // set by hand while the alliance was WLV: it follows the tracker's tag
+    );
+    assert.deepEqual(tally(owners).map((row) => [row.aid, row.tag, row.total]), [[16_806_738, 'WINK', 3], [null, 'XYZ', 1]]);
+    assert.deepEqual(outcome(evaluate(plan(['887:337']), owners, 16_806_738)).length, 1);
+    assert.deepEqual(evaluate(plan([], ['962:337']), owners, null).actions.map((action) => action.reason), ['not_held']); // no id of ours: nothing is ours
 });

@@ -6,8 +6,9 @@
  * holder's tag from `alliance` as an object with a `tag`, or as a plain tag, or from `alliance_tag`; its protection from `protected_until`, Unix
  * seconds; its `state` and `name` as text; the alliance's `name`), and only those are kept (no player names).
  *
- * What the page gets: for each row on a tile of the 13 by 13 map (`public/territory/grid.js`, the nearest tile within half a step) `{ id, tag, allianceName, protectedUntil, state, name }`,
- * `tag` being `''` where the row names no holder, `allianceName` that holder's name, `protectedUntil` the end of the tile's protection in Unix seconds (compare it with
+ * What the page gets: for each row on a tile of the 13 by 13 map (`public/territory/grid.js`, the nearest tile within half a step) `{ id, tag, allianceId, allianceName, protectedUntil, state, name }`,
+ * `tag` being `''` where the row names no holder, `allianceId` that holder's alliance id (the key: a tag changes when an alliance renames itself, the id does not; `null` where the row has none),
+ * `allianceName` that holder's name, `protectedUntil` the end of the tile's protection in Unix seconds (compare it with
  * the map's own clock, `serverMs`), `state` the tracker's word for the tile's state and `name` the territory's own name (`Village`), each `null` where the row has none; rows that lie on no tile are only counted. The map's own clock comes with it, as with every view.
  */
 import { mapClock } from '../map/map.js';
@@ -19,6 +20,12 @@ function tagOf(row) {
     const alliance = row.alliance;
     const raw = alliance && typeof alliance === 'object' ? (alliance.tag ?? alliance.abbr) : (alliance ?? row.alliance_tag);
     return typeof raw === 'string' ? tagKey(raw) : '';
+}
+
+/** The id of the alliance a row names (a positive integer), `null` for none. */
+function allianceIdOf(row) {
+    const id = row.alliance && typeof row.alliance === 'object' ? row.alliance.id : null;
+    return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 /** The name of the alliance a row names, `null` for none. */
@@ -33,19 +40,19 @@ const textOf = (value) => (typeof value === 'string' && value !== '' ? value : n
 /** The end of a row's protection (Unix seconds), `null` where it has none. */
 const protectedUntilOf = (row) => (Number.isFinite(row.protected_until) && row.protected_until > 0 ? row.protected_until : null);
 
-/** One row of `mechs` as `{ id, tag, allianceName, protectedUntil, state, name }`, or null where it is not on a tile that can be held. */
+/** One row of `mechs` as `{ id, tag, allianceId, allianceName, protectedUntil, state, name }`, or null where it is not on a tile that can be held. */
 function tileOf(row) {
     if (!row || typeof row !== 'object') return null;
     const tile = tileAt(row.x, row.y);
-    return tile && isTakeable(tile) ? { id: tile.id, tag: tagOf(row), allianceName: allianceNameOf(row), protectedUntil: protectedUntilOf(row), state: textOf(row.state), name: textOf(row.name) } : null;
+    return tile && isTakeable(tile) ? { id: tile.id, tag: tagOf(row), allianceId: allianceIdOf(row), allianceName: allianceNameOf(row), protectedUntil: protectedUntilOf(row), state: textOf(row.state), name: textOf(row.name) } : null;
 }
 
 /**
- * The Royal City (the map's `royal_city` object, at 500, 500) as `{ tag, allianceName, protectedUntil, state, name }`, read like a row of `mechs` (the holding `alliance`; its `king`, a player, is not kept), or null where the map has none.
+ * The Royal City (the map's `royal_city` object, at 500, 500) as `{ tag, allianceId, allianceName, protectedUntil, state, name }`, read like a row of `mechs` (the holding `alliance`; its `king`, a player, is not kept), or null where the map has none.
  */
 function royalOf(row) {
     if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
-    return { tag: tagOf(row), allianceName: allianceNameOf(row), protectedUntil: protectedUntilOf(row), state: textOf(row.state), name: textOf(row.name) };
+    return { tag: tagOf(row), allianceId: allianceIdOf(row), allianceName: allianceNameOf(row), protectedUntil: protectedUntilOf(row), state: textOf(row.state), name: textOf(row.name) };
 }
 
 /**

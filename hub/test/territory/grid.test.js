@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALLIANCES, colorOf, isListed, tagKey } from '../../public/territory/alliances.js';
+import { ALLIANCES, allianceById, allianceByTag, colorOf, isListed, tagKey } from '../../public/territory/alliances.js';
 import { CITY_CRYSTALS, STRONGHOLD_INCOME, COORDS, DAILY_LIMIT, HELD_LIMIT, SIZE, TARGET_ZONE, TILES, isTakeable, neighbours, tileAt, tileAtCell, tileById } from '../../public/territory/grid.js';
 
 test('the map is 13 by 13: 84 cities and 84 strongholds around the Royal City in the middle, as the community planner has it', () => {
@@ -50,19 +50,26 @@ test('a game coordinate lies on the nearest tile within half a step; farther off
     assert.equal(tileAt(NaN, 500), undefined);
 });
 
-test('the alliances have the planner\'s colours, a tag matches without regard to case, and an unlisted one still gets a stable colour', () => {
-    assert.deepEqual(ALLIANCES.map((alliance) => alliance.tag), ['FLOK', 'NSK', 'SOIM', 'STBF', 'VCS', 'BRO', 'VXTR', 'WLV', 'QQQ', 'PSY', 'БОЙ1', 'WJP2', 'BCK']);
-    assert.deepEqual([colorOf('бой1'), colorOf('WJP2'), colorOf('bck')], ['#c5a48c', '#86bcef', '#63e367']);
+test('the alliances have the planner\'s colours, an alliance is its id (a tag matches without regard to case where there is none), and an unlisted one still gets a stable colour', () => {
+    assert.deepEqual(ALLIANCES.map((alliance) => alliance.tag), ['FLOK', 'NSK', 'SOIM', 'STBF', 'VCS', 'BRO', 'VXTR', 'WINK', 'QQQ', 'PSY', 'БОЙ1', 'WJP2', 'BCK']);
+    assert.equal(new Set(ALLIANCES.map((alliance) => alliance.id)).size, ALLIANCES.length); // every alliance its own id
+    assert.ok(ALLIANCES.every((alliance) => Number.isInteger(alliance.id) && alliance.id > 0));
+    assert.deepEqual([colorOf(null, 'бой1'), colorOf(null, 'WJP2'), colorOf(null, 'bck')], ['#c5a48c', '#86bcef', '#63e367']);
     assert.equal(new Set(ALLIANCES.map((alliance) => alliance.color)).size, ALLIANCES.length); // every alliance its own colour
-    assert.equal(colorOf('SoIM'), '#f5ae50');
-    assert.equal(colorOf(' flok '), '#38a5f4');
+    assert.equal(colorOf(null, 'SoIM'), '#f5ae50');
+    assert.equal(colorOf(null, ' flok '), '#38a5f4');
+    // the id decides: WLV renamed itself WINK and kept its colour (the tag the tracker gives is of no interest)
+    assert.deepEqual([colorOf(16_806_738, 'WINK'), colorOf(16_806_738, 'WLV'), colorOf(16_806_738)], ['#e7a6d1', '#e7a6d1', '#e7a6d1']);
+    assert.deepEqual([allianceById(16_806_738).tag, allianceByTag(' wink ').id, allianceById(1), allianceByTag('WLV')], ['WINK', 16_806_738, undefined, undefined]);
+    assert.notEqual(colorOf(5, 'SOIM'), '#f5ae50'); // another alliance under a listed tag is not the listed one
     assert.equal(tagKey(' SoIM '), 'SOIM');
     assert.equal(tagKey(null), '');
     assert.deepEqual([isListed('soim'), isListed('XYZ'), isListed('')], [true, false, false]);
-    assert.equal(colorOf('XYZ'), colorOf('xyz'));
-    assert.match(colorOf('XYZ'), /^#[0-9a-f]{6}$/);
-    // an unknown tag gets a colour of the pool, never a listed alliance's
-    const unknown = new Set(Array.from({ length: 200 }, (_, i) => colorOf(`ZZ${i}`)));
+    assert.equal(colorOf(null, 'XYZ'), colorOf(null, 'xyz'));
+    assert.match(colorOf(null, 'XYZ'), /^#[0-9a-f]{6}$/);
+    assert.equal(colorOf(777, 'OLD'), colorOf(777, 'NEW')); // an unlisted alliance keeps its colour through a rename
+    // an unknown alliance gets a colour of the pool, never a listed alliance's
+    const unknown = new Set(Array.from({ length: 200 }, (_, i) => colorOf(1000 + i * 7)));
     assert.ok(['#a9d0c4', '#cfd3d9', '#e363bd', '#d2e0a3'].every((color) => unknown.has(color))); // the pool's newest colours are reachable
     assert.ok(ALLIANCES.every((alliance) => !unknown.has(alliance.color)));
 });

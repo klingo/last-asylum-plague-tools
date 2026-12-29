@@ -10,7 +10,8 @@ const NOW = Date.now();
 /** The home map as the Worker reads it (`layers=cities,thieves,mechs,royal_city`); `mechs` is the territory list. */
 const mapOf = (mechs, extra = {}) => ({ server: 127, scanned_at: NOW / 1000 - 300, age_sec: 300, bounds: { min: 1, max: 1000 }, layers: ['cities', 'thieves', 'mechs'], cities: [], alliances: [], thieves: [], mechs, ...extra });
 /** A row of `mechs` (the shape the docs' field names suggest: the list was empty when this was written). */
-const row = (x, y, tag, extra = {}) => ({ name: 'x', level: 1, x, y, state: 'occupied', alliance: tag === undefined ? null : { id: 1, tag, name: 'Some Alliance', server: 127 }, ...extra });
+const IDS = { SoIM: 16_805_095, FLOK: 16_806_461 }; // the alliances by their tracker id
+const row = (x, y, tag, extra = {}) => ({ name: 'x', level: 1, x, y, state: 'occupied', alliance: tag === undefined ? null : { id: IDS[tag], tag, name: 'Some Alliance', server: 127 }, ...extra });
 
 let env;
 beforeEach(() => {
@@ -29,10 +30,10 @@ test('the map and the state are public, saving needs the admin password, nothing
 });
 
 test('everybody reads the hand-made owners the map shows, the plan\'s steps are for the view password and up', async () => {
-    const doc = { version: 0, owners: { '887:262': 'FLOK' }, steps: [{ take: ['887:412'], release: [] }, { take: [], release: [] }] };
+    const doc = { version: 0, owners: { '887:262': 16_806_461 }, steps: [{ take: ['887:412'], release: [] }, { take: [], release: [] }] };
     const saved = (await call(env, '/api/territory/state', { method: 'PUT', body: { state: doc } })).body.state;
     const asPublic = await call(env, '/api/territory/state', { password: null });
-    assert.deepEqual(asPublic.body, { state: { version: 1, owners: { '887:262': 'FLOK' }, steps: [] }, alliance: 'SoIM' });
+    assert.deepEqual(asPublic.body, { state: { version: 1, owners: { '887:262': 16_806_461 }, steps: [] }, alliance: 'SoIM' });
     for (const password of [VIEW, ACTION, ADMIN]) assert.deepEqual((await call(env, '/api/territory/state', { password })).body.state, saved, String(password));
 });
 
@@ -40,9 +41,9 @@ test('the state starts empty and names our alliance (ALLIANCE of wrangler.toml);
     const first = await call(env, '/api/territory/state', { password: VIEW });
     const none = { take: [], release: [] };
     assert.deepEqual(first.body, { state: { version: 0, owners: {}, steps: [none, none, none] }, alliance: 'SoIM' });
-    const doc = { version: 0, owners: { '887:262': 'flok' }, steps: [{ take: ['887:412'], release: ['962:337'] }, { take: ['887:262'], release: [] }] };
+    const doc = { version: 0, owners: { '887:262': 16_806_461 }, steps: [{ take: ['887:412'], release: ['962:337'] }, { take: ['887:262'], release: [] }] };
     const saved = await call(env, '/api/territory/state', { method: 'PUT', body: { state: doc } });
-    assert.deepEqual(saved.body.state, { version: 1, owners: { '887:262': 'FLOK' }, steps: doc.steps });
+    assert.deepEqual(saved.body.state, { version: 1, owners: { '887:262': 16_806_461 }, steps: doc.steps });
     assert.deepEqual((await call(env, '/api/territory/state', { password: VIEW })).body.state, saved.body.state);
 });
 
@@ -54,7 +55,7 @@ test('a state saved from an older version is refused (409), so the admin never o
     assert.deepEqual([stale.status, stale.body], [409, { error: 'stale' }]);
     const next = await call(env, '/api/territory/state', { method: 'PUT', body: { state: { ...doc, version: 1, steps: withTake(['887:262']) } } });
     assert.equal(next.body.state.version, 2);
-    for (const state of [{ ...doc, version: 2, steps: withTake(['500:500']) }, { ...doc, version: 2, steps: [] }, { ...doc, version: 2, owners: { '887:262': 'nope!' } }, null, 'x']) {
+    for (const state of [{ ...doc, version: 2, steps: withTake(['500:500']) }, { ...doc, version: 2, steps: [] }, { ...doc, version: 2, owners: { '887:262': 'nope!' } }, { ...doc, version: 2, owners: { '887:262': 'FLOK' } }, null, 'x']) {
         assert.deepEqual([(await call(env, '/api/territory/state', { method: 'PUT', body: { state } })).status, (await call(env, '/api/territory/state', { method: 'PUT', body: { state } })).body], [400, { error: 'invalid' }]);
     }
     assert.equal((await call(env, '/api/territory/state', { method: 'PUT' })).status, 400);
@@ -77,8 +78,8 @@ test('a step keeps its day through a save; a day that is not one is refused', as
 
 test('a plan saved before the steps reads as step 1 (and a save in that shape is still accepted)', async () => {
     const none = { take: [], release: [] };
-    await putDoc(env.DB, 'territory', 'state', { version: 5, owners: { '962:337': 'SOIM' }, take: ['887:262'], release: [] });
-    assert.deepEqual((await call(env, '/api/territory/state')).body.state, { version: 5, owners: { '962:337': 'SOIM' }, steps: [{ take: ['887:262'], release: [] }, none, none] });
+    await putDoc(env.DB, 'territory', 'state', { version: 5, owners: { '962:337': 16_805_095 }, take: ['887:262'], release: [] });
+    assert.deepEqual((await call(env, '/api/territory/state')).body.state, { version: 5, owners: { '962:337': 16_805_095 }, steps: [{ take: ['887:262'], release: [] }, none, none] });
     const saved = await call(env, '/api/territory/state', { method: 'PUT', body: { state: { version: 5, owners: {}, take: ['887:412'], release: [] } } });
     assert.deepEqual(saved.body.state.steps[0], { take: ['887:412'], release: [] });
 });
@@ -88,9 +89,9 @@ test("the map is the home server's `mechs` list: one row per tile with its holde
     const answer = await call(env, '/api/territory/map', { password: VIEW });
     assert.equal(answer.status, 200);
     assert.deepEqual(answer.body.tiles, [
-        { id: '962:337', tag: 'SOIM', allianceName: 'Some Alliance', protectedUntil: null, state: 'occupied', name: 'x' },
-        { id: '887:262', tag: 'FLOK', allianceName: 'Some Alliance', protectedUntil: 1_798_553_070, state: 'occupied', name: 'x' },
-        { id: '812:337', tag: '', allianceName: null, protectedUntil: null, state: 'occupied', name: 'x' },
+        { id: '962:337', tag: 'SOIM', allianceId: 16_805_095, allianceName: 'Some Alliance', protectedUntil: null, state: 'occupied', name: 'x' },
+        { id: '887:262', tag: 'FLOK', allianceId: 16_806_461, allianceName: 'Some Alliance', protectedUntil: 1_798_553_070, state: 'occupied', name: 'x' },
+        { id: '812:337', tag: '', allianceId: null, allianceName: null, protectedUntil: null, state: 'occupied', name: 'x' },
     ]); // the Royal City is not a tile to hold
     assert.deepEqual([answer.body.kid, answer.body.total], [127, 4]);
     assert.ok(answer.body.scanAt < answer.body.serverMs);
@@ -104,13 +105,13 @@ test("the Royal City's holder comes with the map from its `royal_city` object (n
     const king = { name: 'A King' };
     mapApi({ maps: { 127: mapOf([row(962, 337, 'SoIM')], { royal_city: { x: 500, y: 500, alliance: { id: 3, tag: 'flok', name: 'Flock', server: 127 }, king, protected_until: 1_798_553_070 } }) } });
     const held = await call(env, '/api/territory/map', { password: null });
-    assert.deepEqual(held.body.royal, { tag: 'FLOK', allianceName: 'Flock', protectedUntil: 1_798_553_070, state: null, name: null });
+    assert.deepEqual(held.body.royal, { tag: 'FLOK', allianceId: 3, allianceName: 'Flock', protectedUntil: 1_798_553_070, state: null, name: null });
     assert.equal(JSON.stringify(held.body).includes('A King'), false); // the king is a player: not kept
     assert.equal(held.body.tiles.length, 1);
 });
 
 test('the Royal City held by nobody, or missing from the map', () => {
-    assert.deepEqual(findTerritories(mapOf([row(962, 337, 'SoIM')], { royal_city: { x: 500, y: 500, alliance: null, king: null } })).royal, { tag: '', allianceName: null, protectedUntil: null, state: null, name: null });
+    assert.deepEqual(findTerritories(mapOf([row(962, 337, 'SoIM')], { royal_city: { x: 500, y: 500, alliance: null, king: null } })).royal, { tag: '', allianceId: null, allianceName: null, protectedUntil: null, state: null, name: null });
     for (const royal_city of [undefined, null, 'x', []]) assert.equal(findTerritories(mapOf([row(962, 337, 'SoIM')], { royal_city })).royal, null, String(royal_city));
 });
 
@@ -182,8 +183,10 @@ test('the button still starts a scan with the action password, as on every map p
 test('a row is read leniently: the holder as an object with a tag, a plain tag or `alliance_tag`; a place between two tiles is the nearer; no holder is nobody', () => {
     const found = findTerritories(
         mapOf([
-            { x: 962, y: 337, alliance: { tag: 'soim' }, protected_until: 1_798_553_070 },
+            { x: 962, y: 337, alliance: { tag: 'soim', id: 42 }, protected_until: 1_798_553_070 },
             { x: 887, y: 262, alliance: 'flok' },
+            { x: 887, y: 187, alliance: { tag: 'x', id: 'abc' } }, // an id that is no number: none
+            { x: 887, y: 112, alliance: { tag: 'x', id: -3 } },
             { x: 812, y: 337, alliance_tag: 'NSK' },
             { x: 800, y: 340 }, // between: the nearer tile again, this row wins
             { x: 737, y: 337, alliance: null, protected_until: null },
@@ -195,14 +198,16 @@ test('a row is read leniently: the holder as an object with a tag, a plain tag o
         NOW,
     );
     assert.deepEqual(found.tiles, [
-        { id: '962:337', tag: 'SOIM', allianceName: null, protectedUntil: 1_798_553_070, state: null, name: null },
-        { id: '887:262', tag: 'FLOK', allianceName: null, protectedUntil: null, state: null, name: null },
-        { id: '812:337', tag: '', allianceName: null, protectedUntil: null, state: null, name: null },
-        { id: '737:337', tag: '', allianceName: null, protectedUntil: null, state: null, name: null },
-        { id: '887:412', tag: '', allianceName: null, protectedUntil: null, state: null, name: null },
-        { id: '37:37', tag: '', allianceName: null, protectedUntil: null, state: null, name: null },
+        { id: '962:337', tag: 'SOIM', allianceId: 42, allianceName: null, protectedUntil: 1_798_553_070, state: null, name: null },
+        { id: '887:262', tag: 'FLOK', allianceId: null, allianceName: null, protectedUntil: null, state: null, name: null },
+        { id: '887:187', tag: 'X', allianceId: null, allianceName: null, protectedUntil: null, state: null, name: null },
+        { id: '887:112', tag: 'X', allianceId: null, allianceName: null, protectedUntil: null, state: null, name: null },
+        { id: '812:337', tag: '', allianceId: null, allianceName: null, protectedUntil: null, state: null, name: null },
+        { id: '737:337', tag: '', allianceId: null, allianceName: null, protectedUntil: null, state: null, name: null },
+        { id: '887:412', tag: '', allianceId: null, allianceName: null, protectedUntil: null, state: null, name: null },
+        { id: '37:37', tag: '', allianceId: null, allianceName: null, protectedUntil: null, state: null, name: null },
     ]);
-    assert.equal(found.total, 9);
+    assert.equal(found.total, 11);
     assert.equal(findTerritories(null), null);
     assert.equal(findTerritories({ mechs: 'x' }), null);
 });
