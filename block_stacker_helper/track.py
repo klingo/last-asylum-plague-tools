@@ -38,21 +38,24 @@ class Step:
     seen: int  # tiles that were compared
 
 
+def unreadable(frame: V.Frame) -> list[V.Cell]:
+    """The stacks whose height could not be read."""
+    return [c for c in frame.cells if c.kind == "stack" and c.n <= 0]
+
+
+def touching(frame: V.Frame) -> list[tuple[V.Cell, V.Cell]]:
+    """Pairs of touching stacks with the same top colour (they merge: a merge is under way)."""
+    layout = R.make_layout(frame.cells)
+    tops = [(c.top if c.kind == "stack" else None) for c in frame.cells]
+    return [(c, frame.cells[j]) for i, c in enumerate(frame.cells) for j in layout.neighbors[i] if i < j and tops[i] is not None and tops[j] == tops[i]]
+
+
 def rest_problems(frame: V.Frame) -> list[str]:
     """What keeps the board from looking like one the game is waiting on (empty: it does). Mid-merge and mid-clear screens
     do not: a stack whose height could not be read, or two touching stacks with the same top colour. (A stack of ten or
     more blocks is no sign of a clear: its colours are mixed as often as not, only the top colour and the height are seen.)"""
-    layout = R.make_layout(frame.cells)
-    tops = [(c.top if c.kind == "stack" else None) for c in frame.cells]
-    problems = []
-    for i, c in enumerate(frame.cells):
-        if c.kind == "stack" and c.n <= 0:
-            problems.append(f"{c.top} stack at ({c.col},{c.row}) of unreadable height")
-        for j in layout.neighbors[i]:
-            if tops[i] is not None and tops[j] == tops[i] and i < j:
-                other = frame.cells[j]
-                problems.append(f"touching {tops[i]} stacks at ({c.col},{c.row}) and ({other.col},{other.row})")
-    return problems
+    return ([f"{c.top} stack at ({c.col},{c.row}) of unreadable height" for c in unreadable(frame)]
+            + [f"touching {a.top} stacks at ({a.col},{a.row}) and ({b.col},{b.row})" for a, b in touching(frame)])
 
 
 def at_rest(frame: V.Frame) -> bool:
@@ -69,11 +72,16 @@ def observed(frame: V.Frame, index: dict[tuple[int, int], int], n: int) -> list[
     return seen
 
 
+def same_hue(a: str | None, b: str | None) -> bool:
+    """The same colour, for a stack of unreadable height: blue and cyan are not told apart there (the face is not measured)."""
+    return a == b or {a, b} == {"blue", "cyan"}
+
+
 def _differs(stack: R.Stack, seen: tuple[str | None, int]) -> bool:
     top, n = seen
     pred = (stack[-1], len(stack)) if stack else (None, 0)
     if n == 0 and top is not None:  # a stack was seen but not how high: compare the colour only
-        return pred[0] != top
+        return not same_hue(pred[0], top)
     return pred[0] != top or abs(pred[1] - n) > 1  # a block count read from the picture may be one off
 
 
@@ -193,14 +201,28 @@ class Tracker:
         self.pending += left_the_tray(self.tray, frame.tray)
         self.tray = frame.tray
         resting = at_rest(frame)
-        if not resting and not force:
+        # a board whose only fault is a stack of unreadable height is taken in too, when the memory (after the placement)
+        # has a stack there with the same top colour: the picture does not give that one up, the board is not moving
+        tolerant = not resting and self.rested and not touching(frame)
+        if not resting and not tolerant and not force:
             return False
-        self.guessed = not resting
         seen = observed(frame, self.index, self.layout.size)
+        found = None
         if self.pending:
             found = best_placement(self.layout, self.stacks, self.pending, seen, self.prof.clear_size, self.policy)
+            if found is not None and self.resync and found[0] > MAX_MISMATCH and found[0] >= mismatch(self.stacks, seen):
+                found = None  # (no better than leaving the memory as it is)
+        if tolerant and not force:
+            after = found[2] if found is not None else self.stacks
+            for c in unreadable(frame):
+                i = self.index.get((c.col, c.row))
+                if i is None or not after[i] or not same_hue(after[i][-1], c.top):
+                    return False  # (the pending groups stay for the next screen)
+            resting = True
+        self.guessed = not resting
+        if self.pending:
             self.pending = []
-            if found is not None and (not self.resync or found[0] <= MAX_MISMATCH or found[0] < mismatch(self.stacks, seen)):
+            if found is not None:
                 bad, chosen, self.stacks, cleared = found
                 self.steps += [Step(g.colors, cell, cleared, bad, len(seen)) for g, cell in chosen]
         if self.resync or not self.rested:  # (the first board at rest is the starting position, whatever `resync` says)

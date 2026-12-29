@@ -68,6 +68,27 @@ def test_a_block_in_flight_over_the_board_does_not_start_a_new_stage(prof):
     assert tracker.base is not stage  # two strays: another stage
 
 
+def test_a_stack_of_unreadable_height_takes_its_height_from_the_memory(prof):
+    """One stack the picture does not give up must not keep the advisor waiting (it did for minutes, and auto-drag with it):
+    when the memory, after the placement of the groups that left the tray, has a stack there with the same top colour, the
+    board is taken in as it is."""
+    def cell(col, row, color=None, n=0):
+        return V.Cell(col, row, 240 + 150 * col, 569 + 150 * row + 75 * (col % 2), "stack" if color else "empty", color, n)
+
+    ring = [cell(c, r) for c in range(3) for r in range(3) if (c, r) != (1, 1)]
+    ring[0] = cell(0, 0, "red", 3)
+    tracker = T.Tracker(prof)
+    group = V.Group(("green",) * 2)
+    assert tracker.update(V.Frame(None, tuple(ring), (group, None, None)))
+    unreadable = [cell(0, 0, "red", 0), cell(0, 1, "green", 2)] + ring[2:]
+    assert tracker.update(V.Frame(None, tuple(unreadable), (None, None, None)))  # the group is on the board, the red stack not readable
+    assert tracker.stacks[0] == ("red",) * 3 and tracker.stacks[1] == ("green",) * 2 and not tracker.guessed
+    other = [cell(0, 0, "blue", 0), cell(0, 1, "green", 2)] + ring[2:]  # another colour than the memory's: not the same stack
+    assert not tracker.update(V.Frame(None, tuple(other), (None, None, None)))
+    assert not tracker.update(V.Frame(None, tuple([cell(0, 0, "red", 0), cell(0, 1, "red", 2)] + ring[2:]), (None, None, None)))  # a merge
+    assert tracker.update(V.Frame(None, tuple(other), (None, None, None)), force=True) and tracker.guessed
+
+
 def test_mid_animation_screens_are_not_at_rest(prof):
     def stack(col, row, color, n):
         return V.Cell(col, row, 240 + 150 * col, 569 + 150 * row + 75 * (col % 2), "stack", color, n)
