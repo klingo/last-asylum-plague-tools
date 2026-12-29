@@ -38,12 +38,14 @@ const bubble = (r, c) => [
     s('circle', { cx: cx(c), cy: cy(r), r: 18, fill: 'url(#bubble)', stroke: '#9fe3ff', 'stroke-width': 1.5, 'stroke-opacity': 0.9, 'pointer-events': 'none' }),
     s('path', { d: `M${cx(c) - 15} ${cy(r) - 5.6}A16 16 0 0 1 ${cx(c) - 6} ${cy(r) - 14.8}`, stroke: '#fff', 'stroke-opacity': 0.6, 'stroke-width': 1.6, 'stroke-linecap': 'round', fill: 'none', 'pointer-events': 'none' }),
 ];
+const CHANGED = '#ffffff'; // the outline of a tile that changed hands in the day the history shows (no mark uses a thin dashed white one)
 const outline = (r, c, size, attrs) => s('rect', { x: cx(c) - size / 2, y: cy(r) - size / 2, width: size, height: size, fill: 'none', 'stroke-width': 2, 'pointer-events': 'none', ...attrs });
 
 /**
- * The map's SVG. `view`: `{ owners, released, take, release, results, candidates, protection, showTarget, selected, ourAid, label, onSelect }`:
+ * The map's SVG. `view`: `{ owners, released, take, release, results, candidates, protection, showTarget, selected, ourAid, highlight, label, onSelect }`:
  *  - `owners`: `{ id: { aid, tag, source } }` (plan.js `ownersOf`), `released` the tiles earlier steps gave up (`{ id: step }`, plan.js `chain`), `take` / `release` the planned ids in their order, `results` the `evaluate` answers by
  *    `type:id`, `candidates` a set of ids to outline faintly, `selected` the id of the framed tile;
+ *  - `highlight` is an optional set of ids to outline (the tiles that changed hands in the day of the map history shown, replay.js);
  *  - `showTarget` says whether the target zone's stars are drawn (the plan's viewers only);
  *  - `protection` is `{ id: text }` for the tiles under protection (the time left, ready to show: app.js words it);
  *  - `label(tile, owner)` is the tile's text (its `aria-label` and tooltip), `onSelect(tile)` what a click or Enter / Space on a tile does.
@@ -92,6 +94,7 @@ export function drawMap(view, { aria, north }) {
         } else if (view.candidates?.has(tile.id) && !mine) {
             g.append(outline(r, c, 34, { stroke: '#e0edf7', 'stroke-opacity': 0.35, 'stroke-width': 1 }));
         }
+        if (view.highlight?.has(tile.id)) g.append(outline(r, c, 36, { stroke: CHANGED, 'stroke-width': 2.5, 'stroke-dasharray': '2 2' }));
         if (view.showTarget && TARGET_ZONE.has(tile.id)) g.append(s('text', { x: cx(c) - 14, y: cy(r) - 9, 'text-anchor': 'middle', fill: STAR, stroke: '#102030', 'stroke-width': 1, 'paint-order': 'stroke', 'font-size': 13, 'font-weight': 700, 'pointer-events': 'none' }, '★')); // the zone we aim to hold: a small star in the corner (the take badge is in the other one)
         g.append(s('title', {}, label));
         g.append(s('rect', { x: cx(c) - 19, y: cy(r) - 19, width: 38, height: 38, fill: 'none', stroke: '#fff', 'stroke-width': 3, 'pointer-events': 'none', visibility: view.selected === tile.id ? 'visible' : 'hidden' }));

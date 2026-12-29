@@ -26,6 +26,18 @@
         <div id="toolbar" class="toolbar needs-admin"></div>
         <div id="map"></div>
         <div id="options" class="options"></div>
+        <div id="replay" class="replay" hidden>
+          <div class="replay-head">
+            <strong id="replay-when" class="replay-when" aria-live="polite"></strong>
+            <span id="replay-hint" class="replay-hint muted small"></span>
+          </div>
+          <div class="replay-row">
+            <button id="replay-prev" type="button"></button>
+            <input id="replay-range" type="range" min="0" max="0" step="1">
+            <button id="replay-next" type="button"></button>
+            <button id="replay-now" type="button"></button>
+          </div>
+        </div>
         <div id="cell" class="stat" aria-live="polite"></div>
         <p id="legend" class="muted small"></p>
       </section>

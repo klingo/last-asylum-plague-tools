@@ -14,6 +14,15 @@
     "exportV1": "JSON exportieren V1",
     "exportV2": "JSON exportieren V2"
   },
+  "replay": {
+    "title": "Kartenverlauf",
+    "now": "Jetzt",
+    "hint": "Umrandet: in den 24 h davor den Besitzer gewechselt.",
+    "prev": "Früherer Tag",
+    "next": "Späterer Tag",
+    "read_only": "Der Verlauf ist schreibgeschützt: zum Bearbeiten zurück zu Jetzt.",
+    "truncated": "Ältere Einträge sind in dieser Liste nicht enthalten."
+  },
   "alliances": {
     "title": "Territorien pro Allianz",
     "alliance": "Allianz",

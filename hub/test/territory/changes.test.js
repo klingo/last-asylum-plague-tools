@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getDoc, latestDocs } from '../../src/db.js';
+import { getDoc, latestDocs, putStatement } from '../../src/db.js';
 import { handle } from '../../src/tools/territory/index.js';
-import { PROTECT_JITTER_S, SHOW_CHANGES, changeRowId, nextChanges, readChanges, recordChanges } from '../../src/tools/territory/changes.js';
+import { HISTORY_LIMIT, PROTECT_JITTER_S, changeRowId, nextChanges, readChanges, recordChanges } from '../../src/tools/territory/changes.js';
 import { call, isolate, makeEnv, mapApi } from '../helpers.js';
 
 isolate();
@@ -96,7 +96,7 @@ test('recordChanges keeps the protection rows in their own kind, so the changes 
     await recordChanges(env, found(T2, [shielded('962:337', U1, 'SOIM'), shielded('887:262', U1 + 500, 'FLOK')])); // a new protection, no ownership change
     const rows = await latestDocs(env.DB, 'territory_protect', 10);
     assert.deepEqual(rows.map((text) => JSON.parse(text)), [{ id: '887:262', until: U1 + 500, was: null, at: T2, since: T1 }]);
-    assert.deepEqual(await readChanges(env), []);
+    assert.deepEqual(await readChanges(env), { changes: [], truncated: false });
     assert.deepEqual((await getDoc(env.DB, 'territory', 'snapshot')).until, { '962:337': U1, '887:262': U1 + 500 });
 });
 
@@ -110,7 +110,7 @@ test('a change row sorts newest first, and within one read in the map\'s reading
     assert.deepEqual([...rows].sort().reverse(), [rows[1], rows[0], rows[2], rows[3]]); // 812:337, 962:337, 887:262 of the newest read, then the older one
 });
 
-test('every change is kept for good, and the route gives the newest 50, newest first', async () => {
+test('every change is kept for good, and the route gives them newest first', async () => {
     const env = makeEnv();
     await recordChanges(env, found(T1, [tile('962:337', 'SOIM')]));
     for (let i = 1; i <= 60; i += 1) await recordChanges(env, found(T1 + i * 3_600_000, [tile('962:337', i % 2 ? '' : 'SOIM')]));
@@ -118,9 +118,22 @@ test('every change is kept for good, and the route gives the newest 50, newest f
     assert.equal(results[0].n, 60);
     const answer = await call(env, '/api/territory/changes', { password: null });
     assert.equal(answer.status, 200);
-    assert.equal(answer.body.changes.length, SHOW_CHANGES);
-    assert.deepEqual(answer.body.changes.map((c) => c.at), Array.from({ length: SHOW_CHANGES }, (_, i) => T1 + (60 - i) * 3_600_000));
-    assert.deepEqual(await readChanges(env), answer.body.changes);
+    assert.equal(answer.body.changes.length, 60);
+    assert.deepEqual(answer.body.changes.map((c) => c.at), Array.from({ length: 60 }, (_, i) => T1 + (60 - i) * 3_600_000));
+    assert.equal(answer.body.truncated, false);
+    assert.deepEqual(await readChanges(env), answer.body);
+});
+
+test('the route gives the newest HISTORY_LIMIT changes and says where older ones are left out', async () => {
+    const env = makeEnv();
+    const row = (i) => ({ id: '962:337', kind: i % 2 ? 'abandon' : 'take', tag: 'SOIM', from: null, aid: null, fromAid: null, at: T1 + i * 60_000, since: T1 + (i - 1) * 60_000 });
+    const put = (count) => env.DB.batch(Array.from({ length: count }, (_, i) => putStatement(env.DB, 'territory_change', changeRowId(row(i + 1)), row(i + 1))));
+    await put(HISTORY_LIMIT);
+    assert.deepEqual([(await readChanges(env)).changes.length, (await readChanges(env)).truncated], [HISTORY_LIMIT, false]); // exactly the limit: nothing left out
+    await put(HISTORY_LIMIT + 1);
+    const over = await call(env, '/api/territory/changes', { password: null });
+    assert.deepEqual([over.body.changes.length, over.body.truncated], [HISTORY_LIMIT, true]);
+    assert.deepEqual([over.body.changes[0].at, over.body.changes.at(-1).at], [T1 + (HISTORY_LIMIT + 1) * 60_000, T1 + 2 * 60_000]); // the newest ones, the oldest left out
 });
 
 test('recordChanges writes nothing where nothing moves on, and is public', async () => {
@@ -128,7 +141,7 @@ test('recordChanges writes nothing where nothing moves on, and is public', async
     await recordChanges(env, found(T1, [tile('962:337', 'SOIM')]));
     await recordChanges(env, found(T1, [tile('962:337')])); // the same scan
     await recordChanges(env, null);
-    assert.deepEqual((await call(env, '/api/territory/changes', { password: null })).body, { changes: [] });
+    assert.deepEqual((await call(env, '/api/territory/changes', { password: null })).body, { changes: [], truncated: false });
     await recordChanges(env, found(T2, [tile('962:337')]));
     assert.deepEqual((await call(env, '/api/territory/changes', { password: null })).body.changes, [{ id: '962:337', kind: 'abandon', tag: 'SOIM', from: null, aid: null, fromAid: null, at: T2, since: T1 }]);
 });
@@ -142,7 +155,7 @@ test('two reads of the home map are found through the one route that reads it, w
     const api = mapApi({ maps });
     const read = (now) => handle(new Request('https://hub.test/api/territory/map'), env, '/map', now);
     assert.equal((await read(new Date(T1 + 120_000))).status, 200);
-    assert.deepEqual((await call(env, '/api/territory/changes', { password: null })).body, { changes: [] });
+    assert.deepEqual((await call(env, '/api/territory/changes', { password: null })).body, { changes: [], truncated: false });
     maps[127] = map(T2, [row(962, 337, undefined), row(887, 262, 'NSK')]);
     assert.equal((await read(new Date(T2 + 120_000))).status, 200);
     const changes = (await call(env, '/api/territory/changes', { password: null })).body.changes;

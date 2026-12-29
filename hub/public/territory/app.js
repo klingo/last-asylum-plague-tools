@@ -6,6 +6,7 @@
 // A tile under protection (the tracker's `protected_until`) has a bubble on the map and the time left above its name ("2d 6h"); the checkbox under the map hides both.
 // The target zone's yellow stars (and its legend and tooltip text) show only with the view password, like the plan.
 // Under the map, a table of how many cities and strongholds each alliance holds on the map shown (`tally`), in the map's colours.
+// Under the map, the map history: a slider over the daily resets (03:00 CET) with a step each, and Now (replay.js: the recorded changes undone from the tracker's owners; read-only, ownership only; the tiles that changed hands in the day before a step are outlined).
 // Under the plan, the last ownership changes (`GET /api/territory/changes`, public like the map; the Worker finds them by comparing two reads of the map, so a time is "by then", with the two scans in its tooltip).
 // Changing a step keeps the later ones: each rests on the steps before it, so what a change no longer allows is marked invalid there (red, with its reason; red dot on its tab). Messages show in the column beside the map, above the plan.
 //
@@ -29,6 +30,7 @@ import { ALLIANCES, allianceByTag, colorOf, tagKey } from './alliances.js';
 import { DAILY_LIMIT, HELD_LIMIT, TARGET_ZONE, TILES, tileById } from './grid.js';
 import { MAX_STEPS, addStep, candidates, chain, emptyState, evaluate, implement, ownersOf, paint, removeLastStep, setStep, tally, toggle, withDate } from './plan.js';
 import { buildExport, exportFileName } from './export.js';
+import { changedTiles, ownersAt, replaySteps } from './replay.js';
 import { drawMap } from './render.js';
 import { countdown, pendingUnlocks } from './unlocks.js';
 
@@ -40,10 +42,12 @@ const RETRY_MS = 10_000;
 /** `stepIndex` of the Current tab, and the plan it shows: nothing planned. */
 const CURRENT = -1;
 const NO_STEP = { take: [], release: [] };
+/** How many changes the Recent changes card can show (the route gives more, for the map history). */
+const CHANGES_MAX = 50;
 
 // map: the last answer of /api/territory/map (null until loaded or where it failed); loadedAt: when it came (the browser's clock); mapError: what the Worker
 // answered when the map could not be loaded; saved / draft: the state as saved and as it is being edited; me: our alliance's tag (`ourAid` is its id); kid: our server;
-// showProtection: the checkbox under the map (the protection timers and bubbles; on by default, an off is kept in localStorage); changes: the newest ownership changes (up to 50), newest first; showAllChanges: "Show more" is on (else the first 10 show); canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintAid: the alliance (its id) a click gives a tile to in `owners` mode (0 for nobody); selected: the framed
+// showProtection: the checkbox under the map (the protection timers and bubbles; on by default, an off is kept in localStorage); changes: the recorded ownership changes (up to 2000, `changesTruncated` where there are older ones), newest first (the card shows 50, the map history all); replayAt: the map history's step shown (the reset in ms, `null` for Now, the live map); showAllChanges: "Show more" is on (else the first 10 show); canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintAid: the alliance (its id) a click gives a tile to in `owners` mode (0 for nobody); selected: the framed
 // tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown (`CURRENT`, -1, for the Current tab); armed: the button (`implement` / `remove`) that was clicked once and waits for the second click; retryTimer: the next read of a map that lags behind a scan (`RETRY_MS`)
 const state = {
     lang: 'en',
@@ -62,6 +66,8 @@ const state = {
     paintAid: 0,
     selected: null,
     changes: [],
+    changesTruncated: false,
+    replayAt: null,
     showAllChanges: false,
     stepIndex: CURRENT,
     armed: null,
@@ -74,6 +80,7 @@ const state = {
 const el = (id) => document.getElementById(id);
 let t = (key) => key; // set in start(), once the texts are loaded
 let mapUpdate; // the update box (shell/map-update.js), made in start()
+let replayBar; // the map history's bar (index.html): { box, when, range, prev, next, now, hint }
 let exportButtons; // the "Export JSON V1" and "V2" buttons (styled as links) in the map card's top right corner, disabled until the map is loaded
 
 // ---- small pieces -----------------------------------------------------------------------------------------------
@@ -111,6 +118,19 @@ const ourAid = () => allianceByTag(state.me)?.id ?? [...(state.map?.tiles ?? [])
 /** The tag each alliance goes by on the map now, `{ alliance id: tag }` as a Map (the tracker's: an alliance that renamed itself shows its new one on the old changes too). */
 const liveTags = () => new Map([...(state.map?.tiles ?? []), ...(state.map?.royal ? [state.map.royal] : [])].filter((row) => row.allianceId && row.tag).map((row) => [row.allianceId, row.tag]));
 const baseOwners = () => ownersOf(state.map?.tiles ?? [], state.draft.owners);
+/** The tracker's owners now, the Royal City's holder with them (no hand-made owner, no plan): what the map history undoes the changes from. */
+const trackerOwners = () => withRoyal(ownersOf(state.map?.tiles ?? [], {}));
+/** The map history's steps: the daily resets (ms) since the oldest recorded change; none until the map and the changes are here. */
+const replayStepList = () => (state.map ? replaySteps(state.changes, serverNow()) : []);
+/** The position of the shown step on the slider: the resets from 0, Now after the last one. */
+const replayPosition = (steps) => (state.replayAt === null ? steps.length : steps.indexOf(state.replayAt));
+/** The map at the step `state.replayAt`: `{ owners, highlight }`, the tiles that changed hands in the day before it outlined (the first step has no day before it in the record). */
+function replayView(steps) {
+    const now = trackerOwners();
+    const owners = ownersAt(now, state.changes, state.replayAt);
+    const before = replayPosition(steps) > 0 ? ownersAt(now, state.changes, steps[replayPosition(steps) - 1]) : owners;
+    return { owners, highlight: changedTiles(before, owners) };
+}
 /** Every step on its foundation (plan.js `chain`). */
 /** When each protection on the map ends, `{ id: ms }` (the tracker's `protected_until`): a take on such a tile is only valid in a step whose day ends after it (plan.js). */
 const protectionEnds = () => Object.fromEntries((state.map?.tiles ?? []).filter((tile) => tile.protectedUntil).map((tile) => [tile.id, tile.protectedUntil * 1000]));
@@ -193,15 +213,15 @@ function renderAge() {
 }
 
 /** The framed tile's line under the map: its label, who holds it and how, and what the plan says of it. */
-function renderCell(owners, released, results, protection) {
+function renderCell(shown, released, results, protection, past) {
     const node = el('cell');
     node.replaceChildren();
     const tile = state.selected && tileById(state.selected);
     if (!tile) return void node.append(t('map.select'));
-    const owner = withRoyal(owners)[tile.id];
+    const owner = shown[tile.id];
     node.append(h('div', {}, labelOf(tile, owner))); // the protection is on the muted line below (the tooltip on the map has its time left in its label)
     if (tile.kind === 'royal') {
-        if (state.map?.royal?.allianceName) node.append(h('div', { className: 'muted small' }, state.map.royal.allianceName)); // the holder's name; the tag is in the title
+        if (!past && state.map?.royal?.allianceName) node.append(h('div', { className: 'muted small' }, state.map.royal.allianceName)); // the holder's name; the tag is in the title
         return;
     }
     const how = { hand: 'tile.by_hand', step: 'tile.from_step' }; // the tracker's holders need no note: it is where holders come from
@@ -247,7 +267,7 @@ function renderChanges() {
     el('changes-title').textContent = t('changes.title');
     el('changes-zone').textContent = t('changes.zone', { zone: zoneName() });
     el('changes-zone').hidden = state.changes.length === 0; // times to explain only where there are some
-    const all = state.changes.filter((change) => tileById(change.id));
+    const all = state.changes.filter((change) => tileById(change.id)).slice(0, CHANGES_MAX);
     const rows = state.showAllChanges ? all : all.slice(0, CHANGES_SHOWN);
     const more = el('changes-more');
     more.hidden = all.length <= CHANGES_SHOWN;
@@ -299,7 +319,9 @@ function renderAlliances(owners) {
 function onSelect(tile) {
     state.selected = state.selected === tile.id ? null : tile.id; // a second click on the framed tile lets go of it (and, for the admin, still does what a click does)
     state.notice = null;
-    if (state.canEdit && tile.kind !== 'royal') {
+    if (state.replayAt !== null) {
+        if (state.canEdit) state.notice = { text: t('replay.read_only') }; // the history can only be looked at
+    } else if (state.canEdit && tile.kind !== 'royal') {
         if (state.mode === 'owners') {
             if (apiIds().has(tile.id)) state.notice = { text: t('notice.api_owned') };
             else state.draft = paint(state.draft, tile.id, state.paintAid);
@@ -515,6 +537,35 @@ function renderPlan(evaluation) {
     if (!state.isAdmin) box.append(h('p', { className: 'muted small' }, t('plan.read_only')));
 }
 
+/** "Mon, 28 Dec, 03:00" (local), the page's language: the selected step of the map history. */
+const formatStep = (ms) => new Date(ms).toLocaleString(state.lang, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** The map history's bar: the slider (one position per reset, Now last), its buttons, the selected moment as the headline and the hint. The nodes stay (index.html): only their values move, so a slider being dragged isn't rebuilt under the finger. */
+function renderReplay(steps) {
+    const { box, when, range, prev, next, now, hint } = replayBar;
+    box.hidden = steps.length === 0;
+    if (steps.length === 0) return;
+    const position = replayPosition(steps);
+    range.max = String(steps.length);
+    range.value = String(position);
+    prev.disabled = position === 0;
+    next.disabled = now.disabled = position === steps.length;
+    const label = state.replayAt === null ? t('replay.now') : formatStep(state.replayAt);
+    box.classList.toggle('past', state.replayAt !== null);
+    when.textContent = label; // the selected day, as the headline of the bar
+    range.setAttribute('aria-valuetext', label);
+    hint.textContent = [t('replay.hint'), state.changesTruncated ? t('replay.truncated') : null].filter(Boolean).join(' ');
+    hint.style.visibility = state.replayAt === null ? 'hidden' : 'visible'; // only hidden at Now: the bar keeps its height
+}
+
+/** Moves the map history to a position of the slider (the resets from 0; the last position, or beyond, is Now). */
+function goToStep(position) {
+    const steps = replayStepList();
+    state.replayAt = position >= steps.length ? null : steps[Math.max(0, position)];
+    state.notice = null;
+    render();
+}
+
 /** Everything the page shows, from the state. */
 function render() {
     document.title = t('header.title');
@@ -526,23 +577,28 @@ function render() {
     el('legend').textContent = t('map.legend');
     el('legend').hidden = !state.canSeePlan; // it explains the star of the target zone
     for (const button of exportButtons) button.disabled = !state.map;
+    const steps = replayStepList();
+    if (state.replayAt !== null && !steps.includes(state.replayAt)) state.replayAt = null; // that step is gone: back to Now
+    const past = state.replayAt === null ? null : replayView(steps);
     const links = currentChain();
     state.stepIndex = Math.min(state.stepIndex, links.length - 1);
     const { owners, released, evaluation, protection: shielded } = isCurrent() ? { owners: baseOwners(), released: {}, evaluation: evaluate(NO_STEP, baseOwners(), ourAid()), protection: {} } : links[state.stepIndex];
     const step = currentStep();
     const results = new Map(evaluation.actions.map((action) => [`${action.type}:${action.id}`, action]));
     const editingPlan = state.canEdit && state.mode === 'plan';
-    const protection = state.showProtection ? protectionTexts(owners, released) : {};
+    const protection = state.showProtection && !past ? protectionTexts(owners, released) : {}; // the history is ownership only
+    const shown = past ? past.owners : withRoyal(owners);
     el('map').replaceChildren(
         drawMap(
             {
-                owners: withRoyal(owners),
-                released,
+                owners: shown,
+                released: past ? {} : released, // the plan is not drawn on the history
                 ourAid: ourAid(),
-                take: step.take,
-                release: step.release,
-                results,
-                candidates: editingPlan ? new Set(candidates(step, owners, ourAid(), shielded)) : null,
+                take: past ? [] : step.take,
+                release: past ? [] : step.release,
+                results: past ? new Map() : results,
+                candidates: editingPlan && !past ? new Set(candidates(step, owners, ourAid(), shielded)) : null,
+                highlight: past?.highlight,
                 protection,
                 showTarget: state.canSeePlan,
                 selected: state.selected,
@@ -558,8 +614,9 @@ function render() {
     renderEditBar();
     renderSteps(links);
     renderStepDate();
-    renderCell(owners, released, results, protection);
-    renderAlliances(owners);
+    renderReplay(steps);
+    renderCell(shown, past ? {} : released, past ? new Map() : results, protection, Boolean(past));
+    renderAlliances(past ? past.owners : owners);
     renderUnlocks();
     renderChanges();
     renderPlan(evaluation);
@@ -638,6 +695,7 @@ async function loadChanges() {
     const { status, body } = await api('GET', '/api/territory/changes');
     if (status === 200) {
         state.changes = body.changes;
+        state.changesTruncated = Boolean(body.truncated);
         render();
     }
 }
@@ -681,6 +739,18 @@ async function start() {
             else localStorage.setItem(PROTECTION_KEY, '0');
             render();
         } });
+    replayBar = Object.fromEntries(['box', 'when', 'range', 'prev', 'next', 'now', 'hint'].map((part) => [part, el(part === 'box' ? 'replay' : `replay-${part}`)]));
+    replayBar.range.setAttribute('aria-label', t('replay.title'));
+    replayBar.range.oninput = () => goToStep(Number(replayBar.range.value));
+    for (const [part, key, arrow] of [['prev', 'replay.prev', '◀'], ['next', 'replay.next', '▶']]) {
+        replayBar[part].textContent = arrow;
+        replayBar[part].setAttribute('aria-label', t(key));
+        replayBar[part].title = t(key);
+    }
+    replayBar.prev.onclick = () => goToStep(replayPosition(replayStepList()) - 1);
+    replayBar.next.onclick = () => goToStep(replayPosition(replayStepList()) + 1);
+    replayBar.now.textContent = t('replay.now');
+    replayBar.now.onclick = () => goToStep(Infinity);
     exportButtons = [1, 2].map((version) => {
         const button = el(`export-v${version}`);
         button.textContent = t(`options.exportV${version}`);

@@ -54,6 +54,16 @@ button.link-button:disabled { color: var(--text-2); }
 #map-card { position: relative; }
 .export-links { position: absolute; top: 12px; right: 12px; display: flex; gap: 12px; }
 
+/* the map history under the map: a slider over the daily resets, Now at its end */
+.replay { margin-top: 8px; padding: 8px 12px; background: var(--map-stat); border: 1px solid var(--map-border); border-radius: 8px; }
+.replay.past { border-color: var(--link); } /* looking at the past: the panel says so */
+.replay-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; margin-bottom: 6px; }
+.replay-when { font-size: 18px; line-height: 1.3; }
+.replay-hint { margin-left: auto; } /* hidden with visibility on a day not in the past: the bar keeps its height */
+.replay.past .replay-when { color: var(--link); }
+.replay-row { display: flex; align-items: center; gap: 8px; }
+.replay-row input[type="range"] { flex: 1; min-width: 0; }
+
 /* the options under the map */
 .options { margin-top: 8px; }
 .options label { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); cursor: pointer; }

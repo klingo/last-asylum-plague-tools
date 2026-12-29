@@ -14,6 +14,15 @@
     "exportV1": "Exportar JSON V1",
     "exportV2": "Exportar JSON V2"
   },
+  "replay": {
+    "title": "Historial del mapa",
+    "now": "Ahora",
+    "hint": "Con borde: cambió de manos en las 24 h anteriores.",
+    "prev": "Día anterior",
+    "next": "Día siguiente",
+    "read_only": "El historial es de solo lectura: vuelve a Ahora para editar.",
+    "truncated": "Esta lista no incluye el historial más antiguo."
+  },
   "alliances": {
     "title": "Territorios por alianza",
     "alliance": "Alianza",

@@ -11,12 +11,12 @@
  * = `{ id, kind, tag, from, aid, fromAid, at, since }` (`id` the tile; `kind` is `take`, `tag` holds it now and `from` held it before, `null` for nobody, or `abandon`, `tag` held it
  * and nobody does now, `from` `null`; `aid` and `fromAid` are those holders' alliance ids, `null` where there is none; `at` and `since` are scans in ms), so that the ids sort newest first and, within one read, in the map's reading order;
  * and the snapshot the next read is compared with, `territory` / `snapshot` = `{ kid, scanAt, tags, ids, until }` (the server and the scan, ms, of the last read, each listed
- * tile's holder's tag, `{ id: tag }`, `''` for nobody, and alliance id, `{ id: alliance id }`, `null` for nobody, and each tile's last known protection end, `{ id: Unix seconds }`). The page gets the newest `SHOW_CHANGES` (`readChanges`).
+ * tile's holder's tag, `{ id: tag }`, `''` for nobody, and alliance id, `{ id: alliance id }`, `null` for nobody, and each tile's last known protection end, `{ id: Unix seconds }`). The page gets the newest `HISTORY_LIMIT` (`readChanges`).
  *
  * A holder is the alliance's id, not its tag: an alliance that renames itself (WLV became WINK) is no change, the snapshot only takes the new tag. Where a side has no id (nobody, a
  * row without one, a snapshot from before the ids were kept: it has no `ids`) the tags are compared instead.
  *
- * The protection timers are recorded too, for a replay of the map's history later (nothing reads them yet): a tile whose `protectedUntil` is a new end gives a row of its own kind,
+ * The protection timers are recorded too, for a later version of the map history (`public/territory/replay.js` replays ownership only; nothing reads these yet): a tile whose `protectedUntil` is a new end gives a row of its own kind,
  * `territory_protect` / the same id scheme as a change's = `{ id, until, was, at, since }` (`until` the new end in Unix seconds, `was` the last known one, `null` for none), so that undoing the
  * row restores the protection before it. The kind is apart from `territory_change` so that the changes the page lists are not diluted. A difference of `PROTECT_JITTER_S` or less is the same protection
  * (no row); a tile with no protection now writes nothing and keeps its last end (the end is in the past then: expiry is implicit).
@@ -28,8 +28,8 @@
 import { getDoc, latestDocs, putStatement } from '../../db.js';
 import { TILES } from '../../../public/territory/grid.js';
 
-/** How many of the newest changes the route gives (the page shows 10 of them, 50 on request). */
-export const SHOW_CHANGES = 50;
+/** How many of the newest changes the route gives: the Recent changes card shows the newest 50 of them, the map history (`public/territory/replay.js`) all of them. */
+export const HISTORY_LIMIT = 2000;
 /** A protection end that moves by no more than this many seconds is the same protection (the tracker may round it differently between two scans). */
 export const PROTECT_JITTER_S = 60;
 
@@ -102,7 +102,8 @@ export async function recordChanges(env, found) {
     if (protections.length > 0) console.log(`server ${found.kid}: ${protections.length} protection rows recorded`);
 }
 
-/** The newest `SHOW_CHANGES` changes, newest first (none before the first one is found). */
+/** The newest `HISTORY_LIMIT` changes, newest first (none before the first one is found), and whether there are older ones left out (`truncated`). */
 export async function readChanges(env) {
-    return (await latestDocs(env.DB, 'territory_change', SHOW_CHANGES)).map((text) => JSON.parse(text));
+    const rows = (await latestDocs(env.DB, 'territory_change', HISTORY_LIMIT + 1)).map((text) => JSON.parse(text));
+    return { changes: rows.slice(0, HISTORY_LIMIT), truncated: rows.length > HISTORY_LIMIT };
 }
