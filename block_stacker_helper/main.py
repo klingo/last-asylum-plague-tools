@@ -45,6 +45,9 @@ import vision as V  # noqa: E402
 MOVING_TOO_LONG = 5.0  # s of a moving screen after which the log says why the marks are gone
 RESULTS = {"won": "Back or Next Stage", "lost": "Back or Challenge Again"}  # result screens, and what they offer
 STUCK_AFTER = 3.0  # s a still screen may look "not at rest" before it is read as it is (a misreading, not an animation)
+NO_EFFECT_AFTER = 4.0  # s after a drag in which the screen must change, or the game took no notice of it
+MAX_RETRIES = 3  # drags in a row the game may ignore before auto-drag pauses (each time it reads the board afresh and drags again)
+F9_WAITS = 6.0  # s an F9 press waits for a board at rest to drag (a press while the board is still being read)
 RECORD_AFTER = 5.0  # s after the board left the screen that the advisor still records (the result screen)
 
 
@@ -199,7 +202,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     tracker = T.Tracker(prof)
     last_window_check = time.monotonic()
     prev = analysed = None  # signatures of the previous grab / of the frame last analysed
-    auto = {"on": args.auto_drag, "drags": 0, "awaiting": None, "start": time.monotonic() + 3, "pending": None, "advice": None}
+    auto = {"on": args.auto_drag, "drags": 0, "awaiting": None, "start": time.monotonic() + 3, "pending": None, "advice": None,
+            "misses": 0, "f9_since": None}
     # "advice": (analysis, screen signature) of the settled board the marks are shown for, what F9 drags
     if args.auto_drag:
         print(f"auto-drag ON: starts in 3 s, F8 pauses / resumes, at most {args.max_drags} drags. Ctrl+C stops.")
@@ -301,8 +305,10 @@ def cmd_run(args: argparse.Namespace) -> int:
     def one_step() -> None:
         """F9: drag the first move of the advice on screen once, with auto-drag on or off. The advisor's doubts do not stop it
         (the person pressing the key sees the arrow), but the log names them."""
+        auto["f9_since"] = None
         if auto["advice"] is None:
-            say("F9: no advice for a settled board yet, wait for READY")
+            auto["f9_since"] = time.monotonic()  # (dragged as soon as the board is ready)
+            say(f"F9: the board is not ready yet, dragging as soon as it is (within {F9_WAITS:.0f} s)")
             return
         a, shot_sig = auto["advice"]
         if not a.plan.moves:
@@ -339,14 +345,20 @@ def cmd_run(args: argparse.Namespace) -> int:
             one_step()
         if auto["awaiting"] is not None:
             if changed:
-                auto["awaiting"] = None  # the game reacted to the drag
-            elif time.monotonic() - auto["awaiting"] > 4.0:
-                auto["awaiting"], analysed = None, None
-                paused = ": auto-drag paused (F8 resumes)" if args.auto_drag else ""
-                if args.auto_drag:
-                    auto["on"] = False
-                show([], f"the drag had no effect{paused}", ("NO RESPONSE", ERROR))
-                say(f"the last drag had no effect (a dialog in the way?){paused}")
+                auto["awaiting"], auto["misses"] = None, 0  # the game reacted to the drag
+            elif time.monotonic() - auto["awaiting"] > NO_EFFECT_AFTER:
+                auto["awaiting"], analysed = None, None  # (the board is read afresh, so a new drag is planned on what is there now)
+                auto["misses"] += 1
+                if args.auto_drag and auto["on"] and auto["misses"] <= MAX_RETRIES:
+                    show([], "the drag had no effect: looking again", ("NO RESPONSE", ERROR))
+                    say(f"the last drag had no effect (an animation still running, a dialog in the way?): reading the board again, "
+                        f"retry {auto['misses']} of {MAX_RETRIES}")
+                else:
+                    paused = ": auto-drag paused (F8 resumes)" if args.auto_drag else ""
+                    if args.auto_drag:
+                        auto["on"] = False
+                    show([], f"the drag had no effect{paused}", ("NO RESPONSE", ERROR))
+                    say(f"the last drag had no effect (a dialog in the way?){paused}")
         if stable or not changed:
             said["moving"] = None
         if changed:
@@ -403,6 +415,11 @@ def cmd_run(args: argparse.Namespace) -> int:
                     if a.tip:
                         say(a.tip)
                     auto["advice"] = (a, sig)
+                    if auto["f9_since"] is not None:  # an F9 press that came before the board was ready
+                        waited = time.monotonic() - auto["f9_since"]
+                        if waited <= F9_WAITS:
+                            one_step()
+                        auto["f9_since"] = None
                 analysed = sig
                 auto["pending"] = None
                 if a is not None and args.auto_drag and maybe_drag(a, sig):

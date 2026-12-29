@@ -177,3 +177,11 @@ def test_the_score_is_read_from_the_bar(prof):
         assert V.read_progress(cv2.imread(str(FIXTURES / name)), prof) == (score, 400)
     assert V.read_progress(np.zeros((1920, 1080, 3), np.uint8), prof) is None  # (no text)
     assert V.read_frame(cv2.imread(str(FIXTURES / "stage5_cyan_under_blue.png")), prof).progress == (44, 400)
+
+
+def test_the_face_of_the_tile_above_is_not_a_tall_stack_on_this_one(prof):
+    """A stack of 3 yellow blocks above a stack of 2 red ones: the yellow face lies where the top of a 14-block stack on the
+    lower tile would, and was read as that (the board then held a ghost for a whole stage, and the tile above vanished)."""
+    frame = V.read_frame(cv2.imread(str(FIXTURES / "stage7_yellow_face_above_short_red_stack.png")), prof)
+    by_tile = {(c.col, c.row): (prof.letter(c.top), c.n) for c in frame.cells if c.kind == "stack"}
+    assert by_tile[(2, 4)] == ("R", 2) and by_tile[(2, 3)][0] == "Y"

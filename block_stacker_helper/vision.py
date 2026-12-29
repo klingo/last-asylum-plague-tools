@@ -168,6 +168,11 @@ MATCHES = 3  # of them that must show the face's colour (the others may fall on 
 MAX_BLOCKS = 14  # the tallest stack looked for (13 was seen; a face this high on the screen is hardly a stack)
 
 
+FACE_NEAR = 25.0  # RGB distance to a palette face colour below which a pixel is taken for a top face (and not for a side band)
+GHOST_FROM = 12  # blocks from which a face may be that of the tile above (its stack of h blocks looks like h + 11.5 here)
+MAX_FACE_BANDS = 1  # of the bands between a stack's top face and its base that may look like a face (an icon's edge, a glow)
+
+
 SHADE_MARGIN = 10  # red values around the blue / cyan threshold that do not end a run (a face's shading)
 
 
@@ -186,6 +191,23 @@ def _run_start(img: np.ndarray, prof: G.Profile, x: int, y: int, name: str) -> i
                 break
         y -= 1
     return y
+
+
+def _on_its_sides(img: np.ndarray, prof: G.Profile, x: int, under: int, cy: int, covered_from: int | None) -> bool:
+    """Is what lies between a face's bottom (`under`) and the tile's base only side bands, as it is under the top face of a
+    stack? Another face down there (a short stack's own top, say) means the "face" is that of the stack on the tile above,
+    which a tall stack on this tile would look just like (a 3-block stack above a 2-block one reads as 14 blocks)."""
+    t = prof.tile
+    end = cy + t["base"] - 8
+    if covered_from is not None:
+        end = min(end, covered_from - 2)
+    faces = 0
+    for y in range(under, end, t["band"]):
+        rgb = rgb_at(img, x, y)
+        face = min(_dist(rgb, c[FACE]) for c in prof.colors.values())
+        side = min(_dist(rgb, c[SIDE]) for c in prof.colors.values())
+        faces += face < FACE_NEAR and face < side
+    return faces <= MAX_FACE_BANDS
 
 
 def stack_top(img: np.ndarray, prof: G.Profile, cx: int, cy: int, covered_from: int | None = None) -> tuple[str, int] | None:
@@ -219,7 +241,7 @@ def stack_top(img: np.ndarray, prof: G.Profile, cx: int, cy: int, covered_from: 
         starts = [_run_start(img, prof, px, y0, name) for px in xs]
         under = top_edge + t["face_h"] + 4  # just below the face: the stack's side band, of the same hue, unless covered
         side_ok = (covered_from is not None and under >= covered_from - 2) or block_color(rgb_at(img, x, under), prof) == name
-        if side_ok and all(a is not None and abs(a - top_edge) <= 4 for a in starts):
+        if side_ok and all(a is not None and abs(a - top_edge) <= 4 for a in starts) and (n < GHOST_FROM or _on_its_sides(img, prof, x, under, cy, covered_from)):
             return face_color(img, prof, name, x, y0 - 4, y0 + 15), n
     return None
 
