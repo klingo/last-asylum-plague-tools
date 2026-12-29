@@ -317,7 +317,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 `.venv/Scripts/python -m pip install -r requirements.txt`; use `python -m pip`, a moved venv's `pip.exe` points at the old path).
 
 ```bash
-.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 95, game_ad_ranking_capture: 174)
+.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 99, game_ad_ranking_capture: 174)
 .venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong and block_stacker_helper: gui.py / start_gui.bat)
 ```
 
@@ -411,6 +411,8 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   file with a better network, `--fresh` starts over). Without the file the formula of `solver.board_value` plays. Retrain
   after changing the features (`solver_fast.NF`), the stage table, the spawn model or the rules model: an old file no longer
   fits a changed `NF` / `HID`.
+  The game's tray can show groups far longer than the 2 to 6 blocks the simulation spawns (3 orange + 7 pink = 10 was seen), so
+  `solver_fast.plan` sizes its arrays to the longest group; the simulated spawn model (`solver.SIZES`) is still the 2 to 6 of the first recordings.
 - `benchmark.py [games]` (`main.py benchmark`, the launcher's "Test the solver") plays simulated Stages 4, 5 and 6
   (`benchmark.STAGES`, from the recordings; Stage 5 starts empty) on all processors and prints, per stage, the win rate with its
   95 % interval for random placement, the solver with the formula and the solver as the advisor plays; the solver's result is

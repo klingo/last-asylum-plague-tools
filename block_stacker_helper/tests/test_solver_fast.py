@@ -156,3 +156,12 @@ def test_the_benchmark_command_prints_the_stages_and_keeps_the_result(tmp_path, 
 def test_prepare_solver_compiles_once_and_says_so(capsys):
     assert M.prepare_solver() is True
     assert "preparing the solver" in capsys.readouterr().out
+
+
+def test_a_tray_group_of_ten_blocks_is_planned_like_the_python_solver_does():
+    """The game showed a group of 3 orange and 7 pink blocks: longer than any the simulation spawns."""
+    layout = B.hex_layout({0: 2, 1: 2})[0]
+    long_group = SimpleNamespace(colors=("orange",) * 3 + ("pink",) * 7, locked=False)
+    groups = [long_group, SimpleNamespace(colors=("red",) * 2, locked=False), None]
+    assert same(S.plan(layout, [(), (), (), ()], groups, CLEAR, lookahead=False), F.plan(layout, [(), (), (), ()], groups, CLEAR, lookahead=False))
+    assert len(F.plan(layout, [(), (), (), ()], groups, CLEAR).moves) == 2  # (and with the lookahead)

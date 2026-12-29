@@ -30,7 +30,7 @@ import rules as R
 import solver as S
 
 MAXH = 64  # blocks a stack can hold (ten of a colour clear, so a taller one needs many colour changes)
-GMAX = 8  # blocks of a group
+GMAX = 8  # blocks of a simulated group (the game's tray can show longer ones: the arrays are as wide as the longest)
 NB = 6  # neighbours of a tile
 P_CLEAR, P_FREE, P_RUN, P_MIX, P_DEAD, P_MODE = range(6)  # the weights of `solver.board_value`, in a float array
 NF = 39  # features of a board
@@ -626,7 +626,8 @@ def plan(layout: R.Layout, stacks, groups, clear_size: int, net: np.ndarray | No
     for i, stack in enumerate(stacks):
         H0[i] = len(stack)
         S0[i, :len(stack)] = [ids[c] for c in stack]
-    g = np.zeros((3, GMAX), np.int8)
+    longest = max([len(group.colors) for group in list(groups)[:3] if group is not None] + [GMAX])
+    g = np.zeros((3, longest), np.int8)  # (a tray group of 10 blocks has been seen)
     gl = np.zeros(3, np.int32)
     avail = np.zeros(3, np.bool_)
     for slot, group in enumerate(list(groups)[:3]):

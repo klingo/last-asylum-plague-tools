@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 import vision as V
-from conftest import STAGE_5
+from conftest import FIXTURES, STAGE_5
 
 
 def letters(prof, tray):
@@ -150,3 +150,20 @@ def test_the_red_glow_around_the_screen_is_no_column_of_pink_stacks(prof):
 
     frame = V.read_frame(cv2.imread(str(FIXTURES / "stage6_pink_stacks_red_glow.png")), prof)
     assert all(c.col >= 0 for c in frame.cells)
+
+
+def tray_of(prof, name):
+    import cv2
+
+    return ["-" if g is None else "".join(prof.letter(c) for c in g.colors) for g in V.read_tray(V.canonical(cv2.imread(str(FIXTURES / name)), prof), prof)]
+
+
+def test_a_group_with_a_shaded_black_bottom_band_is_read(prof):
+    """The bottom band of a group is in shadow: a black one is darker than the profile's black, and the group was read as an empty slot."""
+    assert tray_of(prof, "stage6_black_under_blue_in_tray.png") == ["KKBBBB", "-", "-"]
+
+
+def test_a_tray_group_of_ten_blocks_is_read(prof):
+    """The game spawned 3 orange and 7 pink blocks as one group (the simulation's groups have 2 to 6), next to a black group
+    and a red one."""
+    assert tray_of(prof, "stage6_ten_block_group_in_tray.png") == ["OOOPPPPPPP", "KKKKK", "RR"]

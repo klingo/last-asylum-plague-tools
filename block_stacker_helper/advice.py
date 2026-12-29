@@ -105,7 +105,8 @@ def status_line(a: Analysis, prof: G.Profile) -> str:
         later = f" once the merge of move {first} has freed it" if first else ""
         parts.append(f"{k}: {group_name(prof, g.colors)} -> {tile_name(a, m.cell)}{later}{gain}")
     if not a.plan.moves:
-        parts.append("no group can be placed")
+        waiting = all(g is None for g in a.groups)  # (an empty tray: the next groups are on their way; a locked group is not that)
+        parts.append("waiting for the next groups" if waiting else "no group can be placed")
     if a.tip:
         parts.append(a.tip)
     return " | ".join(parts)

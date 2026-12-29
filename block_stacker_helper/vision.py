@@ -30,6 +30,8 @@ import game_profile as G
 SIDE, FACE, EMPTY, LOCKED = "side", "face", "empty", "locked"
 TILE_TOL = 18.0  # ... a tile's gray (empty or locked)
 SIDE_TOL = 40.0  # a band of a group's side
+DARK_SIDE_TOL = 60.0  # ... a shaded one (the group's bottom band), when it is also at least `DARK_MARGIN` times nearer to its colour than to any other
+DARK_MARGIN = 1.6
 ANCHOR_TOL = 30.0  # an anchor point of the board screen (RGB distance)
 
 
@@ -138,8 +140,9 @@ def read_group(img: np.ndarray, prof: G.Profile, slot_x: int) -> Group | None:
         rgb = rgb_at(img, x, y)
         sides = [(_dist(rgb, c[SIDE]), name) for name, c in prof.colors.items()]
         faces = [_dist(rgb, c[FACE]) for c in prof.colors.values()]
-        d, name = min(sides)
-        if d > SIDE_TOL or d > min(faces):
+        (d, name), second = sorted(sides)[:2]
+        shaded = d <= DARK_SIDE_TOL and d * DARK_MARGIN <= second[0]  # (the bottom band of a group is in shadow: darker, still clearly one colour)
+        if (d > SIDE_TOL and not shaded) or d > min(faces):
             break  # the top block's face (or the background above it)
         colors.append(name)
         y -= t["band"]

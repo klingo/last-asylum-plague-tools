@@ -1,6 +1,9 @@
 """The advice a screen gets: marks, status line, drag, tips (the recorded stage skips without `recordings/`)."""
 
+from types import SimpleNamespace
+
 import advice as A
+import game_profile as G
 import rules as R
 import solver as S
 import track as T
@@ -117,3 +120,11 @@ def test_a_tile_missing_from_a_screen_does_not_shift_the_plans_tiles(prof):
         assert a.layout.xy[m.cell] == (seen[key].x, seen[key].y)  # the marks go where that tile is
         assert A.tile_name(a, m.cell) == f"({key[0]},{key[1]})"
     assert tracker.keys[gone] not in {a.keys[m.cell] for m in a.plan.moves}  # the hidden tile is no place for a group
+
+
+def test_an_empty_tray_says_it_waits_for_the_next_groups():
+    frame = V.Frame(None, (), (None, None, None))
+    a = A.Analysis(frame, R.Layout((), (), frozenset()), [], [None, None, None], S.Plan())
+    assert "waiting for the next groups" in A.status_line(a, G.load())
+    a.groups = [SimpleNamespace(colors=("red",), locked=True), None, None]  # a locked group is not an empty tray
+    assert "no group can be placed" in A.status_line(a, G.load())
