@@ -217,8 +217,10 @@ def cmd_run(args: argparse.Namespace) -> int:
     if not args.no_record:
         import recorder
 
+        log = recorder.LogSink()
+        log.tee()  # (what the advisor prints goes into the stage's recording folder as advisor.log)
         rec = recorder.AutoRecorder(G.recordings_dir(args.profile), source.describe(), {"profile": args.profile, "by": "advisor"},
-                                    on_event=lambda m: print(m, flush=True))
+                                    on_event=lambda m: print(m, flush=True), log=log)
     game = {"board": False, "gone": 0.0}  # a board on screen now?, and since when not
     view: tuple = ([], "", screen_scale, ("STARTING", BUSY))  # what the overlay currently shows
     said = {"last": "", "moving": None}
@@ -410,8 +412,9 @@ def cmd_run(args: argparse.Namespace) -> int:
                     show(A.build_marks(a, prof),
                          f"{A.status_line(a, prof)}{doubt} | {time.monotonic() - started:.1f}s{auto_note()}", ("READY", READY))
                     if tracker.guessed:
-                        say(f"the screen stood still for {STUCK_AFTER:.0f} s but never looked like a board at rest: advice from "
-                            "what it shows, with doubt (a stack may be misread)")
+                        why = "; ".join(T.rest_problems(frame)) or "no reason found"
+                        say(f"the screen stood still for {STUCK_AFTER:.0f} s but never looked like a board at rest ({why}): "
+                            "advice from what it shows, with doubt (a stack may be misread)")
                     if a.tip:
                         say(a.tip)
                     auto["advice"] = (a, sig)
@@ -463,6 +466,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     keys.close()
     if rec is not None:
         rec.close()
+        log.untee()
     source.close()
     return 0
 

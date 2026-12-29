@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import os
+import sys
+import threading
 import time
 from collections import deque
 from datetime import datetime
@@ -139,13 +141,82 @@ class _Frames:
         return self._describe
 
 
+class LogSink:
+    """The advisor's console output, kept with the stage it belongs to: `advisor.log` in the stage's recording folder, so what
+    the advisor said and did can be read back with the screens. Output from before the folder exists (the start-up lines, the
+    "recording this game" line) is held back and written first; between two stages it is held back for the next one."""
+
+    HELD = 3000  # chunks of output held back at most
+
+    def __init__(self):
+        self.held: deque[str] = deque(maxlen=self.HELD)
+        self.file = None
+        self.lock = threading.Lock()
+
+    def write(self, text: str) -> None:
+        with self.lock:
+            if self.file is None:
+                self.held.append(text)
+                return
+            try:
+                self.file.write(text)
+                self.file.flush()
+            except (OSError, ValueError):
+                self.file = None  # (the log is a convenience: a full disk must not stop the advisor)
+
+    def attach(self, path: Path) -> None:
+        """Start writing to `path` (the folder is made if it is not there yet), the held-back output first."""
+        with self.lock:
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                self.file = open(path, "w", encoding="utf-8")
+                self.file.write("".join(self.held))
+                self.file.flush()
+                self.held.clear()
+            except OSError:
+                self.file = None
+
+    def detach(self) -> None:
+        with self.lock:
+            if self.file is not None:
+                self.file.close()
+            self.file = None
+
+    def tee(self) -> None:
+        """Copy everything printed from now on (stdout and stderr, tracebacks too) into the sink."""
+        sys.stdout, sys.stderr = _Tee(sys.stdout, self), _Tee(sys.stderr, self)
+
+    def untee(self) -> None:
+        for name in ("stdout", "stderr"):
+            stream = getattr(sys, name)
+            if isinstance(stream, _Tee):
+                setattr(sys, name, stream.stream)
+
+
+class _Tee:
+    """A text stream that passes everything on and copies it into a `LogSink`."""
+
+    def __init__(self, stream, sink: LogSink):
+        self.stream, self.sink = stream, sink
+
+    def write(self, text: str) -> int:
+        self.sink.write(text)
+        return self.stream.write(text)
+
+    def flush(self) -> None:
+        self.stream.flush()
+
+    def __getattr__(self, name: str):  # (encoding, isatty, ...)
+        return getattr(self.stream, name)
+
+
 class AutoRecorder:
     """Records the frames the advisor grabs anyway (no second connection to the device, the advisor is not slowed
     down): `record` runs in a background thread on them, one folder per stage. A folder is only created once a frame
     arrives, so a session without a game leaves nothing behind."""
 
-    def __init__(self, root: Path, describe: str, extra: dict | None = None, on_event=print):
-        self.root, self.describe, self.extra, self.on_event = root, describe, extra or {}, on_event
+    def __init__(self, root: Path, describe: str, extra: dict | None = None, on_event=print, log: LogSink | None = None):
+        self.root, self.describe, self.extra, self.on_event, self.log = root, describe, extra or {}, on_event, log
         self.source: _Frames | None = None
         self.thread = None
         self.folder: Path | None = None
@@ -166,6 +237,8 @@ class AutoRecorder:
             self.thread = threading.Thread(target=self._run, args=(self.source, self.folder), daemon=True)
             self.thread.start()
             self.on_event(f"recording this game to {self.folder}")
+            if self.log is not None:
+                self.log.attach(self.folder / "advisor.log")
         try:
             self.source.queue.put_nowait(img)
         except queue.Full:  # the disk is slower than the advisor right now: skip a frame rather than wait
@@ -192,6 +265,8 @@ class AutoRecorder:
             except (OSError, ValueError):
                 pass  # the recording stays, without its result
             self.on_event(f"recorded {self.folder.name} ({self.saved} boards, {result})")
+            if self.log is not None:
+                self.log.detach()
         self.source = self.thread = None
         self.saved = 0
         self.result = None

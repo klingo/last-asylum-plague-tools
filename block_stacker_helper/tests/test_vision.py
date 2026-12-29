@@ -185,3 +185,19 @@ def test_the_face_of_the_tile_above_is_not_a_tall_stack_on_this_one(prof):
     frame = V.read_frame(cv2.imread(str(FIXTURES / "stage7_yellow_face_above_short_red_stack.png")), prof)
     by_tile = {(c.col, c.row): (prof.letter(c.top), c.n) for c in frame.cells if c.kind == "stack"}
     assert by_tile[(2, 4)] == ("R", 2) and by_tile[(2, 3)][0] == "Y"
+
+
+def test_a_blue_stack_in_front_of_a_cyan_one_is_read_up_to_its_own_top(prof):
+    """The cyan stack's shaded sides look blue where they stick out above the blue face: the blue stack's height was then
+    unreadable (n = 0) and the board never looked like one at rest."""
+    frame = V.read_frame(cv2.imread(str(FIXTURES / "stage7_blue_in_front_of_cyan.png")), prof)
+    by_tile = {(c.col, c.row): (prof.letter(c.top), c.n) for c in frame.cells if c.kind == "stack"}
+    assert by_tile[(2, 1)] == ("B", 5) and by_tile[(2, 0)] == ("C", 2)
+    assert all(n > 0 for _, n in by_tile.values())
+
+
+def test_a_black_stack_in_front_of_black_layers_is_read_up_to_its_own_top(prof):
+    """The yellow stack behind it has black bottom layers: its darker side bands are no more of the black face."""
+    frame = V.read_frame(cv2.imread(str(FIXTURES / "stage7_black_in_front_of_black_layers.png")), prof)
+    by_tile = {(c.col, c.row): (prof.letter(c.top), c.n) for c in frame.cells if c.kind == "stack"}
+    assert by_tile[(0, 2)] == ("K", 2) and by_tile[(0, 1)] == ("Y", 4)

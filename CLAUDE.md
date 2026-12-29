@@ -318,7 +318,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 `.venv/Scripts/python -m pip install -r requirements.txt`; use `python -m pip`, a moved venv's `pip.exe` points at the old path).
 
 ```bash
-.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 105, game_ad_ranking_capture: 174)
+.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 109, game_ad_ranking_capture: 174)
 .venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong and block_stacker_helper: gui.py / start_gui.bat)
 ```
 
@@ -468,6 +468,20 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   (`DARK_SIDE_TOL`), and a face that lies within the side tolerance of its colour (pink's, darker in the tray than in the
   profile) is told from the sides by being much brighter than the band below it (`FACE_JUMP`); before that a pink-topped group
   read 1 to 5 blocks too long.
+- `vision._run_start` ends the run of a face's colour where the stack behind begins. Two stacks of near colours need extra
+  care there: blue vs cyan (a blue face's run goes up into the dark side bands of a cyan stack behind it, whose red value is as
+  low as blue's: it ends where the green value stays above `BLUE_GREEN_MAX` over `CYAN_SPAN`, three points, because the thin
+  rims between a blue stack's own bands reach the same green) and black (a black face's run ends where the pixel gets darker
+  by more than `BLACK_STEP`: the black bottom layers of a stack behind are side bands). When such a run was misjudged the stack's
+  height was unreadable (`n = 0`) and the board never looked at rest, so the advisor stood still for minutes (Stage 7).
+- `track.rest_problems(frame)` lists why a board does not look like one at rest (a stack of unreadable height, touching stacks
+  with the same top colour); `at_rest` is "no problems", and the "never looked like a board at rest" message of `main.py` names
+  them. After `STUCK_AFTER` s the advisor reads the board as it is, with doubt (`tracker.guessed`): auto-drag then does not drag, F9 does.
+- The advisor's console output is saved with every stage it records, as `advisor.log` in the stage's recording folder
+  (`recorder.LogSink`: `main.py run` copies stdout and stderr into it, tracebacks too; what is printed before a stage's folder
+  exists, the start-up lines and the "recording this game" line, is held back and written first; the time between two stages
+  goes into the next stage's log). Read it with the frames to see what the advisor said and did (drags, F9 presses, mismatches,
+  tips, screens). It is not written with `--no-record`.
 
 ## Game AD Ranking Capture
 

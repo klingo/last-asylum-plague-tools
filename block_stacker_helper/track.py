@@ -37,18 +37,25 @@ class Step:
     seen: int  # tiles that were compared
 
 
-def at_rest(frame: V.Frame) -> bool:
-    """Does the board look like one the game is waiting on? Mid-merge and mid-clear screens do not: a stack whose height
-    could not be read, or two touching stacks with the same top colour. (A stack of ten or more blocks is no sign of a
-    clear: its colours are mixed as often as not, only the top colour and the height are seen.)"""
+def rest_problems(frame: V.Frame) -> list[str]:
+    """What keeps the board from looking like one the game is waiting on (empty: it does). Mid-merge and mid-clear screens
+    do not: a stack whose height could not be read, or two touching stacks with the same top colour. (A stack of ten or
+    more blocks is no sign of a clear: its colours are mixed as often as not, only the top colour and the height are seen.)"""
     layout = R.make_layout(frame.cells)
     tops = [(c.top if c.kind == "stack" else None) for c in frame.cells]
+    problems = []
     for i, c in enumerate(frame.cells):
         if c.kind == "stack" and c.n <= 0:
-            return False
-        if tops[i] is not None and any(tops[j] == tops[i] for j in layout.neighbors[i]):
-            return False
-    return True
+            problems.append(f"{c.top} stack at ({c.col},{c.row}) of unreadable height")
+        for j in layout.neighbors[i]:
+            if tops[i] is not None and tops[j] == tops[i] and i < j:
+                other = frame.cells[j]
+                problems.append(f"touching {tops[i]} stacks at ({c.col},{c.row}) and ({other.col},{other.row})")
+    return problems
+
+
+def at_rest(frame: V.Frame) -> bool:
+    return not rest_problems(frame)
 
 
 def observed(frame: V.Frame, index: dict[tuple[int, int], int], n: int) -> list[tuple[str | None, int]]:

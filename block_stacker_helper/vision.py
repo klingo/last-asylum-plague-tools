@@ -173,6 +173,9 @@ GHOST_FROM = 12  # blocks from which a face may be that of the tile above (its s
 MAX_FACE_BANDS = 1  # of the bands between a stack's top face and its base that may look like a face (an icon's edge, a glow)
 
 
+BLACK_STEP = 15  # a black face is this much brighter (RGB mean) than the black side bands of a stack behind it
+BLUE_GREEN_MAX = 120  # the green value above which a pixel is cyan, not blue (blue faces ~100, cyan's dark sides ~130 to 150 with a red value as low as blue's)
+CYAN_SPAN = (1, 5, 9)  # px above a pixel that must all be that green: the rims between a blue stack's bands (1 to 3 px wide) reach 126 too
 SHADE_MARGIN = 10  # red values around the blue / cyan threshold that do not end a run (a face's shading)
 
 
@@ -184,10 +187,14 @@ def _run_start(img: np.ndarray, prof: G.Profile, x: int, y: int, name: str) -> i
         return None
     pair = next((r["alt_median_r"] for r in prof.hsv["ranges"] if r["color"] == name and "alt" in r), None)
     cyan = pair is not None and rgb_at(img, x, y)[0] >= pair
+    face = float(np.mean(rgb_at(img, x, y)))
     while y > 0 and block_color(rgb_at(img, x, y - 1), prof) == name:
+        if name == "black" and face - float(np.mean(rgb_at(img, x, y - 1))) > BLACK_STEP:
+            break  # (the darker side bands of a black layer of the stack behind, not more of the face)
         if pair is not None:
             red = rgb_at(img, x, y - 1)[0]
-            if (cyan and red < pair - SHADE_MARGIN) or (not cyan and red > pair + SHADE_MARGIN):
+            cyan_above = y > max(CYAN_SPAN) and all(rgb_at(img, x, y - d)[1] > BLUE_GREEN_MAX for d in CYAN_SPAN)
+            if (cyan and red < pair - SHADE_MARGIN) or (not cyan and (red > pair + SHADE_MARGIN or cyan_above)):
                 break
         y -= 1
     return y

@@ -57,6 +57,8 @@ def test_mid_animation_screens_are_not_at_rest(prof):
     assert not T.at_rest(V.Frame(None, (stack(0, 0, "red", 0),), ()))  # a stack whose height could not be read
     assert T.at_rest(V.Frame(None, (stack(0, 0, "red", 3), stack(0, 1, "blue", 2)), ()))
     assert T.at_rest(V.Frame(None, (stack(0, 0, "red", 12),), ()))  # ten or more blocks of mixed colours are a stack like any
+    assert T.rest_problems(two_reds) == ["touching red stacks at (0,0) and (0,1)"]  # (what the stuck message tells the player)
+    assert T.rest_problems(V.Frame(None, (stack(2, 1, "blue", 0),), ())) == ["blue stack at (2,1) of unreadable height"]
 
 
 def test_which_groups_left_the_tray():

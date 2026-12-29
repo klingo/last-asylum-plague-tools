@@ -1,6 +1,7 @@
 """Frame capture, drags and the recorder (no emulator needed)."""
 
 import struct
+import sys
 
 import numpy as np
 import pytest
@@ -191,6 +192,42 @@ def test_the_advisor_records_each_stage_into_its_own_folder(tmp_path):
     assert sorted(p.name for p in folders[1].glob("*.png")) == ["000.png"]
     assert (folders[1] / "game.json").exists()
     rec.close()  # closing twice is harmless
+
+
+def test_each_stage_keeps_what_the_advisor_printed_while_it_was_recorded(tmp_path, capsys):
+    log = recorder.LogSink()
+    log.tee()
+    try:
+        print("start-up line")  # (before any folder exists: held back)
+        rec = recorder.AutoRecorder(tmp_path, "test", {"profile": "p"}, on_event=print, log=log)
+        for img in (board(200), board(200)):
+            rec.feed(img)
+        print("a drag")
+        rec.new_game()
+        print("between two stages")
+        for img in (board(250), board(250)):
+            rec.feed(img)
+        sys.stderr.write("a traceback\n")
+        rec.close()
+    finally:
+        log.untee()
+    first, second = (f / "advisor.log" for f in sorted(tmp_path.iterdir()))
+    text = first.read_text(encoding="utf-8")
+    assert text.startswith("start-up line\nrecording this game to ") and "a drag" in text and "recorded " in text
+    assert "between two stages" not in text
+    assert second.read_text(encoding="utf-8").startswith("between two stages\nrecording this game to ")  # held back for the next stage
+    assert "a traceback" in second.read_text(encoding="utf-8")
+    assert "a drag" in capsys.readouterr().out  # the console still gets everything
+    assert not isinstance(sys.stdout, recorder._Tee)
+
+
+def test_a_log_sink_survives_a_folder_that_cannot_be_written(tmp_path):
+    log = recorder.LogSink()
+    blocked = tmp_path / "file"
+    blocked.write_text("x")
+    log.attach(blocked / "advisor.log")  # a folder cannot be made below a file
+    log.write("still fine")
+    log.detach()
 
 
 def test_the_profile_and_its_recordings_folder():
