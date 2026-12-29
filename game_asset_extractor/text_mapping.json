@@ -308,6 +308,9 @@
  "events:events.mystic_cabinet.name": {
   "source": "tables/GiftBase:891000001.giftName"
  },
+ "events:events.new_year_market.name": {
+  "source": "tables/ActivityDisplay:1001202.name"
+ },
  "events:events.origin_of_the_curse.name": {
   "source": "tables/ActivityDisplay:5300101.name"
  },
@@ -1387,6 +1390,9 @@
  },
  "pack_data:exchange_shops.halloween_bazaar_shop.name": {
   "source": "tables/ActivityDisplay:8200503.name"
+ },
+ "pack_data:exchange_shops.new_year_market_shop.name": {
+  "source": "tables/ActivityDisplay:1001202.name"
  },
  "pack_data:exchange_shops.recluse_merchant.name": {
   "source": "tables/ActivityDisplay:6000101.name"
@@ -2713,6 +2719,21 @@
  },
  "pack_data:packages.login_rewards.name": {
   "source": "tables/GiftBase:311000001.giftName"
+ },
+ "pack_data:packages.market_deluxe_pack.name": {
+  "source": "tables/GiftBase:999205002.giftName"
+ },
+ "pack_data:packages.market_majestic_pack.name": {
+  "source": "tables/GiftBase:999205004.giftName"
+ },
+ "pack_data:packages.market_premium_pack.name": {
+  "source": "tables/GiftBase:999205001.giftName"
+ },
+ "pack_data:packages.market_rare_pack.name": {
+  "source": "tables/GiftBase:999205003.giftName"
+ },
+ "pack_data:packages.market_supreme_pack.name": {
+  "source": "tables/GiftBase:999205005.giftName"
  },
  "pack_data:packages.might_special_pack.name": {
   "source": "tables/GiftBase:800006006.giftName"
