@@ -48,6 +48,26 @@ def test_a_different_board_starts_a_new_stage(prof, frames):
     assert tracker.layout.size == 4
 
 
+def test_a_block_in_flight_over_the_board_does_not_start_a_new_stage(prof):
+    """A block flying over the middle of a ring is read as a stack on a place that is no tile: the memory of the board must
+    survive that (it was thrown away, and the advisor then distrusted its own memory for a turn)."""
+    def cell(col, row, kind="empty", color=None, n=0):
+        return V.Cell(col, row, 240 + 150 * col, 569 + 150 * row + 75 * (col % 2), kind, color, n)
+
+    ring = [cell(c, r) for c in range(3) for r in range(3) if (c, r) != (1, 1)]
+    tracker = T.Tracker(prof)
+    assert tracker.update(V.Frame(None, tuple(ring), ()))
+    stage = tracker.base
+    tracker.update(V.Frame(None, tuple(ring + [cell(1, 1, "stack", "orange", 0)]), ()), force=True)
+    assert tracker.base is stage and tracker.layout.size == 8  # one stray stack: the same stage
+    tracker.update(V.Frame(None, tuple(ring + [cell(1, 1, "empty")]), ()))
+    assert tracker.base is not stage and tracker.layout.size == 9  # a tile that was never there: another stage
+    stage = tracker.base
+    tracker.update(V.Frame(None, tuple(ring + [cell(1, 1, "empty"), cell(5, 1, "stack", "red", 3), cell(5, 2, "stack", "red", 3)]), ()),
+                   force=True)
+    assert tracker.base is not stage  # two strays: another stage
+
+
 def test_mid_animation_screens_are_not_at_rest(prof):
     def stack(col, row, color, n):
         return V.Cell(col, row, 240 + 150 * col, 569 + 150 * row + 75 * (col % 2), "stack", color, n)

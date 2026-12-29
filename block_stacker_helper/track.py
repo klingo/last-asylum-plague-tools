@@ -24,6 +24,7 @@ import vision as V
 
 MAX_GROUPS = 3  # groups placed between two screens that are searched (the tray holds three)
 MAX_MISMATCH = 2  # tiles that may still differ after a placement for it to be believed
+MAX_STRAYS = 1  # stacks off the stage's tiles a screen may show without being another stage (a block flying over the board is read as one)
 
 
 @dataclass
@@ -178,8 +179,10 @@ class Tracker:
         """Take a screen in. True when it showed a board at rest (or `force`: take it in as it is) and `stacks` now
         describe it."""
         known = {(c.col, c.row) for c in frame.cells}
-        if self.base is None or not known <= set(self.index) or len(known) < 0.7 * len(self.index):
-            self.reset()  # another board: a new stage (a tile missed by vision now and then is no reason)
+        strays = [c for c in frame.cells if (c.col, c.row) not in self.index]
+        if (self.base is None or len(strays) > MAX_STRAYS or any(c.kind != "stack" for c in strays)
+                or len(known) < 0.7 * len(self.index)):
+            self.reset()  # another board: a new stage (a tile missed by vision now and then is no reason, nor a block in flight)
             self._start(frame)
         # (a tile that is not on this screen, hidden by a stack in front of it, is no place to put a group either)
         locked = frozenset(self.index[(c.col, c.row)] for c in frame.cells if c.kind == "locked") | frozenset(

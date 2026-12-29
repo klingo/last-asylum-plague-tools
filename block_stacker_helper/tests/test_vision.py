@@ -201,3 +201,21 @@ def test_a_black_stack_in_front_of_black_layers_is_read_up_to_its_own_top(prof):
     frame = V.read_frame(cv2.imread(str(FIXTURES / "stage7_black_in_front_of_black_layers.png")), prof)
     by_tile = {(c.col, c.row): (prof.letter(c.top), c.n) for c in frame.cells if c.kind == "stack"}
     assert by_tile[(0, 2)] == ("K", 2) and by_tile[(0, 1)] == ("Y", 4)
+
+
+def test_the_icon_dots_of_the_face_behind_do_not_make_a_stack_unreadable(prof):
+    """The orange face behind a yellow stack has light yellow dots in its icon: the run of yellow at one of the three places
+    went on into them, the stack's height was not read and the board never looked at rest."""
+    frame = V.read_frame(cv2.imread(str(FIXTURES / "stage7_yellow_face_in_front_of_orange_icon.png")), prof)
+    by_tile = {(c.col, c.row): (prof.letter(c.top), c.n) for c in frame.cells if c.kind == "stack"}
+    assert by_tile[(3, 1)] == ("Y", 5) and by_tile[(3, 0)] == ("O", 2) and by_tile[(4, 1)] == ("C", 7)
+    assert all(n > 0 for _, n in by_tile.values())
+
+
+def test_a_cyan_face_under_the_dark_blue_bands_of_a_stack_behind_is_not_a_taller_blue_one(prof):
+    """The dark blue bands under a green face above, then a cyan face: read as one blue face of 5 blocks, not a cyan one of 3
+    (the blue stack next to it then looked like a merge in progress, with the board never at rest)."""
+    frame = V.read_frame(cv2.imread(str(FIXTURES / "stage7_cyan_face_under_blue_bands.png")), prof)
+    by_tile = {(c.col, c.row): (prof.letter(c.top), c.n) for c in frame.cells if c.kind == "stack"}
+    assert by_tile[(2, 1)] == ("C", 3) and by_tile[(3, 0)] == ("B", 5)
+    assert all(n > 0 for _, n in by_tile.values())

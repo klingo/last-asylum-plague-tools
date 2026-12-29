@@ -161,6 +161,8 @@ def read_tray(img: np.ndarray, prof: G.Profile) -> tuple[Group | None, ...]:
     return tuple(read_group(img, prof, x) for x in prof.tray["slots"])
 
 
+RUN_TOL = 4  # px a run may start away from a face's top edge
+RUN_OVER = 14  # px one of the three runs may go on above it (the light dot of an icon in the face behind)
 RUN_DX = 25  # px: the middle one of the three places along a face's top edge where `stack_top` tests where the run starts
 FACE_TESTS = (12, 20, 28, 36, 44)  # px below a face's top edge where its colour is tested (those a stack in front leaves visible)
 MIN_TESTS = 2  # of them that must be visible
@@ -175,6 +177,7 @@ MAX_FACE_BANDS = 1  # of the bands between a stack's top face and its base that 
 
 BLACK_STEP = 15  # a black face is this much brighter (RGB mean) than the black side bands of a stack behind it
 BLUE_GREEN_MAX = 120  # the green value above which a pixel is cyan, not blue (blue faces ~100, cyan's dark sides ~130 to 150 with a red value as low as blue's)
+CYAN_GREEN_MIN = 135  # the green value above which a face's pixel is cyan (cyan 150 and up, blue faces and bands 126 at most)
 CYAN_SPAN = (1, 5, 9)  # px above a pixel that must all be that green: the rims between a blue stack's bands (1 to 3 px wide) reach 126 too
 SHADE_MARGIN = 10  # red values around the blue / cyan threshold that do not end a run (a face's shading)
 
@@ -217,6 +220,26 @@ def _on_its_sides(img: np.ndarray, prof: G.Profile, x: int, under: int, cy: int,
     return faces <= MAX_FACE_BANDS
 
 
+def _one_shade(img: np.ndarray, prof: G.Profile, x: int, top_edge: int, offsets: list[int], seen: list[str | None]) -> bool:
+    """Do the test points of a blue / cyan face lie on one of the two (but for one, the fringe of an icon)? Block colour alone
+    cannot tell them apart, so the dark blue side bands of a stack behind plus a cyan face under them looked like one blue face
+    of more blocks. (Green tells them apart, not red: the red value drops by half in the lower part of a cyan face.)"""
+    for rule in prof.hsv["ranges"]:
+        if "alt" in rule and rule["color"] in seen:
+            cyan = [rgb_at(img, x, top_edge + d)[1] > CYAN_GREEN_MIN for d, c in zip(offsets, seen) if c == rule["color"]]
+            return min(sum(cyan), len(cyan) - sum(cyan)) <= 1
+    return True
+
+
+def _runs_start_at(starts: list[int | None], top_edge: int) -> bool:
+    """Do the runs of the face's colour at the three places start at the face's top edge? One place may go on a little above
+    it: the light icon of the face behind a stack can be of the same colour (yellow dots in an orange face), while the
+    glyph in a face never makes a run longer. The others must still agree."""
+    if any(a is None or not top_edge - RUN_OVER <= a <= top_edge + RUN_TOL for a in starts):
+        return False
+    return sum(abs(a - top_edge) <= RUN_TOL for a in starts) >= len(starts) - 1
+
+
 def stack_top(img: np.ndarray, prof: G.Profile, cx: int, cy: int, covered_from: int | None = None) -> tuple[str, int] | None:
     """(top colour, number of blocks) of the stack on the tile centred at (cx, cy), None if it cannot be read.
 
@@ -244,11 +267,13 @@ def stack_top(img: np.ndarray, prof: G.Profile, cx: int, cy: int, covered_from: 
         name = next((c for c in seen if c is not None), None)  # (a point on the icon glyph shows no block colour)
         if name is None or any(c not in (None, name) for c in seen) or seen.count(name) < min(MATCHES, len(offsets)):
             continue
+        if not _one_shade(img, prof, x, top_edge, offsets, seen):
+            continue
         y0 = top_edge + offsets[seen.index(name)]
         starts = [_run_start(img, prof, px, y0, name) for px in xs]
         under = top_edge + t["face_h"] + 4  # just below the face: the stack's side band, of the same hue, unless covered
         side_ok = (covered_from is not None and under >= covered_from - 2) or block_color(rgb_at(img, x, under), prof) == name
-        if side_ok and all(a is not None and abs(a - top_edge) <= 4 for a in starts) and (n < GHOST_FROM or _on_its_sides(img, prof, x, under, cy, covered_from)):
+        if side_ok and _runs_start_at(starts, top_edge) and (n < GHOST_FROM or _on_its_sides(img, prof, x, under, cy, covered_from)):
             return face_color(img, prof, name, x, y0 - 4, y0 + 15), n
     return None
 

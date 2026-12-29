@@ -318,7 +318,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 `.venv/Scripts/python -m pip install -r requirements.txt`; use `python -m pip`, a moved venv's `pip.exe` points at the old path).
 
 ```bash
-.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 109, game_ad_ranking_capture: 174)
+.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 112, game_ad_ranking_capture: 174)
 .venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong and block_stacker_helper: gui.py / start_gui.bat)
 ```
 
@@ -408,7 +408,7 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   `rules.py` are the readable Python model and the reference the tests compare it with (also what `evaluate` uses for the other
   merge rules; the compiled one knows "pure" only). The boards of the search are judged by a small network
   (`profiles/<name>/value_net.npy`: colour-blind features of the board > 64 tanh units > the points still to come), fitted by
-  `train_value.py` (fitted value iteration on simulated games of Stages 4, 5 and 6, about an hour; it only overwrites the
+  `train_value.py` (fitted value iteration on simulated games of Stages 4 to 7, about an hour; the shipped net was trained with `--focus "Stage 7"`; it only overwrites the
   file with a better network, `--fresh` starts over). Without the file the formula of `solver.board_value` plays. Retrain
   after changing the features (`solver_fast.NF`), the stage table, the spawn model or the rules model: an old file no longer
   fits a changed `NF` / `HID`.
@@ -425,13 +425,15 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   every group or leaves the board nearly full, and only on a tile after which every group fits and room is left
   (`solver.clear_gain`, a good chance of recovering), else Refresh / Move. (A Clear scores its blocks, which won the recorded
   Stage 6 game at 397/400, but the advisor does not play for that.)
-- `benchmark.py [games]` (`main.py benchmark`, the launcher's "Test the solver") plays simulated Stages 4, 5 and 6
+- `benchmark.py [games]` (`main.py benchmark`, the launcher's "Test the solver") plays simulated Stages 4 to 7
   (`benchmark.STAGES`, from the recordings; Stage 5 starts empty) on all processors and prints, per stage, the win rate with its
   95 % interval for random placement, the solver with the formula and the solver as the advisor plays; the solver's result is
   kept in the git-ignored `benchmark_result.json` and shown in the launcher. Last measured (500 games each, with the measured
-  spawn mix): Stage 4 99 %, Stage 5 100 %, Stage 6 (8 colours) 92 % (formula alone: 99 %, 100 %, 41 %); the same Stage 6 under the
-  first guess of the spawn mix (more two- and three-colour groups) was 66 %. The network was trained on the old mix: retraining
-  (`train_value.py`) may add a little. The simulation plays no event items. The finish search does not move these numbers (it
+  spawn mix, the net trained on Stages 4 to 7): Stage 4 100 %, Stage 5 100 %, Stage 6 (8 colours) 85 %, Stage 7 (8 colours, target
+  450, 20 tiles) 82 % (formula alone: 99 %, 100 %, 41 %, 57 %). The net from before Stage 7 was in the training played Stage 6 at 94 %
+  but Stage 7 at 55 % (it had learned the stages it saw: a new stage layout needs a retraining); the shipped one gives up some of
+  Stage 6 for Stage 7. A bigger lookahead (24 boards x 12 trays x beam 8 instead of 8 x 6 x 4) adds about 5 points on Stage 7 at
+  eight times the time per turn, and a bigger beam alone nothing: not adopted. The simulation plays no event items. The finish search does not move these numbers (it
   matters in single positions). Compare solver changes on 200+ games: 30 is noise. Everything that
   runs many games uses `solver_fast.run_threads`, which opts the process out of Windows' efficiency-core pinning
   (`prefer_fast_cores`): a background process otherwise runs on the efficiency cores only, half the speed on a hybrid CPU.
@@ -473,10 +475,20 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   low as blue's: it ends where the green value stays above `BLUE_GREEN_MAX` over `CYAN_SPAN`, three points, because the thin
   rims between a blue stack's own bands reach the same green) and black (a black face's run ends where the pixel gets darker
   by more than `BLACK_STEP`: the black bottom layers of a stack behind are side bands). When such a run was misjudged the stack's
-  height was unreadable (`n = 0`) and the board never looked at rest, so the advisor stood still for minutes (Stage 7).
+  height was unreadable (`n = 0`) and the board never looked at rest, so the advisor stood still for minutes (Stage 7). Two
+  more checks in `stack_top`: `_one_shade` (the points of a blue / cyan face must lie on one of the two, told by the green value
+  `CYAN_GREEN_MIN`, not the red value, which halves in the lower part of a cyan face: the dark blue bands of a mixed stack behind
+  plus a cyan face under them read as one blue face of more blocks) and `_runs_start_at` (one of the three runs may go on up to
+  `RUN_OVER` px above the face's top edge: the light dots of an orange face's icon behind a yellow stack are yellow; the other two
+  must agree).
 - `track.rest_problems(frame)` lists why a board does not look like one at rest (a stack of unreadable height, touching stacks
   with the same top colour); `at_rest` is "no problems", and the "never looked like a board at rest" message of `main.py` names
   them. After `STUCK_AFTER` s the advisor reads the board as it is, with doubt (`tracker.guessed`): auto-drag then does not drag, F9 does.
+- `Tracker.update` starts a new stage when a tile that is not on the stage's layout shows up or too many are gone; a single stack
+  off the tiles (`MAX_STRAYS`: a block flying over the ring's empty middle during a merge) is no reason, it once wiped the whole
+  memory and the next turn's placements were matched against nothing (16 tiles of mismatch). Auto-drag acts while the last
+  placement left at most `advice.DRAG_MISMATCH` (4) tiles different from the screen (chains of merges from three groups at once
+  are not always predicted; the screen wins in the memory anyway), else it waits for F9.
 - The advisor's console output is saved with every stage it records, as `advisor.log` in the stage's recording folder
   (`recorder.LogSink`: `main.py run` copies stdout and stderr into it, tracebacks too; what is printed before a stage's folder
   exists, the start-up lines and the "recording this game" line, is held back and written first; the time between two stages

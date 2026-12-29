@@ -64,7 +64,8 @@ def test_the_benchmark_stages_have_the_recorded_tiles_and_locks():
     for name, stage in B.STAGES.items():
         layout, need = B.layout_of(stage.cells, stage.locks)
         sizes[name] = (layout.size, sorted(need.values()), stage.colors, stage.target)
-    assert sizes == {"Stage 4": (21, [50, 100, 200], 6, 350), "Stage 5": (19, [], 6, 400), "Stage 6": (22, [200, 350], 8, 400)}
+    assert sizes == {"Stage 4": (21, [50, 100, 200], 6, 350), "Stage 5": (19, [], 6, 400), "Stage 6": (22, [200, 350], 8, 400),
+                     "Stage 7": (20, [200, 350], 8, 450)}
     layout, need = B.hex_layout({0: 2, 1: 2})
     assert layout.size == 4 and not need
 

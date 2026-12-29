@@ -58,7 +58,7 @@ TIPS = {
               "the result screen. The advisor records by itself (Record stages).",
     "evaluate": "Replays every recorded stage and compares the game's merge rules the advisor could use: the one that "
                 "predicts the recorded boards best is the one in use. Shows the table below.",
-    "benchmark": "Plays simulated games of Stages 4, 5 and 6 with the solver (and two weaker players to compare) on all "
+    "benchmark": "Plays simulated games of Stages 4 to 7 with the solver (and two weaker players to compare) on all "
                  "processors and shows how often the solver wins on each. A few minutes. Use it after the solver changed.",
     "folder": "Opens the folder with this profile's recordings.",
     "analyse": "Picks a screenshot of the game, marks the advice on it and opens the result.",

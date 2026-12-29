@@ -18,6 +18,9 @@ import vision as V
 MOVE_COLORS = ((132, 220, 61), (32, 176, 255), (255, 180, 108))  # BGR
 CLEAR_COLOR = (90, 90, 255)
 TROUBLE_FREE = 1  # free tiles left after the plan at or below which the board is in trouble
+# tiles the memory may have got wrong for the last placement for auto-drag to go on: the screen wins anyway, and three groups
+# merging in a chain are not always predicted; many more tiles mean a misread board
+DRAG_MISMATCH = 4
 
 
 @dataclass
@@ -158,6 +161,6 @@ def confidence(a: Analysis, tracker: T.Tracker) -> tuple[bool, str]:
         return False, "the screen could not be read as a board at rest"
     if a.tip:
         return False, "the board is in trouble: decide about the event items yourself"
-    if tracker.steps and tracker.steps[-1].mismatch > T.MAX_MISMATCH:
+    if tracker.steps and tracker.steps[-1].mismatch > DRAG_MISMATCH:
         return False, "the board memory did not match the screen"
     return True, ""

@@ -1,6 +1,6 @@
 """Plays whole stages against random groups to measure the solver (`python benchmark.py [games]`, or `main.py benchmark`).
 
-The stages are Stages 4, 5 and 6 of Joy Multiplied (`STAGES`: their tiles, locks, colours and target; Stage 5 starts empty
+The stages are Stages 4 to 7 of Joy Multiplied (`STAGES`: their tiles, locks, colours and target; Stage 5 starts empty
 here, the game puts three stacks on it). The groups that spawn are random, drawn like the ones seen in the recordings
 (`solver.sample_group`) from the colours of the stage. A game ends when a group cannot be placed (the board is full) or at
 the target. Three players are compared on the same spawns: every group on a random free tile, the solver with the
@@ -50,6 +50,8 @@ STAGES = {
     "Stage 5": Stage(_columns({0: range(4), 1: range(4), 2: (0, 1, 3, 4), 3: range(4), 4: range(1, 4)}), {}, 6, 400),
     "Stage 6": Stage(_columns({0: range(4), 1: range(-1, 4), 2: (0, 1, 3, 4), 3: range(5), 4: range(1, 5)}),
                      {(1, 2): 200, (3, 1): 350}, 8, 400),
+    "Stage 7": Stage(_columns({0: range(1, 5), 1: range(4), 2: (0, 1, 3, 4), 3: range(4), 4: range(1, 5)}),
+                     {(0, 4): 200, (4, 4): 350}, 8, 450),
 }
 PLAYERS = {"random": "random placement", "formula": "solver with the formula", "solver": "solver as the advisor plays"}
 
