@@ -32,6 +32,7 @@ TILE_TOL = 18.0  # ... a tile's gray (empty or locked)
 SIDE_TOL = 40.0  # a band of a group's side
 DARK_SIDE_TOL = 60.0  # ... a shaded one (the group's bottom band), when it is also at least `DARK_MARGIN` times nearer to its colour than to any other
 DARK_MARGIN = 1.6
+FACE_JUMP = 30.0  # a band of the same colour as the one below but this much further away in RGB is the top face (a face can be as near to a side's tolerance as pink's)
 ANCHOR_TOL = 30.0  # an anchor point of the board screen (RGB distance)
 
 
@@ -67,6 +68,7 @@ class Frame:
     cells: tuple[Cell, ...]
     tray: tuple[Group | None, ...]  # per slot: a group, or None (empty slot)
     origin: tuple[int, int] = (0, 0)  # (dx, dy) px the stage's lattice lies from the profile's
+    progress: tuple[int, int] | None = None  # (score, target) of the bar on top, None when it cannot be read
 
 
 def canonical(img: np.ndarray, prof: G.Profile) -> np.ndarray:
@@ -136,6 +138,7 @@ def read_group(img: np.ndarray, prof: G.Profile, slot_x: int) -> Group | None:
     if _dist(first, prof.tile_colors[LOCKED]) <= TILE_TOL:
         return Group((), locked=True)
     colors: list[str] = []
+    below, below_shaded = None, False
     while y > tray["y0"]:
         rgb = rgb_at(img, x, y)
         sides = [(_dist(rgb, c[SIDE]), name) for name, c in prof.colors.items()]
@@ -144,7 +147,10 @@ def read_group(img: np.ndarray, prof: G.Profile, slot_x: int) -> Group | None:
         shaded = d <= DARK_SIDE_TOL and d * DARK_MARGIN <= second[0]  # (the bottom band of a group is in shadow: darker, still clearly one colour)
         if (d > SIDE_TOL and not shaded) or d > min(faces):
             break  # the top block's face (or the background above it)
+        if colors and colors[-1] == name and not below_shaded and _dist(rgb, below) > FACE_JUMP:
+            break  # (the sides of one colour read alike band after band: a jump is the face, which the side's tolerance may take in)
         colors.append(name)
+        below, below_shaded = rgb, d > SIDE_TOL
         y -= t["band"]
     if not colors or y > tray["base_y"] - 6 - t["band"] * 20:
         return Group(tuple(colors)) if colors else None
@@ -328,4 +334,44 @@ def read_frame(img: np.ndarray, prof: G.Profile, origin: tuple[int, int] | None 
     cells = read_board(img, prof, found)
     if len(cells) < 5:
         return None
-    return Frame(img, cells, read_tray(img, prof), found)
+    return Frame(img, cells, read_tray(img, prof), found, read_progress(img, prof))
+
+
+# --- the score text ------------------------------------------------------------------------------------------------
+def _glyph_bits(mask: np.ndarray, size: tuple[int, int]) -> list[list[int]]:
+    """A glyph's white pixels, cut to its box and scaled to `size` (w, h), as rows of 0 / 1."""
+    ys, xs = np.nonzero(mask)
+    box = mask[ys.min():ys.max() + 1, xs.min():xs.max() + 1].astype(np.float32)
+    return (cv2.resize(box, size, interpolation=cv2.INTER_AREA) >= 0.5).astype(int).tolist()
+
+
+def _glyphs(img: np.ndarray, prof: G.Profile) -> list[list[list[int]]]:
+    """The glyphs of the progress bar's text, left to right, as bit rows."""
+    x0, y0, x1, y1 = prof.progress["box"]
+    mask = (img[y0:y1, x0:x1].min(axis=2) >= prof.progress["white"]).astype(np.uint8)
+    cols = np.nonzero(mask.sum(axis=0))[0]
+    out, start, prev = [], None, None
+    for c in list(cols) + [None]:
+        if start is not None and (c is None or c != prev + 1):
+            out.append(_glyph_bits(mask[:, start:prev + 1], tuple(prof.progress["glyph"])))
+            start = None
+        if c is not None and start is None:
+            start = c
+        prev = c
+    return out
+
+
+def read_progress(img: np.ndarray, prof: G.Profile) -> tuple[int, int] | None:
+    """(score, target) from the bar's text "score/target" (the white digits, matched against the profile's digits.json);
+    None when the text cannot be read as that."""
+    if not prof.progress:
+        return None
+    templates = prof.digits()
+    text = ""
+    for bits in _glyphs(canonical(img, prof), prof):
+        diff, char = min((int(np.sum(np.array(bits) != np.array(t))), ch) for ch, t in templates.items())
+        if diff > prof.progress["glyph"][0] * prof.progress["glyph"][1] // 5:
+            return None  # (something other than the text is white up there)
+        text += char
+    score, _, target = text.partition("/")
+    return (int(score), int(target)) if score.isdigit() and target.isdigit() and int(target) > 0 else None

@@ -46,3 +46,48 @@ def test_a_key_tapped_between_two_looks_counts_as_pressed(monkeypatch):
         monkeypatch.setattr(hotkeys, "ctypes", fake(state))
         assert hotkeys.key_pressed(hotkeys.VK_F9) is expected
     assert hotkeys.VK_F9 == hotkeys.VK_F8 + 1
+
+
+def test_a_hotkey_registered_with_windows_sees_every_tap_and_one_held_elsewhere_is_polled(monkeypatch):
+    import queue
+    import time
+    from types import SimpleNamespace
+
+    import hotkeys
+
+    messages = queue.Queue()
+    given_back = []
+
+    class User32:
+        def RegisterHotKey(self, hwnd, key_id, modifiers, vk):
+            return vk == hotkeys.VK_F9  # (F8 is held by another program)
+
+        def GetMessageW(self, ref, *rest):
+            tapped = messages.get()
+            if tapped is None:
+                return 0
+            ref._obj.message, ref._obj.wParam = hotkeys.WM_HOTKEY, tapped
+            return 1
+
+        def UnregisterHotKey(self, hwnd, key_id):
+            given_back.append(key_id)
+
+        def PostThreadMessageW(self, thread, message, w, l):
+            messages.put(None)
+
+    keys = hotkeys.Hotkeys((hotkeys.VK_F8, hotkeys.VK_F9), SimpleNamespace(user32=User32(), kernel32=SimpleNamespace(GetCurrentThreadId=lambda: 7)))
+    assert keys.registered == {hotkeys.VK_F8: False, hotkeys.VK_F9: True}
+    assert not keys.pressed(hotkeys.VK_F9)
+    messages.put(hotkeys.VK_F9)
+    for _ in range(100):  # (the thread picks the message up)
+        if keys.pressed(hotkeys.VK_F9):
+            break
+        time.sleep(0.02)
+    else:
+        raise AssertionError("the tap was not seen")
+    assert not keys.pressed(hotkeys.VK_F9)  # (one tap, counted once)
+    looks = iter([True, True, False, True])  # F8: pressed, still held, released, pressed again
+    monkeypatch.setattr(hotkeys, "key_pressed", lambda vk: next(looks))
+    assert [keys.pressed(hotkeys.VK_F8) for _ in range(4)] == [True, False, False, True]
+    keys.close()
+    assert given_back == [hotkeys.VK_F9]

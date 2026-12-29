@@ -2,7 +2,7 @@
 auto-drag and a tip about the event items when the board is in trouble.
 
 Marks are dicts in canonical px for `overlay.Overlay`: `rect`, `arrow` (a group's slot to its tile) and `text`; colours
-are BGR. Move 1 is green, 2 amber, 3 light blue; the tile Destroy should clear is red.
+are BGR. Move 1 is green, 2 amber, 3 light blue; the tile the Clear item should empty is red.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import track as T
 import vision as V
 
 MOVE_COLORS = ((132, 220, 61), (32, 176, 255), (255, 180, 108))  # BGR
-DESTROY_COLOR = (90, 90, 255)
+CLEAR_COLOR = (90, 90, 255)
 TROUBLE_FREE = 1  # free tiles left after the plan at or below which the board is in trouble
 
 
@@ -28,9 +28,10 @@ class Analysis:
     groups: tuple  # the tray: Group or None per slot
     plan: S.Plan
     tip: str = ""
-    destroy: int | None = None  # tile the Destroy item should clear, if that is the tip
+    clear_tile: int | None = None  # tile the Clear item should empty, if that is the tip
     policy: str | None = None  # the merge rule the plan was made with
     keys: tuple | None = None  # (column, row) of every tile of the layout, by tile index (the plan's tile numbers)
+    left: int = 0  # points the stage still needs (0: not known)
 
     def __post_init__(self):
         if self.keys is None:  # a layout made from this screen's cells, in their order
@@ -69,29 +70,33 @@ def analyze(frame: V.Frame, tracker: T.Tracker, think: bool = True) -> Analysis 
     prof, layout, stacks = tracker.prof, tracker.layout, tracker.stacks
     groups = tracker.tray
     policy = tracker.policy or R.MERGE_POLICY
+    score, target = frame.progress or (0, 0)
+    left = max(target - score, 0)
     if policy == "pure":  # (the compiled search knows this merge rule only; the others are for `evaluate`)
         import solver_fast as SF  # (the commands that analyse checked that numba is installed)
 
-        plan = SF.plan(layout, stacks, groups, prof.clear_size, SF.load_net(prof.dir))
+        plan = SF.plan(layout, stacks, groups, prof.clear_size, SF.load_net(prof.dir), left=left)
     else:
         plan = S.plan(layout, stacks, groups, prof.clear_size, policy)
-    a = Analysis(frame, layout, list(stacks), groups, plan, policy=tracker.policy, keys=tracker.keys)
+    a = Analysis(frame, layout, list(stacks), groups, plan, policy=tracker.policy, keys=tracker.keys, left=left)
     if think:
-        a.tip, a.destroy = item_tip(a, prof, tracker.policy)
+        a.tip, a.clear_tile = item_tip(a, prof, tracker.policy)
     return a
 
 
 def item_tip(a: Analysis, prof: G.Profile, policy: str | None) -> tuple[str, int | None]:
-    """A tip about Destroy / Refresh when the plan cannot place every group or leaves the board nearly full."""
+    """A tip about the items, only for a board that is about to be lost (the plan cannot place every group or leaves it nearly
+    full): Clear when emptying a stack lets every group in with room to spare, else Refresh (or Move). Never an item for
+    points."""
     n_groups = sum(1 for g in a.groups if g is not None and not g.locked)
     if n_groups == 0:
         return "", None
     free_after = len(R.free_cells(a.layout, a.plan.board))
     if len(a.plan.moves) == n_groups and free_after > TROUBLE_FREE:
         return "", None
-    best = S.destroy_gain(a.layout, a.stacks, a.groups, prof.clear_size, policy)
+    best = S.clear_gain(a.layout, a.stacks, a.groups, prof.clear_size, policy, TROUBLE_FREE)
     if best is not None:
-        return f"board nearly full: use Destroy on {tile_name(a, best[0])}", best[0]
+        return f"board nearly full: use Clear on {tile_name(a, best[0])}", best[0]
     return "board nearly full: use Refresh (or Move)", None
 
 
@@ -107,6 +112,8 @@ def status_line(a: Analysis, prof: G.Profile) -> str:
     if not a.plan.moves:
         waiting = all(g is None for g in a.groups)  # (an empty tray: the next groups are on their way; a locked group is not that)
         parts.append("waiting for the next groups" if waiting else "no group can be placed")
+    if a.left and a.plan.cleared >= a.left:
+        parts.append(f"THIS TURN WINS THE STAGE ({a.plan.cleared} cleared, {a.left} needed)")
     if a.tip:
         parts.append(a.tip)
     return " | ".join(parts)
@@ -129,10 +136,10 @@ def build_marks(a: Analysis, prof: G.Profile) -> list[dict]:
         marks.append({"type": "arrow", "x0": sx, "y0": sy - 60, "x1": x, "y1": y + 20, "color": color, "width": 2 if first else 5})
         marks.append({"type": "text", "x": x - 16, "y": y - 30, "text": str(k + 1), "color": color, "big": True})
         marks.append({"type": "text", "x": sx - 10, "y": sy - 90, "text": str(k + 1), "color": color, "big": True})
-    if a.destroy is not None:
-        x, y = a.layout.xy[a.destroy]
-        marks.append({"type": "rect", "x0": x - 75, "y0": y - 70, "x1": x + 75, "y1": y + 70, "color": DESTROY_COLOR, "width": 5})
-        marks.append({"type": "text", "x": x - 60, "y": y, "text": "DESTROY", "color": DESTROY_COLOR, "big": True})
+    if a.clear_tile is not None:
+        x, y = a.layout.xy[a.clear_tile]
+        marks.append({"type": "rect", "x0": x - 75, "y0": y - 70, "x1": x + 75, "y1": y + 70, "color": CLEAR_COLOR, "width": 5})
+        marks.append({"type": "text", "x": x - 60, "y": y, "text": "CLEAR", "color": CLEAR_COLOR, "big": True})
     return marks
 
 

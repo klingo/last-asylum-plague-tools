@@ -199,10 +199,15 @@ def cmd_run(args: argparse.Namespace) -> int:
     tracker = T.Tracker(prof)
     last_window_check = time.monotonic()
     prev = analysed = None  # signatures of the previous grab / of the frame last analysed
-    auto = {"on": args.auto_drag, "drags": 0, "awaiting": None, "start": time.monotonic() + 3, "f8": False, "f9": False, "pending": None, "advice": None}
+    auto = {"on": args.auto_drag, "drags": 0, "awaiting": None, "start": time.monotonic() + 3, "pending": None, "advice": None}
     # "advice": (analysis, screen signature) of the settled board the marks are shown for, what F9 drags
     if args.auto_drag:
         print(f"auto-drag ON: starts in 3 s, F8 pauses / resumes, at most {args.max_drags} drags. Ctrl+C stops.")
+    keys = hotkeys.Hotkeys((hotkeys.VK_F8, hotkeys.VK_F9) if args.auto_drag else (hotkeys.VK_F9,))
+    for name, vk in (("F8", hotkeys.VK_F8), ("F9", hotkeys.VK_F9)):
+        if vk in keys.registered:
+            print(f"{name} is ready as a hotkey." if keys.registered[vk] else
+                  f"{name} is held by another program (BlueStacks?): the advisor looks at the key 4 times a second instead, a quick tap may be missed.")
     print("F9 drags the first step of the advice once (also without auto-drag).")
     rec = None
     if not args.no_record:
@@ -324,17 +329,14 @@ def cmd_run(args: argparse.Namespace) -> int:
         changed = changed or stuck  # a screen that stays "not at rest" is looked at again, taken as it is
         if time.monotonic() - last_window_check > 2:
             follow_window(shot)
-        if args.auto_drag:
-            pressed = hotkeys.key_pressed(hotkeys.VK_F8)
-            if pressed and not auto["f8"]:  # F8 toggles
-                auto["on"] = not auto["on"]
-                say("auto-drag resumed (F8)" if auto["on"] else "auto-drag paused (F8 resumes)")
-                show(view[0], view[1].split(" | AUTO")[0] + auto_note(), view[3])
-            auto["f8"] = pressed
-        pressed = hotkeys.key_pressed(hotkeys.VK_F9)
-        if pressed and not auto["f9"]:
+        if args.auto_drag and keys.pressed(hotkeys.VK_F8):  # F8 toggles
+            auto["on"] = not auto["on"]
+            say("auto-drag resumed (F8)" if auto["on"] else "auto-drag paused (F8 resumes)")
+            show(view[0], view[1].split(" | AUTO")[0] + auto_note(), view[3])
+        if keys.pressed(hotkeys.VK_F9):
+            print(time.strftime("%H:%M:%S ") + "F9 pressed", flush=True)  # (not through `say`: every press shows)
+            said["last"] = ""
             one_step()
-        auto["f9"] = pressed
         if auto["awaiting"] is not None:
             if changed:
                 auto["awaiting"] = None  # the game reacted to the drag
@@ -441,6 +443,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         overlay.root.mainloop()
     except KeyboardInterrupt:
         pass
+    keys.close()
     if rec is not None:
         rec.close()
     source.close()

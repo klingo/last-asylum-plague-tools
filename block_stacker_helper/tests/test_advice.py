@@ -43,9 +43,9 @@ def _crowded(prof):
 
 def test_a_nearly_full_board_gets_an_item_tip(prof):
     a = _crowded(prof)
-    tip, destroy = A.item_tip(a, prof, None)
+    tip, clear_tile = A.item_tip(a, prof, None)
     assert "nearly full" in tip
-    assert destroy is None or 0 <= destroy < 4
+    assert clear_tile is None or 0 <= clear_tile < 4
 
 
 def test_auto_drag_is_not_confident_when_the_board_is_in_trouble(prof):
@@ -93,7 +93,7 @@ def test_a_mark_on_a_taken_tile_is_always_the_waiting_kind_on_the_stage_5_board(
     a = A.analyze(frame, tracker)
     taken = [(c.x, c.y) for i, c in enumerate(frame.cells) if a.stacks[i]]
     for m in A.build_marks(a, prof):
-        if m["type"] == "rect" and m["color"] != A.DESTROY_COLOR and ((m["x0"] + m["x1"]) // 2, (m["y0"] + m["y1"]) // 2) in taken:
+        if m["type"] == "rect" and m["color"] != A.CLEAR_COLOR and ((m["x0"] + m["x1"]) // 2, (m["y0"] + m["y1"]) // 2) in taken:
             assert m["width"] == 2
 
 
@@ -128,3 +128,26 @@ def test_an_empty_tray_says_it_waits_for_the_next_groups():
     assert "waiting for the next groups" in A.status_line(a, G.load())
     a.groups = [SimpleNamespace(colors=("red",), locked=True), None, None]  # a locked group is not an empty tray
     assert "no group can be placed" in A.status_line(a, G.load())
+
+
+def _finish(left, stacks, plan_cleared=0):
+    """An analysis of a made-up board: the stacks, the plan's cleared count and the points the stage still needs."""
+    cells = tuple(V.Cell(0, r, 240, 569 + 150 * r, "empty") for r in range(len(stacks)))
+    frame = V.Frame(None, cells, (None, None, None))
+    return A.Analysis(frame, R.make_layout(cells), list(stacks), frame.tray, S.Plan(board=list(stacks), cleared=plan_cleared), left=left)
+
+
+def test_no_item_is_advised_for_points(prof):
+    """The items only rescue a board that is about to be lost: a healthy one a Clear could finish gets no tip."""
+    a = _finish(3, [("red",) * 9, ("blue",) * 2, (), (), ()], plan_cleared=0)
+    a.groups = (V.Group(("green",)), None, None)
+    a.plan = S.plan(a.layout, a.stacks, a.groups, prof.clear_size)
+    assert A.item_tip(a, prof, None) == ("", None)
+
+
+def test_a_winning_turn_says_so():
+    prof = G.load()
+    a = _finish(10, [(), ()])
+    a.groups = (V.Group(("red",)), None, None)
+    a.plan = S.Plan([S.Move(0, 0, 12)], 0.0, [()] * 2, 12)
+    assert "THIS TURN WINS THE STAGE (12 cleared, 10 needed)" in A.status_line(a, prof)

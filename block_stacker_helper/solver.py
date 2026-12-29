@@ -34,8 +34,8 @@ LOOK_BOARDS = 8  # boards of this turn's search that the lookahead tries (the se
 LOOK_TRAYS = 6  # random trays of the next turn each of them is tried against
 LOOK_BEAM = 4  # boards kept per step of the search for the next turn
 
-SIZES, SIZE_WEIGHTS = (2, 3, 4, 5, 6), (7, 18, 22, 30, 22)  # blocks in a group, as the first recording showed them
-SEGMENTS, SEGMENT_WEIGHTS = (1, 2, 3), (25, 58, 17)  # colour segments in a group
+SIZES, SIZE_WEIGHTS = (2, 3, 4, 5, 6), (7, 21, 25, 29, 18)  # blocks in a group, as 441 groups of the recordings showed them (nothing longer than 6)
+SEGMENTS, SEGMENT_WEIGHTS = (1, 2, 3), (42, 45, 13)  # colour segments in a group, same count
 
 
 @dataclass(frozen=True)
@@ -140,17 +140,22 @@ def plan(layout: R.Layout, stacks, groups, clear_size: int, policy: str | None =
     return Plan(moves, value, board, cleared)
 
 
-def destroy_gain(layout: R.Layout, stacks, groups, clear_size: int, policy: str | None = None) -> tuple[int, float] | None:
-    """The tile whose stack the Destroy item should remove, with how much better the plan gets: (tile, gain), None
-    when no tile helps. Only worth it when the board is in trouble (the caller decides)."""
+def clear_gain(layout: R.Layout, stacks, groups, clear_size: int, policy: str | None = None, min_free: int = 1) -> tuple[int, float] | None:
+    """The tile whose stack the Clear item should remove to rescue the board, with how much better the plan gets:
+    (tile, gain). Only a tile after which every group of the tray can be placed and more than `min_free` tiles stay free
+    counts (a good chance of recovering); None when no tile does. The caller decides that the board is in trouble."""
     base = plan(layout, stacks, groups, clear_size, policy, lookahead=False).value
+    n_groups = sum(1 for g in groups if g is not None and not g.locked)
     best = None
     for i, stack in enumerate(stacks):
         if not stack:
             continue
         after = list(stacks)
         after[i] = ()
-        gain = plan(layout, after, groups, clear_size, policy, beam=12, lookahead=False).value - base
+        rescue = plan(layout, after, groups, clear_size, policy, beam=12, lookahead=False)
+        if len(rescue.moves) < n_groups or len(R.free_cells(layout, rescue.board)) <= min_free:
+            continue
+        gain = rescue.value - base
         if gain > 0 and (best is None or gain > best[1]):
             best = (i, gain)
     return best

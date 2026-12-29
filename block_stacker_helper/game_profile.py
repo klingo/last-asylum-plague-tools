@@ -9,7 +9,7 @@ rescaled to `canon_w` wide (the ADB frame of the 1080 x 1920 portrait game as it
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -31,6 +31,7 @@ class Profile:
     colors: dict  # name -> {"letter", "side", "face"}
     hsv: dict  # how a pixel is told to be a block colour whatever its shading (hue ranges)
     rules: dict
+    progress: dict = field(default_factory=dict)  # where the score text "score/target" is read (box, white level, glyph size); its digits are in digits.json
 
     @property
     def clear_size(self) -> int:
@@ -38,6 +39,10 @@ class Profile:
 
     def letter(self, color: str) -> str:
         return self.colors[color]["letter"]
+
+    def digits(self) -> dict[str, list]:
+        """The bit rows of the characters of the score text ("0" to "9" and "/"), cut from recorded frames."""
+        return json.loads((self.dir / "digits.json").read_text(encoding="utf-8"))
 
 
 def available() -> list[str]:
@@ -53,7 +58,7 @@ def load(name: str = DEFAULT_NAME) -> Profile:
     return Profile(
         name=name, dir=folder, canon_w=raw["canon_w"], lattice=raw["lattice"], tile=raw["tile"], tray=raw["tray"], anchors=raw["anchors"],
         screens=raw.get("screens", {}),
-        tile_colors=raw["tile_colors"], colors=raw["colors"], hsv=raw["hsv"], rules=raw["rules"],
+        tile_colors=raw["tile_colors"], colors=raw["colors"], hsv=raw["hsv"], rules=raw["rules"], progress=raw.get("progress", {}),
     )
 
 

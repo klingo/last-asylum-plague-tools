@@ -1,5 +1,6 @@
 """Reading the screen: the tray and the board of the recorded Stage 4 (skipped without `recordings/`) and of Stage 5 (tests/fixtures)."""
 
+import cv2
 import numpy as np
 import pytest
 
@@ -163,7 +164,16 @@ def test_a_group_with_a_shaded_black_bottom_band_is_read(prof):
     assert tray_of(prof, "stage6_black_under_blue_in_tray.png") == ["KKBBBB", "-", "-"]
 
 
-def test_a_tray_group_of_ten_blocks_is_read(prof):
-    """The game spawned 3 orange and 7 pink blocks as one group (the simulation's groups have 2 to 6), next to a black group
-    and a red one."""
-    assert tray_of(prof, "stage6_ten_block_group_in_tray.png") == ["OOOPPPPPPP", "KKKKK", "RR"]
+def test_a_group_with_pink_on_top_does_not_run_into_its_face(prof):
+    """Pink's top face (darker in the tray than the profile's) lies as near to the side tolerance as to the face colour: the
+    reader went on up the face and counted it as blocks (three orange and two pink read as 3 + 7, a group of 6 as 11)."""
+    assert tray_of(prof, "stage6_pink_group_in_tray.png") == ["OOOPP", "KKKKK", "RR"]
+
+
+def test_the_score_is_read_from_the_bar(prof):
+    """The text "score/target" on the progress bar, matched against the digits cut from the recordings."""
+    for name, score in (("stage5_green_under_yellow.png", 0), ("stage5_cyan_under_blue.png", 44), ("stage6_pink_stacks_red_glow.png", 171),
+                        ("stage5_cyan_sliver_behind_red.png", 194), ("stage5_tall_stacks_last_board.png", 399)):
+        assert V.read_progress(cv2.imread(str(FIXTURES / name)), prof) == (score, 400)
+    assert V.read_progress(np.zeros((1920, 1080, 3), np.uint8), prof) is None  # (no text)
+    assert V.read_frame(cv2.imread(str(FIXTURES / "stage5_cyan_under_blue.png")), prof).progress == (44, 400)

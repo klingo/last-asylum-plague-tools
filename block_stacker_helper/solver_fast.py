@@ -30,7 +30,7 @@ import rules as R
 import solver as S
 
 MAXH = 64  # blocks a stack can hold (ten of a colour clear, so a taller one needs many colour changes)
-GMAX = 8  # blocks of a simulated group (the game's tray can show longer ones: the arrays are as wide as the longest)
+GMAX = 8  # blocks of a simulated group (a longer group on the screen, e.g. a misread, widens the arrays)
 NB = 6  # neighbours of a tile
 P_CLEAR, P_FREE, P_RUN, P_MIX, P_DEAD, P_MODE = range(6)  # the weights of `solver.board_value`, in a float array
 NF = 39  # features of a board
@@ -38,11 +38,13 @@ HID = 64  # hidden units of the learned network
 P_NN = 8  # where its weights start (P_MODE 1): HID x NF input weights, HID biases, HID output weights, one output bias
 N_PARAMS = P_NN + HID * NF + 2 * HID + 1
 SIZES = np.array([2, 3, 4, 5, 6], np.int64)
-SIZE_WEIGHTS = np.array([7, 18, 22, 30, 22], np.float64)
+SIZE_WEIGHTS = np.array([7, 21, 25, 29, 18], np.float64)
 SEGMENTS = np.array([1, 2, 3], np.int64)
-SEGMENT_WEIGHTS = np.array([25, 58, 17], np.float64)
+SEGMENT_WEIGHTS = np.array([42, 45, 13], np.float64)
 
 
+FINISH_BEAM = 1000  # boards kept by the search for a turn that reaches the target (it only counts blocks cleared)
+FINISH_WITHIN = 60  # it is tried when no more points than this are missing (a turn has cleared up to 35)
 NET_FILE = "value_net.npy"  # in the profile's folder
 
 
@@ -523,9 +525,16 @@ def _seen(S, H, groups, glen, avail):
 
 
 @njit(cache=True, nogil=True)
-def _plan(S0, H0, groups, glen, avail, nb, ny, blocked, clear, P, beam, look, boards, trays, look_beam):
+def _plan(S0, H0, groups, glen, avail, nb, ny, blocked, clear, P, beam, look, boards, trays, look_beam, left):
     """`solver.plan`: (n, placed, best, S, H, value, moves, cleared) of the search with the lookahead choosing among
-    its `boards` best boards by how they cope with `trays` random next trays (made of the colours in play)."""
+    its `boards` best boards by how they cope with `trays` random next trays (made of the colours in play). `left` is the
+    points the stage still needs (0: not known): when this turn can clear that many, the turn that does is the plan."""
+    if 0 < left <= FINISH_WITHIN:
+        PF = P.copy()
+        PF[P_CLEAR] = 1e6  # (blocks cleared decide, the board's value only breaks ties)
+        fn, fplaced, fS, fH, fval, fmoves, fcl = _search_turn(S0, H0, groups, glen, avail, nb, ny, blocked, clear, PF, FINISH_BEAM)
+        if fn > 0 and fcl[0] >= left:
+            return fn, fplaced, 0, fS, fH, fval, fmoves, fcl
     palette = _seen(S0, H0, groups, glen, avail)
     n, placed, rS, rH, rval, rmoves, rcl = _search_turn(S0, H0, groups, glen, avail, nb, ny, blocked, clear, P, beam)
     best = 0
@@ -593,7 +602,8 @@ def play_game(seed, nb, ny, need, target, palette, player, P, beam, boards, tray
                     return score, turn + 1
         else:
             n, placed, best, rS, rH, rval, rmoves, rcl = _plan(S, H, groups, glen, avail, nb, ny, blocked, clear, P, beam,
-                                                                player == 2, boards, trays, look_beam)
+                                                                player == 2, boards, trays, look_beam,
+                                                                target - score if player == 2 else 0)
             if placed < 3:
                 return score, turn
             for k in range(3):
@@ -616,8 +626,9 @@ def layout_arrays(layout: R.Layout) -> tuple[np.ndarray, np.ndarray, np.ndarray]
 
 
 def plan(layout: R.Layout, stacks, groups, clear_size: int, net: np.ndarray | None = None, beam: int | None = None,
-         lookahead: bool = True) -> S.Plan:
-    """`solver.plan` on the compiled search (the merge policy is "pure"), with the learned `net` if given."""
+         lookahead: bool = True, left: int = 0) -> S.Plan:
+    """`solver.plan` on the compiled search (the merge policy is "pure"), with the learned `net` if given. `left` is the
+    points the stage still needs (0: not known); a turn that clears that many is the plan when there is one."""
     names = sorted({c for stack in stacks for c in stack} | {c for g in groups if g is not None for c in g.colors})
     ids = {name: i + 1 for i, name in enumerate(names)}
     T = layout.size
@@ -627,7 +638,7 @@ def plan(layout: R.Layout, stacks, groups, clear_size: int, net: np.ndarray | No
         H0[i] = len(stack)
         S0[i, :len(stack)] = [ids[c] for c in stack]
     longest = max([len(group.colors) for group in list(groups)[:3] if group is not None] + [GMAX])
-    g = np.zeros((3, longest), np.int8)  # (a tray group of 10 blocks has been seen)
+    g = np.zeros((3, longest), np.int8)  # (as wide as the longest group: a misread one may exceed GMAX)
     gl = np.zeros(3, np.int32)
     avail = np.zeros(3, np.bool_)
     for slot, group in enumerate(list(groups)[:3]):
@@ -638,7 +649,7 @@ def plan(layout: R.Layout, stacks, groups, clear_size: int, net: np.ndarray | No
     nb, ny, blocked = layout_arrays(layout)
     n, placed, best, rS, rH, rval, rmoves, rcl = _plan(
         S0, H0, g, gl, avail, nb, ny, blocked, clear_size, params(net), beam or S.BEAM, lookahead,
-        S.LOOK_BOARDS, S.LOOK_TRAYS, S.LOOK_BEAM)
+        S.LOOK_BOARDS, S.LOOK_TRAYS, S.LOOK_BEAM, left)
     if n == 0:
         return S.Plan(value=S.board_value(layout, stacks, clear_size), board=list(stacks))
     board, moves = list(stacks), []

@@ -10,6 +10,7 @@ import numpy as np
 import benchmark as B
 import game_profile as G
 import main as M
+import rules as R
 import solver as S
 import solver_fast as F
 import train_value as TV
@@ -158,10 +159,43 @@ def test_prepare_solver_compiles_once_and_says_so(capsys):
     assert "preparing the solver" in capsys.readouterr().out
 
 
-def test_a_tray_group_of_ten_blocks_is_planned_like_the_python_solver_does():
-    """The game showed a group of 3 orange and 7 pink blocks: longer than any the simulation spawns."""
+def test_a_group_longer_than_the_simulation_spawns_is_planned_like_the_python_solver_does():
+    """A group of 10 blocks (a misread of the screen has made one) must not break the arrays, which are 8 wide for the simulation."""
     layout = B.hex_layout({0: 2, 1: 2})[0]
     long_group = SimpleNamespace(colors=("orange",) * 3 + ("pink",) * 7, locked=False)
     groups = [long_group, SimpleNamespace(colors=("red",) * 2, locked=False), None]
     assert same(S.plan(layout, [(), (), (), ()], groups, CLEAR, lookahead=False), F.plan(layout, [(), (), (), ()], groups, CLEAR, lookahead=False))
     assert len(F.plan(layout, [(), (), (), ()], groups, CLEAR).moves) == 2  # (and with the lookahead)
+
+
+def _most_cleared(layout, stacks, groups) -> int:
+    """The most blocks any order and placement of the three groups clears (every group on every free tile)."""
+    def go(board, left):
+        best = 0
+        for i in left:
+            for cell in R.free_cells(layout, board):
+                after, cleared = R.place(layout, board, cell, groups[i].colors, CLEAR)
+                best = max(best, cleared + go(after, [j for j in left if j != i]))
+        return best
+    return go(list(stacks), [0, 1, 2])
+
+
+def test_a_turn_that_reaches_the_target_is_found_when_there_is_one():
+    """With the points the stage still needs given, the plan is a turn that clears that many whenever any does (the plan for a
+    healthy board would rather keep room); without them it is the usual plan."""
+    layout, _ = B.layout_of(B.STAGES["Stage 6"].cells, B.STAGES["Stage 6"].locks)
+    rng = random.Random(11)
+    checked = 0
+    for _ in range(60):
+        stacks = [()] * layout.size
+        while len(R.free_cells(layout, stacks)) > 7:  # (a nearly full board, of three colours so that clears are common)
+            cell = rng.choice(R.free_cells(layout, stacks))
+            stacks, _ = R.place(layout, stacks, cell, S.sample_group(rng, COLORS[:3]), CLEAR)
+        groups = tray(rng, COLORS[:3])
+        best = _most_cleared(layout, stacks, groups)
+        if best < CLEAR:
+            continue
+        checked += 1
+        assert F.plan(layout, stacks, groups, CLEAR, left=best).cleared >= best
+        assert F.plan(layout, stacks, groups, CLEAR, left=best + 1).cleared <= best  # (nothing better exists)
+    assert checked >= 3

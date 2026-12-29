@@ -34,7 +34,7 @@ WRAP = 600  # px: line width of the explanations
 HOW_IT_WORKS = (
     "The advisor takes a picture of BlueStacks after every move (through ADB), reads the three groups and every stack on "
     "the board, and works out where each group should go. It marks it on top of the game: numbered arrows from the "
-    "group to its tile (green 1 first, then 2 and 3), and a red DESTROY box when an event item would help. You drag the "
+    "group to its tile (green 1 first, then 2 and 3), and a red CLEAR box when an event item would help. You drag the "
     "groups yourself, press F9 to let it drag the first step once, or let it drag everything with Auto-drag.\n"
     "First time: switch on BlueStacks > Settings > Advanced > Android Debug Bridge, then click Check ADB."
 )
@@ -65,7 +65,7 @@ TIPS = {
 }
 
 IMPROVE = (
-    "The game does not tell which stack a merge lands on, and the event items (Destroy, Move, Refresh) were never "
+    "The game does not tell which stack a merge lands on, and the event items (Clear, Move, Refresh) were never "
     "recorded, so the advisor is only as good as the stages recorded so far. Play with the advisor (it records each stage), "
     "use each event item now and then and try other stages, then click Check the rules: if a rule other than the "
     "one in use fits better, tell Claude."

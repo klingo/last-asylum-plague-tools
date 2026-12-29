@@ -47,12 +47,16 @@ def test_a_dead_board_is_worth_less_than_a_live_one():
     assert S.board_value(layout, [("red",), ("blue",)], CLEAR) < S.board_value(layout, [("red",), ()], CLEAR)
 
 
-def test_destroy_picks_the_stack_that_frees_the_most():
-    layout = B.hex_layout({0: 2})[0]
-    stacks = [("red", "blue"), ("green",)]
-    best = S.destroy_gain(layout, stacks, [group("yellow"), group("orange")], CLEAR)
-    assert best is not None and best[0] in (0, 1) and best[1] > 0
-    assert S.destroy_gain(layout, [(), ()], [group("yellow")], CLEAR) is None  # nothing to destroy
+def test_clear_is_only_for_a_rescue_that_leaves_room():
+    """Three tiles in a column, all taken: emptying the middle one lets the yellow group complete the yellow stack above."""
+    layout = B.hex_layout({0: 3})[0]
+    stacks = [("yellow",) * 9, ("red", "blue"), ("green", "cyan")]
+    tray = [group("yellow")]
+    best = S.clear_gain(layout, stacks, tray, CLEAR, min_free=1)
+    assert best is not None and best[0] == 1 and best[1] > 0  # (the group clears 10 and two tiles are free)
+    assert S.clear_gain(layout, stacks, tray, CLEAR, min_free=2) is None  # (not enough room to spare afterwards)
+    assert S.clear_gain(layout, stacks, [group("orange")], CLEAR, min_free=1) is None  # (nothing merges: the board stays full)
+    assert S.clear_gain(layout, [(), (), ()], tray, CLEAR) is None  # (nothing to clear)
 
 
 def test_the_benchmark_stages_have_the_recorded_tiles_and_locks():

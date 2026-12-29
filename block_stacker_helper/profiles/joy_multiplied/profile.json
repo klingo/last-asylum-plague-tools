@@ -30,6 +30,7 @@
   },
   "rules": {"clear_size": 10, "tray_size": 3},
   "notes": {"source": "measured on Stages 4 to 6 (1080x1920); colours are RGB; the board's x origin differs per stage (found per screen)"},
+  "progress": {"box": [380, 300, 700, 350], "white": 215, "glyph": [12, 20]},
   "screens": {
     "won": [{"x": 150, "y": 610, "rgb": [229, 101, 41]}, {"x": 930, "y": 610, "rgb": [229, 101, 41]}, {"x": 300, "y": 560, "rgb": [247, 129, 41]}, {"x": 780, "y": 660, "rgb": [247, 129, 43]}],
     "lost": [{"x": 150, "y": 610, "rgb": [115, 121, 139]}, {"x": 930, "y": 610, "rgb": [115, 121, 139]}, {"x": 300, "y": 560, "rgb": [131, 137, 155]}, {"x": 780, "y": 660, "rgb": [131, 137, 155]}],

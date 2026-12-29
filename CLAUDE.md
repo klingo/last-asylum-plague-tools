@@ -317,7 +317,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 `.venv/Scripts/python -m pip install -r requirements.txt`; use `python -m pip`, a moved venv's `pip.exe` points at the old path).
 
 ```bash
-.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 99, game_ad_ranking_capture: 174)
+.venv/Scripts/python -m pytest -q          # the tool's tests (game_asset_extractor: 222, mahjong_minigame_helper: 64, block_stacker_helper: 104, game_ad_ranking_capture: 174)
 .venv/Scripts/python main.py --help        # the CLI (game_asset_extractor and game_ad_ranking_capture: also gui.py / start_gui.bat; mahjong and block_stacker_helper: gui.py / start_gui.bat)
 ```
 
@@ -411,18 +411,31 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   file with a better network, `--fresh` starts over). Without the file the formula of `solver.board_value` plays. Retrain
   after changing the features (`solver_fast.NF`), the stage table, the spawn model or the rules model: an old file no longer
   fits a changed `NF` / `HID`.
-  The game's tray can show groups far longer than the 2 to 6 blocks the simulation spawns (3 orange + 7 pink = 10 was seen), so
-  `solver_fast.plan` sizes its arrays to the longest group; the simulated spawn model (`solver.SIZES`) is still the 2 to 6 of the first recordings.
+  The simulated spawn model (`solver.SIZES` / `SEGMENTS` and their weights, copied in `solver_fast.py`) is what 441 groups of the
+  recordings showed: 2 to 6 blocks (7 / 21 / 25 / 29 / 18 %), one colour 42 %, two 45 %, three 13 %, colours about uniform. A
+  longer group on the screen has always been a misread, `solver_fast.plan` still sizes its arrays to the longest one.
+- The progress bar is read too (`vision.read_progress` > `Frame.progress` = (score, target): the white digits of "score/target"
+  matched against `profiles/<name>/digits.json`, bit maps cut from recorded frames; the box is the profile's `progress`).
+  `advice.analyze` gives the points still needed (`left`) to `solver_fast.plan`, which, within `FINISH_WITHIN` points of the
+  target, first searches (beam `FINISH_BEAM`, blocks cleared only) for a turn that clears that many and plays it: the status says
+  "THIS TURN WINS THE STAGE". The solver otherwise has no idea of the target, so it once left a winning turn (27 cleared, 16
+  needed) for a healthier board. The event items are never used for points (the user's rule), only to rescue a
+  board that is about to be lost: `advice.item_tip` advises Clear ("Clears all blocks on a single tile") when the plan cannot place
+  every group or leaves the board nearly full, and only on a tile after which every group fits and room is left
+  (`solver.clear_gain`, a good chance of recovering), else Refresh / Move. (A Clear scores its blocks, which won the recorded
+  Stage 6 game at 397/400, but the advisor does not play for that.)
 - `benchmark.py [games]` (`main.py benchmark`, the launcher's "Test the solver") plays simulated Stages 4, 5 and 6
   (`benchmark.STAGES`, from the recordings; Stage 5 starts empty) on all processors and prints, per stage, the win rate with its
   95 % interval for random placement, the solver with the formula and the solver as the advisor plays; the solver's result is
-  kept in the git-ignored `benchmark_result.json` and shown in the launcher. Last measured (500 games each): Stage 4 99 %,
-  Stage 5 97 %, Stage 6 (8 colours) 66 % (formula alone: 91 %, 100 %, 14 %). The simulation plays no event items and draws
-  the colours uniformly; the real spawn odds may differ. Compare solver changes on 200+ games: 30 is noise. Everything that
+  kept in the git-ignored `benchmark_result.json` and shown in the launcher. Last measured (500 games each, with the measured
+  spawn mix): Stage 4 99 %, Stage 5 100 %, Stage 6 (8 colours) 92 % (formula alone: 99 %, 100 %, 41 %); the same Stage 6 under the
+  first guess of the spawn mix (more two- and three-colour groups) was 66 %. The network was trained on the old mix: retraining
+  (`train_value.py`) may add a little. The simulation plays no event items. The finish search does not move these numbers (it
+  matters in single positions). Compare solver changes on 200+ games: 30 is noise. Everything that
   runs many games uses `solver_fast.run_threads`, which opts the process out of Windows' efficiency-core pinning
   (`prefer_fast_cores`): a background process otherwise runs on the efficiency cores only, half the speed on a hybrid CPU.
 - The game text does not say which stack receives a merge; `MERGE_POLICY` in `rules.py` ("pure") is the best fit to all three
-  recorded stages (Stages 4, 5, 6; `main.py evaluate <folder>` compares the rules) and is not certain. The event items (Destroy,
+  recorded stages (Stages 4, 5, 6; `main.py evaluate <folder>` compares the rules) and is not certain. The event items (Clear,
   Move, Refresh) were never recorded: their advice rests on the game's text only. Record more stages (`record`) and run
   `evaluate` to refine both.
 - The game's numbers live in `profiles/<name>/profile.json` (default `joy_multiplied`); stage layouts differ, so the board's
@@ -438,8 +451,14 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   launcher counts them); "no_room" (the Notice "Not enough empty slots" dialog) shows "NO ROOM" and keeps the tracker.
 - Auto-drag sends real swipes to the game: do not run `run --auto-drag` (or anything that drags) unless asked. The advisor's F9
   (works with or without `--auto-drag`) drags the first move of the advice on screen once, so it is the way to test a swipe one step
-  at a time; F8 pauses / resumes auto-drag. The swipe gesture
+  at a time; F8 pauses / resumes auto-drag. Both are global hotkeys (`hotkeys.Hotkeys`, `RegisterHotKey` on a thread of its own, so a
+  tap is never missed); the console says at the start whether Windows gave the key, and logs every F9 press. When another
+  program holds a key it falls back to polling the key's state, where a quick tap can be lost. The swipe gesture
   itself is untested against the game.
+- `vision.read_group` reads a tray group's side bands from the bottom up and stops at the top face. The bottom band is shaded
+  (`DARK_SIDE_TOL`), and a face that lies within the side tolerance of its colour (pink's, darker in the tray than in the
+  profile) is told from the sides by being much brighter than the band below it (`FACE_JUMP`); before that a pink-topped group
+  read 1 to 5 blocks too long.
 
 ## Game AD Ranking Capture
 
