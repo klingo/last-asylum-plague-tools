@@ -45,7 +45,7 @@ def test_the_recordings_summary(tmp_path, monkeypatch):
     broken = tmp_path / "recordings" / "joy_multiplied" / "c"
     broken.mkdir()
     (broken / "game.json").write_text("{", encoding="utf-8")  # a recording cut off while being written
-    assert gui.recordings_summary("joy_multiplied") == "3 recorded stages (1 won, 1 lost), 6 boards."
+    assert gui.recordings_summary("joy_multiplied") == "3 recorded stages (1 won, 2 lost), 6 boards."  # (no Victory screen: lost)
 
 
 def test_the_solver_summary_reads_the_last_benchmark(tmp_path, monkeypatch):

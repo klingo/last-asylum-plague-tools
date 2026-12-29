@@ -448,8 +448,9 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   frame), never positions in the current frame's cell list: a tile hidden by a banner or a tall stack is treated as unavailable
   instead of shifting the numbers (that shift once sent stacks onto locked or taken tiles).
 - The advisor tells the full-screen dialogs apart (`vision.read_screen`, points in the profile's `screens`): "won" (Victory) and
-  "lost" (LOSE!) end the stage, are logged and written as `"result": "won"` / `"lost"` into the recording's `game.json` (the
-  launcher counts them); "no_room" (the Notice "Not enough empty slots" dialog) shows "NO ROOM" and keeps the tracker.
+  "lost" (LOSE!) end the stage and are logged. A recording's `game.json` gets `"result": "won"` when the Victory screen was seen and
+  `"lost"` otherwise (the advisor is often stopped before the LOSE screen shows, or the stage left unfinished: a stage that does not
+  end in a win is a loss; the launcher counts them so); "no_room" (the Notice "Not enough empty slots" dialog) shows "NO ROOM" and keeps the tracker.
 - Auto-drag sends real swipes to the game: do not run `run --auto-drag` (or anything that drags) unless asked. The advisor's F9
   (works with or without `--auto-drag`) drags the first move of the advice on screen once, so it is the way to test a swipe one step
   at a time; F8 pauses / resumes auto-drag. Both are global hotkeys (`hotkeys.Hotkeys`, `RegisterHotKey` on a thread of its own, so a

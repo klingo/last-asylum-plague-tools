@@ -214,4 +214,4 @@ def test_the_result_of_a_stage_is_written_into_its_recording(tmp_path):
     assert rec.result is None  # the next stage starts without one
     rec.feed(board(250))
     rec.close()
-    assert "result" not in json.loads((sorted(tmp_path.iterdir())[1] / "game.json").read_text(encoding="utf-8"))
+    assert json.loads((sorted(tmp_path.iterdir())[1] / "game.json").read_text(encoding="utf-8"))["result"] == "lost"  # (no Victory screen seen)
