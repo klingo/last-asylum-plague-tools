@@ -20,11 +20,10 @@
 // the page and the tests: a click the rules refuse says why and changes nothing, a mark that a newer map makes invalid is shown red with its reason. Changes
 // are kept in the page until "Save" (`PUT /api/territory/state`, 409 where the state was saved elsewhere meanwhile: "Undo changes" loads the saved one).
 // Every text comes from i18n/<language>.json. The routes are in src/tools/territory/index.js.
-import { api, authAnswer, h, siteConfig } from '../shell/dom.js';
+import { api, authAnswer, el, h, siteConfig } from '../shell/dom.js';
 import { allows } from '../shell/pages.js';
 import { loadTexts } from '../shell/i18n.js';
-import { KINGDOM_GAP_MS } from '../caravans/servers.js';
-import { ageTier, mapAgeBox } from '../shell/map-age.js';
+import { errorText as errorTextOf, scanGapLeft as gapLeft, viewAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { ALLIANCES, allianceByTag, colorOf, tagKey } from './alliances.js';
 import { DAILY_LIMIT, HELD_LIMIT, TARGET_ZONE, TILES, tileById } from './grid.js';
@@ -77,7 +76,6 @@ const state = {
     retryTimer: 0,
 };
 
-const el = (id) => document.getElementById(id);
 let t = (key) => key; // set in start(), once the texts are loaded
 let mapUpdate; // the update box (shell/map-update.js), made in start()
 let replayBar; // the map history's bar (index.html): { box, when, range, prev, next, now, hint }
@@ -86,22 +84,11 @@ let exportButton; // the "Export JSON" button (styled as a link) in the map card
 // ---- small pieces -----------------------------------------------------------------------------------------------
 
 /** The text for an error answer of the Worker, in the page's language. */
-function errorText(body) {
-    const code = body?.error ?? 'generic';
-    const text = t(`error.${code}`);
-    return text === `error.${code}` ? t('error.generic', { error: code }) : text;
-}
-
-const age = (seconds) => {
-    const secs = Math.max(0, seconds);
-    if (secs >= 86400) return t('age.day', { n: Math.floor(secs / 86400) });
-    if (secs >= 3600) return t('age.hour', { n: Math.floor(secs / 3600) });
-    return t('age.min', { n: Math.max(1, Math.floor(secs / 60)) });
-};
+const errorText = (body) => errorTextOf(t, body);
 
 /** The tracker's own clock now (the map's `serverMs` plus what has passed since it was loaded). */
 const serverNow = () => (state.map ? state.map.serverMs + (Date.now() - state.loadedAt) : Date.now());
-const scanGapLeft = () => (state.map?.scanAt == null ? 0 : Math.max(0, (state.map.scanAt + KINGDOM_GAP_MS - serverNow()) / 1000));
+const scanGapLeft = () => gapLeft(state.map?.scanAt, serverNow());
 /**
  * Whether a newer map than the one shown is due, so the update box's wheel keeps turning (it is not the Worker's countdown that says so: that restarts as soon as the next scan
  * has started, long before its map is here): the map shown is older than the kingdom's gap (a scan is made or on its way), or a scan has finished whose map the tracker doesn't serve yet (`stale: 'pending'`).
@@ -197,17 +184,8 @@ function renderAge() {
     const { map } = state;
     if (!map) return;
     const now = serverNow();
-    const scan = map.scanAt === null ? t('summary.scan_unknown') : t('summary.scan', { age: age((now - map.scanAt) / 1000) });
-    const ago = map.readAgoSec + (Date.now() - state.loadedAt) / 1000;
     box.append(
-        mapAgeBox(h, {
-            scan,
-            scanTitle: t('summary.scan_title'),
-            read: ago < 60 ? t('summary.read_now') : t('summary.read', { age: age(ago) }),
-            readTitle: t('summary.read_title'),
-            tier: ageTier(map.scanAt === null ? null : (now - map.scanAt) / 1000),
-            notice: map.stale ? t(`stale.${map.stale}`) : null,
-        }),
+        viewAgeBox(h, t, map, now, state.loadedAt),
         h('p', { className: 'muted small' }, map.tiles.length === 0 ? t('source.none') : t('source.rows', { n: map.tiles.length, all: TILES.filter((tile) => tile.kind !== 'royal').length })),
     );
 }

@@ -3,8 +3,7 @@
 // page shows it in the viewer's local time. A row leaves the list when its moment is reached; with none left the page hides the whole box. Add the next unlock
 // here when the game announces it.
 
-/** The game server's offset to UTC in hours (its 00:00 = our 02:00 UTC). */
-export const GAME_UTC_OFFSET_HOURS = -2;
+import { SERVER_OFFSET_HOURS } from '../shell/game-time.js';
 
 /** The unlocks in the order they come: `kind` is `city` (with its `level`) or `royal`; `at` is "YYYY-MM-DD HH:MM" in game time. */
 export const UNLOCKS = [
@@ -19,7 +18,7 @@ export const UNLOCKS = [
 export function gameTimeMs(gameTime) {
     const [, year, month, day, hour, minute] = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(gameTime) ?? [];
     if (year === undefined) throw new Error(`not a game time: ${gameTime}`);
-    return Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour) - GAME_UTC_OFFSET_HOURS, Number(minute));
+    return Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour) - SERVER_OFFSET_HOURS, Number(minute));
 }
 
 /** The unlocks still to come at `nowMs`, as `{ kind, level?, at, atMs }` in their order. */

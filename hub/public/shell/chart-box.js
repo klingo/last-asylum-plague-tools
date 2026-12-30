@@ -3,7 +3,7 @@
 import { chartModel, chartSvg, nearestIndex } from './chart.js';
 import { h } from './dom.js';
 
-export const CHART_HEIGHT = 170; // px
+const CHART_HEIGHT = 170; // px
 export const PLACE_CHART_HEIGHT = 110; // px: one line, often a flat one, needs less
 
 /**

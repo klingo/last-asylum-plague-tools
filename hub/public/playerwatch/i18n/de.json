@@ -74,22 +74,7 @@
     "test": "Testnachricht senden",
     "sent": "Testnachricht an {sent} von {channels} Kanälen gesendet."
   },
-  "age": {
-    "min": {
-      "one": "{n} Min.",
-      "other": "{n} Min."
-    },
-    "hour": {
-      "one": "{n} Std.",
-      "other": "{n} Std."
-    },
-    "day": {
-      "one": "{n} Tag",
-      "other": "{n} Tage"
-    }
-  },
   "error": {
-    "network": "Der Server ist nicht erreichbar.",
     "bad_query": "Gib einen Spielernamen oder eine ID ein.",
     "bad_request": "Die Anfrage wurde nicht verstanden.",
     "not_found": "Der Tracker kennt diesen Spieler nicht.",
@@ -103,7 +88,6 @@
     "lookup_failed": "Der Tracker konnte nicht gefragt werden. Versuche es später erneut.",
     "unknown_player": "Dieser Spieler steht nicht mehr auf der Liste.",
     "no_channels": "Es ist weder ein Discord-Webhook noch ein Telegram-Bot eingerichtet.",
-    "generic": "Etwas ist schiefgelaufen ({error}).",
     "unauthorized": "Dafür braucht es das Passwort erneut: Seite entsperren.",
     "forbidden": "Dafür braucht es das Passwort für vollen Zugriff.",
     "too_many": "Zu viele falsche Passwörter. Versuche es in ein paar Minuten noch einmal."

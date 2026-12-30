@@ -1,4 +1,6 @@
-/** The Worker's JSON answers. Nothing of the API is kept by a browser or a proxy. */
+/** The Worker's JSON answers. Nothing of the API is kept by a browser or a proxy, except what is passed `CACHED`: data that changes a few times a day. */
+export const CACHED = { 'Cache-Control': 'public, max-age=60' };
+
 export function json(body, status = 200, headers = {}) {
     return new Response(typeof body === 'string' ? body : JSON.stringify(body), {
         status,

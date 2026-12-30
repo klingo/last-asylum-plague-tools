@@ -8,14 +8,13 @@
  * read it and no other site can send it along; a script of our own may send `Authorization: Bearer <password>` instead.
  * Ten wrong passwords from one address within ten minutes lock that address out for the rest of the ten minutes.
  */
+import { LEVELS } from '../public/shell/pages.js';
 import { fail, json } from './http.js';
 
 export const PUBLIC = 0;
 export const VIEW = 1;
 export const ACTION = 2;
 export const ADMIN = 3;
-export const LEVEL_NAMES = ['public', 'view', 'action', 'admin'];
-
 export const COOKIE = 'lat_auth';
 const YEAR_SECONDS = 365 * 86_400;
 export const MAX_FAILURES = 10;
@@ -31,7 +30,7 @@ async function same(given, expected) {
 }
 
 /** The level a password opens (`PUBLIC` for a wrong one). */
-export async function levelOfPassword(password, env) {
+async function levelOfPassword(password, env) {
     if (!password) return PUBLIC;
     if (env.ADMIN_PASSWORD && (await same(password, env.ADMIN_PASSWORD))) return ADMIN;
     if (env.ACTION_PASSWORD && (await same(password, env.ACTION_PASSWORD))) return ACTION;
@@ -40,7 +39,7 @@ export async function levelOfPassword(password, env) {
 }
 
 /** The password a request carries: the bearer header, else the cookie; empty for none. */
-export function passwordOf(request) {
+function passwordOf(request) {
     const bearer = request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1];
     if (bearer) return bearer;
     const cookie = request.headers.get('Cookie')?.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]*)`))?.[1];
@@ -83,6 +82,9 @@ export async function authorize(request, env, now = new Date()) {
     return { level };
 }
 
+/** Drops the failures whose lockout is over (the nightly clean-up): a row of an address that tried once is of no use after `LOCK_MS`. */
+export const pruneFailures = (db, now = new Date()) => db.prepare('DELETE FROM auth_failures WHERE since < ?1').bind(now.getTime() - LOCK_MS).run();
+
 /** Null when the request may go on at `needed`, else the answer to give: 429 locked out, 401 no password, 403 not enough. */
 export async function refuse(request, env, needed, now = new Date()) {
     if (needed === PUBLIC) return null;
@@ -98,13 +100,13 @@ function cookie(request, value, maxAge) {
 }
 
 /**
- * `/api/auth`: GET says the level the browser has, POST `{ password }` unlocks (sets the cookie), DELETE locks again.
+ * `/api/auth`: GET says the level the browser has (and our alliance's tag, which the navigation shows: one request less per page than asking `/api/config` too), POST `{ password }` unlocks (sets the cookie), DELETE locks again.
  */
 export async function handleAuth(request, env, now = new Date()) {
-    if (request.method === 'DELETE') return json({ level: LEVEL_NAMES[PUBLIC] }, 200, { 'Set-Cookie': cookie(request, '', 0) });
+    if (request.method === 'DELETE') return json({ level: LEVELS[PUBLIC] }, 200, { 'Set-Cookie': cookie(request, '', 0) });
     if (request.method === 'GET') {
         const { level } = await authorize(request, env, now);
-        return json({ level: LEVEL_NAMES[level] });
+        return json({ level: LEVELS[level], alliance: env.ALLIANCE ?? null });
     }
     if (request.method !== 'POST') return fail('not_found', 404);
     const body = await request.json().catch(() => null);
@@ -116,5 +118,5 @@ export async function handleAuth(request, env, now = new Date()) {
     const { level, blocked } = await authorize(attempt, env, now);
     if (blocked) return fail('too_many', 429);
     if (level === PUBLIC) return fail('wrong_password', 401);
-    return json({ level: LEVEL_NAMES[level] }, 200, { 'Set-Cookie': cookie(request, encodeURIComponent(password), YEAR_SECONDS) });
+    return json({ level: LEVELS[level] }, 200, { 'Set-Cookie': cookie(request, encodeURIComponent(password), YEAR_SECONDS) });
 }

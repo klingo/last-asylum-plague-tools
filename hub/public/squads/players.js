@@ -28,7 +28,7 @@
  * encoded again afterwards, so the first day with squads of a file is always written out in full.
  */
 import { HISTORY_DAYS } from './config.js';
-import { dayNumber } from './dates.js';
+import { dayNumber } from '../shell/chart.js';
 
 const HERO_FIELDS = ['id', 'lv', 'star', 'q', 'awaken', 'honor', 'ue', 'tier'];
 

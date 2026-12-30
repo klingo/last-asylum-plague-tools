@@ -82,8 +82,8 @@ npx wrangler d1 execute last-asylum --local --file .wrangler/live.sql
   formats, the map. A few pure modules live there because the Worker and a page both import them
   (`public/arena/compare.js`, `public/squads/players.js` and `table.js`).
 - `build.js` copies `public/` to `dist/` and adds the Duel under `dist/duel/`.
-- Data: the table `documents` (each tool's own), `tracker_cache` (what the tracker answered, shared), `key_usage` (per key and day) with
-  `key_usage_log` (the same day's requests as they happened: today's only, for the admin page's chart), `auth_failures`.
+- Data: the table `documents` (each tool's own), `tracker_cache` (what the tracker answered, shared), `key_usage` (per key, day and five minutes: the count the pool starts from and, for
+  today, the admin page's chart), `auth_failures`.
 
 ### The admin page's chart of the day (`/admin/`)
 
@@ -91,9 +91,9 @@ Under the "API calls left today" table every key has a chart of its UTC day (00:
 includes calls made from outside this site), the **soft cap** as a dashed line (where this site stops using the key: the calls left now less what its daily budget still allows it, so it sits at
 `limit − budget` and moves down when the key is used from outside) and the **pace** as a dotted line: the average of the day so far continued from now, with a sentence about when it reaches the soft cap
 and zero, or that the key lasts until the reset. The pace needs 30 minutes and 20 calls of the day, and does not know about the squad snapshots at 09:00 and 21:00 still to come. The data is
-`key_usage_log` (`src/tracker/keys.js`: a row per key each time the counts are saved, in the same `batch()` as the counts, so no extra query), sent thinned to 5 minutes (`thinLog` in
-`src/tools/admin/index.js`); the nightly clean-up drops the days before today. The chart's maths is `public/admin/usage-chart.js` (pure, tested). It starts empty on the day the migration
-`0002_key_usage_log.sql` is applied (`npx wrangler d1 migrations apply last-asylum --remote`, which `npm run deploy` does).
+`key_usage` (`src/tracker/keys.js`: one row per key and five minutes, each save overwrites the row of the current five minutes, so there is one write per save and no log to thin); the nightly
+clean-up drops the days before today. The chart's maths is `public/admin/usage-chart.js` (pure, tested). The chart keeps the day's rows when the migration
+`0004_key_usage_buckets.sql` is applied (`npx wrangler d1 migrations apply last-asylum --remote`, which `npm run deploy` does).
 
 ### The free plan's limits, which shape the code
 

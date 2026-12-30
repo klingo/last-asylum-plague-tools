@@ -10,9 +10,6 @@
  * (`readRide` gives null); a page of trips of which none could be read is `upstream_changed`, never "no trips".
  */
 
-/** The roles a person can have on a trip. */
-export const ROLES = ['coachman', 'vip', 'guard', 'passenger'];
-
 const number = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 const whole = (value) => (Number.isInteger(value) ? value : null);
 const words = (value) => (typeof value === 'string' ? value : '');
@@ -94,14 +91,19 @@ const KEEP_RIDE = `INSERT INTO caravan_rides (id, alliance_id, server, type, dep
         guard_power = excluded.guard_power, updated_at = excluded.updated_at, json = excluded.json`;
 
 // the riders of one trip in one statement (a trip is about 30 people, a first run about 150 trips: a statement each would be too many)
-const KEEP_RIDERS = `INSERT OR IGNORE INTO caravan_riders (ride_id, uid, role, wagon, name, level, power, departed_at)
+const KEEP_RIDERS = `INSERT INTO caravan_riders (ride_id, uid, role, wagon, name, level, power, departed_at)
     SELECT ?1, json_extract(value, '$.uid'), json_extract(value, '$.role'), json_extract(value, '$.wagon'), json_extract(value, '$.name'),
         json_extract(value, '$.level'), json_extract(value, '$.power'), ?2
-    FROM json_each(?3)`;
+    FROM json_each(?3) WHERE true
+    ON CONFLICT (ride_id, role, uid) DO NOTHING`; // a rider already kept writes nothing (nobody changes wagon after departure)
+
+// the riders of a trip the tracker doesn't list any more (a read can drop one); the same trip read again keeps all the others untouched
+const DROP_RIDERS = `DELETE FROM caravan_riders WHERE ride_id = ?1 AND NOT EXISTS (
+    SELECT 1 FROM json_each(?2) WHERE json_extract(value, '$.role') = caravan_riders.role AND json_extract(value, '$.uid') = caravan_riders.uid)`;
 
 /**
- * The statements that keep a trip: its row, then its riders replaced (the same trip read again, with the plunders that came since, gives the same
- * riders). Run them in a `batch()`.
+ * The statements that keep a trip: its row, then its riders brought up to date (the same trip read again, with the plunders that came since, gives the same
+ * riders, which then write nothing). Run them in a `batch()`.
  */
 export function rideStatements(db, ride) {
     const extra = JSON.stringify({ squads: ride.squads, plunders: ride.plunders });
@@ -109,7 +111,7 @@ export function rideStatements(db, ride) {
         db
             .prepare(KEEP_RIDE)
             .bind(ride.id, ride.allianceId ?? 0, ride.server, ride.golden ? 'golden' : 'regular', ride.departedAt, ride.arrivesAt, ride.passengerCount, ride.timesPlundered, ride.guardPower, ride.updatedAt, extra),
-        db.prepare('DELETE FROM caravan_riders WHERE ride_id = ?1').bind(ride.id),
+        db.prepare(DROP_RIDERS).bind(ride.id, JSON.stringify(ride.riders)),
         db.prepare(KEEP_RIDERS).bind(ride.id, ride.departedAt, JSON.stringify(ride.riders)),
     ];
 }

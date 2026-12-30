@@ -96,7 +96,7 @@ test('recordChanges keeps the protection rows in their own kind, so the changes 
     await recordChanges(env, found(T2, [shielded('962:337', U1, 'SOIM'), shielded('887:262', U1 + 500, 'FLOK')])); // a new protection, no ownership change
     const rows = await latestDocs(env.DB, 'territory_protect', 10);
     assert.deepEqual(rows.map((text) => JSON.parse(text)), [{ id: '887:262', until: U1 + 500, was: null, at: T2, since: T1 }]);
-    assert.deepEqual(await readChanges(env), { changes: [], truncated: false });
+    assert.deepEqual(JSON.parse(await readChanges(env)), { changes: [], truncated: false });
     assert.deepEqual((await getDoc(env.DB, 'territory', 'snapshot')).until, { '962:337': U1, '887:262': U1 + 500 });
 });
 
@@ -121,7 +121,7 @@ test('every change is kept for good, and the route gives them newest first', asy
     assert.equal(answer.body.changes.length, 60);
     assert.deepEqual(answer.body.changes.map((c) => c.at), Array.from({ length: 60 }, (_, i) => T1 + (60 - i) * 3_600_000));
     assert.equal(answer.body.truncated, false);
-    assert.deepEqual(await readChanges(env), answer.body);
+    assert.deepEqual(JSON.parse(await readChanges(env)), answer.body);
 });
 
 test('the route gives the newest HISTORY_LIMIT changes and says where older ones are left out', async () => {
@@ -129,7 +129,8 @@ test('the route gives the newest HISTORY_LIMIT changes and says where older ones
     const row = (i) => ({ id: '962:337', kind: i % 2 ? 'abandon' : 'take', tag: 'SOIM', from: null, aid: null, fromAid: null, at: T1 + i * 60_000, since: T1 + (i - 1) * 60_000 });
     const put = (count) => env.DB.batch(Array.from({ length: count }, (_, i) => putStatement(env.DB, 'territory_change', changeRowId(row(i + 1)), row(i + 1))));
     await put(HISTORY_LIMIT);
-    assert.deepEqual([(await readChanges(env)).changes.length, (await readChanges(env)).truncated], [HISTORY_LIMIT, false]); // exactly the limit: nothing left out
+    const exact = JSON.parse(await readChanges(env));
+    assert.deepEqual([exact.changes.length, exact.truncated], [HISTORY_LIMIT, false]); // exactly the limit: nothing left out
     await put(HISTORY_LIMIT + 1);
     const over = await call(env, '/api/territory/changes', { password: null });
     assert.deepEqual([over.body.changes.length, over.body.truncated], [HISTORY_LIMIT, true]);

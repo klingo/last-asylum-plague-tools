@@ -3,7 +3,7 @@
 // horizontal line and the pace of the day so far continued as a dotted trendline. `usageModel` is the geometry and the numbers (when the pace
 // reaches the soft cap and zero), `usageSvg` the markup; the page puts the texts and the times of day in. The look is shell/chart.css and the
 // page's style.css. One axis, 0 to the key's limit.
-import { MARGIN } from '../shell/chart.js';
+import { MARGIN, escapeAttr, escapeText } from '../shell/chart.js';
 
 export const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -109,12 +109,4 @@ export function usageSvg(model, { label, softCap }, { format = String, time = ut
     out.push(`<text class="end s1" x="${px(model.now.x)}" y="${px(model.now.y - 8)}" text-anchor="${model.now.x > plot.right - 40 ? 'end' : 'start'}">${escapeText(format(model.left))}</text>`);
     out.push('</svg>');
     return out.join('');
-}
-
-function escapeText(text) {
-    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function escapeAttr(text) {
-    return escapeText(text).replace(/"/g, '&quot;');
 }

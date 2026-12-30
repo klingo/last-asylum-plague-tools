@@ -14,7 +14,7 @@
  * The page builds the ranking from the files itself (public/squads/table.js).
  */
 import { applySnapshot, formatPlayer, parsePlayer } from '../../../public/squads/players.js';
-import { deleteStatement, getDoc, getTexts, putDoc, putStatement } from '../../db.js';
+import { deleteStatement, getDoc, getDocIds, getTextsById, putDoc, putStatement } from '../../db.js';
 import { askApi } from '../../tracker/index.js';
 import { memberFromRoster, withProfile } from './snapshot.js';
 
@@ -72,17 +72,16 @@ async function fetchProfiles(env, job, now) {
         if (answers.every((result) => result === null)) return stop(job, 'no API key has requests left');
     }
     if (queue.length) return { ...job, queue, members, failed };
-    const known = (await getTexts(env.DB, 'squad_players')).map((row) => Number(row.id));
+    const known = (await getDocIds(env.DB, 'squad_players')).map(Number);
     const merge = [...new Set([...members.map((m) => m.uid), ...known])];
     return { ...job, phase: 'merge', queue: [], members, failed, merge };
 }
 
 async function mergePlayers(env, job) {
-    const chunk = new Set(job.merge.slice(0, MERGE_BATCH));
+    const ids = job.merge.slice(0, MERGE_BATCH);
+    const chunk = new Set(ids);
     const players = new Map();
-    for (const row of await getTexts(env.DB, 'squad_players')) {
-        if (chunk.has(Number(row.id))) players.set(Number(row.id), parsePlayer(row.json, `player ${row.id}`));
-    }
+    for (const row of await getTextsById(env.DB, 'squad_players', ids)) players.set(Number(row.id), parsePlayer(row.json, `player ${row.id}`));
     const snapshot = { date: job.date, members: job.members.filter((member) => chunk.has(member.uid)) };
     const { players: next, removed } = applySnapshot(players, snapshot);
     const statements = [

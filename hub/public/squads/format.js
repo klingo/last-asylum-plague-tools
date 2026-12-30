@@ -1,22 +1,10 @@
 // How the page writes numbers and ages (pure, no DOM: test/squads/page.test.js imports it in Node).
-// One number style in every language: apostrophe thousands, point decimals (20'000, 34.8M).
+// One number style in every language (`fmt`, `fmtPower`: the shell's).
+import { fmtPower } from '../shell/format.js';
+
+export { fmt, fmtPower } from '../shell/format.js';
 
 const MINUS = '−';
-
-/** A whole number with apostrophe thousands: 94'150'367. */
-export function fmt(value) {
-    return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, "'");
-}
-
-/** A might short: 34.8M, 1.25B (the full number goes in a tooltip); an em dash for none. */
-export function fmtPower(value) {
-    if (value === null || value === undefined) return '—';
-    const size = Math.abs(value);
-    if (size >= 1e9) return `${(value / 1e9).toFixed(2)}B`;
-    if (size >= 1e6) return `${(value / 1e6).toFixed(1)}M`;
-    if (size >= 1e3) return `${(value / 1e3).toFixed(1)}K`;
-    return String(Math.round(value));
-}
 
 /** A change of might: +2.1M, −0.4M, ±0; empty for none. */
 export function fmtChange(value) {

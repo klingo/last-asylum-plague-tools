@@ -10,7 +10,7 @@
  * (`LIST_VIEW`, `raidView`, and the home server's `HOME_VIEW`, which the visitors share with the thieves, the territories and Player Watch).
  */
 import { PUBLIC, VIEW } from '../../auth.js';
-import { baseOf, homeServer } from '../../base.js';
+import { baseOf, homeServerOf } from '../../base.js';
 import { fail } from '../../http.js';
 import { isRaidDay, offered } from '../../../public/caravans/servers.js';
 import { HOME_VIEW, handleView } from '../map/index.js';
@@ -42,10 +42,11 @@ export async function handle(request, env, path, now = new Date()) {
     const view = { '/list': 'list', '/foreigners': 'foreigners', '/raid': 'raid' }[path];
     if (!view || request.method !== 'GET') return fail('not_found', 404);
     const kid = parseKid(new URL(request.url).searchParams.get('kid'));
-    const home = view === 'list' ? null : await homeServer(env);
+    const base = view === 'list' ? null : await baseOf(env);
+    const home = view === 'list' ? null : homeServerOf(base, env);
     if (view === 'raid' && !isRaidDay(now.getTime())) return fail('no_raid', 400);
     if (kid === null || !offered(view, kid, home, now.getTime())) return fail('server_not_offered', 400);
     // our alliance is the one of the player's own profile, as on the Thief Hunt
-    const group = view === 'list' ? LIST_VIEW : view === 'raid' ? raidView(home, (await baseOf(env))?.tag ?? '') : HOME_VIEW;
+    const group = view === 'list' ? LIST_VIEW : view === 'raid' ? raidView(home, base?.tag ?? '') : HOME_VIEW;
     return handleView(view, group, kid, env, now);
 }

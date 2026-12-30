@@ -16,7 +16,7 @@
 import { ADMIN, PUBLIC, VIEW, levelOfRequest } from '../../auth.js';
 import { homeServer } from '../../base.js';
 import { getDoc, putDoc } from '../../db.js';
-import { fail, json } from '../../http.js';
+import { CACHED, fail, json } from '../../http.js';
 import { HOME_VIEW, handleView } from '../map/index.js';
 import { readChanges } from './changes.js';
 import { emptyState, validState } from '../../../public/territory/plan.js';
@@ -43,7 +43,7 @@ export async function handle(request, env, path, now = new Date()) {
         const kid = await homeServer(env);
         return kid === null ? fail('not_configured', 500) : handleView('territory', HOME_VIEW, kid, env, now);
     }
-    if (request.method === 'GET' && path === '/changes') return json(await readChanges(env));
+    if (request.method === 'GET' && path === '/changes') return json(await readChanges(env), 200, CACHED);
     if (request.method === 'GET' && path === '/state') {
         const doc = await stored(env);
         const state = (await levelOfRequest(request, env)) >= VIEW ? doc : { ...doc, steps: [] }; // the plan is for the view password and up, the owners the map shows are everybody's

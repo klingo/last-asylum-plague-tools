@@ -58,6 +58,18 @@ test('keeping a trip writes its row and its riders in a batch, and keeping it ag
     assert.deepEqual(rows('SELECT uid FROM caravan_riders ORDER BY uid').map((r) => r.uid), [100, 200, 301]);
 });
 
+test('keeping a trip again with the same riders writes no rider row', async () => {
+    const db = fakeD1();
+    const keep = () => db.batch(rideStatements(db, readRide(trip(1))));
+    await keep();
+    db.sqlite.exec(`CREATE TABLE rider_writes (n INTEGER);
+        CREATE TRIGGER rider_insert AFTER INSERT ON caravan_riders BEGIN INSERT INTO rider_writes VALUES (1); END;
+        CREATE TRIGGER rider_update AFTER UPDATE ON caravan_riders BEGIN INSERT INTO rider_writes VALUES (1); END;
+        CREATE TRIGGER rider_delete AFTER DELETE ON caravan_riders BEGIN INSERT INTO rider_writes VALUES (1); END;`);
+    await keep();
+    assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM rider_writes').get().n, 0);
+});
+
 test('a person listed twice in one role of a trip is kept once', async () => {
     const db = fakeD1();
     await db.batch(rideStatements(db, readRide(trip(1, { wagons: [[[301, 'A']], [[301, 'A']]] }))));

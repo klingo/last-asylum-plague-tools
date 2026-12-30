@@ -14,7 +14,7 @@
  * The key's own cooldown (10 minutes after it started a scan of any server) is not here but in the slots (auto.js, `keyWait`).
  * Anybody who has the page open follows the job, so one nobody follows is given up after `JOB_STALE_MS`.
  */
-import { KEY_GAP_MS, KINGDOM_GAP_MS } from '../../../public/caravans/servers.js';
+import { KEY_GAP_MS, KINGDOM_GAP_MS } from '../../../public/shell/game-time.js';
 import { API, errorCodeOf } from '../../tracker/client.js';
 /** A job nobody has followed for this long is given up as lost (a scan takes 20 to 40 seconds). */
 export const JOB_STALE_MS = 180_000;

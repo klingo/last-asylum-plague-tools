@@ -11,8 +11,8 @@ import { getDoc, getTexts } from '../../db.js';
 /** Players the list may hold. */
 export const MAX_PLAYERS = 50;
 
-export const emptyList = () => ({ active: false, players: {} });
-export const emptySeen = () => ({ kid: null, scanAt: null, bounds: null, lastScanAt: 0, players: {}, checked: {}, announced: null, stalledAt: null, since: null });
+const emptyList = () => ({ active: false, players: {} });
+const emptySeen = () => ({ kid: null, scanAt: null, bounds: null, lastScanAt: 0, players: {}, checked: {}, announced: null, stalledAt: null, since: null });
 
 /** Both documents in one query: `{ list, seen }`, each with its defaults where nothing is stored. */
 export async function loadDocs(env) {

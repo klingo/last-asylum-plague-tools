@@ -74,13 +74,6 @@ export function sortTargets(targets, me) {
     });
 }
 
-/** What the add form's text is: a player id (nine digits or more) or a name; null for nothing. */
-export function parseQuery(text) {
-    const query = String(text ?? '').trim();
-    if (!query) return null;
-    return /^\d{9,}$/.test(query) ? { uid: query } : { name: query };
-}
-
 /**
  * The share of three absolute amounts (what the player holds of each resource) as whole percentages adding up to 100
  * (largest remainder, the first resource on a tie); null when an amount isn't a number of 0 or more, or all are 0.

@@ -6,28 +6,37 @@
  * `RECENT` calls, newest last, `{ at, what, kid }`), counted before the call is sent. Concurrent runs may miss each other's count
  * by a call; it is a guard, not an account (the key's own count is `key_usage`). The Admin page shows it (`GET /api/admin/status`).
  */
-import { getDoc, putDoc } from '../../db.js';
+import { getDoc, getTexts, putDoc } from '../../db.js';
+import { utcDay } from '../../tracker/keys.js';
 
-export const DEFAULT_MAP_BUDGET = 1000;
+const DEFAULT_MAP_BUDGET = 1000;
 export const RECENT = 20;
 
 /** The day's budget: `MAP_DAILY_BUDGET`, else `DEFAULT_MAP_BUDGET`. */
-export function budgetOf(env) {
+export function mapBudget(env) {
     const budget = Number(env.MAP_DAILY_BUDGET);
     return env.MAP_DAILY_BUDGET !== undefined && Number.isFinite(budget) && budget >= 0 ? budget : DEFAULT_MAP_BUDGET;
 }
 
-const dayOf = (now) => now.toISOString().slice(0, 10);
+
+const usageOf = (stored, now) => (stored?.day === utcDay(now) ? stored : { day: utcDay(now), views: 0, scans: 0, recent: [] });
 
 /** Today's usage (zeros where nothing was counted today yet). */
 export async function readUsage(env, now) {
-    const stored = await getDoc(env.DB, 'map', 'usage');
-    const day = dayOf(now);
-    return stored?.day === day ? stored : { day, views: 0, scans: 0, recent: [] };
+    return usageOf(await getDoc(env.DB, 'map', 'usage'), now);
+}
+
+/**
+ * Everything the map tool keeps in `documents` (tool 'map'), in one query instead of one per document: `usage` (today's, zeros where none), `slots` (the keys' next
+ * scan and the keys without Pro, null where none), `watch` and `armed` (the servers' presence, null where none) and `scansOn` (the admin page's switch for the cron's scans).
+ */
+export async function readMapDocs(env, now) {
+    const docs = new Map((await getTexts(env.DB, 'map')).map((row) => [row.id, JSON.parse(row.json)]));
+    return { usage: usageOf(docs.get('usage'), now), slots: docs.get('slots') ?? null, watch: docs.get('watch') ?? null, armed: docs.get('armed') ?? null, scansOn: docs.get('cron')?.off !== true };
 }
 
 /** What is left of today's budget. */
-export const callsLeft = (env, usage) => Math.max(0, budgetOf(env) - usage.views - usage.scans);
+export const callsLeft = (env, usage) => Math.max(0, mapBudget(env) - usage.views - usage.scans);
 
 /** Counts a call (`what`: `list`, `foreigners`, `thieves`, `raid` or `scan`, on server `kid`) and keeps the count; returns the new usage. */
 export async function countCall(env, usage, what, kid, now) {

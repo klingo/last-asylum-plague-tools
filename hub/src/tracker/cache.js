@@ -19,6 +19,24 @@ export async function readCache(db, keys, maxAge, now = new Date()) {
     return found;
 }
 
+/**
+ * Like `readCache` for views of a map, but only their clock: `Map(key > { body: { scanAt, serverMs }, fetchedAt })`. SQLite picks the two numbers
+ * out of the stored JSON, so the Worker parses none of the (up to a few hundred KB) bodies where only the time of the last scan is asked.
+ */
+export async function readClocks(db, keys, maxAge, now = new Date()) {
+    const found = new Map();
+    if (!keys.length || maxAge <= 0) return found;
+    const { results } = await db
+        .prepare(
+            `SELECT url, json_extract(body, '$.scanAt') AS scanAt, json_extract(body, '$.serverMs') AS serverMs, fetched_at
+             FROM tracker_cache WHERE url IN (SELECT value FROM json_each(?1)) AND fetched_at > ?2`,
+        )
+        .bind(JSON.stringify(keys), now.getTime() - maxAge)
+        .all();
+    for (const row of results) found.set(row.url, { body: { scanAt: row.scanAt, serverMs: row.serverMs }, fetchedAt: row.fetched_at });
+    return found;
+}
+
 /** Keeps `[[key, body], ...]`. */
 export async function writeCache(db, entries, now = new Date()) {
     if (!entries.length) return;
@@ -44,8 +62,11 @@ export async function claimLease(db, key, ttlMs, now = new Date()) {
     return meta.changes > 0;
 }
 
-/** Lets a lease go (the work it guarded is done), so the next run needs not wait for its time to run out. */
-export const releaseLease = (db, key) => db.prepare('DELETE FROM tracker_cache WHERE url = ?1').bind(key).run();
+/**
+ * Lets a lease go (the work it guarded is done), so the next run needs not wait for its time to run out. The row stays, as an expired one (`fetched_at` 0; `prune` drops it
+ * overnight): the next claim then updates it, which writes one row where a delete and a new insert wrote two rows and two index entries, every minute for Player Watch.
+ */
+export const releaseLease = (db, key) => db.prepare('UPDATE tracker_cache SET fetched_at = 0 WHERE url = ?1').bind(key).run();
 
 /** Drops them; returns how many there were. */
 export async function prune(db, now = new Date()) {

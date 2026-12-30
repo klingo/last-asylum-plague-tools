@@ -5,7 +5,6 @@ import {
     distance,
     entryFromProfile,
     nextRefreshAllowedAt,
-    parseQuery,
     ratioFromAmounts,
     sortTargets,
 } from '../../src/tools/plunder/watchlist.js';
@@ -121,14 +120,6 @@ test('sortTargets without a base has no distances and sorts by name', () => {
         sorted.map((t) => t.nick),
         ['a', 'b'],
     );
-});
-
-test('parseQuery: nine digits or more is an id, other text a name, nothing is null', () => {
-    assert.deepEqual(parseQuery(' 114812657791 '), { uid: '114812657791' });
-    assert.deepEqual(parseQuery('QueenSirox'), { name: 'QueenSirox' });
-    assert.deepEqual(parseQuery('1234'), { name: '1234' });
-    assert.equal(parseQuery('   '), null);
-    assert.equal(parseQuery(undefined), null);
 });
 
 test('nextRefreshAllowedAt is the last attempt plus the cooldown', () => {

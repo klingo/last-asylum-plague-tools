@@ -18,8 +18,8 @@ import { askApi } from '../../tracker/index.js';
 import { keysOf } from '../../tracker/keys.js';
 import { readHistory, rideStatements } from './caravan-rides.js';
 
-export const LOOKBACK_DAYS = 3;
-export const PAGE_SIZE = 25;
+const LOOKBACK_DAYS = 3;
+const PAGE_SIZE = 25;
 export const MAX_PAGES = 8;
 /** How old a cached roster still counts (the squad job reads one at 09:00 and 21:00 UTC). */
 const ROSTER_MAX_AGE = 20 * 3_600_000;

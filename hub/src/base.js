@@ -4,17 +4,23 @@
  * a move to another server or alliance follows the next refresh of the profile; `SERVER` in wrangler.toml is only where the profile
  * is first looked up by name and the home server until it has been read.
  */
-import { getDoc } from './db.js';
+import { getDocField } from './db.js';
 import { parseKid } from './tools/map/map.js';
 
-/** The player's base as the pages need it (a place, a kingdom and the alliance tag), or null while the Plunder Watch has none. */
+/**
+ * The player's base as the pages need it (a place, a kingdom and the alliance tag), or null while the Plunder Watch has none. Only `me` leaves
+ * the database: the state also holds every target (about 25 KB), and this is asked on every poll of a map page.
+ */
 export async function baseOf(env) {
-    const me = (await getDoc(env.DB, 'plunder', 'state'))?.me;
+    const me = await getDocField(env.DB, 'plunder', 'state', '$.me');
     if (!me || !Number.isFinite(me.x) || !Number.isFinite(me.y)) return null;
     return { nick: me.nick ?? null, tag: me.abbr ?? '', kid: me.kid ?? null, x: me.x, y: me.y };
 }
 
-/** The home server: the kingdom of the player's own profile, else `SERVER` (a server number from 1 to 9999), else null. */
+/** The home server of a base from `baseOf` (null where there is none): the kingdom of the player's own profile, else `SERVER` (a server number from 1 to 9999), else null. */
+export const homeServerOf = (base, env) => parseKid(base?.kid) ?? parseKid(env.SERVER);
+
+/** The home server: `homeServerOf` for a caller that has no base at hand (that costs one read). */
 export async function homeServer(env) {
-    return parseKid((await baseOf(env))?.kid) ?? parseKid(env.SERVER);
+    return homeServerOf(await baseOf(env), env);
 }

@@ -4,7 +4,8 @@
 // The page draws a chart at the width it has (the geometry is made for that width, so the text keeps its size).
 
 const DAY_MS = 86_400_000;
-const dayNumber = (date) => Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
+/** The number of the UTC day a `YYYY-MM-DD` date is (whole days since 1970-01-01): the tools' dates are such strings, compared and counted as whole days. */
+export const dayNumber = (date) => Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY_MS);
 
 export const MARGIN = { top: 12, right: 30, bottom: 24, left: 58 };
 const MARKERS_UNTIL = 40; // a point gets a marker up to this many days, else only the lines show
@@ -165,10 +166,12 @@ export function chartSvg(model, label) {
     return out.join('');
 }
 
-function escapeText(text) {
+/** Text as markup: `&`, `<` and `>` escaped. */
+export function escapeText(text) {
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function escapeAttr(text) {
+/** Text as a double-quoted attribute value. */
+export function escapeAttr(text) {
     return escapeText(text).replace(/"/g, '&quot;');
 }

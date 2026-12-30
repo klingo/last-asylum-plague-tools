@@ -4,7 +4,7 @@
 // (the page needs the full-access one) and the language are the masthead's (shell/nav.js). The routes are in src/tools/arena/index.js.
 import { METRICS, barSegments, heroFields, heroPairs, metricsOf, standing } from './compare.js';
 import { GEAR_PIECES, avatarSrc, decodeGear, fmt, fmtPower, gearPicture, gearSlotPicture, openPlayerFrom, playerUrl, rarityName, signed, stars } from './format.js';
-import { api, h } from '../shell/dom.js';
+import { api, avatarOf, el, h, setNotice } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
 
 const POWER_METRICS = new Set(['power', 'ravenPower']); // shown short (189.6M)
@@ -12,7 +12,6 @@ const POWER_METRICS = new Set(['power', 'ravenPower']); // shown short (189.6M)
 const state = { lang: 'en', heroes: {}, skills: {}, data: null, sort: { key: 'power', dir: -1 }, open: null, chosen: null };
 let t = (key) => key; // set in start(), once the texts are loaded
 
-const el = (id) => document.getElementById(id);
 
 // ---- the server -------------------------------------------------------------------------------------------------
 
@@ -21,13 +20,6 @@ const errorText = (body) => (body?.error ? t(`error.${body.error}`) : t('error.g
 // ---- small pieces -----------------------------------------------------------------------------------------------
 
 const when = (iso) => new Intl.DateTimeFormat(state.lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
-
-/** The notice above the page, or with `id` 'add-message' the one under the add form. */
-function setNotice(text, id = 'message') {
-  const node = el(id);
-  node.textContent = text;
-  node.hidden = !text;
-}
 
 /** A hero's name in the page's language (the game's own text from heroes.json), else "Hero <id>". */
 const heroName = (id) => state.heroes[id]?.[state.lang] ?? state.heroes[id]?.en ?? t('hero.unknown', { id });
@@ -38,13 +30,6 @@ function heroLabel(id) {
   const picture = h('img', { className: 'portrait', src: `/assets/heroes/${id}.png`, alt: '', loading: 'lazy' });
   picture.addEventListener('error', () => picture.replaceWith(h('span', { className: 'portrait blank' }, name.slice(0, 2))));
   return h('div', { className: 'hero' }, picture, h('span', {}, name));
-}
-
-/** A round avatar (an `https` link only; lazy, no referrer), the tracker's default head where there is none. */
-function avatarOf(url) {
-  const picture = h('img', { className: 'avatar', src: avatarSrc(url), alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' });
-  picture.addEventListener('error', () => picture.replaceWith(h('span', { className: 'avatar' })));
-  return picture;
 }
 
 /** The player's name as a link to their page on the tracker (a new tab), plain text without a valid id. */
@@ -172,7 +157,7 @@ function playerRow(row) {
   const who = h(
     'div',
     { className: 'who' },
-    avatarOf(player.avatar_url),
+    avatarOf(avatarSrc(player.avatar_url)),
     h('div', {}, h('div', { className: 'name', title: player.latest ? t('overview.day', { day: player.latest.day }) : '' }, player.isMe ? `${t('overview.me')} · ` : null, nameLink(player), player.tag ? h('span', { className: 'tag' }, ` [${player.tag}]`) : null), statusNote(player)),
   );
   tr.append(h('td', {}, who), ...METRICS.map((key) => metricCell(row, key)), h('td', {}, sparkline(player.trend.map((day) => day.power))));
@@ -445,7 +430,7 @@ function renderDetail() {
   }
   const me = state.data.players.find((player) => player.isMe);
   el('detail').replaceChildren(
-    h('div', { className: 'detail-head' }, avatarOf(them.avatar_url), h('h2', {}, t('detail.title', { name: them.name ?? them.uid })), h('span', { className: 'spacer' }), removeButton(them)),
+    h('div', { className: 'detail-head' }, avatarOf(avatarSrc(them.avatar_url)), h('h2', {}, t('detail.title', { name: them.name ?? them.uid })), h('span', { className: 'spacer' }), removeButton(them)),
     ...ravenCard(me, them),
   );
 }

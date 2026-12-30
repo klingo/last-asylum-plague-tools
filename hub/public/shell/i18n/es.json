@@ -71,7 +71,6 @@
   },
   "lock": {
     "needed": "Contraseña necesaria",
-    "open": "Desbloqueado",
     "label": "Contraseña",
     "unlock": "Desbloquear",
     "cancel": "Cancelar",
@@ -87,5 +86,62 @@
     "wrong": "La contraseña no fue aceptada.",
     "too_many": "Demasiadas contraseñas incorrectas. Inténtalo de nuevo en unos minutos.",
     "offline": "No se pudo contactar con el servidor."
+  },
+  "summary": {
+    "scan": "Escaneo del mapa hace {age}",
+    "read": "Leído del tracker hace {age}",
+    "read_now": "Leído del tracker ahora mismo",
+    "read_title": "Este sitio reutiliza durante un tiempo lo que leyó para no agotar el límite de solicitudes del tracker (10 minutos), así que puede ser más antiguo que el propio escaneo. Un escaneo terminado lo renueva de inmediato.",
+    "scan_unknown": "Hora del escaneo desconocida"
+  },
+  "update": {
+    "label": "Actualización del mapa",
+    "ring_next": "hasta la próxima actualización",
+    "ring_updating": "actualizando el mapa…",
+    "ring_overdue": "aún no hay mapa nuevo, la actualización se retrasa",
+    "paused": "en pausa",
+    "outage": "caída del juego, inténtalo más tarde",
+    "budget": "las llamadas de mapa de hoy se han agotado",
+    "button": "Actualizar mapa",
+    "link": "Actualizar en el sitio",
+    "link_title": "Abre el mapa del tracker en una pestaña nueva, donde su propio botón «Update Map» también puede escanear el servidor: tiene su propio tiempo de espera, aparte del botón de aquí. Esta página muestra el mapa nuevo en cuanto se renueva su copia guardada.",
+    "unavailable": "estado no disponible"
+  },
+  "stale": {
+    "budget": "Las llamadas de mapa de hoy se han agotado: este es el último mapa guardado.",
+    "busy": "Otro visitante está cargando ahora el mapa más reciente: este es el último mapa guardado.",
+    "failed": "No se pudo cargar el mapa del tracker: este es el último mapa guardado.",
+    "pending": "Acaba de terminar un escaneo nuevo, pero su mapa aún no está listo: sigues viendo el anterior. No hay que hacer nada, esta página carga el nuevo por sí sola."
+  },
+  "age": {
+    "min": {
+      "one": "{n} min",
+      "many": "{n} min",
+      "other": "{n} min"
+    },
+    "hour": {
+      "one": "{n} h",
+      "many": "{n} h",
+      "other": "{n} h"
+    },
+    "day": {
+      "one": "{n} día",
+      "many": "{n} días",
+      "other": "{n} días"
+    }
+  },
+  "error": {
+    "network": "No se pudo contactar con el servidor.",
+    "unknown_server": "El tracker no conoce este servidor.",
+    "pro_required": "La clave del tracker no tiene membresía Pro: los mapas no están disponibles.",
+    "keys_used_up": "Hoy no queda ninguna solicitud de la clave del tracker.",
+    "tracker_limit": "Se alcanzó el límite de solicitudes del tracker. Inténtalo más tarde.",
+    "upstream_failed": "No se pudo cargar el mapa del tracker. Inténtalo más tarde.",
+    "upstream_changed": "El mapa del tracker tiene un formato nuevo: esta página necesita una actualización.",
+    "map_budget_used": "Las llamadas de mapa de hoy de este sitio se han agotado. Inténtalo mañana.",
+    "map_busy": "El mapa se está cargando ahora mismo. Inténtalo de nuevo en un momento.",
+    "not_configured": "El Worker no tiene un ajuste SERVER válido (wrangler.toml).",
+    "generic": "Algo salió mal ({error}).",
+    "not_found": "No encontrado."
   }
 }

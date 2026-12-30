@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { SECONDS_PER_UNIT, dominantResource, fmtCoords, fmtDistance, mapTargets, sortByShare, targetUrl, travelSeconds } from '../../public/plunder/format.js';
+import { SECONDS_PER_UNIT, dominantResource, fmtCoords, mapTargets, sortByShare, targetUrl, travelSeconds } from '../../public/plunder/format.js';
 import { lookup } from '../../public/shell/i18n.js';
 
 const PUBLIC = fileURLToPath(new URL('../../public/plunder/', import.meta.url));

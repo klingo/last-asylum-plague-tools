@@ -41,7 +41,6 @@
     "travel": "≈ {time}",
     "travel_title": "Estimated travel time, scaled from a measured 2 min 50 s for a distance of 131.7.",
     "no_position": "Position unknown",
-    "power": "Power {n}",
     "vip": "VIP {n}",
     "level": "Lv. {n}",
     "shielded": "🛡️ Shielded",

@@ -15,13 +15,12 @@
 // then has `revealAfterMs`): blurred stand-ins fill its row, it isn't on the map, the alert waits until the place shows, and the page asks again at that
 // moment. The password (the page needs the view one) and the language are the masthead's
 // (shell/nav.js). The routes are in src/tools/thieves/index.js.
-import { api, h } from '../shell/dom.js';
+import { api, el, h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
-import { KINGDOM_GAP_MS } from '../caravans/servers.js';
-import { ageTier, mapAgeBox } from '../shell/map-age.js';
+import { durationText, errorText as errorTextOf, scanGapLeft as gapLeft, viewAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { DEFAULT_BOUNDS, createMap, s } from '../shell/map.js';
-import { LEVEL_STEPS, allianceCounts, durationParts, fmt, fmtHerbs, fmtPower, herbsOf, newlyFair, parseDismissed, parseMaxLevel, parseMinLevel, pruneDismissed, serverClock, thiefStatus, withinLevels } from './format.js';
+import { LEVEL_STEPS, allianceCounts, fmt, fmtHerbs, fmtPower, herbsOf, newlyFair, parseDismissed, parseMaxLevel, parseMinLevel, pruneDismissed, serverClock, thiefStatus, withinLevels } from './format.js';
 
 const MIN_LEVEL_KEY = 'tw_minlevel';
 const MAX_LEVEL_KEY = 'tw_maxlevel';
@@ -72,7 +71,6 @@ const state = {
     askedAt: 0,
 };
 
-const el = (id) => document.getElementById(id);
 let t = (key) => key; // set in start(), once the texts are loaded
 let mapUpdate; // the map update's status line (shell/map-update.js), made in start()
 let audio = null; // the page's AudioContext, made in a tap or click (a browser allows sound only after one)
@@ -80,17 +78,10 @@ let audio = null; // the page's AudioContext, made in a tap or click (a browser 
 // ---- small pieces -----------------------------------------------------------------------------------------------
 
 /** The text of an error the Worker named (`{ error }`). */
-const errorText = (body) => (body?.error ? t(`error.${body.error}`) : t('error.generic', { error: '?' }));
+const errorText = (body) => errorTextOf(t, body);
 
 /** A time in seconds in words: 2 min 50 s. */
-const duration = (seconds) => durationParts(seconds).map(([unit, n]) => t(`duration.${unit}`, { n })).join(' ');
-
-const age = (seconds) => {
-    const secs = Math.max(0, seconds);
-    if (secs >= 86400) return t('age.day', { n: Math.floor(secs / 86400) });
-    if (secs >= 3600) return t('age.hour', { n: Math.floor(secs / 3600) });
-    return t('age.min', { n: Math.max(1, Math.floor(secs / 60)) });
-};
+const duration = (seconds) => durationText(t, seconds);
 
 /** A moment's time of day in the user's own time zone and language. */
 const localTime = (ms) => new Intl.DateTimeFormat(state.lang, { timeStyle: 'short' }).format(new Date(ms));
@@ -99,7 +90,7 @@ const localTime = (ms) => new Intl.DateTimeFormat(state.lang, { timeStyle: 'shor
 const serverNow = () => state.data.serverMs + (Date.now() - state.loadedAt);
 
 /** Seconds until the tracker takes a new scan of the displayed server: it refuses one while the map was scanned less than ten minutes ago, by anybody. */
-const scanGapLeft = () => (state.data?.scanAt == null ? 0 : Math.max(0, (state.data.scanAt + KINGDOM_GAP_MS - serverNow()) / 1000));
+const scanGapLeft = () => gapLeft(state.data?.scanAt, serverNow());
 
 const place = ({ x, y }) => t('thief.place', { x, y });
 
@@ -355,12 +346,6 @@ function ownLine() {
     return tag ? t('summary.own', { tag }) : t('summary.own_unknown');
 }
 
-/** How long ago this site read the tracker for what is shown (the Worker keeps a view for a while), in words. */
-function readText(data) {
-    const ago = data.readAgoSec + (Date.now() - state.loadedAt) / 1000;
-    return ago < 60 ? t('summary.read_now') : t('summary.read', { age: age(ago) });
-}
-
 /** The answer drawn: the scan's age and how many thieves (or that there is none), the two tables and the map; and the next look at the clock. */
 function renderResult() {
     clearTimeout(state.fairTimer);
@@ -386,16 +371,8 @@ function renderResult() {
     const listed = live.filter(({ thief }) => withinLevels(thief, state.minLevel, state.maxLevel));
     const filtered = state.minLevel !== null || state.maxLevel !== null;
     const range = { min: state.minLevel ?? LEVEL_STEPS[0], max: state.maxLevel ?? LEVEL_STEPS.at(-1) };
-    const scan = data.scanAt === null ? t('summary.scan_unknown') : t('summary.scan', { age: age((now - data.scanAt) / 1000) });
     summary.append(
-        mapAgeBox(h, {
-            scan,
-            scanTitle: t('summary.scan_title'),
-            read: readText(data),
-            readTitle: t('summary.read_title'),
-            tier: ageTier(data.scanAt === null ? null : (now - data.scanAt) / 1000),
-            notice: data.stale ? t(`stale.${data.stale}`) : null,
-        }),
+        viewAgeBox(h, t, data, now, state.loadedAt),
         h('p', { className: 'summary' }, h('strong', {}, filtered ? t('summary.count_filtered', { n: listed.length, all: live.length, ...range }) : t('summary.count', { n: listed.length }))),
     );
     if (hiddenNote()) summary.append(h('p', { className: 'notice small' }, hiddenNote()));

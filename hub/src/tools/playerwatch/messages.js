@@ -18,6 +18,7 @@
  *   privateBotLine   the answer to /start from a chat that is not allowed
  *   testLine         ✅ the admin's test message
  */
+import { serverClock } from '../../../public/shell/game-time.js';
 
 // What the bot calls itself in its greeting and warnings.
 const NAME = 'Player Watch';
@@ -111,13 +112,10 @@ function mapAge(entry, now) {
 }
 
 /** The game's server time at a moment, as `23:15 ST`: server time is UTC−2 all year (the game day resets at its 00:00). */
-export function serverTime(now) {
-    const server = new Date(new Date(now).getTime() - 2 * 60 * 60_000);
-    return `${server.toISOString().slice(11, 16)} ST`;
-}
+export const serverTime = (now) => serverClock(new Date(now).getTime());
 
 /** `189599950` as `189.6M`. */
-export function formatPower(power) {
+function formatPower(power) {
     if (typeof power !== 'number') return '?';
     if (power >= 1e9) return `${(power / 1e9).toFixed(1)}B`;
     if (power >= 1e6) return `${(power / 1e6).toFixed(1)}M`;
@@ -126,7 +124,7 @@ export function formatPower(power) {
 }
 
 /** Minutes since a moment in ms (never below 0), null when there is none. */
-export function minutesSince(ms, now) {
+function minutesSince(ms, now) {
     if (typeof ms !== 'number') return null;
     return Math.max(0, Math.round((new Date(now).getTime() - ms) / 60_000));
 }

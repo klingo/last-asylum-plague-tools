@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { KEEP_MS, claimLease, prune, readCache, releaseLease, writeCache } from '../src/tracker/cache.js';
+import { KEEP_MS, claimLease, prune, readCache, readClocks, releaseLease, writeCache } from '../src/tracker/cache.js';
 import { askApi, askSite, sendApi } from '../src/tracker/index.js';
-import { DEFAULT_BUDGET, budgetOf, keysOf, openPool, pruneLog, readLog, watchKeyIndex } from '../src/tracker/keys.js';
+import { DEFAULT_BUDGET, keyBudget, keysOf, openPool, pruneLog, readLog, watchKeyIndex } from '../src/tracker/keys.js';
 import { isolate, makeEnv } from './helpers.js';
 
 isolate();
@@ -27,10 +27,10 @@ test('the keys of the secret and their budgets: a list in their order, or one nu
     assert.deepEqual(keysOf({ LAT_API_KEYS: ' lap_a , lap_b ,' }), ['lap_a', 'lap_b']);
     assert.deepEqual(keysOf({}), []);
     const mixed = { LAT_API_KEYS: 'a,b,c', PRO_DAILY_BUDGET: 2000, FREE_DAILY_BUDGET: '1000', MAP_KEYS: '1' };
-    assert.deepEqual([0, 1, 2].map((index) => budgetOf(mixed, index)), [1000, 2000, 1000]);
-    assert.deepEqual([0, 3].map((index) => budgetOf({ PRO_DAILY_BUDGET: 30 }, index)), [30, 30]); // no MAP_KEYS: every key is Pro
-    assert.equal(budgetOf({ FREE_DAILY_BUDGET: 30 }, 0), DEFAULT_BUDGET);
-    assert.equal(budgetOf({}, 0), DEFAULT_BUDGET);
+    assert.deepEqual([0, 1, 2].map((index) => keyBudget(mixed, index)), [1000, 2000, 1000]);
+    assert.deepEqual([0, 3].map((index) => keyBudget({ PRO_DAILY_BUDGET: 30 }, index)), [30, 30]); // no MAP_KEYS: every key is Pro
+    assert.equal(keyBudget({ FREE_DAILY_BUDGET: 30 }, 0), DEFAULT_BUDGET);
+    assert.equal(keyBudget({}, 0), DEFAULT_BUDGET);
 });
 
 test('a request goes to the key with the most left, is counted for the UTC day, and nothing is taken beyond the budgets', async () => {
@@ -42,7 +42,7 @@ test('a request goes to the key with the most left, is counted for the UTC day, 
     assert.equal((await openPool(env, later(86_400_000))).left(), 3);
 });
 
-test("each save adds a row to the day's log in the same batch as the counts: what was used and what the tracker said was left", async () => {
+test("each save writes one row per key and five minutes, overwriting the row of the current ones: what was used and what the tracker said was left", async () => {
     const env = makeEnv({ LAT_API_KEYS: 'a,b', PRO_DAILY_BUDGET: 100 });
     const pool = await openPool(env, NOW);
     const before = env.DB.queries;
@@ -50,14 +50,17 @@ test("each save adds a row to the day's log in the same batch as the counts: wha
     pool.report(0, { status: 200, remaining: 1990 });
     pool.take(0);
     await pool.save();
-    assert.equal(env.DB.queries - before, 1); // the log costs no query of its own
+    assert.equal(env.DB.queries - before, 1);
     await pool.save(); // nothing changed: nothing is written
+    pool.take(0);
+    await pool.save(); // the same five minutes: the row is overwritten, no new one
+    assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM key_usage').first()).n, 1);
     const later5 = await openPool(env, later(300_000));
     later5.take(0);
     await later5.save();
     assert.deepEqual((await readLog(env, NOW)).map((row) => ({ ...row })), [
-        { key: 0, at: NOW.getTime(), used: 2, remaining: 1989 },
-        { key: 0, at: NOW.getTime() + 300_000, used: 3, remaining: 1988 },
+        { key: 0, at: NOW.getTime(), used: 3, remaining: 1988 },
+        { key: 0, at: NOW.getTime() + 300_000, used: 4, remaining: 1987 },
     ]);
     assert.deepEqual(await readLog(env, later(86_400_000)), []); // another day has its own
 });
@@ -152,6 +155,15 @@ test('the cache drops what nobody would take any more', async () => {
     assert.deepEqual([...found.keys()], ['new']);
 });
 
+test('readClocks gives the time of a kept view without its body, and only the fresh ones', async () => {
+    const env = makeEnv();
+    await writeCache(env.DB, [['view:a', { scanAt: 5, serverMs: 6, rows: [1, 2, 3] }]], NOW);
+    await writeCache(env.DB, [['view:b', { scanAt: 7, serverMs: 8 }]], later(-KEEP_MS));
+    const found = await readClocks(env.DB, ['view:a', 'view:b', 'view:c'], KEEP_MS - 1, NOW);
+    assert.deepEqual([...found], [['view:a', { body: { scanAt: 5, serverMs: 6 }, fetchedAt: NOW.getTime() }]]);
+    assert.equal((await readClocks(env.DB, [], KEEP_MS, NOW)).size, 0);
+});
+
 test('keep: false asks as usual but writes nothing to the cache (a map is too big to keep)', async () => {
     const env = makeEnv();
     const calls = tracker();
@@ -216,7 +228,7 @@ test('Player Watch\'s own key is only taken by name, unless it is one of the sec
     const pool = await openPool(own, NOW);
     assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(() => pool.take()?.key ?? null), ['a', 'b', 'a', 'b', 'a', 'b', null]); // never 'w': its own
     assert.equal(pool.take(2).key, 'w');
-    assert.equal(budgetOf({ ...own, MAP_KEYS: '0' }, 2), 3); // Pro by definition
+    assert.equal(keyBudget({ ...own, MAP_KEYS: '0' }, 2), 3); // Pro by definition
     const same = makeEnv({ LAT_API_KEYS: 'a,b', PLAYERWATCH_API_KEY: 'b' });
     assert.deepEqual([keysOf(same), watchKeyIndex(same)], [['a', 'b'], 1]); // the same key: no extra one, and the others may use it too
     assert.equal(watchKeyIndex(makeEnv({ LAT_API_KEYS: 'a' })), null);

@@ -13,13 +13,13 @@
 // raid's targets (/api/caravans/raid, the view password), red if they are of that server and yellow if not, and our alliance's members there
 // (`allies`) as blue dots, listed in a table of their own. It loads only on the game's Saturday (`isRaidDay`); on any
 // other day it says that there is no raid and asks for no map.
-import { api, h } from '../shell/dom.js';
+import { api, configAnswer, el, h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
 import { DEFAULT_BOUNDS, createMap, s } from '../shell/map.js';
-import { ageTier, mapAgeBox } from '../shell/map-age.js';
+import { durationText, errorText as errorTextOf, scanGapLeft as gapLeft, viewAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
-import { ageParts, durationParts, fmtPower, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch } from './format.js';
-import { KINGDOM_GAP_MS, RAID_SERVERS, SHORTCUT_SERVERS, isRaidDay, offered } from './servers.js';
+import { fmtPower, parseServer, positionAt, searchWithServer, serverClock, serverFromSearch } from './format.js';
+import { RAID_SERVERS, SHORTCUT_SERVERS, isRaidDay, offered } from './servers.js';
 
 // The visitors page (the <body>'s data-page) is about our own server, whose map shows the players from other servers instead of the caravans.
 const VISITORS = document.body.dataset.page === 'visitors';
@@ -39,24 +39,18 @@ const REDRAW_MS = 15_000;
 // (wrangler.toml's SERVER, null where /api/config could not be read); raidOn: whether it is the raid's day (the raid page only)
 const state = { lang: 'en', home: null, data: null, loadedAt: 0, busy: false, error: null, hot: null, server: null, raidOn: RAID && isRaidDay(Date.now()) };
 
-const el = (id) => document.getElementById(id);
 let t = (key) => key; // set in start(), once the texts are loaded
 let mapUpdate; // the map update's status line (shell/map-update.js), made in start()
 
 // ---- the server -------------------------------------------------------------------------------------------------
 
 /** The text of an error the Worker named (`{ error }`). */
-const errorText = (body) => (body?.error ? t(`error.${body.error}`) : t('error.generic', { error: '?' }));
+const errorText = (body) => errorTextOf(t, body);
 
 // ---- small pieces -----------------------------------------------------------------------------------------------
 
 /** A time in seconds in words: 2 min 50 s. */
-const duration = (seconds) => durationParts(seconds).map(([unit, n]) => t(`duration.${unit}`, { n })).join(' ');
-
-const age = (seconds) => {
-    const { unit, n } = ageParts(seconds);
-    return t(`age.${unit}`, { n });
-};
+const duration = (seconds) => durationText(t, seconds);
 
 /** A moment's time of day in the user's own time zone and language. */
 const localTime = (ms) => new Intl.DateTimeFormat(state.lang, { timeStyle: 'short' }).format(new Date(ms));
@@ -65,7 +59,7 @@ const localTime = (ms) => new Intl.DateTimeFormat(state.lang, { timeStyle: 'shor
 const serverNow = () => state.data.serverMs + (Date.now() - state.loadedAt);
 
 /** Seconds until the tracker takes a new scan of the displayed server: it refuses one while the map was scanned less than ten minutes ago, by anybody. */
-const scanGapLeft = () => (state.data?.scanAt == null ? 0 : Math.max(0, (state.data.scanAt + KINGDOM_GAP_MS - serverNow()) / 1000));
+const scanGapLeft = () => gapLeft(state.data?.scanAt, serverNow());
 
 /** The notice above the list: the last search's error, in the page's language. */
 function renderNotice() {
@@ -163,12 +157,6 @@ function applyHot() {
     for (const node of nodes) node.classList.toggle('hot', found && node.dataset.id === state.hot);
 }
 
-/** How long ago this site read the tracker for what is shown (the Worker keeps a view for a while), in words. */
-function readText(data) {
-    const ago = data.readAgoSec + (Date.now() - state.loadedAt) / 1000;
-    return ago < 60 ? t('summary.read_now') : t('summary.read', { age: age(ago) });
-}
-
 /** A table of `columns` (the keys of `table.*`) with the `body` rows. */
 function table(columns, body) {
     const head = columns.map((key) => h('th', { title: key === 'now' ? t('table.now_title') : undefined }, t(`table.${key}`)));
@@ -191,7 +179,6 @@ function renderResult() {
     const now = serverNow();
     const rows = foreign ? data.players : data.caravans.filter((caravan) => caravan.arrivesAt > now); // an arrived caravan leaves the list
     const trains = foreign ? [] : (data.trains ?? []).filter((train) => train.arrivesAt > now); // a view kept from before the trains were listed has none
-    const scan = data.scanAt === null ? t('summary.scan_unknown') : t('summary.scan', { age: age((now - data.scanAt) / 1000) });
     let count;
     let filter;
     if (RAID) {
@@ -205,14 +192,7 @@ function renderResult() {
         filter = t('summary.filter', { total: data.total });
     }
     box.append(
-        mapAgeBox(h, {
-            scan,
-            scanTitle: t('summary.scan_title'),
-            read: readText(data),
-            readTitle: t('summary.read_title'),
-            tier: ageTier(data.scanAt === null ? null : (now - data.scanAt) / 1000),
-            notice: data.stale ? t(`stale.${data.stale}`) : null,
-        }),
+        viewAgeBox(h, t, data, now, state.loadedAt),
         h('p', { className: 'summary' }, h('strong', {}, count)),
         h('p', { className: 'muted small' }, filter),
     );
@@ -437,7 +417,7 @@ async function start() {
     t = texts.t;
     document.documentElement.lang = state.lang;
     mapUpdate = createMapUpdate({ box: el('update'), t, kid: () => state.data?.kid, freshLeft: scanGapLeft, reload: (kid) => search(String(kid)), manualStart: !VISITORS });
-    const config = await api('GET', '/api/config'); // our own server, from wrangler.toml
+    const config = await configAnswer(); // our own server, from wrangler.toml (asked once per page)
     if (config.status === 200) state.home = config.body.homeServer;
     else state.error = config.body;
     if (!VISITORS) buildServers();

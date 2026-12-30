@@ -4,7 +4,7 @@
 // the columns marked `phone`, so that the ranking fits the screen (and a screenshot of it).
 import { ageDays, ageHours, fmt, fmtChange, fmtMoment, fmtPower, referenceSeconds } from './format.js';
 import { PLACE_CHART_HEIGHT, chartBox } from '../shell/chart-box.js';
-import { avatarOf, h } from '../shell/dom.js';
+import { avatarOf, el, h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
 import { BOARDS, playerRanks, rankText } from '../shell/ranks.js';
 import { SHOW_WORLD_RANKS } from './config.js';
@@ -18,7 +18,6 @@ import { openPlayer, withOpenPlayer } from '../shell/url.js';
 // instead of Σ Top 3 (a key of `sortRows`, shown as the fourth column), null by default and not kept between visits
 const state = { lang: 'en', ranking: null, failed: false, players: new Map(), open: openPlayer(location.search), heroes: {}, world: Promise.resolve(null), sortBy: null };
 
-const el = (id) => document.getElementById(id);
 
 /** A phone in portrait; style.css has its rules under the same width. */
 const PHONE = matchMedia('(max-width: 640px)');

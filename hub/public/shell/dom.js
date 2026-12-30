@@ -13,6 +13,16 @@ export function h(tag, props = {}, ...children) {
     return node;
 }
 
+/** The element of the page with this id (every page's markup has the ids its script asks for). */
+export const el = (id) => document.getElementById(id);
+
+/** The notice above the page's content (`id` 'message'), or with `id` 'add-message' the one under an add form; hidden where `text` is empty. */
+export function setNotice(text, id = 'message') {
+    const node = el(id);
+    node.textContent = text;
+    node.hidden = !text;
+}
+
 /**
  * One call of the Worker: `{ status, body }`; no answer is `status: 0`. The password travels as a cookie (nav.js); where
  * it is missing, the masthead's gate says so and the page has nothing to do.
@@ -44,10 +54,16 @@ export function avatarOf(url, className = 'avatar') {
 }
 
 let asked;
-/** Our own server and alliance (`SERVER` and `ALLIANCE` in wrangler.toml), asked for once per page; `?` where they can't be read. */
-export function siteConfig() {
-    asked ??= api('GET', '/api/config').then(({ body }) => ({ server: body.homeServer ?? '?', alliance: body.alliance ?? '?' }));
+/** `GET /api/config` (`{ status, body: { homeServer, alliance } }`), asked for once per page. */
+export function configAnswer() {
+    asked ??= api('GET', '/api/config');
     return asked;
+}
+
+/** Our own server and alliance (`SERVER` and `ALLIANCE` in wrangler.toml); `?` where they can't be read. */
+export async function siteConfig() {
+    const { body } = await configAnswer();
+    return { server: body.homeServer ?? '?', alliance: body.alliance ?? '?' };
 }
 
 let authAsked;

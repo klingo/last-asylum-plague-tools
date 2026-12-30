@@ -13,7 +13,7 @@
  * Also here, as they are about any kept view and any server: `viewDueAt` (when a kept view is read again) and `parseKid` (a server number from text).
  */
 
-import { KINGDOM_GAP_MS } from '../../../public/caravans/servers.js';
+import { KINGDOM_GAP_MS } from '../../../public/shell/game-time.js';
 import { API_REUSE_MS } from './update.js';
 
 /** The map's own clock: `serverMs` (the tracker's now, ms) and `scanAt` (when its copy was scanned, ms; null where unknown). */

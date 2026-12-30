@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import worker from '../src/index.js';
-import { COOKIE, LOCK_MS, MAX_FAILURES, authorize } from '../src/auth.js';
+import { COOKIE, LOCK_MS, MAX_FAILURES, authorize, pruneFailures } from '../src/auth.js';
 import { ACTION, ADMIN, VIEW, call, isolate, makeEnv } from './helpers.js';
 
 isolate();
@@ -16,6 +16,7 @@ test('the level: none, the view, action or admin password; a secret that is not 
     assert.equal(await level(ACTION), 'action');
     assert.equal(await level(ADMIN), 'admin');
     assert.equal(await level('nope'), 'public');
+    assert.equal((await call(env, '/api/auth', { password: null })).body.alliance, 'SoIM'); // the navigation needs it for the page names: no second request
     const unset = makeEnv({ VIEW_PASSWORD: undefined, ACTION_PASSWORD: undefined, ADMIN_PASSWORD: undefined });
     assert.equal(await level('undefined', unset), 'public');
 });
@@ -58,6 +59,16 @@ test('ten wrong passwords lock an address out for ten minutes, even for the righ
     assert.deepEqual(await authorize(from('1.1.1.1', ADMIN), env, now), { level: 0, blocked: true });
     assert.deepEqual(await authorize(from('2.2.2.2', ADMIN), env, now), { level: 3 });
     assert.deepEqual(await authorize(from('1.1.1.1', ADMIN), env, new Date(now.getTime() + LOCK_MS + 1)), { level: 3 });
+});
+
+test('the failures whose lockout is over are pruned, the running ones kept', async () => {
+    const env = makeEnv();
+    const now = new Date('2026-12-08T12:00:00Z');
+    const from = (ip) => request({ 'CF-Connecting-IP': ip, Authorization: 'Bearer nope' });
+    await authorize(from('1.1.1.1'), env, new Date(now.getTime() - LOCK_MS - 1));
+    await authorize(from('2.2.2.2'), env, now);
+    await pruneFailures(env.DB, now);
+    assert.deepEqual((await env.DB.prepare('SELECT ip FROM auth_failures').all()).results.map((row) => row.ip), ['2.2.2.2']);
 });
 
 test('a locked out address gets 429 from the routes and from unlocking', async () => {

@@ -10,9 +10,9 @@
  * piece, slot 3 = Gauntlets; `tier` here is that rarity digit, 2 R, 3 SR, 4 SSR, 5 UR; slots 1 to 4 are Sword, Armor, Gauntlets, Boots). `stars` of a hero are in fifths as the tracker gives them (50 = 10 stars). A player with no arena
  * team set has `teams: []`.
  */
+import { gameDay as gameDayOf } from '../../../public/shell/game-time.js';
 
 export const SKILL_SLOTS = 5;
-export const GEAR_SLOTS = 4;
 
 const num = (value) => (Number.isFinite(value) ? value : 0);
 
@@ -71,6 +71,5 @@ export function ravenNames(body) {
 
 /** The game day (it starts at the 02:00 UTC reset) of a moment in seconds or a Date, as `YYYY-MM-DD`. */
 export function gameDay(moment) {
-    const ms = moment instanceof Date ? moment.getTime() : moment * 1000;
-    return new Date(ms - 2 * 3600_000).toISOString().slice(0, 10);
+    return gameDayOf(moment instanceof Date ? moment.getTime() : moment * 1000);
 }

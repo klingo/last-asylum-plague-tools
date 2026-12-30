@@ -2,7 +2,7 @@
 // what is left of every API key today, with a chart of each key's day (calls left, the soft cap, the pace so far: usage-chart.js), and the day's
 // map calls (looks and scans) against their budget, from /api/admin/status. It needs the admin password (shell/nav.js).
 // The Worker's side is src/tools/admin/index.js.
-import { api, h } from '../shell/dom.js';
+import { api, el, h } from '../shell/dom.js';
 import { fmt } from '../shell/format.js';
 import { loadTexts } from '../shell/i18n.js';
 import { nextRun } from './schedule.js';
@@ -10,7 +10,6 @@ import { usageModel, usageSvg } from './usage-chart.js';
 
 let t = (key) => key; // set in start(), once the texts are loaded
 let lang = 'en';
-const el = (id) => document.getElementById(id);
 
 const moment = (date) => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
 const localTime = (date) => new Intl.DateTimeFormat(lang, { timeStyle: 'short' }).format(date);

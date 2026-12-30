@@ -11,7 +11,7 @@
 //
 // `--hub-top` (on `<html>`) is the height the bar takes at the top while it stays there (wide screens), 0 otherwise: what
 // a page's own sticky heads stick below.
-import { h, api, authAnswer, siteConfig } from './dom.js';
+import { h, api, authAnswer } from './dom.js';
 import { LANGUAGES, LANG_KEY, loadTexts } from './i18n.js';
 import { MENU, allows, currentPage, listClass } from './pages.js';
 
@@ -19,7 +19,8 @@ const { lang, t } = await loadTexts('/shell/');
 const here = currentPage(location.pathname);
 const required = document.body.dataset.requires;
 
-const [answer, site] = await Promise.all([authAnswer(), siteConfig()]);
+const answer = await authAnswer();
+const site = { alliance: answer.body.alliance ?? '?' };
 const level = answer.body.level ?? 'public';
 document.documentElement.dataset.level = level;
 const tooMany = answer.status === 429;

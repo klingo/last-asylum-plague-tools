@@ -1,8 +1,8 @@
 // The Plunder Watch page: loads the list from /api/plunder/list and draws the base and the targets (nearest first, the order
 // the Worker gives, or by the share of one resource until the page is reloaded). Every text comes from i18n/<language>.json; the player names go in as text, never as markup. The
 // password (the page needs the full-access one) and the language are the masthead's (shell/nav.js). The routes are in src/tools/plunder/index.js.
-import { ageParts, avatarSrc, durationParts, fmtDistance, isHttpsUrl, mapTargets, sortByShare, targetUrl, travelSeconds } from './format.js';
-import { api, h } from '../shell/dom.js';
+import { ageParts, avatarSrc, durationParts, fmtDistance, mapTargets, sortByShare, targetUrl, travelSeconds } from './format.js';
+import { api, avatarOf, el, h, setNotice } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
 import { renderMap } from './map.js';
 
@@ -11,7 +11,6 @@ const RESOURCES = ['grain', 'herb', 'timber']; // the order of the add form's fi
 const state = { lang: 'en', data: null, sort: null, busy: false, cooldownTimer: null };
 let t = (key) => key; // set in start(), once the texts are loaded
 
-const el = (id) => document.getElementById(id);
 
 // ---- the server -------------------------------------------------------------------------------------------------
 
@@ -44,22 +43,6 @@ function iconOf(key, swatched = true) {
     icon.replaceWith(swatch());
   });
   return icon;
-}
-
-/** A round or square avatar: the picture (an `https` link only; lazy, no referrer), or an empty circle where there is none. */
-function avatarOf(url, className = 'avatar') {
-  const blank = () => h('span', { className });
-  if (!isHttpsUrl(url)) return blank();
-  const picture = h('img', { className, src: url, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' });
-  picture.addEventListener('error', () => picture.replaceWith(blank()));
-  return picture;
-}
-
-/** The notice above the list (refresh, remove, load), or with `id` 'add-message' the one under the add form. */
-function setNotice(text, id = 'message') {
-  const node = el(id);
-  node.textContent = text;
-  node.hidden = !text;
 }
 
 // ---- a target's card --------------------------------------------------------------------------------------------

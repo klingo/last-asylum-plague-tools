@@ -2,7 +2,7 @@
  * The admin page's data, shown by `public/admin/`: `GET /api/admin/status` (admin password) says when each scheduled job
  * starts (cron.js; `jobs`) or that it runs every minute (`recurring`: the home map's scan and Player Watch: whether the scans are on, whether Player Watch's notifications are, the key it scans with and the map it last handled) and what its last run came to, and what is left of every API key today. A key is told by its place in
  * `LAT_API_KEYS`, never by its text. Asking the tracker about a key (`/v1/quota`) is itself one request, so the answer is
- * reused for `QUOTA_MAX_AGE`. `usage` is today's key usage log per key (tracker/keys.js), thinned, for the chart of the day. `maps` is the day's map calls (looks and scans) against their budget of their own, from `../map/usage.js`.
+ * reused for `QUOTA_MAX_AGE`. `usage` is today's key usage per key and five minutes (tracker/keys.js), for the chart of the day. `maps` is the day's map calls (looks and scans) against their budget of their own, from `../map/usage.js`.
  */
 import { ADMIN } from '../../auth.js';
 import { RECURRING, SCHEDULE } from '../../cron.js';
@@ -11,24 +11,15 @@ import { fail, json } from '../../http.js';
 import { keyStatus } from '../../tracker/index.js';
 import { readLog, watchKeyIndex } from '../../tracker/keys.js';
 import { scansOn, setScans } from '../map/cron-switch.js';
-import { budgetOf, callsLeft, readUsage } from '../map/usage.js';
+import { mapBudget, callsLeft, readUsage } from '../map/usage.js';
 import { isWatching, loadDocs } from '../playerwatch/list.js';
 import { slotOf } from '../squads/job.js';
 
 export const QUOTA_MAX_AGE = 10 * 60_000;
-// The key usage log is sent thinned to its last row of each bucket this long (about 288 points a day per key).
-export const LOG_BUCKET_MS = 5 * 60_000;
-
-/** The log rows of today as the points of each key's chart, in the keys' order: `[at, used, remaining]`, the last row of every `LOG_BUCKET_MS`. */
-export function thinLog(rows, keyCount) {
+/** The usage rows of today (one per key and five minutes) as the points of each key's chart, in the keys' order: `[at, used, remaining]`. */
+function pointsOf(rows, keyCount) {
     const points = Array.from({ length: keyCount }, () => []);
-    for (const { key, at, used, remaining } of rows) {
-        const list = points[key];
-        if (!list) continue; // a key that is not in the secret any more
-        const row = [at, used, remaining];
-        if (list.length && Math.floor(list.at(-1)[0] / LOG_BUCKET_MS) === Math.floor(at / LOG_BUCKET_MS)) list[list.length - 1] = row;
-        else list.push(row);
-    }
+    for (const { key, at, used, remaining } of rows) points[key]?.push([at, used, remaining]); // a key that is not in the secret any more has no list
     return points.map((list) => ({ points: list }));
 }
 
@@ -51,7 +42,7 @@ function dailyRun(run) {
 /** The day's map calls: what the budget is, how many looks and scans there were, what is left, and the last ones (newest last). */
 async function mapCalls(env, now) {
     const usage = await readUsage(env, now);
-    return { budget: budgetOf(env), views: usage.views, scans: usage.scans, left: callsLeft(env, usage), recent: usage.recent };
+    return { budget: mapBudget(env), views: usage.views, scans: usage.scans, left: callsLeft(env, usage), recent: usage.recent };
 }
 
 /**
@@ -80,7 +71,7 @@ async function status(env, now) {
         jobs: Object.entries(SCHEDULE).map(([name, at]) => ({ name, at, last: last[name] })),
         recurring: await recurringJobs(env),
         keys,
-        usage: thinLog(await readLog(env, now), keys.length), // after the keys: asking them is a request too, and is in it
+        usage: pointsOf(await readLog(env, now), keys.length), // after the keys: asking them is a request too, and is in it
         maps: await mapCalls(env, now),
     });
 }

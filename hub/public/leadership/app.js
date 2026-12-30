@@ -3,7 +3,7 @@
 // seat, a cell or a task; seats can also be dragged), which "Publish" makes the published one. The list of cards for readers of the published
 // plan (`state.admin` false) is what the page showed to the exclusive password before that level went away; nobody reaches it now. The rules are plan.js, the routes src/tools/leadership/index.js. Names go in as text, never as markup.
 // Tasks and groups read in the reader's language where they are named like a preset or the admin has given a translation.
-import { api, authAnswer, h, siteConfig } from '../shell/dom.js';
+import { api, authAnswer, el, h, siteConfig } from '../shell/dom.js';
 import { avatarSrc } from '../shell/format.js';
 import { LANGUAGES, loadTexts } from '../shell/i18n.js';
 import {
@@ -45,7 +45,6 @@ let lang = 'en';
 
 const called = (entry) => nameIn(entry, lang); // a task's or group's name here
 
-const el = (id) => document.getElementById(id);
 const editing = () => state.admin && !state.preview;
 const shown = () => (editing() ? state.draft : state.published) ?? emptyPlan();
 

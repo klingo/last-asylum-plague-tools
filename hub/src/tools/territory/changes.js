@@ -102,8 +102,11 @@ export async function recordChanges(env, found) {
     if (protections.length > 0) console.log(`server ${found.kid}: ${protections.length} protection rows recorded`);
 }
 
-/** The newest `HISTORY_LIMIT` changes, newest first (none before the first one is found), and whether there are older ones left out (`truncated`). */
+/**
+ * The newest `HISTORY_LIMIT` changes, newest first (none before the first one is found), and whether there are older ones left out (`truncated`), as the route's JSON text: the
+ * stored texts are joined, not parsed (up to 2001 rows).
+ */
 export async function readChanges(env) {
-    const rows = (await latestDocs(env.DB, 'territory_change', HISTORY_LIMIT + 1)).map((text) => JSON.parse(text));
-    return { changes: rows.slice(0, HISTORY_LIMIT), truncated: rows.length > HISTORY_LIMIT };
+    const rows = await latestDocs(env.DB, 'territory_change', HISTORY_LIMIT + 1);
+    return `{"changes":[${rows.slice(0, HISTORY_LIMIT).join(',')}],"truncated":${rows.length > HISTORY_LIMIT}}`;
 }

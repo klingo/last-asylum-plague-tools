@@ -5,8 +5,9 @@
  * another size would draw right.
  */
 
-/** What is used where a map has no (usable) `bounds`: the numbers seen on every server. */
-export const DEFAULT_BOUNDS = Object.freeze({ min: 1, max: 1000 });
+import { DEFAULT_BOUNDS } from '../../../public/shell/map.js'; // what is used where a map has no (usable) `bounds`: the numbers seen on every server
+
+export { DEFAULT_BOUNDS };
 
 /** The map's `{ min, max }`: whole numbers with `0 <= min < max - 1` (room for a square), else `DEFAULT_BOUNDS`. */
 export function mapBounds(map) {

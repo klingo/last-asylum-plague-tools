@@ -3,16 +3,15 @@
 // the bar that keeps the headline in view on a phone. A card is rewritten only when its markup changes, so a minute's tick does not
 // disturb what a screen reader is reading. Every text comes from the page's dictionary (`t`); times are on the local clock, with the
 // game's server time (UTC−2) as the muted second.
-import { h } from '../shell/dom.js';
+import { el, h } from '../shell/dom.js';
 import { durationParts, fmt } from '../shell/format.js';
-import { SERVER_OFFSET_HOURS } from '../caravans/format.js';
+import { serverDate } from '../shell/game-time.js';
 import { MAX_FURNACE_LEVEL, MAX_MINE_LEVEL, MINE_COUNT } from './calc.js';
 import { EXCHANGE } from './sim.js';
 
 const BUILDINGS = '/assets/buildings/';
 const ICONS = '/assets/icons/';
 const MINE_TOTAL = MINE_COUNT * MAX_MINE_LEVEL;
-const el = (id) => document.getElementById(id);
 const icon = (name, size = 28) => h('img', { src: `${ICONS}${name}.png`, alt: '', width: size, height: size });
 
 /** Puts `children` into `node` unless it already shows exactly that. */
@@ -38,7 +37,7 @@ export function createView({ t, lang }) {
     }
     const sameYear = (ms, now) => new Date(ms).getFullYear() === new Date(now).getFullYear();
     const moment = (ms, now) => local[sameYear(ms, now) ? 0 : 1].format(new Date(ms));
-    const serverMoment = (ms, now) => serverClock[sameYear(ms, now) ? 0 : 1].format(new Date(ms + SERVER_OFFSET_HOURS * 3_600_000));
+    const serverMoment = (ms, now) => serverClock[sameYear(ms, now) ? 0 : 1].format(serverDate(ms));
     const day = (ms, now) => dayOnly[sameYear(ms, now) ? 0 : 1].format(new Date(ms));
     const ago = (ms) => (ms < 60_000 ? t('unit.justNow') : t('unit.ago', { time: duration(ms / 1000) }));
 

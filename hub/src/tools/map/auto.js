@@ -11,13 +11,13 @@
  * Among the servers that can be scanned now the home server goes first (it is what Thieves, Visitors and the Plunder Watch show), but a server whose
  * map is older than home's goes before it, so a watcher of a caravan server isn't starved while home is watched too (`pickScan`).
  */
-import { KEY_GAP_MS, KINGDOM_GAP_MS } from '../../../public/caravans/servers.js';
+import { KEY_GAP_MS, KINGDOM_GAP_MS } from '../../../public/shell/game-time.js';
 import { listedKeys } from '../../tracker/keys.js';
 
 /** A server counts as watched this long after its page's last poll (the idle poll is every 30 seconds). */
 export const WATCH_MS = 90_000;
-/** The presence is written at most this often per server. */
-export const WATCH_WRITE_MS = 20_000;
+/** The presence is written at most this often per server: every other poll of the idle page, and well inside `WATCH_MS`. */
+export const WATCH_WRITE_MS = 45_000;
 /**
  * A caravan server is only scanned by itself after somebody with the action password has started a scan of it by hand (`armed`); that lasts as long as the page
  * keeps polling with `auto=1` (a tab that was hidden for a while may come back to it), at most this long after its last poll. Our own server needs no arming.

@@ -1,14 +1,6 @@
 // What the Pumpkin Caravans page writes in its own way (pure, no DOM); the rest is shell/format.js.
 export { ageParts, durationParts, fmtPower } from '../shell/format.js';
-
-/** The game's server time is UTC−2 all year (its day resets at its 00:00, our 02:00 UTC). */
-export const SERVER_OFFSET_HOURS = -2;
-
-/** A moment (ms) on the game's clock, as `23:15 ST` (ST = server time). */
-export function serverClock(ms) {
-    const server = new Date(ms + SERVER_OFFSET_HOURS * 3_600_000);
-    return `${server.toISOString().slice(11, 16)} ST`;
-}
+export { SERVER_OFFSET_HOURS, serverClock } from '../shell/game-time.js';
 
 /**
  * Where a caravan probably is at a moment (ms on the server's clock): on the straight line from its start to its

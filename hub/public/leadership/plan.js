@@ -54,7 +54,7 @@ const UID = /^\d{1,20}$/;
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const cleanName = (value) => (typeof value === 'string' ? value.trim().slice(0, LIMITS.name) : '');
 
-export const newId = () => Math.random().toString(36).slice(2, 10);
+const newId = () => Math.random().toString(36).slice(2, 10);
 
 /** `{ names }` with the translations an entry has, or nothing where it has none. */
 function translations(entry) {

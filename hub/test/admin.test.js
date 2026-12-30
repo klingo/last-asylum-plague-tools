@@ -127,14 +127,14 @@ test('the cache clean-up says how many old answers it removed', async () => {
     assert.deepEqual([cleanup.at, cleanup.last.state, cleanup.last.removed], [['02:40'], 'ok', 2]);
 });
 
-test("the nightly clean-up drops the key usage log of earlier days and keeps today's", async () => {
+test("the nightly clean-up drops the key usage of earlier days and keeps today's", async () => {
     const env = makeEnv();
     tracker();
-    const insert = (day) => env.DB.prepare('INSERT INTO key_usage_log VALUES (?1, 0, 1, 1, 1)').bind(day).run();
+    const insert = (day) => env.DB.prepare('INSERT INTO key_usage VALUES (?1, 0, 1, 1, 1, 1)').bind(day).run();
     await insert('2026-12-07');
     await insert('2026-12-08');
     await runCron(new Date('2026-12-08T02:40:00Z'), env);
-    assert.deepEqual((await env.DB.prepare('SELECT day FROM key_usage_log').all()).results.map((row) => row.day), ['2026-12-08']);
+    assert.deepEqual((await env.DB.prepare('SELECT day FROM key_usage').all()).results.map((row) => row.day), ['2026-12-08']);
 });
 
 test('a run stopped by the tracker, and one that crashed, count as failed', async () => {
@@ -191,14 +191,13 @@ test('the page has a text for everything it can show', () => {
     for (const key of used) assert.notEqual(lookup(english, key), undefined, key);
 });
 
-test("the status carries today's key usage log, thinned to the last row of each five minutes, per key", async () => {
+test("the status carries today's key usage rows, one per five minutes, per key", async () => {
     const env = makeEnv({ LAT_API_KEYS: 'lap_one,lap_two' });
     tracker();
-    const insert = (key, at, used, remaining, day = '2026-12-08') => env.DB.prepare('INSERT INTO key_usage_log VALUES (?1, ?2, ?3, ?4, ?5)').bind(day, key, at, used, remaining).run();
+    const insert = (key, at, used, remaining, day = '2026-12-08') =>
+        env.DB.prepare('INSERT INTO key_usage VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(day, key, Math.floor(at / 300_000), at, used, remaining).run();
     const T = Date.parse('2026-12-08T10:00:00Z');
-    await insert(0, T, 1, 1999);
-    await insert(0, T + 60_000, 2, 1998);
-    await insert(0, T + 61_000, 3, null); // the last row of its five minutes wins
+    await insert(0, T + 61_000, 3, null);
     await insert(0, T + 6 * 60_000, 4, 1996);
     await insert(1, T, 1, 50);
     await insert(0, T - 86_400_000, 9, 1000, '2026-12-07'); // yesterday's is not today's

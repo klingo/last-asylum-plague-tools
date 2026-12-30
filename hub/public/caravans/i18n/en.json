@@ -33,12 +33,8 @@
       "one": "{n} member of your alliance on this map",
       "other": "{n} members of your alliance on this map"
     },
-    "scan": "Map scan {age} ago",
     "scan_title": "How old the tracker's last scan of the map is: the positions and times are only as fresh as this.",
-    "read": "Read from the tracker {age} ago",
-    "read_now": "Read from the tracker just now",
-    "read_title": "This site reuses what it read for a while to spare the tracker's request limit (until a newer map can exist, 10 minutes after its scan), so it can be older than the scan itself. A finished scan renews it at once.",
-    "scan_unknown": "Scan time unknown"
+    "read_title": "This site reuses what it read for a while to spare the tracker's request limit (until a newer map can exist, 10 minutes after its scan), so it can be older than the scan itself. A finished scan renews it at once."
   },
   "table": {
     "number": "#",
@@ -81,31 +77,14 @@
     "hive_hint": "Dashed box with a tag: an alliance hive, {min} or more of its players within {size} × {size} that make up {share}% or more of the alliance (or are more than {big}). The box is drawn around those players."
   },
   "update": {
-    "label": "Map update",
-    "ring_next": "until the next update",
     "ring_behind_home": "until the next update (the home server goes first)",
     "ring_manual": "automatic updates start after the first manual update",
     "ring_manual_wait": "until a manual update is possible",
     "ring_starting": "starting the update…",
     "ring_running": "updating the map…",
-    "ring_updating": "updating the map…",
-    "ring_overdue": "no new map yet, the update is delayed",
     "queued": "waiting, place {position}",
     "queued_plain": "waiting",
-    "paused": "paused",
-    "outage": "game outage, try again later",
-    "budget": "today's map calls are used up",
-    "button": "Update map",
-    "button_title": "Asks the tracker for a fresh scan of this server's map now (about 30 seconds) instead of waiting for the countdown. The page updates itself, so this is rarely needed. This page loads the new map when the scan is done.",
-    "link": "Update on the site",
-    "link_title": "Opens the tracker's map in a new tab, where its own “Update Map” button can scan the server as well: that has its own cooldown, apart from the button here. This page shows the new map once its kept copy is renewed.",
-    "unavailable": "status not available"
-  },
-  "stale": {
-    "budget": "Today's map calls are used up: this is the last map that was kept.",
-    "busy": "Another visitor is loading the newer map right now: this is the last map that was kept.",
-    "failed": "The tracker's map could not be loaded: this is the last map that was kept.",
-    "pending": "A new scan has just finished, but its map isn't ready yet: you still see the older one. Nothing to do, this page loads the new one by itself."
+    "button_title": "Asks the tracker for a fresh scan of this server's map now (about 30 seconds) instead of waiting for the countdown. The page updates itself, so this is rarely needed. This page loads the new map when the scan is done."
   },
   "empty": "No Pumpkin Caravan that nobody has plundered is on the way right now.",
   "empty_foreign": "Nobody from another server is on this map right now.",
@@ -115,33 +94,8 @@
     "min": "{n} min",
     "s": "{n} s"
   },
-  "age": {
-    "min": {
-      "one": "{n} min",
-      "other": "{n} min"
-    },
-    "hour": {
-      "one": "{n} h",
-      "other": "{n} h"
-    },
-    "day": {
-      "one": "{n} day",
-      "other": "{n} days"
-    }
-  },
   "error": {
-    "network": "The server could not be reached.",
     "server_not_offered": "This server is not offered here.",
-    "no_raid": "There is no Alliance Duel Raid today.",
-    "unknown_server": "The tracker does not know this server.",
-    "pro_required": "The tracker's key has no Pro membership: maps are not available.",
-    "keys_used_up": "No request of the tracker's key is left today.",
-    "tracker_limit": "The tracker's request limit is reached. Try again later.",
-    "upstream_failed": "The tracker's map could not be loaded. Try again later.",
-    "upstream_changed": "The tracker's map has a new format: this page needs an update.",
-    "map_budget_used": "Today's map calls of this site are used up. Try again tomorrow.",
-    "map_busy": "The map is being loaded right now. Try again in a moment.",
-    "not_configured": "The Worker has no valid SERVER setting (wrangler.toml).",
-    "generic": "Something went wrong ({error})."
+    "no_raid": "There is no Alliance Duel Raid today."
   }
 }

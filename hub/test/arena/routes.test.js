@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { deleteStatement, putDoc } from '../../src/db.js';
+import { putDoc } from '../../src/db.js';
 import { listOf, loadState, refreshAll } from '../../src/tools/arena/index.js';
 import { MAX_PLAYERS } from '../../src/tools/arena/state.js';
 import { call as request, isolate, makeEnv as env } from '../helpers.js';

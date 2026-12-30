@@ -97,7 +97,6 @@ a.chip { color: inherit; text-decoration: none; }
 a.chip:hover { border-color: var(--text-2); }
 .chip .icon { width: 22px; height: 22px; margin: 0 7px 0 -5px; vertical-align: baseline; } /* larger than the icon in a text line: the chip is the icon's own pill */
 .meta { margin: 0; color: var(--text-2); display: flex; flex-wrap: wrap; gap: 4px 18px; }
-h3.table-title { font-size: 13px; margin: 14px 0 4px; }
 .detail-box table { width: auto; min-width: 420px; }
 /* a player's squads as cards, the way the tracker shows them: number, might, five heroes, soldiers, last sighting. auto-fill, not
    auto-fit: a player with one squad gets one card of the width a card has in a full row, not the whole row */

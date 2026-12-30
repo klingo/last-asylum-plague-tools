@@ -74,22 +74,7 @@
     "test": "Send a test message",
     "sent": "Test message sent to {sent} of {channels} channels."
   },
-  "age": {
-    "min": {
-      "one": "{n} min",
-      "other": "{n} min"
-    },
-    "hour": {
-      "one": "{n} h",
-      "other": "{n} h"
-    },
-    "day": {
-      "one": "{n} day",
-      "other": "{n} days"
-    }
-  },
   "error": {
-    "network": "The server could not be reached.",
     "bad_query": "Enter a player name or id.",
     "bad_request": "The request was not understood.",
     "not_found": "The tracker does not know this player.",
@@ -103,7 +88,6 @@
     "lookup_failed": "The tracker could not be asked. Try again later.",
     "unknown_player": "This player is no longer on the list.",
     "no_channels": "No Discord webhook or Telegram bot is set up.",
-    "generic": "Something went wrong ({error}).",
     "unauthorized": "This needs the password again: unlock the page.",
     "forbidden": "This needs the full-access password.",
     "too_many": "Too many wrong passwords. Try again in a few minutes."

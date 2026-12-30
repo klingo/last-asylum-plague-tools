@@ -1,17 +1,7 @@
 // The servers the map pages offer (pure; the Worker and the page both import it, like leadership/plan.js). Every look at a map is a request of the
 // tracker's key, so nothing else is looked at: the Worker answers any other server with `server_not_offered` before it reads a cache or calls the
 // tracker, and the page doesn't ask.
-import { SERVER_OFFSET_HOURS } from './format.js';
-
-/**
- * How long the tracker refuses a new scan of a kingdom after its last one (by anybody, through its website or the API): 10 minutes (the maintainer said 5, but the tracker's `fresh` answers of 2026-12-26 put the next scan 10 minutes after the last one), counted from the
- * map's `scanned_at`, which every map answer carries. So the page and the Worker know a scan is pointless without asking (a refused one costs a
- * request all the same). If the tracker says otherwise (`fresh: true` with `next_update_after_sec`), the Worker takes its word (update.js).
- */
-export const KINGDOM_GAP_MS = 600_000;
-
-/** How long one key must wait after starting a scan of any server before it may start the next (the key's own cooldown, across all servers). */
-export const KEY_GAP_MS = 600_000;
+import { SERVER_OFFSET_HOURS } from '../shell/game-time.js';
 
 /** The servers with a bubble on the Pumpkin Caravans page (the user's list). */
 export const SHORTCUT_SERVERS = [98, 100, 107, 110, 113, 118, 125];

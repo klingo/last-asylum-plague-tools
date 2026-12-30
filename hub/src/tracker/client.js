@@ -13,7 +13,7 @@ export const API = 'https://api.lastasylumtracker.com';
 export const SITE = 'https://lastasylumtracker.com';
 const USER_AGENT = 'last-asylum-hub/1.0';
 // A big map or a live game read takes a few seconds; a stuck request ends instead of holding the run.
-export const TIMEOUT_MS = 25_000;
+const TIMEOUT_MS = 25_000;
 
 /**
  * One request: `{ ok, status, body, remaining, error? }`; `status` 0 for no answer at all, `remaining` the key's requests

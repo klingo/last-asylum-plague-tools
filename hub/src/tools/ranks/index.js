@@ -5,17 +5,17 @@
  */
 import { PUBLIC } from '../../auth.js';
 import { getTexts } from '../../db.js';
-import { fail, json } from '../../http.js';
+import { CACHED, fail, json } from '../../http.js';
 
 export const levelFor = () => PUBLIC;
 
 /** `/api/ranks/<path>`. */
 export async function handle(request, env, path) {
     if (request.method !== 'GET') return fail('not_found', 404);
-    if (path === '/latest') return json((await getTexts(env.DB, 'world_ranks'))[0]?.json ?? 'null');
+    if (path === '/latest') return json((await getTexts(env.DB, 'world_ranks'))[0]?.json ?? 'null', 200, CACHED);
     if (path === '/history') {
         const days = (await getTexts(env.DB, 'world_rank_days')).map((row) => `{"date":${JSON.stringify(row.id)},"ranks":${row.json}}`);
-        return json(`{"days":[${days.join(',')}]}`);
+        return json(`{"days":[${days.join(',')}]}`, 200, CACHED);
     }
     return fail('not_found', 404);
 }

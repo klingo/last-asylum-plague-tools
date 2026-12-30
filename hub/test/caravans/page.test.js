@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -7,14 +7,15 @@ import { SERVER_OFFSET_HOURS, parseServer, positionAt, searchWithServer, serverC
 import { SHORTCUT_SERVERS, offered } from '../../public/caravans/servers.js';
 import { updateKind } from '../../public/shell/format.js';
 import { clock, countdownOf, waitSec } from '../../public/shell/map-countdown.js';
-import { lookup, translate } from '../../public/shell/i18n.js';
+import { lookup, mergeTexts, translate } from '../../public/shell/i18n.js';
 import { PAGES } from '../../public/shell/pages.js';
 import { DEFAULT_BOUNDS } from '../../public/shell/map.js';
 
 const PUBLIC = fileURLToPath(new URL('../../public/caravans/', import.meta.url));
 const read = (file) => readFileSync(join(PUBLIC, file), 'utf8');
-const pageScripts = () => read('app.js') + read('../shell/map-update.js') + read('../shell/map-countdown.js'); // the page and the update line it shares with the thieves page
+const pageScripts = () => read('app.js') + read('../shell/map-update.js') + read('../shell/map-countdown.js') + read('../shell/map-age.js'); // the page and the update line it shares with the thieves page
 const dictionary = (code) => JSON.parse(read(`i18n/${code}.json`));
+const withShell = (code) => mergeTexts(JSON.parse(read(`../shell/i18n/${code}.json`)), dictionary(code)); // what the page finds with `t`: its own texts over the shell's
 
 /** Every leaf of a dictionary as `[path, text]`. */
 function leaves(node, path = []) {
@@ -98,7 +99,7 @@ test('the counts of the players from other servers read right in every language'
 
 test('the shortcut servers are the ones asked for, in order, and the page takes them from the module the Worker uses', () => {
     assert.deepEqual(SHORTCUT_SERVERS, [98, 100, 107, 110, 113, 118, 125]);
-    assert.match(read('app.js'), /import \{ KINGDOM_GAP_MS, RAID_SERVERS, SHORTCUT_SERVERS, isRaidDay, offered \} from '\.\/servers\.js';/);
+    assert.match(read('app.js'), /import \{ RAID_SERVERS, SHORTCUT_SERVERS, isRaidDay, offered \} from '\.\/servers\.js';/);
 });
 
 test('only the bubble servers have caravans, only our own server has visitors, and either may be scanned', () => {
@@ -144,7 +145,7 @@ test('every text key the page script uses exists', () => {
     const script = pageScripts();
     const used = new Set([...script.matchAll(/\bt\('([\w.]+)'/g)].map((m) => m[1]));
     for (const [, key] of script.matchAll(/'(update\.\w+)'/g)) used.add(key); // the update's states, by a table
-    for (const key of used) assert.notEqual(lookup(dictionary('en'), key), undefined, key);
+    for (const key of used) assert.notEqual(lookup(withShell('en'), key), undefined, key);
 });
 
 test('every error the Worker answers with has a text', () => {
@@ -154,7 +155,7 @@ test('every error the Worker answers with has a text', () => {
     for (const name of ['unauthorized', 'forbidden', 'too_many']) if ('caravans' !== 'caravans') names.add(name);
     for (const name of names) {
         if (name === 'not_found' && 'caravans' === 'caravans') continue; // an unknown route: no page asks one
-        assert.notEqual(lookup(dictionary('en'), `error.${name}`), undefined, `error.${name}`);
+        assert.notEqual(lookup(withShell('en'), `error.${name}`), undefined, `error.${name}`);
     }
 });
 

@@ -20,13 +20,13 @@ import { getDoc, putDoc } from '../../db.js';
 import { fail, json } from '../../http.js';
 import { askApi } from '../../tracker/index.js';
 import { keysOf } from '../../tracker/keys.js';
+import { lookupFailure, parseQuery, playerByNamePath, playerPath, queryPath } from '../../tracker/players.js';
 import {
     MAX_TARGETS,
     REFRESH_COOLDOWN,
     RUN_REQUESTS,
     entryFromProfile,
     nextRefreshAllowedAt,
-    parseQuery,
     ratioFromAmounts,
     sortTargets,
 } from './watchlist.js';
@@ -40,8 +40,6 @@ const loadState = async (env) => ({ ...emptyState(), ...(await getDoc(env.DB, 'p
 
 const saveState = (env, state) => putDoc(env.DB, 'plunder', 'state', state);
 
-const byName = (server, name) => `/v1/players/${server}/${encodeURIComponent(name)}`;
-const byUid = (uid) => `/v1/players/${encodeURIComponent(uid)}`;
 
 /** What the tracker answered to a failed read, as text for the log and the admin page: its JSON, or what came back that wasn't JSON (a proxy's page, a network error). */
 const answerText = (result) => (result.body !== null ? JSON.stringify(result.body) : (result.error ?? '')).slice(0, 300);
@@ -63,7 +61,7 @@ const needsOwnRun = (targets) => targets + 1 > RUN_REQUESTS;
 function basePath(env, state) {
     const meName = String(env.ME ?? '').trim();
     if (!meName) return null;
-    return !state.me || state.meName !== meName ? byName(Number(env.SERVER), meName) : byUid(state.me.uid);
+    return !state.me || state.meName !== meName ? playerByNamePath(Number(env.SERVER), meName) : playerPath(state.me.uid);
 }
 
 /** Takes what was read of the own base into the state. */
@@ -113,7 +111,7 @@ export async function refreshAll(env, now = new Date(), maxAge = DAILY_MAX_AGE) 
     const uids = Object.keys(before.targets);
     const baseLeft = needsOwnRun(uids.length);
     const minePath = baseLeft ? null : basePath(env, before);
-    const paths = [...(minePath ? [minePath] : []), ...uids.map(byUid)];
+    const paths = [...(minePath ? [minePath] : []), ...uids.map(playerPath)];
     const answers = await askApi(env, paths, { maxAge, now });
 
     const stopped = stoppedBy(answers);
@@ -169,14 +167,9 @@ async function addTarget(request, env, now) {
     if (Object.keys(before.targets).length >= MAX_TARGETS) return fail('full', 400);
     if (query.uid && before.targets[query.uid]) return fail('exists', 409);
 
-    const path = query.uid ? byUid(query.uid) : byName(Number(env.SERVER), query.name);
-    const [result] = await askApi(env, [path], { maxAge: REFRESH_COOLDOWN, now });
-    if (!result) return fail('keys_used_up', 502); // no key had a request left: nothing was sent
-    if (!result.ok) {
-        if (result.status === 404) return fail('not_found', 404);
-        const reason = { 401: 'tracker_rejected', 429: 'tracker_limit' }[result.status] ?? 'lookup_failed';
-        return fail(reason, 502, { upstream: result.status });
-    }
+    const [result] = await askApi(env, [queryPath(query, Number(env.SERVER))], { maxAge: REFRESH_COOLDOWN, now });
+    const failure = lookupFailure(result);
+    if (failure) return failure;
     const uid = String(result.body.uid ?? result.body.player_id);
     const state = await loadState(env);
     if (state.targets[uid]) return fail('exists', 409);

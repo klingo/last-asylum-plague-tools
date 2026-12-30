@@ -33,12 +33,8 @@
       "one": "{n} Mitglied deiner Allianz auf dieser Karte",
       "other": "{n} Mitglieder deiner Allianz auf dieser Karte"
     },
-    "scan": "Kartenscan vor {age}",
     "scan_title": "Wie alt der letzte Scan der Karte durch den Tracker ist: Positionen und Zeiten sind nur so aktuell.",
-    "read": "Vom Tracker gelesen vor {age}",
-    "read_now": "Gerade eben vom Tracker gelesen",
-    "read_title": "Diese Seite verwendet das Gelesene eine Weile weiter, um das Anfragelimit des Trackers zu schonen (bis eine neuere Karte möglich ist, 10 Minuten nach ihrem Scan); es kann also älter sein als der Scan selbst. Ein fertiger Scan erneuert es sofort.",
-    "scan_unknown": "Scan-Zeit unbekannt"
+    "read_title": "Diese Seite verwendet das Gelesene eine Weile weiter, um das Anfragelimit des Trackers zu schonen (bis eine neuere Karte möglich ist, 10 Minuten nach ihrem Scan); es kann also älter sein als der Scan selbst. Ein fertiger Scan erneuert es sofort."
   },
   "table": {
     "number": "#",
@@ -81,31 +77,14 @@
     "hive_hint": "Gestrichelter Rahmen mit Kürzel: ein Allianz-Stützpunkt, {min} oder mehr seiner Spieler auf {size} × {size}, die {share}% der Allianz oder mehr ausmachen (oder mehr als {big} sind). Der Rahmen umschließt diese Spieler."
   },
   "update": {
-    "label": "Karten-Update",
-    "ring_next": "bis zum nächsten Update",
     "ring_behind_home": "bis zum nächsten Update (der Heimatserver kommt zuerst)",
     "ring_manual": "automatische Updates starten nach dem ersten manuellen Update",
     "ring_manual_wait": "bis ein manuelles Update möglich ist",
     "ring_starting": "Update startet…",
     "ring_running": "Karte wird aktualisiert…",
-    "ring_updating": "Karte wird aktualisiert…",
-    "ring_overdue": "noch keine neue Karte, das Update verzögert sich",
     "queued": "wartet, Platz {position}",
     "queued_plain": "wartet",
-    "paused": "pausiert",
-    "outage": "Spielausfall, später erneut versuchen",
-    "budget": "die Kartenabrufe von heute sind aufgebraucht",
-    "button": "Karte aktualisieren",
-    "button_title": "Fordert beim Tracker sofort einen neuen Scan der Karte dieses Servers an (etwa 30 Sekunden), statt auf den Countdown zu warten. Die Seite aktualisiert sich selbst, das ist also selten nötig. Diese Seite lädt die neue Karte, wenn der Scan fertig ist.",
-    "link": "Auf der Seite aktualisieren",
-    "link_title": "Öffnet die Karte des Trackers in einem neuen Tab, wo dessen eigener „Update Map“-Knopf den Server ebenfalls scannen kann: Er hat eine eigene Sperrzeit, getrennt vom Knopf hier. Diese Seite zeigt die neue Karte, sobald ihre gespeicherte Kopie erneuert wird.",
-    "unavailable": "Status nicht verfügbar"
-  },
-  "stale": {
-    "budget": "Die Kartenabrufe von heute sind aufgebraucht: Das ist die zuletzt gespeicherte Karte.",
-    "busy": "Ein anderer Besucher lädt gerade die neuere Karte: Das ist die zuletzt gespeicherte Karte.",
-    "failed": "Die Karte des Trackers konnte nicht geladen werden: Das ist die zuletzt gespeicherte Karte.",
-    "pending": "Ein neuer Scan ist gerade fertig, aber seine Karte ist noch nicht bereit: Du siehst noch die ältere. Du musst nichts tun, diese Seite lädt die neue von selbst."
+    "button_title": "Fordert beim Tracker sofort einen neuen Scan der Karte dieses Servers an (etwa 30 Sekunden), statt auf den Countdown zu warten. Die Seite aktualisiert sich selbst, das ist also selten nötig. Diese Seite lädt die neue Karte, wenn der Scan fertig ist."
   },
   "empty": "Zurzeit ist keine ungeplünderte Kürbis-Karawane unterwegs.",
   "empty_foreign": "Zurzeit ist niemand von einem anderen Server auf dieser Karte.",
@@ -115,33 +94,8 @@
     "min": "{n} Min.",
     "s": "{n} Sek."
   },
-  "age": {
-    "min": {
-      "one": "{n} Min.",
-      "other": "{n} Min."
-    },
-    "hour": {
-      "one": "{n} Std.",
-      "other": "{n} Std."
-    },
-    "day": {
-      "one": "{n} Tag",
-      "other": "{n} Tagen"
-    }
-  },
   "error": {
-    "network": "Der Server ist nicht erreichbar.",
     "server_not_offered": "Dieser Server wird hier nicht angeboten.",
-    "no_raid": "Heute gibt es keinen Allianz-Duell-Raid.",
-    "unknown_server": "Der Tracker kennt diesen Server nicht.",
-    "pro_required": "Der Schlüssel des Trackers hat keine Pro-Mitgliedschaft: Karten sind nicht verfügbar.",
-    "keys_used_up": "Heute ist keine Anfrage des Tracker-Schlüssels mehr übrig.",
-    "tracker_limit": "Das Anfragelimit des Trackers ist erreicht. Versuche es später noch einmal.",
-    "upstream_failed": "Die Karte des Trackers konnte nicht geladen werden. Versuche es später erneut.",
-    "upstream_changed": "Die Karte des Trackers hat ein neues Format: Die Seite braucht ein Update.",
-    "map_budget_used": "Die Kartenabrufe dieser Seite sind für heute aufgebraucht. Versuche es morgen noch einmal.",
-    "map_busy": "Die Karte wird gerade geladen. Versuche es gleich noch einmal.",
-    "not_configured": "Der Worker hat keine gültige SERVER-Einstellung (wrangler.toml).",
-    "generic": "Etwas ist schiefgelaufen ({error})."
+    "no_raid": "Heute gibt es keinen Allianz-Duell-Raid."
   }
 }

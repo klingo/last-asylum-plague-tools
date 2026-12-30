@@ -8,7 +8,7 @@ import { API, SITE, errorCodeOf, get, send } from './client.js';
 import { keysOf, openPool } from './keys.js';
 
 // Requests sent at the same time: the tracker is a small service.
-export const CONCURRENCY = 5;
+const CONCURRENCY = 5;
 
 const fromCache = (hit) => ({ ok: true, status: 200, body: hit.body, remaining: null, cached: true });
 

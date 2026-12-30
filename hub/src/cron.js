@@ -22,6 +22,7 @@
  *     kept with `recorded(env, 'arena', now, arena.refreshAll)`; the clean-up used to run after it, even when it crashed
  * (Not in index.js: the Worker's entry may only export its handlers.)
  */
+import { pruneFailures } from './auth.js';
 import { putDoc } from './db.js';
 import { fetchRides } from './tools/caravan-rides/job.js';
 import * as playerwatch from './tools/playerwatch/index.js';
@@ -58,7 +59,8 @@ async function recorded(env, name, now, run) {
 }
 
 const cleanUp = async (env, now) => {
-    await pruneLog(env.DB, now); // the key usage log of the days before today
+    await pruneLog(env.DB, now); // the key usage of the days before today
+    await pruneFailures(env.DB, now); // the wrong passwords whose lockout is over
     return { ok: true, removed: await prune(env.DB, now) };
 };
 

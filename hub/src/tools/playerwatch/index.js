@@ -30,32 +30,30 @@ import { fail, json } from '../../http.js';
 import { claimLease, releaseLease } from '../../tracker/cache.js';
 import { askApi } from '../../tracker/index.js';
 import { keysOf, watchKeyIndex } from '../../tracker/keys.js';
+import { lookupFailure, parseQuery, playerPath, queryPath } from '../../tracker/players.js';
 import { HOME_VIEW, scanForWatch, viewAfterScan } from '../map/index.js';
-import { parseQuery } from '../plunder/watchlist.js';
 import { detectChanges, readingOfPlayer, readingOfProfile } from './detect.js';
 import { MAX_PLAYERS, isWatching, loadDocs, readList } from './list.js';
 import { alertLine, allianceLine, chunkLines, listChangeLines, moveLine, privateBotLine, renameLine, testLine, toTelegramHtml, welcomeLines } from './messages.js';
 import { channelCount, channelSummary, notify, postTelegram, readChannels } from './notify.js';
 
 /** A player who isn't on the home map is read from their profile at most this often (ms). */
-export const MISSING_RECHECK_MS = 60 * 60_000;
+const MISSING_RECHECK_MS = 60 * 60_000;
 /** The profiles one tick reads at most (the Worker's 50 requests per run are shared with the scan and the posts). */
 const LOOKUPS_PER_TICK = 10;
-/** No new map for this long is logged, again after `STALL_REPEAT_MS`. */
 /** The keys Player Watch's lookups may use: its own key where it has one, else any (undefined). */
 const ownKeys = (env) => (watchKeyIndex(env) === null ? undefined : [watchKeyIndex(env)]);
 
 /** How long a run waits for the scan it started (the tracker takes 20 to 40 seconds): the map is then read in the same run. */
 const SCAN_WAIT_MS = 50_000;
-export const STALL_MS = 90 * 60_000;
+/** No new map for this long is logged, again after `STALL_REPEAT_MS`. */
+const STALL_MS = 90 * 60_000;
 const STALL_REPEAT_MS = 6 * 3_600_000;
 /** A tick holds this lease, so two overlapping runs don't tell the same news twice. */
 const TICK_LEASE_MS = 90_000;
 /** How old a profile read by the add form may be (ms). */
 const ADD_MAX_AGE = 5 * 60_000;
 
-const byUid = (uid) => `/v1/players/${encodeURIComponent(uid)}`;
-const byName = (server, name) => `/v1/players/${server}/${encodeURIComponent(name)}`;
 
 /** What the channels were last told about the list: on or off and the names by uid. */
 const signatureOf = (list) => ({ active: Boolean(list.active), players: Object.fromEntries(Object.entries(list.players).map(([uid, { name }]) => [uid, name])) });
@@ -132,7 +130,7 @@ async function run(env, now, waitMs) {
     // 3. Those the home map doesn't list: their profile, now and then.
     const due = view ? listed.filter((uid) => !onMap.has(uid) && nowMs - (state.checked[uid] ?? 0) >= MISSING_RECHECK_MS).slice(0, LOOKUPS_PER_TICK) : [];
     if (due.length) {
-        const answers = await askApi(env, due.map(byUid), { only: ownKeys(env), now });
+        const answers = await askApi(env, due.map(playerPath), { only: ownKeys(env), now });
         due.forEach((uid, i) => {
             if (!answers[i]) return; // not sent: no key had a request left
             state.checked[uid] = nowMs;
@@ -200,12 +198,9 @@ async function addPlayer(request, env, now) {
     if (Object.keys(before.players).length >= MAX_PLAYERS) return fail('full', 400);
     if (query.uid && before.players[query.uid]) return fail('exists', 409);
 
-    const [result] = await askApi(env, [query.uid ? byUid(query.uid) : byName(home, query.name)], { maxAge: ADD_MAX_AGE, only: ownKeys(env), now });
-    if (!result) return fail('keys_used_up', 502); // no key had a request left: nothing was sent
-    if (!result.ok) {
-        if (result.status === 404) return fail('not_found', 404);
-        return fail({ 401: 'tracker_rejected', 429: 'tracker_limit' }[result.status] ?? 'lookup_failed', 502, { upstream: result.status });
-    }
+    const [result] = await askApi(env, [queryPath(query, home)], { maxAge: ADD_MAX_AGE, only: ownKeys(env), now });
+    const failure = lookupFailure(result);
+    if (failure) return failure;
     const uid = String(result.body.uid ?? result.body.player_id);
     const list = await readList(env); // as it is now: an edit during the lookup stays
     if (list.players[uid]) return fail('exists', 409);

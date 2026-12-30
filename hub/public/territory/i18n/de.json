@@ -80,12 +80,7 @@
     "Research": "Forschung"
   },
   "summary": {
-    "scan": "Kartenscan vor {age}",
-    "scan_title": "Wie alt der letzte Scan der Karte durch den Tracker ist: die Besitzer sind nur so aktuell.",
-    "read": "Vom Tracker gelesen vor {age}",
-    "read_now": "Gerade eben vom Tracker gelesen",
-    "read_title": "Diese Seite verwendet das Gelesene eine Weile weiter, um das Anfragelimit des Trackers zu schonen (10 Minuten); es kann also älter sein als der Scan selbst. Ein fertiger Scan erneuert es sofort.",
-    "scan_unknown": "Scanzeit unbekannt"
+    "scan_title": "Wie alt der letzte Scan der Karte durch den Tracker ist: die Besitzer sind nur so aktuell."
   },
   "source": {
     "rows": "Der Tracker listet {n} der {all} Gebiete; bei den anderen stehen die von Hand gesetzten Besitzer.",
@@ -105,7 +100,6 @@
     "undo": "Änderungen verwerfen",
     "clear": "Plan leeren",
     "unsaved": "Ungespeicherte Änderungen",
-    "saved": "Gespeichert",
     "remove": "Entfernen",
     "edit": "Plan bearbeiten",
     "close": "Editor schliessen"
@@ -157,56 +151,13 @@
     "api_owned": "Der Tracker listet dieses Gebiet, sein Besitzer kann also nicht von Hand gesetzt werden."
   },
   "update": {
-    "label": "Karten-Update",
-    "ring_next": "bis zum nächsten Update",
     "ring_behind_home": "bis zum nächsten Update",
     "ring_manual": "die Karte wird nur aktualisiert, wenn du den Knopf drückst",
     "ring_manual_wait": "bis das nächste Update möglich ist",
-    "ring_updating": "Karte wird aktualisiert…",
-    "ring_overdue": "noch keine neue Karte, das Update verzögert sich",
-    "paused": "pausiert",
-    "outage": "Spielausfall, später erneut versuchen",
-    "budget": "die Kartenabrufe von heute sind aufgebraucht",
-    "button": "Karte aktualisieren",
-    "button_title": "Fordert beim Tracker sofort einen neuen Scan der Karte dieses Servers an (etwa 30 Sekunden), statt auf den nächsten automatischen zu warten. Diese Seite lädt die neue Karte, wenn der Scan fertig ist.",
-    "link": "Auf der Seite aktualisieren",
-    "link_title": "Öffnet die Karte des Trackers in einem neuen Tab, wo dessen eigener „Update Map“-Knopf den Server ebenfalls scannen kann: Er hat eine eigene Sperrzeit, getrennt vom Knopf hier. Diese Seite zeigt die neue Karte, sobald ihre gespeicherte Kopie erneuert wird.",
-    "unavailable": "Status nicht verfügbar"
-  },
-  "stale": {
-    "budget": "Die Kartenabrufe von heute sind aufgebraucht: Das ist die zuletzt gespeicherte Karte.",
-    "busy": "Ein anderer Besucher lädt gerade die neuere Karte: Das ist die zuletzt gespeicherte Karte.",
-    "failed": "Die Karte des Trackers konnte nicht geladen werden: Das ist die zuletzt gespeicherte Karte.",
-    "pending": "Ein neuer Scan ist gerade fertig, aber seine Karte ist noch nicht bereit: Du siehst noch die ältere. Du musst nichts tun, diese Seite lädt die neue von selbst."
+    "button_title": "Fordert beim Tracker sofort einen neuen Scan der Karte dieses Servers an (etwa 30 Sekunden), statt auf den nächsten automatischen zu warten. Diese Seite lädt die neue Karte, wenn der Scan fertig ist."
   },
   "error": {
-    "network": "Der Server war nicht erreichbar.",
-    "unknown_server": "Der Tracker kennt diesen Server nicht.",
-    "pro_required": "Der Schlüssel des Trackers hat keine Pro-Mitgliedschaft: Karten sind nicht verfügbar.",
-    "keys_used_up": "Heute ist keine Anfrage des Tracker-Schlüssels mehr übrig.",
-    "tracker_limit": "Das Anfragelimit des Trackers ist erreicht. Versuche es später noch einmal.",
-    "upstream_failed": "Die Karte des Trackers konnte nicht geladen werden. Versuche es später noch einmal.",
-    "upstream_changed": "Die Karte des Trackers hat ein neues Format: diese Seite braucht ein Update.",
-    "map_budget_used": "Die Kartenabrufe dieser Seite sind für heute aufgebraucht. Versuche es morgen noch einmal.",
-    "map_busy": "Die Karte wird gerade geladen. Versuche es gleich noch einmal.",
-    "not_configured": "Der Worker hat keine gültige SERVER-Einstellung (wrangler.toml).",
     "invalid": "Der Plan konnte nicht gespeichert werden: er ist ungültig.",
-    "stale": "Der Plan wurde inzwischen anderswo gespeichert. „Änderungen verwerfen“ lädt den gespeicherten.",
-    "not_found": "Nicht gefunden.",
-    "generic": "Etwas ist schiefgelaufen ({error})."
-  },
-  "age": {
-    "min": {
-      "one": "{n} Min.",
-      "other": "{n} Min."
-    },
-    "hour": {
-      "one": "{n} Std.",
-      "other": "{n} Std."
-    },
-    "day": {
-      "one": "{n} Tag",
-      "other": "{n} Tagen"
-    }
+    "stale": "Der Plan wurde inzwischen anderswo gespeichert. „Änderungen verwerfen“ lädt den gespeicherten."
   }
 }

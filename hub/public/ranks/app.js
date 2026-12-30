@@ -3,7 +3,7 @@
 // world place over the kept days, from /api/ranks/history (asked for when the first player is opened). Every text comes from
 // i18n/<language>.json; player names are put in as text, never as markup. The language is the masthead's (shell/nav.js).
 import { PLACE_CHART_HEIGHT, chartBox } from '../shell/chart-box.js';
-import { api, h, siteConfig } from '../shell/dom.js';
+import { api, avatarOf, el, h, siteConfig } from '../shell/dom.js';
 import { avatarSrc, fmt, fmtPower } from '../shell/format.js';
 import { loadTexts } from '../shell/i18n.js';
 import { BOARDS, boardRows, historyOf, playerRanks, rankText } from '../shell/ranks.js';
@@ -13,7 +13,6 @@ import { openPlayer, withOpenPlayer } from '../shell/url.js';
 // open: the uid whose details are open, or null (it stays open when the language or the tab changes)
 const state = { lang: 'en', latest: null, failed: false, alliance: '', board: BOARDS[0], open: openPlayer(location.search) };
 
-const el = (id) => document.getElementById(id);
 let t = (key) => key; // set in start(), once the texts are loaded
 
 let kept; // the answer of /api/ranks/history, asked for once
@@ -23,13 +22,6 @@ const loadHistory = () => (kept ??= api('GET', '/api/ranks/history').then(({ sta
 const scoreText = (board, score) => (board === 'castle' ? String(score) : fmtPower(score));
 
 const mark = (row) => (row.tag && row.tag === state.alliance ? ' own' : '');
-
-/** A round avatar (an `https` link only; lazy, no referrer), the tracker's default head where there is none, an empty circle where it doesn't load. */
-function avatarOf(url, className = 'avatar') {
-  const picture = h('img', { className, src: avatarSrc(url), alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' });
-  picture.addEventListener('error', () => picture.replaceWith(h('span', { className })));
-  return picture;
-}
 
 // ---- a player's details ----------------------------------------------------------------------------------------
 
@@ -82,7 +74,7 @@ function detailView(row) {
   return h(
     'div',
     { className: 'detail-box' },
-    h('div', { className: 'detail-head' }, avatarOf(row.avatar, 'avatar big'), h('h2', {}, row.name, row.tag ? h('span', { className: 'tag' }, ` [${row.tag}]`) : null)),
+    h('div', { className: 'detail-head' }, avatarOf(avatarSrc(row.avatar), 'avatar big'), h('h2', {}, row.name, row.tag ? h('span', { className: 'tag' }, ` [${row.tag}]`) : null)),
     placesTable(row.uid),
     over,
   );
@@ -115,7 +107,7 @@ function syncUrl() {
 
 function columns(board) {
   return [
-    { cls: 'text name', head: t('col.player'), cell: (row) => h('span', { className: 'who' }, avatarOf(row.avatar), h('span', { className: 'player-name' }, row.name)) },
+    { cls: 'text name', head: t('col.player'), cell: (row) => h('span', { className: 'who' }, avatarOf(avatarSrc(row.avatar)), h('span', { className: 'player-name' }, row.name)) },
     { cls: 'text tag wide', head: t('col.alliance'), cell: (row) => row.tag },
     { cls: 'place', head: t('col.server'), title: t('col.server_title'), cell: (row) => `#${row.serverRank}` },
     { cls: 'world', head: t('col.world'), title: t('col.world_title'), cell: (row) => rankText(row.worldRank, row.exact), tip: (row) => (row.exact ? '' : t('detail.inexact_tip')) },

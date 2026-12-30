@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_AVATAR, ageParts, avatarSrc, durationParts, fmt, fmtPower, isHttpsUrl } from '../public/shell/format.js';
-import { LANGUAGES, lookup, pickLanguage, translate } from '../public/shell/i18n.js';
+import { LANGUAGES, lookup, mergeTexts, pickLanguage, translate } from '../public/shell/i18n.js';
 import { hasLanguage } from './languages.js';
 import { openPlayer, withOpenPlayer } from '../public/shell/url.js';
 import { ageTier, mapAgeBox } from '../public/shell/map-age.js';
@@ -213,4 +213,13 @@ test('the open player is put into the address, which keeps everything else', () 
     assert.equal(withOpenPlayer('https://x.github.io/squads/?player=1,22&lang=de#top', '22'), 'https://x.github.io/squads/?lang=de&player=22#top');
     assert.equal(withOpenPlayer('https://x.github.io/squads/?player=1', null), 'https://x.github.io/squads/');
     assert.equal(withOpenPlayer('https://x.github.io/squads/?a=b%20c&player=1', null), 'https://x.github.io/squads/?a=b%20c');
+});
+
+test('a page finds the shell\'s texts under its own: the page wins, a text with plural forms is replaced whole', () => {
+    const shell = { update: { label: 'Map', queued: 'Queued' }, age: { min: { one: '{n} min', other: '{n} min' } } };
+    const page = { update: { label: 'Territory map' }, age: { min: { one: '{n} minute', other: '{n} minutes' } }, header: { title: 'Page' } };
+    const merged = mergeTexts(shell, page);
+    assert.deepEqual(merged, { update: { label: 'Territory map', queued: 'Queued' }, age: { min: { one: '{n} minute', other: '{n} minutes' } }, header: { title: 'Page' } });
+    assert.equal(translate({ en: merged }, 'en', 'age.min', { n: 2 }), '2 minutes');
+    assert.deepEqual(shell.update, { label: 'Map', queued: 'Queued' }); // the shell's own is not touched
 });

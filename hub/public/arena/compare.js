@@ -79,7 +79,7 @@ export function series(history) {
 export const gearScore = (piece) => (piece ? piece.tier * 1000 + piece.lv : null);
 
 /** The heroes of a snapshot's teams as `{ team, hero }` (team index from 0). */
-export function heroesOf(snap) {
+function heroesOf(snap) {
     return snap ? snap.teams.flatMap((team, index) => team.heroes.map((hero) => ({ team: index, hero }))) : [];
 }
 

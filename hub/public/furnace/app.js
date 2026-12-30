@@ -6,7 +6,7 @@
 // waking up refresh the countdowns. On a phone a slim bar at the bottom keeps the headline in view once it has scrolled away. Nothing
 // is sent. An amount may be typed short (82.5k, 1.2m) and is shown with thousands (82'500) once the field is left; the reduction
 // moves by 0.5 with the arrow keys. Every text comes from i18n/<language>.json; the language is the masthead's (shell/nav.js).
-import { h } from '../shell/dom.js';
+import { el, h } from '../shell/dom.js';
 import { fmt } from '../shell/format.js';
 import { loadTexts } from '../shell/i18n.js';
 import { MAX_FURNACE_LEVEL, MAX_MINE_LEVEL, MINE_COUNT, ORE_PER_MINE_LEVEL, orePerHour, parseAmount, parsePercent, stepPercent } from './calc.js';
@@ -15,7 +15,6 @@ import { createView } from './render.js';
 import { CHARCOAL_WORKSHOP_PER_HOUR, DAILY_EVENT_CHARCOAL, ERA_PASS_RES, EXCHANGE, PHANTOM_SKIN_RES } from './sim.js';
 import { loadState, saveState } from './store.js';
 
-const el = (id) => document.getElementById(id);
 const { lang, t } = await loadTexts();
 const view = createView({ t, lang });
 const state = loadState(localStorage, Date.now());

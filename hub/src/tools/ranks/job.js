@@ -19,17 +19,18 @@
 import { homeServer } from '../../base.js';
 import { deleteBeforeStatement, getDoc, putDoc, putStatement } from '../../db.js';
 import { askSite } from '../../tracker/index.js';
+import { utcDay } from '../../tracker/keys.js';
 import { addServer, dayRanks, newCount, probesOf, worldRows } from './count.js';
 import { compactBoards } from './snapshot.js';
 
 export const BATCH = 5;
 export const HISTORY_DAYS = 90;
 /** More failed servers than this share of the list and the sweep stops: the tracker is down or refusing, not a few servers. */
-export const MAX_FAILED_SHARE = 0.1;
+const MAX_FAILED_SHARE = 0.1;
 const ATTEMPTS = 2;
 
 /** The day a moment belongs to, the job's identity: `2026-12-11`. */
-export const slotOf = (now) => now.toISOString().slice(0, 10);
+export const slotOf = utcDay;
 
 /** The first day that is kept: `HISTORY_DAYS` days up to and including `slot`. */
 const firstKeptDay = (slot) => new Date(Date.parse(`${slot}T00:00:00Z`) - (HISTORY_DAYS - 1) * 86_400_000).toISOString().slice(0, 10);

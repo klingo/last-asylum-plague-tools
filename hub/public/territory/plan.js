@@ -18,6 +18,7 @@
 //    day ends after the protection does (`dayEnd`); a step without a date isn't checked, nor is a tile an earlier step gave up (its old timer is of no interest).
 // Not checked: that the territory stays connected after a release, the days the levels open on, the RES.
 
+import { gameDayEnd } from '../shell/game-time.js';
 import { allianceById, tagKey } from './alliances.js';
 import { DAILY_LIMIT, HELD_LIMIT, TILES, isTakeable, neighbours, tileById } from './grid.js';
 
@@ -113,10 +114,7 @@ function heldBy(owners, aid) {
  * When the planned day `date` ("YYYY-MM-DD") is over, in ms: the game's day, which starts at the 02:00 UTC reset (server time is UTC-2), so the day D ends at D+1 02:00 UTC.
  * The same for everybody, whatever their time zone.
  */
-export const dayEnd = (date) => {
-    const [year, month, day] = date.split('-').map(Number);
-    return Date.UTC(year, month - 1, day + 1, 2);
-};
+export const dayEnd = gameDayEnd;
 
 const countKind = (ids, kind) => [...ids].filter((id) => tileById(id).kind === kind).length;
 const countsOf = (ids) => ({ city: countKind(ids, 'city'), stronghold: countKind(ids, 'stronghold') });

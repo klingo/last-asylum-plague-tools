@@ -16,9 +16,9 @@
  * view is the whole one: what a request may see is decided here, for each answer.
  */
 import { ACTION, ADMIN, VIEW, levelOfRequest } from '../../auth.js';
-import { baseOf, homeServer } from '../../base.js';
+import { baseOf, homeServerOf } from '../../base.js';
 import { fail, json } from '../../http.js';
-import { HOME_VIEW, handleView } from '../map/index.js';
+import { HOME_VIEW, readView } from '../map/index.js';
 import { FAIR_GAME_MS, NO_ALLIANCE_RESERVED_MS, REVEAL_DELAY_MS, withFairAt, withIds, withholdRecent } from './thieves.js';
 
 export const levelFor = () => VIEW;
@@ -26,14 +26,13 @@ export const levelFor = () => VIEW;
 /** `/api/thieves/<path>`. */
 export async function handle(request, env, path, now = new Date()) {
     if (request.method !== 'GET' || path !== '/list') return fail('not_found', 404);
-    const kid = await homeServer(env);
-    if (kid === null) return fail('not_configured', 500);
-    const response = await handleView('thieves', HOME_VIEW, kid, env, now);
-    if (!response.ok) return response;
     const base = await baseOf(env);
+    const kid = homeServerOf(base, env);
+    if (kid === null) return fail('not_configured', 500);
+    const { body: found, failure } = await readView('thieves', HOME_VIEW, kid, env, now);
+    if (failure) return failure;
     const level = await levelOfRequest(request, env);
     const me = base && (level >= ADMIN ? base : { tag: base.tag });
-    const found = await response.json();
     const thieves = withFairAt(withIds(found.thieves));
     // the rule's figures are for the page's text; they are added here, not kept with the view, so a kept one never has old ones
     const answer = { ...found, fairGameMs: FAIR_GAME_MS, noAllianceReservedMs: NO_ALLIANCE_RESERVED_MS, me };

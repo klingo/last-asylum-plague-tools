@@ -13,8 +13,8 @@ import { byStrength, playerOf } from './foreigners.js';
 import { HIVE_RULE, findHives } from './hives.js';
 import { mapClock } from '../map/map.js';
 
-export const RAID_LEVEL = 30;
-export const RAID_POWER = 100_000_000;
+const RAID_LEVEL = 30;
+const RAID_POWER = 100_000_000;
 
 /**
  * What the page gets for a map, `home` being our own server and `tag` our alliance's (`''`: not known, no allies): the targets (`players`) and

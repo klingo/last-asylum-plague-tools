@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { KEY_GAP_MS, KINGDOM_GAP_MS } from '../../public/caravans/servers.js';
+import { KEY_GAP_MS, KINGDOM_GAP_MS } from '../../public/shell/game-time.js';
 import { firstSlot, intervalMs, kingdomLeftMs, lastScanOf, pickScan, planFor, usableKeys } from '../../src/tools/map/auto.js';
 
 const NOW = 1_800_000_000_000;

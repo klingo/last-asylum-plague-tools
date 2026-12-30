@@ -5,10 +5,10 @@
 // watch on or off, and send a test message to the channels (how many are set up comes with the answer, never the secrets). Every text comes from
 // i18n/<language>.json; names go in as text, never as markup. The password (the page needs the view one) and the language are the masthead's (shell/nav.js).
 // The routes are in src/tools/playerwatch/index.js.
-import { api, h } from '../shell/dom.js';
-import { ageParts, fmtPower } from '../shell/format.js';
+import { api, el, h, setNotice } from '../shell/dom.js';
+import { fmtPower } from '../shell/format.js';
 import { loadTexts } from '../shell/i18n.js';
-import { ageTier, mapAgeBox } from '../shell/map-age.js';
+import { ageText, ageTier, errorText as errorTextOf, mapAgeBox } from '../shell/map-age.js';
 import { DEFAULT_BOUNDS, createMap, s } from '../shell/map.js';
 import { mapPlayers, placeText, scanAgeSec, sortRows } from './format.js';
 
@@ -20,33 +20,22 @@ const REDRAW_MS = 30_000;
 const state = { lang: 'en', data: null, loadedAt: 0, busy: false };
 let t = (key) => key; // set in start(), once the texts are loaded
 
-const el = (id) => document.getElementById(id);
 
 // ---- small pieces -----------------------------------------------------------------------------------------------
 
 /** The text of an error the Worker named (`{ error }`). */
-const errorText = (body) => (body?.error ? t(`error.${body.error}`) : t('error.generic', { error: '?' }));
+const errorText = (body) => errorTextOf(t, body);
 
 /** The Worker's clock now: its clock when the answer came, plus the time that has passed here since. */
 const workerNow = () => state.data.now + (Date.now() - state.loadedAt);
 
-const age = (seconds) => {
-    const { unit, n } = ageParts(seconds);
-    return t(`age.${unit}`, { n });
-};
+const age = (seconds) => ageText(t, seconds);
 
 /** How old the reading's scan is as words ("3 min"), or that it isn't known. */
 const scanText = (scanAt) => {
     const seconds = scanAgeSec(scanAt, workerNow());
     return seconds === null ? t('scan.unknown') : t('scan.age', { age: age(seconds) });
 };
-
-/** The notice above the page (a failed load or switch), or with `id` 'add-message' the one under the add form. */
-function setNotice(text, id = 'message') {
-    const node = el(id);
-    node.textContent = text;
-    node.hidden = !text;
-}
 
 /** The same as words for a row: "3 min ago". */
 const agoText = (scanAt) => {

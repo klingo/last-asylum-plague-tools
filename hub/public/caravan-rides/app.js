@@ -3,7 +3,7 @@
 // too) and its wagons with their passengers; and three statistics over everything recorded, for the coachmen, the VIPs and Guards and the passengers, each
 // with the number of rides and the last one, sorted by either. Players are told apart by their uid on the Worker's side; the page only shows names, as
 // text, never markup. Every text comes from i18n/<language>.json; the password and the language are the masthead's (shell/nav.js).
-import { api, avatarOf, h } from '../shell/dom.js';
+import { api, avatarOf, el, h, setNotice } from '../shell/dom.js';
 import { fmt, fmtPower } from '../shell/format.js';
 import { loadTexts } from '../shell/i18n.js';
 import { defence, formatDay, formatMoment, plunderAttempts, sortStats } from './format.js';
@@ -14,17 +14,10 @@ const ASSETS = '/assets/caravan-rides';
 const state = { lang: 'en', recent: null, stats: null, sort: { coachmen: 'rides', guests: 'rides', passengers: 'rides' } };
 let t = (key) => key; // set in start(), once the texts are loaded
 
-const el = (id) => document.getElementById(id);
 const moment = (seconds) => formatMoment(seconds, state.lang);
 const kindOf = (ride) => (ride.golden ? 'golden' : 'regular');
 
 const errorText = (body) => (['network', 'not_found'].includes(body?.error) ? t(`error.${body.error}`) : t('error.generic', { error: body?.error ?? '?' }));
-
-function setNotice(text) {
-    const node = el('message');
-    node.textContent = text;
-    node.hidden = !text;
-}
 
 // ---- the newest trips -------------------------------------------------------------------------------------------
 

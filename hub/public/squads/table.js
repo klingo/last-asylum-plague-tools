@@ -28,7 +28,7 @@
  *   and changes stay the ones by total.
  */
 import { COMPARE_DAYS, OUTDATED_HOURS, TOP_SQUADS } from './config.js';
-import { dayNumber } from './dates.js';
+import { dayNumber } from '../shell/chart.js';
 
 /** A player's strongest squads' mights, `TOP_SQUADS` long, `null` where they have fewer. */
 const padSquads = (top) => Array.from({ length: TOP_SQUADS }, (_, index) => top[index]?.power ?? null);

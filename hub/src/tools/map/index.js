@@ -29,16 +29,15 @@
  * the stored state on.
  */
 import { ACTION, PUBLIC, levelOfRequest } from '../../auth.js';
-import { homeServer } from '../../base.js';
-import { getDoc, putDoc } from '../../db.js';
+import { baseOf, homeServerOf } from '../../base.js';
+import { putDoc } from '../../db.js';
 import { fail, json } from '../../http.js';
-import { KEEP_MS, claimLease, readCache, releaseLease, writeCache } from '../../tracker/cache.js';
+import { KEEP_MS, claimLease, readCache, readClocks, releaseLease, writeCache } from '../../tracker/cache.js';
 import { errorCodeOf } from '../../tracker/client.js';
-import { keysOf, latKeysOf, watchKeyIndex } from '../../tracker/keys.js';
+import { keysOf, latKeysOf, utcDay, watchKeyIndex } from '../../tracker/keys.js';
 import { askApi, sendApi } from '../../tracker/index.js';
 import { offered } from '../../../public/caravans/servers.js';
 import { ARM_MS, WATCH_MS, WATCH_WRITE_MS, firstSlot, kingdomLeftMs, lastScanOf, pickScan, planFor, usableKeys } from './auto.js';
-import { scansOn } from './cron-switch.js';
 import { parseKid, viewDueAt } from './map.js';
 import { findForeigners } from '../caravans/foreigners.js';
 import { findWatched } from '../playerwatch/detect.js';
@@ -47,7 +46,7 @@ import { recordChanges } from '../territory/changes.js';
 import { findTerritories } from '../territory/territory.js';
 import { findThieves } from '../thieves/thieves.js';
 import { API_REUSE_MS, afterJob, afterStart, emptyState, isActive, keyWait, pollDelayMs, publicState, scanMapPath, scanMissing, settle } from './update.js';
-import { callsLeft, countCall, readUsage } from './usage.js';
+import { callsLeft, countCall, readMapDocs } from './usage.js';
 
 /** How long one run holds the right to read a view's map, and one the right to start a scan (ms). */
 const VIEW_LEASE_MS = 30_000;
@@ -103,12 +102,21 @@ async function settledState(env, found, kid, now) {
 }
 
 /**
- * Server `kid` in one view of its map (the caravans', visitors', raid, thieves' and territories' pages). `group` is `HOME_VIEW`, the caravans' `LIST_VIEW` or a `raidView`, `name` the view asked for
+ * Server `kid` in one view of its map (the caravans', visitors', raid, thieves' and territories' pages) as the `Response` of its route: `readView` below
+ * where the caller wants the view itself.
+ */
+export async function handleView(name, group, kid, env, now, options) {
+    const { body, failure } = await readView(name, group, kid, env, now, options);
+    return failure ?? json(body);
+}
+
+/**
+ * Server `kid` in one view of its map: `{ body }`, or `{ failure }` with the answer to give (a `Response`). `group` is `HOME_VIEW`, the caravans' `LIST_VIEW` or a `raidView`, `name` the view asked for
  * (kept as `view:<name>:<kid>`; a group's other views are kept by the same read). The order of a look: a kept view that is young enough and newer
  * than the last scan seen to finish is answered; else, unless the day's budget is used up or another run is reading, the map is read (one request
  * of the key) and the filtered views kept; a failure, the budget or a busy lease answer the last kept view (up to a day old), `stale` saying why, if there is one.
  */
-export async function handleView(name, group, kid, env, now, { watch = false } = {}) {
+export async function readView(name, group, kid, env, now, { watch = false } = {}) {
     const key = `view:${name}:${kid}`;
     const found = await readCache(env.DB, [key, stateKey(kid)], KEEP_MS, now);
     const kept = found.get(key);
@@ -118,15 +126,15 @@ export async function handleView(name, group, kid, env, now, { watch = false } =
     // a scan that was seen to finish and is not in the kept map yet (the tracker reuses its answers for a while): asked again, not faster than that
     const pending = kept && scanMissing(state, kept.body.scanAt, nowMs);
     if (young && !(state.doneAt !== null && state.doneAt > kept.fetchedAt) && !(pending && nowMs - kept.fetchedAt >= API_REUSE_MS)) {
-        return json(pending ? { ...aged(kept, now), stale: 'pending' } : aged(kept, now));
+        return { body: pending ? { ...aged(kept, now), stale: 'pending' } : aged(kept, now) };
     }
 
     /** The kept view, marked why it is old. */
-    const stale = (reason) => json({ ...aged(kept, now), stale: reason });
-    const [usage, storedSlots] = await Promise.all([readUsage(env, now), getDoc(env.DB, 'map', 'slots')]);
-    if (callsLeft(env, usage) <= 0) return kept ? stale('budget') : fail('map_budget_used', 503);
+    const stale = (reason) => ({ body: { ...aged(kept, now), stale: reason } });
+    const { usage, slots: storedSlots } = await readMapDocs(env, now);
+    if (callsLeft(env, usage) <= 0) return kept ? stale('budget') : { failure: fail('map_budget_used', 503) };
     const lease = `lease:view:${group.group}:${kid}`;
-    if (!(await claimLease(env.DB, lease, VIEW_LEASE_MS, now))) return kept ? stale('busy') : fail('map_busy', 503);
+    if (!(await claimLease(env.DB, lease, VIEW_LEASE_MS, now))) return kept ? stale('busy') : { failure: fail('map_busy', 503) };
     await countCall(env, usage, name, kid, now);
 
     // a scan that was seen to finish and is not in the kept map yet is read from the address its job gave (`map_url`), else from the usual one
@@ -135,7 +143,7 @@ export async function handleView(name, group, kid, env, now, { watch = false } =
     // a map is a Pro read: only the keys that have not answered `pro_required` today (the scans' list), unless none is left (then any, so that the failure says why)
     // the home server's map is read with Player Watch's own key, if it has one, and nothing else (whoever asks: the cron, or a page); every other map with the pool's keys
     const own = watch || (group === HOME_VIEW && homeKeyReserved(env, storedSlots, now)) ? watchKeyIndex(env) : null;
-    const proKeys = own === null ? usableKeys(latKeysOf(env).length, env.MAP_KEYS, storedSlots?.notPro, today(now)) : [own];
+    const proKeys = own === null ? usableKeys(latKeysOf(env).length, env.MAP_KEYS, storedSlots?.notPro, utcDay(now)) : [own];
     const [result] = await askApi(env, [scanPath ?? `/v1/map/${kid}?layers=${group.layers}`], { fresh: false, keep: false, only: proKeys.length ? proKeys : undefined, now });
     if (lacksPro(result)) await putDoc(env.DB, 'map', 'slots', { nextAt: {}, ...storedSlots, notPro: withNotPro(storedSlots?.notPro, result.keyIndex, now) });
     let failure;
@@ -148,14 +156,14 @@ export async function handleView(name, group, kid, env, now, { watch = false } =
             if (group.afterRead) await Promise.resolve(group.afterRead(env, built)).catch((error) => console.error(`server ${kid}: ${group.group} afterRead failed: ${error?.message ?? error}`)); // a failed record must not fail the read
             await releaseLease(env.DB, lease); // done: a scan that ends soon after must not find the map "being read"
             for (const [view, body] of views) console.log(`server ${kid}: ${group.log[view](body)}, scanned ${body.scanAt == null ? '?' : Math.round((body.serverMs - body.scanAt) / 1000)} s before it was read`);
-            return json({ ...built[name], readAgoSec: 0, ...(scanMissing(state, built[name].scanAt, nowMs) ? { stale: 'pending' } : {}) });
+            return { body: { ...built[name], readAgoSec: 0, ...(scanMissing(state, built[name].scanAt, nowMs) ? { stale: 'pending' } : {}) } };
         }
         console.error(`map of server ${kid} has an unknown format for the ${name} view`);
         failure = fail('upstream_changed', 502);
     } else {
         failure = trackerFailure('map', kid, result);
     }
-    return kept && failure.status !== 404 ? stale('failed') : failure; // an unknown server is not a failure to cover up
+    return kept && failure.status !== 404 ? stale('failed') : { failure }; // an unknown server is not a failure to cover up
 }
 
 /**
@@ -168,19 +176,18 @@ export async function viewAfterScan(name, group, kid, env, now) {
     const kept = found.get(key);
     const state = found.get(stateKey(kid))?.body ?? emptyState();
     if (kept && !(state.doneAt !== null && state.doneAt > kept.fetchedAt) && !scanMissing(state, kept.body.scanAt, now.getTime())) return kept.body;
-    const response = await handleView(name, group, kid, env, now, { watch: true });
-    return response.ok ? response.json() : (kept?.body ?? null);
+    const { body } = await readView(name, group, kid, env, now, { watch: true });
+    return body ?? kept?.body ?? null;
 }
 
 // ---- scans ------------------------------------------------------------------------------------------------------
 
-const today = (now) => now.toISOString().slice(0, 10);
 
 /** The key's answer says it has no Pro membership (a 403 `pro_required`; any other 403 is not held against the key). */
 const lacksPro = (result) => result?.status === 403 && errorCodeOf(result.body) === 'pro_required';
 
 /** `notPro` (the keys that answered `pro_required` today) with key `index` added. */
-const withNotPro = (notPro, index, now) => ({ day: today(now), keys: [...new Set([...(notPro?.day === today(now) ? notPro.keys : []), index])] });
+const withNotPro = (notPro, index, now) => ({ day: utcDay(now), keys: [...new Set([...(notPro?.day === utcDay(now) ? notPro.keys : []), index])] });
 
 /**
  * What decides the scans, read for the servers somebody watches (and `kid`, which is the one asking): per server whether it is watched, a scan of
@@ -195,11 +202,16 @@ async function overview(env, kid, home, watching, slots, usage, standing, now, o
     if (standing && home !== null && !watched.includes(home)) watched.push(home);
     if (homeKeyReserved(env, slots, now)) watched = watched.filter((other) => (other === home) === (only !== null));
     const kids = [...new Set([...watched, kid])];
-    const found = await readCache(env.DB, kids.flatMap((other) => [stateKey(other), ...VIEW_NAMES.map((name) => `view:${name}:${other}`)]), KEEP_MS, now);
+    // the scan states whole, the views only by their clock: nothing here needs a view's rows, and a view of the home server is a few hundred KB of JSON
+    const [found, clocks] = await Promise.all([
+        readCache(env.DB, kids.map(stateKey), KEEP_MS, now),
+        readClocks(env.DB, kids.flatMap((other) => VIEW_NAMES.map((name) => `view:${name}:${other}`)), KEEP_MS, now),
+    ]);
+    const viewsOf = (other) => VIEW_NAMES.flatMap((name) => clocks.get(`view:${name}:${other}`) ?? []);
     const servers = {};
     for (const other of kids) {
         const state = settle(found.get(stateKey(other))?.body ?? emptyState(), nowMs);
-        const views = VIEW_NAMES.flatMap((name) => found.get(`view:${name}:${other}`) ?? []);
+        const views = viewsOf(other);
         const left = kingdomLeftMs(views, nowMs);
         const problemUntil = state.problem?.until ?? 0;
         servers[other] = {
@@ -209,9 +221,9 @@ async function overview(env, kid, home, watching, slots, usage, standing, now, o
             lastScan: lastScanOf(views),
         };
     }
-    const keys = only ?? usableKeys(latKeysOf(env).length, env.MAP_KEYS, slots.notPro, today(now));
+    const keys = only ?? usableKeys(latKeysOf(env).length, env.MAP_KEYS, slots.notPro, utcDay(now));
     const slot = callsLeft(env, usage) > 0 ? firstSlot(keys, slots.nextAt) : null;
-    return { servers, keys, slot, found };
+    return { servers, keys, slot, found, viewsOf };
 }
 
 /**
@@ -274,7 +286,7 @@ async function stepScans(env, kid, home, { looked, state, slots, usage, canScan,
 /** Whether Player Watch's own key (`PLAYERWATCH_API_KEY`) answered `pro_required` today (`slots`: the stored slots document, if any). */
 const watchKeyOut = (env, slots, now) => {
     const own = watchKeyIndex(env);
-    return own !== null && slots?.notPro?.day === today(now) && slots.notPro.keys.includes(own);
+    return own !== null && slots?.notPro?.day === utcDay(now) && slots.notPro.keys.includes(own);
 };
 
 /**
@@ -303,9 +315,9 @@ function cronKeys(env, slots, now) {
  * is followed for up to `waitMs` (the cron's run waits for the 20 to 40 seconds the tracker needs, so the map can be read at once).
  */
 export async function scanForWatch(env, home, now, { waitMs = 0, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
-    if (!(await scansOn(env))) return; // switched off on the admin page: the pages of the home server scan it themselves
+    const { usage, slots: storedSlots, scansOn } = await readMapDocs(env, now);
+    if (!scansOn) return; // switched off on the admin page: the pages of the home server scan it themselves
     const nowMs = now.getTime();
-    const [usage, storedSlots] = await Promise.all([readUsage(env, now), getDoc(env.DB, 'map', 'slots')]);
     const slots = { nextAt: {}, notPro: null, ...storedSlots };
     const looked = await overview(env, home, home, {}, slots, usage, true, now, cronKeys(env, slots, now));
     const stored = looked.found.get(stateKey(home))?.body ?? emptyState();
@@ -327,13 +339,7 @@ export async function scanForWatch(env, home, now, { waitMs = 0, sleep = (ms) =>
  */
 async function handleUpdate(request, env, kid, home, now) {
     const nowMs = now.getTime();
-    const [usage, storedSlots, storedWatch, storedArmed, switchedOn] = await Promise.all([
-        readUsage(env, now),
-        getDoc(env.DB, 'map', 'slots'),
-        getDoc(env.DB, 'map', 'watch'),
-        getDoc(env.DB, 'map', 'armed'),
-        scansOn(env),
-    ]);
+    const { usage, slots: storedSlots, watch: storedWatch, armed: storedArmed, scansOn: switchedOn } = await readMapDocs(env, now);
     const standing = switchedOn && keysOf(env).length > 0; // the cron scans the home server (it is switched on and there is a key)
     let slots = { nextAt: {}, notPro: null, ...storedSlots };
     const get = request.method === 'GET';
@@ -385,7 +391,7 @@ async function handleUpdate(request, env, kid, home, now) {
         await save();
         return answer();
     }
-    const left = kingdomLeftMs(VIEW_NAMES.flatMap((name) => found.get(`view:${name}:${kid}`) ?? []), nowMs);
+    const left = kingdomLeftMs(looked.viewsOf(kid), nowMs);
     if (left > 0) {
         state = { ...state, nextAt: nowMs + left }; // scanned a short while ago, by somebody: no request to be told so
         servers[kid].readyAt = state.nextAt;
@@ -416,7 +422,7 @@ export const levelFor = (method, path) => (method === 'POST' && path === '/updat
 export async function handle(request, env, path, now = new Date()) {
     if (path !== '/update' || (request.method !== 'GET' && request.method !== 'POST')) return fail('not_found', 404);
     const kid = parseKid(new URL(request.url).searchParams.get('kid'));
-    const home = await homeServer(env);
+    const home = homeServerOf(await baseOf(env), env);
     if (kid === null || !offered('update', kid, home, now.getTime())) return fail('server_not_offered', 400);
     return handleUpdate(request, env, kid, home, now);
 }

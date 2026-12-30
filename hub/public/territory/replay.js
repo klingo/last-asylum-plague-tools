@@ -5,8 +5,8 @@
 // the owners at any moment (`ownersAt`). A change is dated by the scan that showed it (`at`), so a day is rough by up to one scan gap, as the Recent changes card is. Only ownership is replayed: the
 // protection timers the Worker records are not read here (yet), and neither are the plan's marks, the hand-made owners or the Royal City's name (its holder is a tile like the others).
 
-/** The hour of the game's daily reset, UTC. */
-export const RESET_HOUR_UTC = 2;
+import { RESET_HOUR_UTC } from '../shell/game-time.js';
+
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 
