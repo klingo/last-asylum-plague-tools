@@ -60,8 +60,11 @@ const totalColumn = (sorted = false) => ({
   head: t('col.total'),
   title: t('col.total_title'),
   // an amber dot in front of the sum (so the right-aligned numbers stay aligned) where a counted squad is an older reading than
-  // the player's newest one
-  cell: (row) => (row.total === null ? '—' : h('span', {}, row.outdated ? h('span', { className: 'outdated-dot', title: t('col.outdated') }) : null, fmtPower(row.total))),
+  // the player's newest one: the sum is then the one of the last day they were all recent, or there is none
+  cell: (row) => {
+    const dot = row.outdated ? h('span', { className: 'outdated-dot', title: row.heldDate ? t('col.outdated', { date: row.heldDate }) : t('col.outdated_none') }) : null;
+    return h('span', {}, dot, row.total === null ? '—' : fmtPower(row.total));
+  },
   tip: (row) => (row.total === null ? '' : fmt(row.total)),
   none: (row) => row.total === null,
 });
@@ -103,8 +106,8 @@ function memberColumns() {
       cls: 'delta',
       head: t('col.might_change'),
       title: date ? t('col.might_change_title', { date }) : '',
-      cell: (row) => (row.mightUncertain ? h('span', { className: 'uncertain' }, `~${fmtChange(row.mightChange)}`) : fmtChange(row.mightChange)),
-      tip: (row) => (row.mightChange === null ? '' : `${fmt(row.mightChange)}${row.mightUncertain ? ` · ${t('col.might_uncertain')}` : ''}`),
+      cell: (row) => fmtChange(row.mightChange),
+      tip: (row) => (row.mightChange === null ? '' : fmt(row.mightChange)),
     },
   ];
 }

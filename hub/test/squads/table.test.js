@@ -137,7 +137,7 @@ test('a leaver moves to the former members with their last values, their history
         day('2026-12-02', [withMights(2, 'Bob', [5])]),
     ]);
     assert.deepEqual(table.members.map((row) => row.uid), [2]);
-    assert.deepEqual(table.former, [{ uid: 1, name: 'Anna', rank: 'R1', avatar: null, lastDate: '2026-12-01', squads: [30, 20, 10], squadNumbers: [1, 2, 3], total: 60 }]);
+    assert.deepEqual(table.former, [{ uid: 1, name: 'Anna', rank: 'R1', avatar: null, lastDate: '2026-12-01', squads: [30, 20, 10], squadNumbers: [1, 2, 3], total: 60, outdated: false, heldDate: null }]);
     const anna = table.players.find((player) => player.uid === 1);
     assert.equal(anna.member, false);
     assert.equal(anna.lastDate, '2026-12-01');
@@ -205,30 +205,69 @@ test('a squad read more than 24 hours before the newest reading of the same play
     assert.deepEqual(slotFlags(1), [false, false, false, true]);
     assert.deepEqual(slotFlags(2), [false, true]);
     assert.deepEqual(slotFlags(3), [false, false]);
-    // the row says it only when a squad that counts in the sum is outdated
-    assert.deepEqual(table.members.map((row) => [row.name, row.outdated]), [['Anna', false], ['Bob', true], ['Cleo', false]]);
+    // the row says it only when a squad that counts in the sum is outdated (Bob has no clean day, so no sum: last)
+    assert.deepEqual(table.members.map((row) => [row.name, row.outdated]), [['Anna', false], ['Cleo', false], ['Bob', true]]);
 });
 
-test('a day with a possibly outdated counted squad is mixed in the history, and the might change over it is uncertain', () => {
-    const hour = 3600;
-    const clean = (power) => [squad(1, power, { seen_at: 400 * hour }), squad(2, 20, { seen_at: 400 * hour })];
+const HOUR = 3600;
+/** Anna's squads: reading `a` of squad 1 at hour `seenA`, squad 2 (20) at hour `seenB`. */
+const anna = (a, seenA, seenB) => member(1, 'Anna', [squad(1, a, { seen_at: seenA * HOUR }), squad(2, 20, { seen_at: seenB * HOUR })]);
+
+test('a player with an outdated counted squad keeps the squads and sum of their last clean day, and the places follow', () => {
+    // squad 2 gave its gear to squad 1 on day 2, but the tracker still has its old reading (100 hours older): the gear counts twice
     const table = buildTable([
-        day('2026-12-01', [member(1, 'Anna', clean(30)), member(2, 'Bob', clean(30))]),
-        day('2026-12-02', [
-            member(1, 'Anna', [squad(1, 30, { seen_at: 500 * hour }), squad(2, 20, { seen_at: 400 * hour })]), // squad 2: 100 hours older
-            member(2, 'Bob', [squad(1, 40, { seen_at: 500 * hour }), squad(2, 20, { seen_at: 500 * hour })]),
-        ]),
-        day('2026-12-09', [
-            member(1, 'Anna', [squad(1, 50, { seen_at: 900 * hour }), squad(2, 20, { seen_at: 900 * hour })]),
-            member(2, 'Bob', [squad(1, 50, { seen_at: 900 * hour }), squad(2, 20, { seen_at: 900 * hour })]),
+        day('2026-12-01', [anna(30, 400, 400), withMights(2, 'Bob', [55])]),
+        day('2026-12-02', [anna(45, 500, 400), withMights(2, 'Bob', [55])]),
+    ]);
+    const row = rowOf(table, 1);
+    assert.deepEqual([row.total, row.squads, row.squadNumbers], [50, [30, 20, null], [1, 2, null]], 'the sum of day 1, not the inflated 65');
+    assert.deepEqual([row.outdated, row.heldDate, row.place], [true, '2026-12-01', 2], 'Bob stays ahead');
+    assert.deepEqual([rowOf(table, 2).outdated, rowOf(table, 2).heldDate, rowOf(table, 2).place], [false, null, 1]);
+    // the details keep what was read: the live sums, the day marked, the squad cards with their own flags
+    const details = table.players.find((player) => player.uid === 1);
+    assert.deepEqual(details.days.map(({ total, squads, mixed, place }) => [total, squads, mixed, place]), [
+        [50, [30, 20, null], false, 2],
+        [65, [45, 20, null], true, 2],
+    ]);
+    assert.deepEqual(details.slots.map(({ power, outdated }) => [power, outdated]), [[45, false], [20, true]]);
+});
+
+test('a player who has had no clean day has no sum and no place yet, and comes last', () => {
+    const table = buildTable([
+        day('2026-12-01', [
+            member(1, 'Cleo', [squad(1, 100, { seen_at: 500 * HOUR }), squad(2, 80, { seen_at: 100 * HOUR })]),
+            withMights(2, 'Bob', [55]),
         ]),
     ]);
-    const mixed = (uid) => table.players.find((player) => player.uid === uid).days.map((entry) => entry.mixed);
-    assert.deepEqual(mixed(1), [false, true, false]);
-    assert.deepEqual(mixed(2), [false, false, false]);
-    // compared with 2026-12-02 (7 days before): Anna's old side is mixed, Bob's isn't
-    assert.equal(table.compareDate, '2026-12-02');
-    assert.deepEqual(table.members.map((row) => [row.name, row.mightChange, row.mightUncertain]), [['Anna', 20, true], ['Bob', 10, false]]);
+    const row = rowOf(table, 1);
+    assert.deepEqual([row.total, row.place, row.squads, row.outdated, row.heldDate], [null, null, [null, null, null], true, null]);
+    assert.deepEqual(table.members.map((entry) => entry.uid), [2, 1]);
+    assert.deepEqual(table.players.find((player) => player.uid === 1).days.map((entry) => [entry.total, entry.mixed]), [[180, true]], 'the details still show it');
+});
+
+test('the held sum lasts over any number of outdated days and ends with the next clean one', () => {
+    const files = [
+        day('2026-12-01', [anna(30, 400, 400)]),
+        day('2026-12-02', [anna(45, 500, 400)]),
+        day('2026-12-03', [anna(46, 600, 400)]),
+        day('2026-12-04', [anna(50, 900, 900)]),
+    ];
+    assert.deepEqual([rowOf(buildTable(files.slice(0, 3)), 1).total, rowOf(buildTable(files.slice(0, 3)), 1).heldDate], [50, '2026-12-01']);
+    const after = rowOf(buildTable(files), 1);
+    assert.deepEqual([after.total, after.outdated, after.heldDate], [70, false, null]);
+});
+
+test('the might change compares the held sums, so gear that moved is no gain', () => {
+    const table = buildTable([day('2026-12-01', [anna(30, 400, 400)]), day('2026-12-08', [anna(45, 500, 400)])]);
+    assert.equal(table.compareDate, '2026-12-01');
+    const row = rowOf(table, 1);
+    assert.deepEqual([row.total, row.mightChange, row.heldDate], [50, 0, '2026-12-01']);
+    assert.equal('mightUncertain' in row, false);
+});
+
+test('a former member whose last day was outdated is listed with the held sum', () => {
+    const table = buildTable([day('2026-12-01', [anna(30, 400, 400), withMights(2, 'Bob', [55])]), day('2026-12-02', [anna(45, 500, 400), withMights(2, 'Bob', [55])]), day('2026-12-03', [withMights(2, 'Bob', [55])])]);
+    assert.deepEqual(table.former.map(({ name, total, outdated, heldDate }) => [name, total, outdated, heldDate]), [['Anna', 50, true, '2026-12-01']]);
 });
 
 test('the details carry the troop tier of each squad (null where unknown)', () => {

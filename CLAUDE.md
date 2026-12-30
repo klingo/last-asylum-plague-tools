@@ -91,9 +91,12 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   as the fallback); the player's details show it large, with VIP, sanctuary level (the game's "Sanctuary Lv.") and troop tier as chips in the head. The heroes are stored on purpose (when a squad is new) for a
   later lineup view: don't thin them out.
 - A squad whose reading is more than `OUTDATED_HOURS` older than the player's newest one is marked possibly outdated (amber
-  dot in the list, amber "Last seen" on the card). The same flag is `mixed` on each day of a player's history (charts: hollow
-  point, dashed lines; day table: amber dot) and `mightUncertain` on a row whose compared days include one (the Change shown
-  faint with "~"); totals are never adjusted for it. A row is faded when its newest counted sighting is older than `STALE_SQUAD_DAYS`.
+  dot in the list, amber "Last seen" on the card). **The ranking doesn't count such a day** (the user's decision: gear moved to
+  another squad sits on both, which inflated the totals and moved places): the player keeps the squads and total of their last
+  day when all counted squads were recent (`heldDate`, no time limit), and has no total / place when there was none; the row's
+  `outdated` (the amber dot before the sum) marks both. The player's details stay live: `days` (charts, day table) and the squad
+  cards show the readings as they were, `mixed` marks the days the ranking held back (charts: hollow point, dashed lines; day
+  table: amber dot). A row is faded when its newest counted sighting is older than `STALE_SQUAD_DAYS`.
 - One player's details are open at a time, and that player is in the address, `?player=<uid>` (`url.js`, pure and tested;
   `history.replaceState`, no history entries): a reload or a shared link reopens them. Opening a row keeps it where it was
   on screen, as the details that close above it shift the page.

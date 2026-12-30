@@ -123,10 +123,12 @@ The rules: `public/squads/table.js` (which reading counts, the places, the compa
   A squad the tracker hasn't seen again keeps its old reading. The squad cards say when each squad was last seen.
 - **A faded row**: the newest sighting of its counted squads is more than `STALE_SQUAD_DAYS` (14) days old (counted up to the
   time the data was fetched). **Possibly outdated readings**: a squad whose reading is more than `OUTDATED_HOURS` (24) older than
-  the player's newest one is marked: its "Last seen" turns amber with a dot, an amber dot stands before the sum, in the charts the
-  day is a hollow point with dashed lines, the day table has the dot, and the Change is faint with a "~" when either day it
-  compares is such a day. The numbers stay as the tracker has them: the mark only says how far to trust them, nothing is dropped
-  or smoothed.
+  the player's newest one is marked (gear moved to another squad is then on both, which inflates the sum): its "Last seen" turns
+  amber with a dot. **The ranking doesn't count such a day**: a player with a counted squad like that keeps the squads and sum of
+  their last day when all counted squads were recent, for as long as it takes (the places, Change and Δ follow), with an amber
+  dot before the sum (its hover says which day the sum is from). A player who has had no such day yet has no sum and no place
+  and comes last, also with the dot. The player's details keep the readings as they were: the cards, the charts (the day is a
+  hollow point with dashed lines) and the day table (with the dot) show the live sums.
 - **Layout.** From 720 px the table's two head rows stay in view below the top bar. On a phone only the columns marked `phone`
   show, and the table scrolls sideways with the name in view. Below it: when the data was fetched, the date it is compared
   with, the number of members and the rule of the ranking.

@@ -10,7 +10,7 @@
       "one": "{n} Mitglied",
       "other": "{n} Mitglieder"
     },
-    "rule": "Jede Truppe zählt mit der neuesten Stärke, die der Tracker für sie kennt (nicht immer die höchste). Die drei stärksten Truppen eines Spielers werden addiert (Σ Top 3), und die Liste ist nach dieser Summe sortiert."
+    "rule": "Jede Truppe zählt mit der neuesten Stärke, die der Tracker für sie kennt (nicht immer die höchste). Die drei stärksten Truppen eines Spielers werden addiert (Σ Top 3), und die Liste ist nach dieser Summe sortiert. Ist eine gezählte Truppe eine ältere Messung als die neueste des Spielers, behält er die Summe des letzten Tages, an dem alle aktuell waren (Punkt vor der Summe)."
   },
   "msg": {
     "none": "Noch keine Daten. Der erste Schnappschuss wird vom täglichen Lauf erstellt.",
@@ -33,10 +33,10 @@
     "squad_tip": "Truppe {n}: {might}",
     "total": "Σ Top 3",
     "total_title": "Summe der Stärke der drei stärksten Truppen; die Liste ist danach sortiert",
-    "outdated": "Mindestens eine der gezählten Truppen ist eine ältere Messung als die neueste dieses Spielers, die Summe kann also veraltet sein.",
+    "outdated": "Mindestens eine der gezählten Truppen ist eine ältere Messung als die neueste dieses Spielers (Ausrüstung kann verschoben worden sein), darum behält die Rangliste die Summe vom {date}, dem letzten Tag, an dem alle aktuell waren. Die neueren Messungen stehen in den Details.",
+    "outdated_none": "Mindestens eine der gezählten Truppen ist eine ältere Messung als die neueste dieses Spielers, und es gab keinen früheren Tag, an dem alle aktuell waren, darum hat der Spieler noch keine Summe. Die Messungen stehen in den Details.",
     "might_change": "Änderung",
     "might_change_title": "Änderung der Gesamtstärke seit {date}",
-    "might_uncertain": "Unsicher: Eine an einem der beiden Tage gezählte Truppe hat viel ältere Daten als die neueste.",
     "last": "Ausgetreten nach"
   },
   "change": {
@@ -98,7 +98,7 @@
     "no_slots": "Noch keine Truppen bekannt.",
     "days": "Tag für Tag",
     "away": "kein Mitglied",
-    "mixed_hint": "Hohle Punkte und gestrichelte Linien: An diesem Tag zählte eine Truppe, die mehr als 24 Stunden vor der neuesten des Spielers gemessen wurde, der Wert kann also veraltet sein.",
+    "mixed_hint": "Hohle Punkte und gestrichelte Linien: An diesem Tag zählte eine Truppe, die mehr als 24 Stunden vor der neuesten des Spielers gemessen wurde, der Wert kann also veraltet sein. Die Rangliste zählt so einen Tag nicht: sie behält die letzte Summe von einem Tag, an dem alle gezählten Truppen aktuell waren.",
     "mixed_tip": "möglicherweise veraltet",
     "load_failed": "Die Details konnten nicht geladen werden."
   },

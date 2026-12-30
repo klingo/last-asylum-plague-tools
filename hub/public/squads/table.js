@@ -19,8 +19,11 @@
  * - A snapshot lists every member of that day's roster, even one whose profile could not be read (`squads: null`), so a
  *   failed read isn't a leave; it just adds no squads (and neither does an empty list: that says nothing).
  * - A day (or a row) is `mixed` (`outdated` on a row) when a counted squad's reading is more than `OUTDATED_HOURS` older than the
- *   player's newest, so its might may be out of date. The totals stay as they are; the
- *   charts and the might change only mark such days (`mightUncertain`: the might change has a mixed day at either end).
+ *   player's newest, so its might may be out of date (gear moved to another squad is then on both). **The ranking doesn't
+ *   count such a day**: the player keeps the squads and total of their last day when all counted squads
+ *   were recent (`heldDate`, for as long as it takes), and has no total, no place and comes last when there was none yet.
+ *   The row's `outdated` marks both. The player's details keep the readings as they were: `days` (charts, day table) and
+ *   `slots` (cards) are live, `mixed` marks the days the ranking held back.
  */
 import { COMPARE_DAYS, OUTDATED_HOURS, TOP_SQUADS } from './config.js';
 import { dayNumber } from './dates.js';
@@ -61,14 +64,21 @@ function isOutdated(squad, newest) {
     return squad.seen_at != null && newest != null && newest - squad.seen_at > OUTDATED_HOURS * 3600;
 }
 
-/** One snapshot's members with what counts for them, ranked. */
-function standing(snapshot, history) {
+/**
+ * One snapshot's members with what counts for them, ranked. `held` (uid -> `{ top, total, date }`) is the last day a player's
+ * counted squads were all recent; it is carried from one snapshot to the next, so call this in date order.
+ */
+function standing(snapshot, history, held) {
     const dayNo = dayNumber(snapshot.date);
     const rows = snapshot.members.map((member) => {
         const slots = effectiveSlots(history.get(member.uid), dayNo);
-        const top = slots.slice(0, TOP_SQUADS);
-        const total = top.length ? top.reduce((sum, squad) => sum + squad.power, 0) : null;
+        const liveTop = slots.slice(0, TOP_SQUADS);
+        const liveTotal = liveTop.length ? liveTop.reduce((sum, squad) => sum + squad.power, 0) : null;
         const latest = newestSeen(slots); // the player's newest reading: what the others are compared with
+        const outdated = liveTop.some((squad) => isOutdated(squad, latest)); // a counted squad is an older reading than the newest
+        // What the ranking counts: the live squads while they are all recent, else the last day they were (none before the first).
+        if (!outdated && liveTotal !== null) held.set(member.uid, { top: liveTop, total: liveTotal, date: snapshot.date });
+        const ranked = outdated ? (held.get(member.uid) ?? { top: [], total: null, date: null }) : { top: liveTop, total: liveTotal, date: null };
         const avatar = member.avatar_url ?? null;
         return {
             uid: member.uid,
@@ -80,10 +90,13 @@ function standing(snapshot, history) {
             level: member.level ?? null,
             troopTier: member.troop_tier ?? null,
             slots,
-            top,
-            total,
+            top: ranked.top,
+            total: ranked.total,
+            heldDate: outdated ? ranked.date : null,
+            liveTop,
+            liveTotal,
             latestSeen: latest,
-            outdated: top.some((squad) => isOutdated(squad, latest)), // a counted squad is an older reading than the newest
+            outdated,
             place: null,
         };
     });
@@ -121,7 +134,8 @@ export function buildTable(snapshots) {
             history.get(member.uid).push({ date: file.date, dayNo, name: member.name, squads: member.squads });
         }
     }
-    const standings = files.map((file) => standing(file, history));
+    const held = new Map();
+    const standings = files.map((file) => standing(file, history, held));
     const byUid = standings.map((rows) => new Map(rows.map((row) => [row.uid, row])));
 
     const newest = files.at(-1);
@@ -144,9 +158,9 @@ export function buildTable(snapshots) {
             squadNumbers: padNumbers(row.top),
             total: row.total,
             mightChange,
-            mightUncertain: mightChange !== null && (row.outdated || before.outdated),
-            seenAt: newestSeen(row.top),
+            seenAt: newestSeen(row.liveTop),
             outdated: row.outdated,
+            heldDate: row.heldDate,
         };
     });
 
@@ -164,8 +178,9 @@ export function buildTable(snapshots) {
                 date: files[index].date,
                 member: row !== undefined,
                 place: row?.place ?? null,
-                total: row?.total ?? null,
-                squads: padSquads(row?.top ?? []),
+                // the readings of the day as they were (the charts and the table of days), not what the ranking counted
+                total: row?.liveTotal ?? null,
+                squads: padSquads(row?.liveTop ?? []),
                 mixed: row?.outdated ?? false,
             });
         }
@@ -211,6 +226,8 @@ export function buildTable(snapshots) {
                 squads: padSquads(lastRow.top),
                 squadNumbers: padNumbers(lastRow.top),
                 total: lastRow.total,
+                outdated: lastRow.outdated,
+                heldDate: lastRow.heldDate,
             });
         }
     }

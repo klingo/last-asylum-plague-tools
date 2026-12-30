@@ -10,7 +10,7 @@
       "one": "{n} member",
       "other": "{n} members"
     },
-    "rule": "Each squad counts with the latest might the tracker has for it, which is not always the highest. The three strongest squads of a player are added up (Σ Top 3), and the list is sorted by that sum."
+    "rule": "Each squad counts with the latest might the tracker has for it, which is not always the highest. The three strongest squads of a player are added up (Σ Top 3), and the list is sorted by that sum. A player with a counted squad that is an older reading than their newest one keeps the sum of the last day all of them were recent (dot before the sum)."
   },
   "msg": {
     "none": "No data yet. The first snapshot is taken by the daily run.",
@@ -33,10 +33,10 @@
     "squad_tip": "Squad {n}: {might}",
     "total": "Σ Top 3",
     "total_title": "Sum of the might of the three strongest squads; the list is sorted by it",
-    "outdated": "At least one of the counted squads is an older reading than the newest one of this player, so the sum may be out of date.",
+    "outdated": "At least one of the counted squads is an older reading than the newest one of this player (gear may have moved), so the ranking keeps the sum of {date}, the last day all of them were recent. The newer readings are in the details.",
+    "outdated_none": "At least one of the counted squads is an older reading than the newest one of this player, and there was no earlier day when all of them were recent, so the player has no sum yet. The readings are in the details.",
     "might_change": "Change",
     "might_change_title": "Change of the total since {date}",
-    "might_uncertain": "Uncertain: a squad counted on one of the two days has much older data than the newest one.",
     "last": "Left after"
   },
   "change": {
@@ -98,7 +98,7 @@
     "no_slots": "No squads known yet.",
     "days": "Day by day",
     "away": "not a member",
-    "mixed_hint": "Hollow points and dashed lines: that day counted a squad read more than 24 hours before the player's newest one, so the value may be out of date.",
+    "mixed_hint": "Hollow points and dashed lines: that day counted a squad read more than 24 hours before the player's newest one, so the value may be out of date. The ranking doesn't count such a day: it keeps the last sum from a day when all counted squads were recent.",
     "mixed_tip": "possibly out of date",
     "load_failed": "The details could not be loaded."
   },
