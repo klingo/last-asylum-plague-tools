@@ -569,7 +569,7 @@
         "x-cost": 1,
         "x-freshness": "As old as the tracker's last scan of the kingdom (`scanned_at`): every 6 hours, and whenever somebody runs `postMapUpdate`.",
         "x-used-by": [
-          "hub/src/tools/map/index.js#handleView",
+          "hub/src/tools/map/view.js#handleView",
           "hub/src/tools/territory/territory.js#findTerritories",
           "hub/src/tools/playerwatch/detect.js#findWatched"
         ]
@@ -701,7 +701,7 @@
         "x-cost": 1,
         "x-used-by": [
           "hub/src/tools/map/index.js#handle",
-          "hub/src/tools/map/index.js#scanForWatch"
+          "hub/src/tools/map/scans.js#scanForWatch"
         ]
       }
     },
@@ -770,7 +770,7 @@
         "x-freshness": "Live.",
         "x-used-by": [
           "hub/src/tools/map/index.js#handle",
-          "hub/src/tools/map/index.js#scanForWatch"
+          "hub/src/tools/map/scans.js#scanForWatch"
         ]
       }
     },
