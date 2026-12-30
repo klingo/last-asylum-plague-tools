@@ -1,6 +1,7 @@
 /** What the tests of the Worker's routes and of the pages share. */
 import { afterEach } from 'node:test';
 import worker from '../src/index.js';
+import { setScans } from '../src/tools/map/cron-switch.js';
 import { fakeD1 } from './d1.js';
 
 export const VIEW = 'look';
@@ -20,6 +21,16 @@ export const makeEnv = (extra = {}) => ({
     ASSETS: { fetch: async () => new Response('asset') },
     ...extra,
 });
+
+/**
+ * An env whose cron scans are switched off on the admin page: the pages of the home server scan themselves, which is what the tests of the update poll are
+ * about (with the switch on, as by default, the cron scans home and its pages only follow). The test D1 runs synchronously, so the switch is set when this returns.
+ */
+export const makeEnvScansOff = (extra) => {
+    const env = makeEnv(extra);
+    void setScans(env, false);
+    return env;
+};
 
 /** One request through the Worker: `{ status, body, headers }`, `body` parsed where it is JSON. */
 export async function call(env, path, { method = 'GET', body, password = ADMIN, headers = {} } = {}) {

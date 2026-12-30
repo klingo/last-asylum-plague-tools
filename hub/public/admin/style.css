@@ -28,6 +28,9 @@ td.number, th.number { text-align: right; }
 th:not(:first-child) { white-space: normal; }
 .muted { color: var(--text-2); }
 .warn, .notice { color: var(--warn); }
+.scans { margin: 12px 0; }
+.scans p { margin: 4px 0 0; }
+.switch.sure { color: var(--warn); border-color: var(--warn); }
 .good { color: var(--good); }
 
 /* the chart of a key's day (usage-chart.js; the lines of shell/chart.css): the step line of the calls left, the dotted pace, the dashed soft cap */

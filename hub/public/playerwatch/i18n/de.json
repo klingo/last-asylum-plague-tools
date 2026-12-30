@@ -7,8 +7,8 @@
     "off": "Ausgeschaltet",
     "switch_on": "Einschalten",
     "switch_off": "Ausschalten",
-    "hint_on": "Solange sie an ist, scannt der Worker die Karte unseres Servers selbst (etwa alle 10 Minuten mit einem Pro-Schlüssel, alle 5 mit zwei) und meldet Discord und Telegram, wenn ein beobachteter Spieler seinen Schild verliert, sich bewegt, seinen Namen oder seine Allianz ändert.",
-    "hint_off": "Solange sie aus ist, wird nichts gescannt und niemand benachrichtigt."
+    "hint_on": "Solange sie an ist, meldet der Worker per Discord und Telegram, wenn ein beobachteter Spieler seinen Schild verliert, sich bewegt, seinen Namen oder seine Allianz ändert. Die Karte unseres Servers wird so oder so etwa alle 10 Minuten von selbst gescannt.",
+    "hint_off": "Solange sie aus ist, wird niemand benachrichtigt. Die Karte unseres Servers wird trotzdem etwa alle 10 Minuten von selbst gescannt."
   },
   "scan": {
     "age": "Kartenscan vor {age}",

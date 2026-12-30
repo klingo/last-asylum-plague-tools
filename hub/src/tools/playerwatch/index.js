@@ -5,9 +5,9 @@
  * compared `detect.js`, the stored documents `list.js`.
  *
  * Where the data comes from: a player's position and shield are only as new as the tracker's last scan of the game map (a profile's `?fresh=1` doesn't
- * change that), so the Worker makes the scans: while Player Watch is switched on, the home server counts as watched (`scanForWatch` in
- * `../map/index.js`: the same slots, kingdom gap, day's map budget and leases as a page's poll; one scan per key every 10 minutes and the tracker takes a kingdom only every 10 minutes, so a reading about every 10 minutes; with `PLAYERWATCH_API_KEY` set its scans, map reads and
- * profile lookups use that key alone) and its map is read once per scan for everything the home pages show; the watched players
+ * change that), so the Worker makes the scans: its cron scans the home server (`scanForWatch` in
+ * `../map/index.js`, on whether Player Watch is switched on or not, only the admin page's switch for the scans stops it, and then the home server's pages scan it themselves: the same slots, kingdom gap, day's map budget and leases as a page's poll; one scan per key every 10 minutes and the tracker takes a kingdom only every 10 minutes, so a reading about every 10 minutes; with `PLAYERWATCH_API_KEY` set its scans, map reads and
+ * profile lookups use that key alone) and, while Player Watch is switched on, its map is read once per scan for everything the home pages show; the watched players
  * are the `playerwatch` view of that read (`HOME_VIEW`), which every look at the home map keeps. The cron (`tick`, every minute that is no daily job's: cron.js) follows the scan, takes the
  * new view when its scan is newer than the last one handled and compares each player with the last reading. Players are followed by their `uid`
  * (added by name or id; the profile is read once), so a rename doesn't lose them. A player the home map doesn't list (in another kingdom now) is read from
@@ -63,7 +63,7 @@ const signatureOf = (list) => ({ active: Boolean(list.active), players: Object.f
 // ---- the tick ---------------------------------------------------------------------------------------------------
 
 /**
- * One run of the cron (every minute that is no daily job's): tells a changed list, makes the scan (`scanForWatch`), takes the home map's view of the watched players when it
+ * One run of the cron (every minute that is no daily job's): tells a changed list, makes the scan (`scanForWatch`; with Player Watch off that is all it does), takes the home map's view of the watched players when it
  * is newer than the last one handled, reads the players the map doesn't list from their profiles, compares every reading with the one before and posts what
  * changed. Everything it keeps is the 'seen' document.
  */
@@ -102,20 +102,19 @@ async function run(env, now, waitMs) {
     const change = state.announced === null ? null : listChangeLines(state.announced, signature);
     if (!change || (await send(change))) state.announced = signature;
 
-    if (!isWatching(list)) {
-        state.since = null;
-        return save();
-    }
-    state.since ??= nowMs;
+    // Player Watch's switch is only the notifications': the scan is made whether it is on or not (unless the admin page switched the scans off), and the map is read for the players only while it is on.
+    const watching = isWatching(list);
+    state.since = watching ? (state.since ?? nowMs) : null;
     const home = await homeServer(env);
     if (home === null || !keysOf(env).length) {
-        console.error('Player Watch: no home server or no key: nothing can be checked');
+        if (watching) console.error('Player Watch: no home server or no key: nothing can be checked');
         return save();
     }
 
     // 2. The scan, and the home map's view of the players when a scan finished that it doesn't have yet.
     const began = Date.now();
-    await scanForWatch(env, home, now, { waitMs });
+    await scanForWatch(env, home, now, { waitMs: watching ? waitMs : 0 }); // nobody waits for a scan that nothing is read for: the next run, or a page, follows it
+    if (!watching) return save();
     // The run may have waited for its scan: the map is read, and kept, at the time it is read, not at the minute the run began. A view kept as fetched before the scan's end looks outdated to the next look, which reads it again.
     const view = await viewAfterScan('playerwatch', HOME_VIEW, home, env, new Date(nowMs + Date.now() - began));
     const viewAt = view ? (view.scanAt ?? view.serverMs) : null;

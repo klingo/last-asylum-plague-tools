@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import * as entry from '../src/index.js';
 import { CRON, SCHEDULE, runCron } from '../src/cron.js';
 import { getDoc, putDoc } from '../src/db.js';
-import { ACTION, ADMIN, VIEW, call, isolate, makeEnv } from './helpers.js';
+import { ACTION, ADMIN, VIEW, call, isolate, makeEnv, makeEnvScansOff } from './helpers.js';
 
 isolate();
 
@@ -108,7 +108,7 @@ test('wrangler.toml has the one cron, every minute: the daily jobs are on even m
 });
 
 test('the time of a firing picks the job: Plunder at 02:30, the cache clean-up at 02:40, squads at 09 and 21; nothing otherwise (the world rank sweep and the Arena refresh are paused)', async () => {
-    const env = makeEnv();
+    const env = makeEnvScansOff(); // the other firings scan the home map, which would ask the tracker: switched off here
     const asked = [];
     globalThis.fetch = async (url) => {
         asked.push(new URL(url).pathname);
@@ -130,7 +130,7 @@ test('the time of a firing picks the job: Plunder at 02:30, the cache clean-up a
     assert.deepEqual(await at('09:00'), ['/v1/alliances/127/SoIM']);
     assert.equal((await getDoc(env.DB, 'squads', 'job')).phase, 'failed'); // an empty roster saves nothing
     assert.deepEqual(await at('21:00'), ['/v1/alliances/127/SoIM']);
-    // the other firings are Player Watch's, which does nothing while it is switched off: no squad part, no daily job
+    // the other firings are the home map's scan and Player Watch's, which do nothing with the scans switched off and Player Watch off: no squad part, no daily job
     for (const time of ['02:31', '02:41', '09:01', '21:59', '13:07']) assert.deepEqual(await at(time), [], time);
     assert.equal((await getDoc(env.DB, 'squads', 'job')).slot, '2026-12-08T21'); // the 09:01 firing didn't move it
 });

@@ -7,8 +7,8 @@
     "off": "Switched off",
     "switch_on": "Switch on",
     "switch_off": "Switch off",
-    "hint_on": "While it is on, the Worker scans the map of our server by itself (about every 10 minutes with one Pro key, every 5 with two) and tells Discord and Telegram when a watched player drops their shield, moves, changes their name or their alliance.",
-    "hint_off": "Nothing is scanned and nobody is told while it is off."
+    "hint_on": "While it is on, the Worker tells Discord and Telegram when a watched player drops their shield, moves, changes their name or their alliance. The map of our server is scanned by itself about every 10 minutes either way.",
+    "hint_off": "Nobody is told while it is off. The map of our server is still scanned by itself about every 10 minutes."
   },
   "scan": {
     "age": "Map scan {age} ago",

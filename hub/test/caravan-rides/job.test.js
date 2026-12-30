@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { getDoc } from '../../src/db.js';
 import { runCron } from '../../src/cron.js';
 import { MAX_PAGES, allianceIdOf, fetchRides } from '../../src/tools/caravan-rides/job.js';
-import { makeEnv, isolate } from '../helpers.js';
+import { makeEnv, makeEnvScansOff, isolate } from '../helpers.js';
 import { ALLIANCE_ID, caravanApi, trip } from './fixtures.js';
 
 isolate();
@@ -77,7 +77,7 @@ test('our alliance id is the roster\'s union_id, else a member\'s aid', () => {
 });
 
 test('the cron runs it at 02:34 and keeps what came of it; at 02:36 nothing happens', async () => {
-    const env = makeEnv();
+    const env = makeEnvScansOff(); // the home map's scan, which every other firing makes, is switched off: it would ask the tracker
     const api = caravanApi({ pages: [[trip(1)]] });
     await runCron(new Date('2026-12-30T02:36:00Z'), env);
     assert.deepEqual(api.calls, []);

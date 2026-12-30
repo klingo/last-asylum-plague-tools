@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { getDoc, putDoc } from '../../src/db.js';
 import { handle as caravans } from '../../src/tools/caravans/index.js';
+import { setScans } from '../../src/tools/map/cron-switch.js';
 import { handle as map } from '../../src/tools/map/index.js';
 import { tick } from '../../src/tools/playerwatch/index.js';
 import { isolate, makeEnv, mapApi } from '../helpers.js';
@@ -146,12 +147,24 @@ test('a changed list is told once, as a diff; the very first list is not; switch
     assert.equal(posts.length, 2);
 });
 
-test('switched off or empty: nothing is asked of the tracker', async () => {
+test('Player Watch switched off or empty only stops the notifications: the scan is made, but no map is read, no profile asked and nothing posted', async () => {
     await setList([['111', 'Anna']], false);
     await at(0);
     await setList([], true);
     await at(2);
-    assert.deepEqual(api.calls, []);
+    assert.deepEqual(api.calls.filter((c) => !c.path.startsWith('/v1/map/jobs/')).map((c) => [c.method, c.path]), [['POST', '/v1/map/127/update']]); // the job is followed (free) // the one scan (the kingdom's ten minutes keep the second away); the home pages read the map when they need it
+    assert.equal(posts.some((post) => /unshielded|moved|renamed/.test(post)), false); // no player news (a changed list is still told)
+    assert.equal(await seen().then((doc) => doc?.scanAt ?? null), null);
+});
+
+test('with the cron\'s scans switched off on the admin page the tick scans nothing, with Player Watch on or off', async () => {
+    await setScans(env, false);
+    await setList([['111', 'Anna']]);
+    await at(0, [city(111, 'Anna', 500, 400, true)]);
+    assert.deepEqual(api.calls.filter((c) => c.method === 'POST'), []);
+    await setList([['111', 'Anna']], false);
+    await at(12, [city(111, 'Anna', 500, 400, true)]);
+    assert.deepEqual(api.calls.filter((c) => c.method === 'POST'), []);
 });
 
 test('a player the home map does not list is read from the profile, at most once an hour, and a renamed one is still found by id', async () => {

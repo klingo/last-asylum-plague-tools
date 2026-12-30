@@ -1,6 +1,6 @@
 /**
  * The admin page's data, shown by `public/admin/`: `GET /api/admin/status` (admin password) says when each scheduled job
- * starts (cron.js; `jobs`) or that it runs every minute (`recurring`: Player Watch's map scan, whether it is on, the key it scans with and the map it last handled) and what its last run came to, and what is left of every API key today. A key is told by its place in
+ * starts (cron.js; `jobs`) or that it runs every minute (`recurring`: the home map's scan and Player Watch: whether the scans are on, whether Player Watch's notifications are, the key it scans with and the map it last handled) and what its last run came to, and what is left of every API key today. A key is told by its place in
  * `LAT_API_KEYS`, never by its text. Asking the tracker about a key (`/v1/quota`) is itself one request, so the answer is
  * reused for `QUOTA_MAX_AGE`. `usage` is today's key usage log per key (tracker/keys.js), thinned, for the chart of the day. `maps` is the day's map calls (looks and scans) against their budget of their own, from `../map/usage.js`.
  */
@@ -10,6 +10,7 @@ import { getTexts } from '../../db.js';
 import { fail, json } from '../../http.js';
 import { keyStatus } from '../../tracker/index.js';
 import { readLog, watchKeyIndex } from '../../tracker/keys.js';
+import { scansOn, setScans } from '../map/cron-switch.js';
 import { budgetOf, callsLeft, readUsage } from '../map/usage.js';
 import { isWatching, loadDocs } from '../playerwatch/list.js';
 import { slotOf } from '../squads/job.js';
@@ -54,14 +55,14 @@ async function mapCalls(env, now) {
 }
 
 /**
- * The recurring jobs (cron.js `RECURRING`) as `{ name, everyMinutes, ...state }`. Player Watch: `on` (switched on with players to watch, else its ticks do nothing), `key` (the number of the key its scans use, 1-based like the keys table;
+ * The recurring jobs (cron.js `RECURRING`) as `{ name, everyMinutes, ...state }`. Player Watch: `scans` (the cron scans the home server, the switch of this page), `on` (Player Watch is switched on with players to watch: only its notifications), `key` (the number of the key its scans use, 1-based like the keys table;
  * null where it has no key of its own and takes any), `last` the map it last handled: `ok`, or `stalled` while no new map came for a long time.
  */
 async function recurringJobs(env) {
     const { list, seen } = await loadDocs(env);
     const key = watchKeyIndex(env);
     const state = {
-        playerwatch: { on: isWatching(list), key: key === null ? null : key + 1, last: seen.scanAt ? { at: new Date(seen.scanAt).toISOString(), state: seen.stalledAt === null ? 'ok' : 'stalled' } : null },
+        playerwatch: { scans: await scansOn(env), on: isWatching(list), key: key === null ? null : key + 1, last: seen.scanAt ? { at: new Date(seen.scanAt).toISOString(), state: seen.stalledAt === null ? 'ok' : 'stalled' } : null },
     };
     return Object.entries(RECURRING).map(([name, { everyMinutes }]) => ({ name, everyMinutes, ...state[name] }));
 }
@@ -86,8 +87,14 @@ async function status(env, now) {
 
 export const levelFor = () => ADMIN;
 
-/** `/api/admin/<path>`. */
+/** `/api/admin/<path>`: `GET /status`, and `PUT /scans` `{ on }`, the switch of the cron's scans of the home server (the answer is the new state, `{ scans }`). */
 export async function handle(request, env, path, now = new Date()) {
+    if (request.method === 'PUT' && path === '/scans') {
+        const body = await request.json().catch(() => null);
+        if (typeof body?.on !== 'boolean') return fail('bad_request', 400);
+        await setScans(env, body.on);
+        return json({ scans: body.on });
+    }
     if (request.method !== 'GET' || path !== '/status') return fail('not_found', 404);
     return status(env, now);
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { getDoc, putDoc } from '../../src/db.js';
 import { findTerritories } from '../../src/tools/territory/territory.js';
-import { ACTION, ADMIN, VIEW, call, isolate, makeEnv, mapApi } from '../helpers.js';
+import { ACTION, ADMIN, VIEW, call, isolate, makeEnv, makeEnvScansOff, mapApi } from '../helpers.js';
 
 isolate();
 
@@ -130,7 +130,8 @@ test('a map without a `mechs` list, or whose rows lie on no tile, is a changed f
     assert.equal((await call(other, '/api/territory/map', { password: VIEW })).status, 502);
 });
 
-test('the update poll with auto=0 follows a scan but never marks the server as watched or starts one; the usual poll of the home server does', async () => {
+test('the update poll with auto=0 follows a scan but never marks the server as watched or starts one; with the cron\'s scans switched off the usual poll of the home server does', async () => {
+    const env = makeEnvScansOff();
     const api = mapApi({ jobs: { 7: { status: 'scanning', progress_pct: 40 } } });
     const manual = await call(env, '/api/map/update?kid=127&auto=0', { password: ACTION });
     assert.deepEqual([manual.status, manual.body.manual, manual.body.nextAutoSec, manual.body.job, manual.body.auto], [200, true, null, null, true]);
@@ -144,8 +145,7 @@ test('the update poll with auto=0 follows a scan but never marks the server as w
     assert.equal(following.body.job.status, 'scanning');
 });
 
-test('with Player Watch on, the auto=0 poll of the home server is not manual: it counts down to the cron\'s scan, for a visitor without the action password too, and still starts nothing', async () => {
-    await putDoc(env.DB, 'playerwatch', 'list', { active: true, players: { 111: { name: 'Anna', addedAt: 'x' } } });
+test('with the cron\'s scans on, the auto=0 poll of the home server is not manual: it counts down to the cron\'s scan, for a visitor without the action password too, and still starts nothing', async () => {
     const api = mapApi({});
     const visitor = await call(env, '/api/map/update?kid=127&auto=0', { password: null });
     assert.deepEqual([visitor.status, visitor.body.auto, visitor.body.manual], [200, false, false]); // `auto: false`: nothing is scanned for this visitor, the cron's scans are what it waits for
@@ -161,7 +161,6 @@ test('with Player Watch on, the auto=0 poll of the home server is not manual: it
 
 test('the countdown is the key of the cron\'s: its own key (PLAYERWATCH_API_KEY) sets the slot, and one that answered pro_required today makes the poll manual again', async () => {
     const own = makeEnv({ LAT_API_KEYS: 'general', PLAYERWATCH_API_KEY: 'own' });
-    await putDoc(own.DB, 'playerwatch', 'list', { active: true, players: { 111: { name: 'Anna', addedAt: 'x' } } });
     const api = mapApi({});
     await putDoc(own.DB, 'map', 'slots', { nextAt: { 1: Date.now() + 200_000 } }); // the general key (0) is free now, Player Watch's (1) in 200 s
     const waiting = await call(own, '/api/map/update?kid=127&auto=0', { password: null });

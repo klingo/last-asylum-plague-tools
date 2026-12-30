@@ -1,4 +1,4 @@
-// The admin page: the scheduled jobs (when they run, in the viewer's own time and in UTC, and what the last run came to; the recurring ones, Player Watch's map scan, every minute)
+// The admin page: the scheduled jobs (when they run, in the viewer's own time and in UTC, and what the last run came to; the recurring ones, the home map's scan and Player Watch, every minute, with the switch of those scans)
 // what is left of every API key today, with a chart of each key's day (calls left, the soft cap, the pace so far: usage-chart.js), and the day's
 // map calls (looks and scans) against their budget, from /api/admin/status. It needs the admin password (shell/nav.js).
 // The Worker's side is src/tools/admin/index.js.
@@ -51,14 +51,49 @@ function jobRow({ name, at, last }, now) {
     ];
 }
 
-/** A recurring job (cron.js `RECURRING`): every minute while it is on, the key it uses, and the last map it handled. */
-function recurringRow({ name, on, key, last }) {
+/** A recurring job (cron.js `RECURRING`): every minute while its scans are on, the key it uses, whether Player Watch's notifications are, and the last map it handled. */
+function recurringRow({ name, on, scans, key, last }) {
     return [
-        h('td', { className: 'what' }, h('strong', {}, t(`job.${name}.name`)), h('div', { className: 'muted' }, t(`job.${name}.text`))),
+        h('td', { className: 'what' }, h('strong', {}, t(`job.${name}.name`)), h('div', { className: 'muted' }, t(`job.${name}.text`)), h('div', { className: 'muted' }, t(on ? 'jobs.notify_on' : 'jobs.notify_off'))),
         h('td', {}, t('jobs.every_minute'), h('div', { className: 'muted' }, key === null ? t('jobs.key_any') : t('keys.name', { n: key }))),
-        h('td', {}, on ? t('jobs.next_minute') : h('span', { className: 'muted' }, t('jobs.off'))),
+        h('td', {}, scans ? t('jobs.next_minute') : h('span', { className: 'muted' }, t('jobs.off'))),
         h('td', { className: 'what' }, last ? h('div', {}, moment(last.at)) : null, result(name, last)),
     ];
+}
+
+/** The switch of the cron's scans of the home server, both ways: the first click asks again for a few seconds ("Really?"), the second one switches. */
+function scansSwitch(scans) {
+    const button = h('button', { type: 'button', className: 'switch' }, t(scans ? 'scans.turn_off' : 'scans.turn_on'));
+    let timer = null;
+    button.addEventListener('click', async () => {
+        if (!timer) {
+            button.textContent = t(scans ? 'scans.confirm_off' : 'scans.confirm_on');
+            button.classList.add('sure');
+            timer = setTimeout(() => {
+                timer = null;
+                button.textContent = t(scans ? 'scans.turn_off' : 'scans.turn_on');
+                button.classList.remove('sure');
+            }, 4000);
+            return;
+        }
+        clearTimeout(timer);
+        button.disabled = true;
+        const { status } = await api('PUT', '/api/admin/scans', { on: !scans });
+        if (status === 200) return load();
+        el('message').textContent = t('error', { status });
+        el('message').hidden = false;
+        button.disabled = false;
+    });
+    return h(
+        'div',
+        { className: 'scans' },
+        h('strong', {}, t('scans.title')),
+        ' ',
+        h('span', { className: scans ? 'good' : 'warn' }, t(scans ? 'scans.on' : 'scans.off')),
+        ' ',
+        button,
+        h('p', { className: 'muted' }, t(scans ? 'scans.hint_on' : 'scans.hint_off')),
+    );
 }
 
 function keyRow(key, index) {
@@ -135,6 +170,7 @@ function render({ jobs, recurring, keys, usage, maps }) {
     el('jobs').replaceChildren(
         h('h2', {}, t('jobs.title')),
         table(['jobs.job', 'jobs.runs', 'jobs.next', 'jobs.last'], [...jobs.map((job) => jobRow(job, now)), ...recurring.map(recurringRow)]),
+        ...recurring.map(({ scans }) => scansSwitch(scans)),
         h('p', { className: 'muted' }, t('jobs.note')),
     );
     const reset = localTime(nextRun(['00:00'], now));
@@ -156,6 +192,10 @@ async function start() {
     document.documentElement.lang = lang;
     document.title = t('title');
     el('title').textContent = t('title');
+    await load();
+}
+
+async function load() {
     const { status, body } = await api('GET', '/api/admin/status');
     if (status === 200) return render(body);
     // 401 / 403: the masthead's gate says it

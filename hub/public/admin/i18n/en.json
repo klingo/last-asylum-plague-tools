@@ -10,7 +10,9 @@
     "next_minute": "Within a minute",
     "off": "Switched off",
     "key_any": "Any key",
-    "note": "The squad snapshot takes about 20 minutes: it works through the alliance a part at a time. Not on a timer: the Alliance Duel updates when new weeks are pushed, the Pumpkin Caravans, Alliances & Visitors and Thief Hunt pages ask the tracker when someone opens them (no key), and the Plunder Watch also reads on “Refresh now” and when a target is added. Its read of your own profile gives the Alliances & Visitors and Thief Hunt pages their server and the Thief Hunt its alliance."
+    "note": "The squad snapshot takes about 20 minutes: it works through the alliance a part at a time. Not on a timer: the Alliance Duel updates when new weeks are pushed, the Pumpkin Caravans, Alliances & Visitors and Thief Hunt pages ask the tracker when someone opens them (no key), and the Plunder Watch also reads on “Refresh now” and when a target is added. Its read of your own profile gives the Alliances & Visitors and Thief Hunt pages their server and the Thief Hunt its alliance.",
+    "notify_on": "Player Watch notifications on",
+    "notify_off": "Player Watch notifications off"
   },
   "job": {
     "plunder": {
@@ -30,8 +32,8 @@
       "text": "The squads of every alliance member. One key call each, and one for the member list."
     },
     "playerwatch": {
-      "name": "Player Watch map scan",
-      "text": "While Player Watch is switched on: starts a scan of the home kingdom's map as soon as the key and the kingdom allow it (about every 10 minutes), then reads the watched players from it and posts what changed."
+      "name": "Home map scan & Player Watch",
+      "text": "Starts a scan of the home kingdom's map as soon as the key and the kingdom allow it (about every 10 minutes), whether anybody looks or not, so the Territory Plan, Thief Hunt and Alliances & Visitors only read the map. While Player Watch is switched on it also reads the watched players from the map and posts what changed."
     }
   },
   "result": {
@@ -114,5 +116,16 @@
     "none": "No map was read or scanned today.",
     "note": "Every look at a map and every scan costs one request of the key. This budget keeps them from using up what the squad snapshot and the other tools need: when it is used up the pages show the last map that was kept and no scan is started. Looking at a scan's progress is free. The counts start again at 00:00 UTC."
   },
-  "error": "The status could not be loaded ({status})."
+  "error": "The status could not be loaded ({status}).",
+  "scans": {
+    "title": "Home map scans",
+    "on": "On",
+    "off": "Off",
+    "turn_off": "Switch scans off",
+    "turn_on": "Switch scans on",
+    "confirm_off": "Really switch off?",
+    "confirm_on": "Really switch on?",
+    "hint_on": "The Worker scans the home kingdom by itself; its pages only read the map. Player Watch’s switch is for its notifications only.",
+    "hint_off": "Nothing scans the home kingdom by itself: the open Thief Hunt and Alliances & Visitors pages (and the Update map button) scan it, the Territory Plan only waits. Use it when the cron is not wanted, or while the key is spent."
+  }
 }

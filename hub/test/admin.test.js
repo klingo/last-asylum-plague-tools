@@ -81,17 +81,31 @@ test('the jobs come with their times, and with no run before the first one', asy
     assert.deepEqual(jobs, Object.entries(SCHEDULE).map(([name, at]) => ({ name, at, last: null })));
 });
 
-test("the recurring jobs are listed: Player Watch's map scan with whether it is on, the key it scans with and the last map it handled", async () => {
+test("the recurring jobs are listed: the home map's scan with whether the scans are on, whether Player Watch's notifications are, the key it scans with and the last map it handled", async () => {
     tracker();
     const env = makeEnv({ LAT_API_KEYS: 'lap_one', PLAYERWATCH_API_KEY: 'lap_watch' });
     const expected = (fields) => [{ name: 'playerwatch', everyMinutes: RECURRING.playerwatch.everyMinutes, ...fields }];
-    assert.deepEqual((await status(env)).recurring, expected({ on: false, key: 2, last: null })); // its own key is the second of the pool
+    assert.deepEqual((await status(env)).recurring, expected({ scans: true, on: false, key: 2, last: null })); // its own key is the second of the pool
     await putDoc(env.DB, 'playerwatch', 'list', { active: true, players: { 7: { name: 'Anna' } } });
     await putDoc(env.DB, 'playerwatch', 'seen', { scanAt: Date.parse('2026-12-08T11:50:00Z'), stalledAt: null });
-    assert.deepEqual((await status(env)).recurring, expected({ on: true, key: 2, last: { at: '2026-12-08T11:50:00.000Z', state: 'ok' } }));
+    assert.deepEqual((await status(env)).recurring, expected({ scans: true, on: true, key: 2, last: { at: '2026-12-08T11:50:00.000Z', state: 'ok' } }));
     await putDoc(env.DB, 'playerwatch', 'seen', { scanAt: Date.parse('2026-12-08T09:00:00Z'), stalledAt: Date.parse('2026-12-08T10:30:00Z') });
     assert.equal((await status(env)).recurring[0].last.state, 'stalled');
     assert.equal((await status(makeEnv({ LAT_API_KEYS: 'lap_one' }))).recurring[0].key, null); // no key of its own: any key
+});
+
+test('the cron\'s scans of the home server are switched on and off by the admin page, apart from Player Watch', async () => {
+    tracker();
+    const env = makeEnv();
+    const put = async (body) => handle(new Request('https://hub.test/api/admin/scans', { method: 'PUT', body: JSON.stringify(body) }), env, '/scans', NOW);
+    assert.equal((await status(env)).recurring[0].scans, true); // on by default
+    assert.deepEqual(await (await put({ on: false })).json(), { scans: false });
+    assert.deepEqual([(await status(env)).recurring[0].scans, (await status(env)).recurring[0].on], [false, false]); // Player Watch's own switch is another one
+    assert.equal((await put({ on: 'no' })).status, 400);
+    assert.equal((await put(null)).status, 400);
+    assert.deepEqual(await (await put({ on: true })).json(), { scans: true });
+    assert.equal((await status(env)).recurring[0].scans, true);
+    assert.equal((await handle(new Request('https://hub.test/api/admin/scans'), env, '/scans', NOW)).status, 404);
 });
 
 test('a daily run is kept with what came of it', async () => {

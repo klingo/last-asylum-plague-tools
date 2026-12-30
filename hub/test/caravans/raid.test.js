@@ -7,7 +7,7 @@ import { handle as map } from '../../src/tools/map/index.js';
 import { findRaidTargets } from '../../src/tools/caravans/raid.js';
 import { isRaidDay, offered } from '../../public/caravans/servers.js';
 import { PAGES } from '../../public/shell/pages.js';
-import { ACTION, isolate, makeEnv, mapApi } from '../helpers.js';
+import { ACTION, isolate, makeEnvScansOff as makeEnv, mapApi } from '../helpers.js'; // the cron's scans are switched off: the pages scan, which is what the update polls here are about
 
 isolate();
 

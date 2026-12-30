@@ -3,7 +3,8 @@ import { beforeEach, test } from 'node:test';
 import { putDoc } from '../../src/db.js';
 import { handle as caravans } from '../../src/tools/caravans/index.js';
 import { HOME_VIEW, handle as map, scanForWatch } from '../../src/tools/map/index.js';
-import { ACTION, ADMIN, VIEW, call, isolate, makeEnv, mapApi } from '../helpers.js';
+// `makeEnv` of this file has the cron's scans switched off: most tests here are about the pages scanning (`cronEnv`: as it is by default, the cron scans home and its pages only follow)
+import { ACTION, ADMIN, VIEW, call, isolate, makeEnv as cronEnv, makeEnvScansOff as makeEnv, mapApi } from '../helpers.js';
 
 isolate();
 
@@ -385,18 +386,29 @@ test('of two watched servers the one whose map is older gets the slot, home on a
 
 test('with a key of its own for the home server, that key scans home only and the pool\'s keys every other server, which then never waits behind home', async () => {
     const api = mapApi({ jobs: { 7: { status: 'done', progress_pct: 100 } } });
-    const split = makeEnv({ LAT_API_KEYS: 'pool', PLAYERWATCH_API_KEY: 'own', PRO_DAILY_BUDGET: 900 });
-    await putDoc(split.DB, 'playerwatch', 'list', { active: true, players: { 111: { name: 'Anna', addedAt: 'x' } } }); // Player Watch is on: home is watched all the time
+    const split = cronEnv({ LAT_API_KEYS: 'pool', PLAYERWATCH_API_KEY: 'own', PRO_DAILY_BUDGET: 900 });
     await look(split, 'POST', '/update?kid=98', at(0), ACTION); // the first scan of the caravan server, by hand: the pool's key
     const waiting = await poll(split, 98, 1);
     assert.deepEqual([waiting.body.behindHome, waiting.body.nextAutoSec], [false, 540]); // not behind home's scan
     await poll(split, 98, 10.1);
     assert.deepEqual(posts(api), [['/v1/map/98/update', 'pool'], ['/v1/map/98/update', 'pool']]); // the pool's key never took home
-    await poll(split, 127, 10.2); // a page of the home server: the own key
-    assert.deepEqual(posts(api).at(-1), ['/v1/map/127/update', 'own']);
-    await scanForWatch(split, 127, at(20.5)); // the cron: the own key again, and not the pool's
-    assert.deepEqual(posts(api).slice(-2).map(([path, key]) => [path, key]), [['/v1/map/127/update', 'own'], ['/v1/map/127/update', 'own']]);
-    assert.equal(posts(api).filter(([, key]) => key === 'pool').length, 2);
+    const home = await poll(split, 127, 10.2); // a page of the home server leaves the scan to the cron: it counts down to it, and starts nothing
+    assert.deepEqual([home.body.manual, typeof home.body.nextAutoSec], [false, 'number']);
+    assert.equal(posts(api).length, 2);
+    await scanForWatch(split, 127, at(20.5)); // the cron: the own key
+    assert.deepEqual(posts(api).slice(2), [['/v1/map/127/update', 'own']]);
+});
+
+test('the home pages scan themselves, with the home key, only where the cron doesn\'t (switched off on the admin page); where its key has no Pro they use the pool\'s keys', async () => {
+    const api = mapApi({});
+    const off = makeEnv({ LAT_API_KEYS: 'pool', PLAYERWATCH_API_KEY: 'own', PRO_DAILY_BUDGET: 900 });
+    await poll(off, 127, 0);
+    assert.deepEqual(posts(api), [['/v1/map/127/update', 'own']]);
+
+    const out = cronEnv({ LAT_API_KEYS: 'pool', PLAYERWATCH_API_KEY: 'own', PRO_DAILY_BUDGET: 900 });
+    await putDoc(out.DB, 'map', 'slots', { nextAt: {}, notPro: { day: '2026-12-12', keys: [1] } }); // the own key answered pro_required today
+    await poll(out, 127, 0);
+    assert.deepEqual(posts(api).slice(1), [['/v1/map/127/update', 'pool']]);
 });
 
 test('the home server\'s map is read with the home key, once for every page, and every other map with the pool\'s keys', async () => {
@@ -508,12 +520,12 @@ test('Player Watch\'s scan is followed in the same run while it takes (waitMs), 
     const jobs = (api) => api.calls.filter((c) => c.path === '/v1/map/jobs/7').length;
     const waited = [];
     const api = mapApi({ jobs: { 7: { status: 'done', progress_pct: 100 } } });
-    await scanForWatch(env, 127, at(0), { waitMs: 60_000, sleep: async (ms) => waited.push(ms) });
+    await scanForWatch(cronEnv(), 127, at(0), { waitMs: 60_000, sleep: async (ms) => waited.push(ms) });
     assert.deepEqual(posts(api), [['/v1/map/127/update', 'lap_test']]);
     assert.equal(jobs(api), 1); // seen done after one wait
     assert.equal(waited.length, 1);
 
     const lazy = mapApi({ jobs: { 7: { status: 'done', progress_pct: 100 } } });
-    await scanForWatch(makeEnv(), 127, at(0), { waitMs: 0 });
+    await scanForWatch(cronEnv(), 127, at(0), { waitMs: 0 });
     assert.equal(jobs(lazy), 0); // not followed: the next run does it
 });
