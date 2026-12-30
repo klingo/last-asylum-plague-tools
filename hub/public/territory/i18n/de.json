@@ -11,8 +11,7 @@
   },
   "options": {
     "protection": "Schutzzeiten anzeigen",
-    "exportV1": "JSON exportieren V1",
-    "exportV2": "JSON exportieren V2"
+    "export": "JSON exportieren"
   },
   "replay": {
     "title": "Kartenverlauf",

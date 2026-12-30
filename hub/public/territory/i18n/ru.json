@@ -11,8 +11,7 @@
   },
   "options": {
     "protection": "Показывать таймеры защиты",
-    "exportV1": "Экспорт JSON V1",
-    "exportV2": "Экспорт JSON V2"
+    "export": "Экспорт JSON"
   },
   "replay": {
     "title": "История карты",

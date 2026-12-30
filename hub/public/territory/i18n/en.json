@@ -11,8 +11,7 @@
   },
   "options": {
     "protection": "Show protection timers",
-    "exportV1": "Export JSON V1",
-    "exportV2": "Export JSON V2"
+    "export": "Export JSON"
   },
   "replay": {
     "title": "Map history",

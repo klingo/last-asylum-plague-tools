@@ -11,8 +11,7 @@
   },
   "options": {
     "protection": "Mostrar temporizadores de protección",
-    "exportV1": "Exportar JSON V1",
-    "exportV2": "Exportar JSON V2"
+    "export": "Exportar JSON"
   },
   "replay": {
     "title": "Historial del mapa",

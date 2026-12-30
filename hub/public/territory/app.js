@@ -81,7 +81,7 @@ const el = (id) => document.getElementById(id);
 let t = (key) => key; // set in start(), once the texts are loaded
 let mapUpdate; // the update box (shell/map-update.js), made in start()
 let replayBar; // the map history's bar (index.html): { box, when, range, prev, next, now, hint }
-let exportButtons; // the "Export JSON V1" and "V2" buttons (styled as links) in the map card's top right corner, disabled until the map is loaded
+let exportButton; // the "Export JSON" button (styled as a link) in the map card's top right corner, disabled until the map is loaded
 
 // ---- small pieces -----------------------------------------------------------------------------------------------
 
@@ -576,7 +576,7 @@ function render() {
     el('plan-card').hidden = !state.canSeePlan;
     el('legend').textContent = t('map.legend');
     el('legend').hidden = !state.canSeePlan; // it explains the star of the target zone
-    for (const button of exportButtons) button.disabled = !state.map;
+    exportButton.disabled = !state.map;
     const steps = replayStepList();
     if (state.replayAt !== null && !steps.includes(state.replayAt)) state.replayAt = null; // that step is gone: back to Now
     const past = state.replayAt === null ? null : replayView(steps);
@@ -676,14 +676,14 @@ async function save() {
 }
 
 /**
- * Downloads the current situation as a JSON file in `version` 1 or 2 (`export.js` has the formats): the map and the hand-made owners, never a plan step, with the protection
+ * Downloads the current situation as a JSON file (`export.js` has the format): the map and the hand-made owners, never a plan step, with the protection
  * times whether or not the timers are drawn. Public, like the map.
  */
-function downloadExport(version) {
+function downloadExport() {
     const now = serverNow();
-    const text = JSON.stringify(buildExport({ map: state.map, handOwners: state.draft.owners, now, version }), null, 2);
+    const text = JSON.stringify(buildExport({ map: state.map, handOwners: state.draft.owners, now }), null, 2);
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const link = h('a', { href: url, download: exportFileName(now, state.map.kid, version) });
+    const link = h('a', { href: url, download: exportFileName(now, state.map.kid) });
     document.body.append(link);
     link.click();
     link.remove();
@@ -751,12 +751,9 @@ async function start() {
     replayBar.next.onclick = () => goToStep(replayPosition(replayStepList()) + 1);
     replayBar.now.textContent = t('replay.now');
     replayBar.now.onclick = () => goToStep(Infinity);
-    exportButtons = [1, 2].map((version) => {
-        const button = el(`export-v${version}`);
-        button.textContent = t(`options.exportV${version}`);
-        button.onclick = () => downloadExport(version);
-        return button;
-    });
+    exportButton = el('export');
+    exportButton.textContent = t('options.export');
+    exportButton.onclick = downloadExport;
     el('options').append(h('label', {}, showProtection, t('options.protection')));
     mapUpdate = createMapUpdate({ box: el('update'), t, kid: () => state.kid, freshLeft: scanGapLeft, reload: loadMap, waiting: newerMapDue, follow: true });
     render();
