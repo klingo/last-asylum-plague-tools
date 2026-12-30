@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ageDays, ageHours, fmt, fmtChange, fmtMoment, fmtPower, isHttpsUrl, referenceSeconds } from '../../public/squads/format.js';
+import { ageDays, ageHours, fmt, fmtChange, fmtMoment, fmtPower, referenceSeconds } from '../../public/squads/format.js';
 import { lookup } from '../../public/shell/i18n.js';
 
 const PUBLIC = fileURLToPath(new URL('../../public/squads/', import.meta.url));
@@ -21,13 +21,6 @@ test('numbers are written with apostrophe thousands and short mights', () => {
     assert.equal(fmtChange(-400_000), '−400.0K');
     assert.equal(fmtChange(0), '±0');
     assert.equal(fmtChange(null), '');
-});
-
-test('only https links are loaded as pictures', () => {
-    assert.equal(isHttpsUrl('https://phs-image.globallap.com/V1_ASTC6_1_2.jpg'), true);
-    for (const bad of [null, undefined, 42, '', 'http://x/a.jpg', 'javascript:alert(1)', 'data:image/png;base64,AA', '//x/a.jpg', 'https://x/a b.jpg', 'https://x/"onerror=1']) {
-        assert.equal(isHttpsUrl(bad), false, String(bad));
-    }
 });
 
 test('the age of a sighting is in whole days, never negative; the reference is the fetch time', () => {

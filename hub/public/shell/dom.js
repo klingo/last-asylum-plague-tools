@@ -1,4 +1,5 @@
 // Building the pages' markup and asking the Worker.
+import { isHttpsUrl } from './format.js';
 
 /** An element with properties (`aria-*` as attributes) and children (text or nodes; nothing for null / false). */
 export function h(tag, props = {}, ...children) {
@@ -28,6 +29,18 @@ export async function api(method, path, body) {
         return { status: 0, body: { error: 'network' } };
     }
     return { status: response.status, body: await response.json().catch(() => ({})) };
+}
+
+/**
+ * A round avatar: the picture (an `https` link only; lazy, as each is about 40 KB; no referrer, the game's picture server needn't know where it is shown), or an empty
+ * circle where there is none or it can't be loaded. `className` sets the size (the page's own CSS).
+ */
+export function avatarOf(url, className = 'avatar') {
+    const blank = () => h('span', { className });
+    if (!isHttpsUrl(url)) return blank();
+    const picture = h('img', { className, src: url, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' });
+    picture.addEventListener('error', () => picture.replaceWith(blank()));
+    return picture;
 }
 
 let asked;

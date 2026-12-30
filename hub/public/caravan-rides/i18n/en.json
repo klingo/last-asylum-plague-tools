@@ -1,0 +1,75 @@
+{
+  "header": {
+    "title": "Caravan Rides"
+  },
+  "empty": "No caravan trip has been recorded yet. The trips of the last days are read once a day, after the game's reset.",
+  "recent": {
+    "title": "Latest caravans",
+    "note": "The newest trips first (up to {n}). Open one to see everybody on it.",
+    "date": "Departure",
+    "coachman": "Coachman",
+    "guest": "VIP / Guard",
+    "defence": "Defence",
+    "passengers": "Passengers",
+    "plundered": "Plunder attempts"
+  },
+  "type": {
+    "golden": "Golden",
+    "regular": "Regular"
+  },
+  "role": {
+    "vip": "VIP",
+    "guard": "Guard"
+  },
+  "ride": {
+    "no_guest": "nobody invited",
+    "no_attempts": "no attempts",
+    "attempts": {
+      "one": "{n} attempt",
+      "other": "{n} attempts"
+    },
+    "attempts_won": "{n} succeeded",
+    "attempts_none": "all failed",
+    "passengers": {
+      "one": "{n} passenger",
+      "other": "{n} passengers"
+    },
+    "arrival": "Arrival: {time}",
+    "crew": "Crew",
+    "defence": "Defence",
+    "squad": "Squad {n}",
+    "squads_total": "Total",
+    "wagons": "Wagons",
+    "wagon": "Wagon {n}",
+    "wagon_unknown": "Wagon unknown",
+    "plunders": "Plunder attempts",
+    "no_plunders": "Nobody tried to plunder this trip.",
+    "plunder_time": "Time",
+    "plunder_player": "Plunderer",
+    "plunder_server": "Server",
+    "plunder_result": "Result",
+    "won": "plundered",
+    "lost": "failed"
+  },
+  "stats": {
+    "title": "Statistics",
+    "since": {
+      "one": "Everything recorded since {date}: {n} trip.",
+      "other": "Everything recorded since {date}: {n} trips."
+    },
+    "coachmen": "Coachmen",
+    "guests": "VIP and Guards",
+    "passengers": "Passengers",
+    "player": "Player",
+    "rides": "Rides",
+    "vip": "VIP",
+    "guard": "Guard",
+    "last": "Last ride",
+    "sort": "Sort by this column"
+  },
+  "error": {
+    "network": "The server could not be reached.",
+    "not_found": "This page does not exist.",
+    "generic": "The rides could not be loaded ({error})."
+  }
+}

@@ -70,6 +70,7 @@ async function status(env, now) {
     const docs = new Map((await getTexts(env.DB, 'runs', 'squads')).map((row) => [`${row.tool}/${row.id}`, JSON.parse(row.json)]));
     const last = {
         plunder: dailyRun(docs.get('runs/plunder')),
+        caravanRides: dailyRun(docs.get('runs/caravanRides')),
         cleanup: dailyRun(docs.get('runs/cleanup')),
         squads: squadRun(docs.get('squads/job'), now),
     };

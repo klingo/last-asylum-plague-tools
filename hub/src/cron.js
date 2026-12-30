@@ -6,6 +6,7 @@
  *
  *   02:30          the Plunder Watch's refresh
  *   02:32          the Plunder Watch's own base, where its list is so full that it didn't fit into that run
+ *   02:34          Caravan Rides: our alliance's caravan trips of the last days into the database (tools/caravan-rides/job.js)
  *   02:40          the cache clean-up: tracker answers older than a day are dropped (tracker/cache.js), as is the key usage log of earlier days (tracker/keys.js)
  *   09:xx, 21:xx   the next part of the squad snapshot (tools/squads/job.js, which records its own state)
  *
@@ -22,6 +23,7 @@
  * (Not in index.js: the Worker's entry may only export its handlers.)
  */
 import { putDoc } from './db.js';
+import { fetchRides } from './tools/caravan-rides/job.js';
 import * as playerwatch from './tools/playerwatch/index.js';
 import * as plunder from './tools/plunder/index.js';
 import { tick as squadsTick } from './tools/squads/job.js';
@@ -31,7 +33,7 @@ import { pruneLog } from './tracker/keys.js';
 export const CRON = '* * * * *';
 
 /** When each daily job starts, UTC. A new one goes here and into `runCron`, on an even minute. */
-export const SCHEDULE = { plunder: ['02:30'], cleanup: ['02:40'], squads: ['09:00', '21:00'] };
+export const SCHEDULE = { plunder: ['02:30'], caravanRides: ['02:34'], cleanup: ['02:40'], squads: ['09:00', '21:00'] };
 
 /**
  * The jobs that run on every firing that is no daily job's, not at a time of day (`everyMinutes`); the admin page lists them with the daily ones. A new one goes here, into `runCron`
@@ -67,6 +69,7 @@ export async function runCron(now, env) {
         if (SCHEDULE.squads.some((start) => start.slice(0, 2) === time.slice(0, 2))) return squadsTick(env, now);
         if (SCHEDULE.plunder.includes(time)) return recorded(env, 'plunder', now, plunder.refreshAll);
         if (time === PLUNDER_BASE) return plunder.refreshBase(env, now);
+        if (SCHEDULE.caravanRides.includes(time)) return recorded(env, 'caravanRides', now, fetchRides);
         if (SCHEDULE.cleanup.includes(time)) return recorded(env, 'cleanup', now, cleanUp);
     }
     return playerwatch.tick(env, now); // every other firing

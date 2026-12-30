@@ -17,6 +17,10 @@
       "name": "My profile & plunder targets",
       "text": "My base, server and alliance (the Thief Hunt and Alliances & Visitors pages use them) and where the Plunder Watch's targets are now. One key call each."
     },
+    "caravanRides": {
+      "name": "Caravan rides",
+      "text": "Our alliance's caravan trips of the last days (coachman, VIP or Guard, passengers, plunders) into the database, where they are kept for good. One or two key calls."
+    },
     "cleanup": {
       "name": "Cache clean-up",
       "text": "Removes tracker answers older than a day from the shared cache. No key calls."
@@ -44,6 +48,10 @@
     "players": {
       "one": "{n} player read",
       "other": "{n} players read"
+    },
+    "rides": {
+      "one": "{n} trip read",
+      "other": "{n} trips read"
     },
     "failed_reads": {
       "one": "{n} read failed",

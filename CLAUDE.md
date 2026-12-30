@@ -20,7 +20,7 @@ tests and `.gitignore`; they share no code. The Python tools run on Windows with
 - `game_ad_ranking_capture/` reads the Alliance Duel's daily ranking from the game (ADB screenshots + OCR; the names are then snapped to the alliances' rosters from the tracker) into one file per
   calendar week and shows it in a local browser page. Usage is in the header of `main.py`, details in its `README.md`.
 - `hub/` is the one site of every web tool, a Cloudflare Worker with static pages and a D1 database: the squad ranking, the world ranks, the
-  Pumpkin Caravans and "Alliances & Visitors", the Thief Hunt, the Plunder Watch, the Arena Compare, SoIM 2.0 and the Alliance Duel rankings.
+  Pumpkin Caravans and "Alliances & Visitors", the Caravan Rides, the Thief Hunt, the Plunder Watch, the Arena Compare, SoIM 2.0 and the Alliance Duel rankings.
   `hub/README.md` has the pages, what they show, the setup and the layout; see "Hub" below.
 - `tracker_api/` is our own OpenAPI reference of the Last Asylum Tracker (the key API and the website's routes): every route,
   every field with what it means (the undocumented ones marked), anonymized examples, and a probe that reports new routes and
@@ -28,7 +28,7 @@ tests and `.gitignore`; they share no code. The Python tools run on Windows with
 
 ## Hub
 
-`hub/` serves `/squads/`, `/ranks/` (hidden: `hidden: true` in `public/shell/pages.js` keeps it off the masthead and the home page), `/caravans/` (and `/caravans/visitors`), `/raid/`, `/thieves/`, `/playerwatch/` (Player Watch, masthead group "Map"), `/plunder/`, `/arena/`, `/leadership/`, `/furnace/` (the Blazing Furnace, under the masthead group "Frozen Era": a public page with no API), `/territory/` (the Territory Plan, same group), `/admin/` and, behind the
+`hub/` serves `/squads/`, `/ranks/` (hidden: `hidden: true` in `public/shell/pages.js` keeps it off the masthead and the home page), `/caravan-rides/` (view password, masthead group "Alliance"), `/caravans/` (and `/caravans/visitors`), `/raid/`, `/thieves/`, `/playerwatch/` (Player Watch, masthead group "Map"), `/plunder/`, `/arena/`, `/leadership/`, `/furnace/` (the Blazing Furnace, under the masthead group "Frozen Era": a public page with no API), `/territory/` (the Territory Plan, same group), `/admin/` and, behind the
 view password, the Alliance Duel at `/duel/` (the viewer of `game_ad_ranking_capture/`, exported into the build). `hub/README.md`
 has the pages, what they show and what their numbers mean, the setup, the layout and the free plan's limits.
 
@@ -125,6 +125,14 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   only the home server's rows keep the avatar link (the page shows it, like the Arena Compare, with the tracker's default head as the fallback).
   The ranks of the home server's players are kept 90 days (`HISTORY_DAYS`, older days are deleted in the finishing batch). The home server is
   `homeServer(env)` (the profile's kingdom), so a transfer follows. Names are other players': the page is public by the user's decision, like the squad ranking.
+
+### Caravan Rides (`src/tools/caravan-rides/`, `public/caravan-rides/`)
+
+- Pipeline: `job.js` (`fetchRides`, the daily cron at 02:34 UTC, one of `SCHEDULE` and on the admin page as `caravanRides`) reads the key API's `GET /v1/alliances/<id>/caravans/history` (Pro; fields in `tracker_api/openapi.json`, `AllianceCaravan`) for our alliance (the id from the roster the squad job reads) > `caravan-rides.js` (pure: `readRide`, `readHistory`, `rideStatements`) > D1 tables `caravan_rides` and `caravan_riders` (migration 0003, real tables, not `documents`, so the statistics are a `GROUP BY` and the Worker parses nothing) > `index.js` (`GET /api/caravan-rides/recent` and `/stats`, **view password**) > `public/caravan-rides/` (`format.js` pure: the sorting, the wagons' places on the big picture).
+- **Every player is their uid** (`player_id`), never a name: the riders table is keyed `(ride_id, role, uid)`, a name is what they were called on that trip and the statistics show the newest. Roles: `coachman`, `vip`, `guard` (the guest) and `passenger` (with a `wagon`). `caravan_riders` copies the trip's `departed_at` so the statistics read it alone.
+- The tracker keeps 30 days; the hub keeps every trip for good. The daily run reads the last `LOOKBACK_DAYS` (3) with `since` (a trip's plunders are only complete some time after it; a re-read trip replaces its row and riders), the first one everything and sets `documents` 'caravan_rides' / 'job' `{ backfilled }` only after the last page, so an interrupted backfill is tried again. Pages are `PAGE_SIZE` (25) trips, each written as it is read (10 ms CPU per run is thin for the JSON: watch Observability on the first run).
+- **Seen in a real answer** (2026-12-30, one trip): `guard_squad_power` is a list of numbers (summed into `guard_power`, the squads kept one by one), the loot an object of the game's item keys to amounts (kept in the row's JSON, never shown), a wagon holds up to six passengers, and a failed plunder is listed (`won: false`) but not counted in `times_plundered`. The roster's `union_id` is at the top of its answer (not under `alliance`). A trip without an id, a departure or a coachman is skipped, a page of which none can be read is `upstream_changed`. The coachman's and the guest's avatars come from the squad snapshot's player files (`avatar_url`, `json_extract` in `index.js`): none for somebody who isn't in it.
+- The page shows the newest 14 trips, two weeks (`RECENT`; one open at a time: panels for the crew, the defence (the three guard squads, or the coachman's own power where the trip has no squads, as with a VIP) and every plunder attempt, failed ones included, above a card per wagon with its up to six passengers) and three statistics over everything recorded, with no date filter (the user's decision): coachmen, VIPs and Guards, passengers, by rides or by last ride.
 
 ### Pumpkin Caravans and Visitors (`src/tools/caravans/`, `public/caravans/`)
 
@@ -325,7 +333,7 @@ Run from the tool's own folder, with its venv (`.venv/Scripts/python`; set it up
 
 `hub/` (Node 22+, no dependencies): `npm test` (`node:test`, no network and no Cloudflare needed); `npm run dev` runs the Worker and the pages locally,
 `npm run heroes` / `npm run skills` regenerate the hero and skill names after a game update (see its README).
-`tracker_api/` (the same: `npm test`, 27 tests on the spec and the checks; `npm run probe` calls the live API, about 9 requests of the key, see its README).
+`tracker_api/` (the same: `npm test`, 27 tests on the spec and the checks; `npm run probe` calls the live API, about 10 requests of the key, see its README).
 
 Tests use small inline data and need neither the game nor a device. The Mahjong and Block Stacker tests on recorded games skip themselves when
 the recording (git-ignored `recordings/`) is missing; the mapping-editor test skips when Tk cannot start. CI (`.github/workflows/test.yml`) runs the four Python suites on Windows with no
@@ -339,7 +347,7 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
   `x-meaning: inferred` / `unknown` what is a guess (say so where it matters), `x-used-by` which tool file calls a route.
 - **A newly found route or field goes into the spec in the same change as the code that uses it**: schema, anonymized
   example (the test checks it against the schema; made-up names, ids and tags, the repository is public), the markers, `x-used-by`.
-  Then `npm run probe` in `tracker_api/` must say "No drift" (it costs about 9 requests of the key; never run it in a loop or in CI).
+  Then `npm run probe` in `tracker_api/` must say "No drift" (it costs about 10 requests of the key; never run it in a loop or in CI).
 - The field meanings live there and in the code that reads them, not in a tool's CLAUDE.md section: keep a section to the
   tool's own rules and point at the spec.
 - `x-never-called` routes (the website's refresh buttons) are never called, by hand or by a script, and no header is faked

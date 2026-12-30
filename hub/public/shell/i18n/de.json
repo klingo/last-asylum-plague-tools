@@ -16,6 +16,10 @@
       "name": "Truppen-Rangliste",
       "text": "Die stärksten Truppen der Allianz, mit ihrem Verlauf."
     },
+    "caravanRides": {
+      "name": "Karawanenfahrten",
+      "text": "Wer in den Karawanen unserer Allianz gefahren, bewacht und mitgereist ist, und die Plünderungen."
+    },
     "ranks": {
       "name": "Weltranglisten",
       "text": "Wo die stärksten Spieler unseres Servers weltweit stehen: Macht, Kills, Heldenmacht und Zuflucht-Stufe."

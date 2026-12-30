@@ -186,6 +186,68 @@
         "x-used-by": []
       }
     },
+    "/v1/alliances/{alliance_id}/caravans": {
+      "get": {
+        "operationId": "getAllianceCaravans",
+        "tags": ["Alliances"],
+        "summary": "An alliance's caravans on the road (Pro)",
+        "description": "The caravans of an alliance that are travelling now: `alliance` (with `updated_at`, when the alliance's server was last updated), `updated_at` and `caravans` (`AllianceCaravan`). An empty list means none was on the road at that time. A caravan can take up to an hour to appear after it leaves, and one that waits to leave is not listed (its passengers are only decided 5 minutes before the departure). Pro only: another key gets `403 pro_required`, uncharged. Written from the docs (2026-12-30): never called, so every field is as the docs name it (the trips' fields were checked on the history). The hub doesn't use it (it reads the history).",
+        "parameters": [{ "$ref": "#/components/parameters/AllianceId" }],
+        "responses": {
+          "200": { "description": "The caravans on the road.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AllianceCaravanList" }, "example": { "alliance": { "id": 20000001, "server": 127, "tag": "EXMP", "name": "Example Alliance", "updated_at": 1798509300.5 }, "updated_at": 1798509300.5, "caravans": [] } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/ProRequired" },
+          "404": { "$ref": "#/components/responses/UnknownCaravan" }
+        },
+        "security": [{ "ApiKey": [] }],
+        "x-cost": 1,
+        "x-freshness": "As the tracker last updated the alliance's server (`updated_at`).",
+        "x-used-by": []
+      }
+    },
+    "/v1/alliances/{alliance_id}/caravans/history": {
+      "get": {
+        "operationId": "getAllianceCaravanHistory",
+        "tags": ["Alliances"],
+        "summary": "An alliance's completed caravan trips of the last 30 days (Pro)",
+        "description": "Who rode in an alliance's caravans, wagon by wagon: the completed trips of the last 30 days, newest first, `limit` (1 to 100, default 20) at a time. Read on with `before` set to the answer's `next_before` (null on the last page); `since` (Unix seconds) keeps only trips that left at or after it; `records_start` is the departure of the oldest trip on record for any alliance. Pro only: another key gets `403 pro_required`, uncharged. The hub reads it once a day for our alliance (`hub/src/tools/caravan-rides/job.js`, with `since` = three days ago, everything on the first run) and keeps the trips for good, the tracker only has 30 days. A player is `player_id`, the same number as `uid` in the player routes; names, levels and power are those at the time of the trip. Checked against one real answer (2026-12-30, one trip of our alliance): the fields below are as seen there; the answer also has `keep_days` (30) and the key's `quota`. The tracker only started recording shortly before (`records_start`), so the history is short at first. The hub still reads the rows leniently.",
+        "parameters": [
+          { "$ref": "#/components/parameters/AllianceId" },
+          { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }, "description": "How many trips (1 to 100)." },
+          { "name": "before", "in": "query", "required": false, "schema": { "type": "number" }, "description": "The previous answer's `next_before`: the page after it.", "example": 1798509215.949 },
+          { "name": "since", "in": "query", "required": false, "schema": { "type": "integer" }, "description": "Only trips that left at or after this time (Unix seconds).", "example": 1798250000 }
+        ],
+        "responses": {
+          "200": { "description": "A page of trips.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AllianceCaravanHistory" }, "example": { "alliance": { "id": 20000001, "server": 127, "tag": "EXMP", "name": "Example Alliance" }, "caravans": [{ "id": "20000001_1798509215949", "alliance_id": 20000001, "server": 127, "status": "completed", "type": "golden", "departed_at": 1798509215, "arrives_at": 1798516415, "coachman": { "player_id": 100000000001, "name": "ExamplePlayer", "level": 25, "power": 41200000 }, "guest": { "role": "guard", "player_id": 100000000002, "name": "AnotherPlayer" }, "wagons": [{ "wagon": 1, "passengers": [{ "player_id": 100000000003, "name": "Rider", "level": 24, "power": 30100000 }], "loot": { "castleBox_Food_2": 32, "drone_part": 6 }, "plundered_loot": { "castleBox_Food_2": 8 } }], "passenger_count": 1, "loot": { "castleBox_Food_2": 32, "drone_part": 6 }, "plundered_loot": { "castleBox_Food_2": 8 }, "times_plundered": 1, "plunders": [{ "at": 1798512000, "player_id": 100000000009, "name": "Thief", "alliance_tag": "OTHR", "server": 336, "won": true, "loot": { "castleBox_Food_2": 8 } }, { "at": 1798513000, "player_id": 100000000008, "name": "Failed", "alliance_tag": "OTHR", "server": 336, "won": false, "loot": {} }], "guard_squad_power": [37000000, 33900000, 30700000], "updated_at": 1798516500 }], "next_before": 1798509215.949, "records_start": 1796000000, "keep_days": 30, "quota": { "limit": 2000, "used": 5, "remaining": 1995, "patron": true, "pro": true, "resets": "00:00 UTC" } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/ProRequired" },
+          "404": { "$ref": "#/components/responses/UnknownCaravan" }
+        },
+        "security": [{ "ApiKey": [] }],
+        "x-cost": 1,
+        "x-freshness": "Trips completed in the last 30 days; the plunders of a trip are those up to its `updated_at`, so a recent trip is read again later to get the rest.",
+        "x-used-by": ["hub/src/tools/caravan-rides/job.js#fetchRides"]
+      }
+    },
+    "/v1/caravans/{caravan_id}": {
+      "get": {
+        "operationId": "getCaravan",
+        "tags": ["Alliances"],
+        "summary": "One caravan trip by its id (Pro)",
+        "description": "One `AllianceCaravan`, by its `id` (`<alliance id>_<departure in ms>`; it stays the same during and after the trip). Pro only: another key gets `403 pro_required`, uncharged. Written from the docs (2026-12-30): never called, the docs give no separate sample, the fields are those of a list entry (checked on the history). The hub doesn't use it.",
+        "parameters": [{ "name": "caravan_id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "The trip's `id`.", "example": "20000001_1798509215949" }],
+        "responses": {
+          "200": { "description": "The trip.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AllianceCaravan" }, "example": { "id": "20000001_1798509215949", "alliance_id": 20000001, "server": 127, "status": "traveling", "type": "regular", "departed_at": 1798509215, "arrives_at": 1798516415, "coachman": { "player_id": 100000000001, "name": "ExamplePlayer", "level": 25, "power": 41200000 }, "guest": null, "wagons": [], "passenger_count": 0, "times_plundered": 0, "plunders": [] } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/ProRequired" },
+          "404": { "$ref": "#/components/responses/UnknownCaravan" }
+        },
+        "security": [{ "ApiKey": [] }],
+        "x-cost": 1,
+        "x-freshness": "As the tracker last updated the trip (`updated_at`).",
+        "x-used-by": []
+      }
+    },
     "/v1/quota": {
       "get": {
         "operationId": "getQuota",
@@ -1395,6 +1457,7 @@
       "Tag": { "name": "tag", "in": "path", "required": true, "schema": { "type": "string" }, "description": "The alliance's tag (`abbr`), case-sensitive.", "example": "EXMP" },
       "Aid": { "name": "aid", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The alliance's id (`union_id`, `aid` on a player).", "example": 20000001 },
       "Fresh": { "name": "fresh", "in": "query", "required": false, "schema": { "type": "boolean", "default": false }, "description": "Wait for a live game lookup instead of the cache (same cost, slower)." },
+      "AllianceId": { "name": "alliance_id", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The alliance's id (`union_id`, `aid` on a player).", "example": 20000001 },
       "SiteUid": { "name": "uid", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The player's id.", "example": 100000000001 },
       "SiteAid": { "name": "aid", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The alliance's id.", "example": 20000001 },
       "Sid": { "name": "sid", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The server number.", "example": 127 },
@@ -1402,6 +1465,8 @@
     },
     "responses": {
       "Unauthorized": { "description": "No key (`missing_api_key`) or a wrong one (`invalid_api_key`).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "detail": "missing_api_key" } } } },
+      "ProRequired": { "description": "`pro_required`: the key has no Pro membership (not charged). Written from the docs.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MapError" }, "example": { "detail": { "error": "pro_required" } } } } },
+      "UnknownCaravan": { "description": "`unknown_alliance` or `unknown_caravan`. Written from the docs (the shape of `detail` is the map routes' `{ error }`, not seen).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MapError" }, "example": { "detail": { "error": "unknown_alliance" } } } } },
       "NotFound": { "description": "`player_not_found` or `alliance_not_found`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "detail": "alliance_not_found" } } } },
       "ValidationError": { "description": "A path or query value of the wrong type (a FastAPI answer; `detail` is a list).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ValidationError" }, "example": { "detail": [{ "type": "int_parsing", "loc": ["path", "uid"], "msg": "Input should be a valid integer, unable to parse string as an integer", "input": "abc" }] } } } },
       "BadGateway": { "description": "A uid the tracker doesn't know (`/v1/players/1` was tried) came back as a Cloudflare 502 with a `retry-after: 60` header, and it counted against the quota. The body is a Cloudflare error object, or plain text (`error code: 502`) from the proxy; callers must not assume JSON.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CloudflareError" }, "example": { "type": "https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/", "title": "Error 502: Bad gateway", "status": 502, "detail": "The origin web server returned an invalid or incomplete response." } } } },
@@ -1860,6 +1925,100 @@
           "gift_level": { "type": "integer", "x-undocumented": true, "description": "The alliance gift level." },
           "rank": { "$ref": "#/components/schemas/RankScore" },
           "declaration": { "type": "string", "x-undocumented": true, "description": "The alliance's public declaration text (the recruiting text; can be long, with emoji)." }
+        }
+      },
+      "CaravanPerson": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "A coachman or a passenger as they were at the time of the trip. `player_id` is the same number as `uid` in the player routes.",
+        "required": ["player_id", "name"],
+        "properties": {
+          "player_id": { "type": "integer" },
+          "name": { "type": "string" },
+          "level": { "type": "integer", "description": "Sanctuary level." },
+          "power": { "type": "number" }
+        }
+      },
+      "CaravanWagon": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["wagon", "passengers"],
+        "properties": {
+          "wagon": { "type": "integer", "description": "The wagon's number from 1 (the hub's big picture has five wagons, numbered from the horses). Seen: four wagons with six passengers each (24), so up to six a wagon." },
+          "passengers": { "type": "array", "items": { "$ref": "#/components/schemas/CaravanPerson" }, "description": "Who boarded (same fields as the coachman)." },
+          "loot": { "type": "object", "additionalProperties": { "type": "integer" }, "description": "The loot of this wagon: the game's own item key to the amount (`drone_part`: 6, `Box_SpeedBox_5m`: 60, `castleBox_Food_2`: 32). The hub keeps it as sent in the trip's row and doesn't show it." },
+          "plundered_loot": { "type": "object", "additionalProperties": { "type": "integer" }, "description": "What was plundered from this wagon; `{}` for none. Same shape as `loot`." }
+        }
+      },
+      "CaravanPlunder": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["player_id", "won"],
+        "properties": {
+          "at": { "type": "number", "description": "When (Unix seconds)." },
+          "player_id": { "type": "integer", "description": "Who plundered (a uid)." },
+          "name": { "type": "string" },
+          "alliance_tag": { "type": ["string", "null"], "description": "The plunderer's alliance." },
+          "server": { "type": "integer", "description": "The plunderer's server." },
+          "won": { "type": "boolean", "description": "Whether the plunder succeeded. A failed attempt is listed too (`won: false`, `loot: {}`) and is not counted in `times_plundered` (seen: two failed attempts, `times_plundered` 0)." },
+          "loot": { "type": "object", "additionalProperties": { "type": "integer" }, "description": "What it took, item key to amount like the wagon's `loot`; `{}` for a failed attempt." }
+        }
+      },
+      "AllianceCaravan": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "One caravan trip, checked against one real history answer (2026-12-30); `alliance_id` and `server` are the alliance's.",
+        "required": ["id", "status", "type", "departed_at", "coachman"],
+        "properties": {
+          "id": { "type": "string", "description": "`<alliance id>_<departure in ms>`; the same during and after the trip." },
+          "alliance_id": { "type": "integer" },
+          "server": { "type": "integer" },
+          "status": { "type": "string", "enum": ["traveling", "completed"] },
+          "type": { "type": "string", "enum": ["regular", "golden"] },
+          "departed_at": { "type": "integer", "description": "Unix seconds." },
+          "arrives_at": { "type": "integer", "description": "Unix seconds; a trip takes up to 2 hours." },
+          "coachman": { "$ref": "#/components/schemas/CaravanPerson" },
+          "guest": {
+            "type": ["object", "null"],
+            "additionalProperties": true,
+            "description": "The invited guest, a VIP or a Guard (no level or power is given); null when nobody was invited.",
+            "properties": {
+              "role": { "type": "string", "enum": ["vip", "guard"] },
+              "player_id": { "type": "integer" },
+              "name": { "type": "string" }
+            }
+          },
+          "wagons": { "type": "array", "items": { "$ref": "#/components/schemas/CaravanWagon" } },
+          "passenger_count": { "type": "integer", "description": "The passengers in all." },
+          "loot": { "type": "object", "additionalProperties": { "type": "integer" }, "description": "The whole caravan's loot, the sum of the wagons': item key to amount." },
+          "plundered_loot": { "type": "object", "additionalProperties": { "type": "integer" }, "description": "What was plundered from the whole caravan; `{}` for none." },
+          "times_plundered": { "type": "integer" },
+          "plunders": { "type": "array", "items": { "$ref": "#/components/schemas/CaravanPlunder" }, "description": "The plunders up to `updated_at`." },
+          "guard_squad_power": { "type": "array", "items": { "type": "number" }, "description": "The power of each guard squad (three seen: `[37017201, 33930245, 30727909]`); empty or short where nobody guards. The hub shows the squads one by one (and, without any, the coachman's own power as the defence)." },
+          "updated_at": { "type": "number", "description": "When this caravan was last updated: passengers don't change during a trip, plunders after it are not in the answer yet. Seen: a few minutes before `arrives_at`." }
+        }
+      },
+      "AllianceCaravanList": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["alliance", "caravans"],
+        "properties": {
+          "alliance": { "type": "object", "additionalProperties": true, "description": "`id`, `server`, `tag`, `name`, and `updated_at`: when the alliance's server was last updated." },
+          "updated_at": { "type": "number" },
+          "caravans": { "type": "array", "items": { "$ref": "#/components/schemas/AllianceCaravan" }, "description": "Empty: none was on the road at that time." }
+        }
+      },
+      "AllianceCaravanHistory": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["alliance", "caravans", "next_before"],
+        "properties": {
+          "alliance": { "type": "object", "additionalProperties": true, "description": "`id`, `server`, `tag` and `name`." },
+          "caravans": { "type": "array", "items": { "$ref": "#/components/schemas/AllianceCaravan" }, "description": "Newest first." },
+          "next_before": { "type": ["number", "null"], "description": "Pass it as `before` for the next page; null on the last one." },
+          "records_start": { "type": "number", "description": "The departure of the oldest trip on record for any alliance." },
+          "keep_days": { "type": "integer", "description": "How long the history is kept (30)." },
+          "quota": { "type": "object", "additionalProperties": true, "description": "The key's quota after the call, as `Quota`." }
         }
       },
       "MapError": {

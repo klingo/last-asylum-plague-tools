@@ -16,6 +16,10 @@
       "name": "Clasificación de escuadrones",
       "text": "Los escuadrones más fuertes de la alianza, con su historial."
     },
+    "caravanRides": {
+      "name": "Viajes de la caravana",
+      "text": "Quién condujo, escoltó y viajó en las caravanas de nuestra alianza, y los saqueos."
+    },
     "ranks": {
       "name": "Clasificaciones mundiales",
       "text": "Dónde están en el mundo los jugadores más fuertes de nuestro servidor: poder, bajas, poder de héroes y nivel del santuario."

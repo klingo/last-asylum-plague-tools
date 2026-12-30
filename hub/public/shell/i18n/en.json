@@ -16,6 +16,10 @@
       "name": "Squad ranking",
       "text": "The alliance's strongest squads, with their history."
     },
+    "caravanRides": {
+      "name": "Caravan Rides",
+      "text": "Who drove, guarded and rode in our alliance's caravans, and the plunders."
+    },
     "ranks": {
       "name": "World ranks",
       "text": "Where the strongest players of our server stand in the world: power, kills, hero power and sanctuary level."

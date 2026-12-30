@@ -77,7 +77,7 @@ export function mockSquads(today = new Date(), { server = 88, alliance = 'SoIM' 
             rank: ['R5', 'R4', 'R4', 'R3', 'R3', 'R3', 'R2', 'R2', 'R1'][index % 9],
             vip: 6 + Math.floor(next() * 10),
             level: 22 + Math.floor(next() * 12),
-            avatar_url: null,
+            avatar_url: index % 3 === 0 ? null : 'https://lastasylumtracker.com/static/avatars/head_90001.png', // a third without one, which shows the empty circle
             skin_id: SKINS[index % SKINS.length],
             troop_tier: tier,
             names,

@@ -1,0 +1,100 @@
+/* The page: dark, like the tools' other pages. A trip is a <details> (one open at a time): its summary is a row of columns, its detail panels for the crew,
+   the guard squads and the plunder attempts, above a card per wagon. */
+:root {
+    --page-width: 1400px;
+    color-scheme: dark;
+    --surface: #1b1d22;
+    --surface-2: #23262d;
+    --surface-3: #14161a;
+    --line: #2c2f37;
+    --text: #e6e6e6;
+    --text-2: #9c9c9c;
+    --link: #6aa0d8;
+    --warn: #c9a227;
+    --gold: #e0b341;
+    --good: #4cc38a;
+    --bad: #e5484d;
+}
+body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
+button { background: none; color: inherit; border: 0; padding: 0; font: inherit; cursor: pointer; }
+main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
+h2 { margin: 26px 0 4px; font-size: 18px; }
+h3 { margin: 0 0 8px; font-size: 15px; }
+.muted { color: var(--text-2); }
+.small { font-size: 12px; }
+.notice { margin: 10px 0 0; color: var(--warn); }
+.empty { color: var(--text-2); padding: 24px 0; text-align: center; }
+.name { overflow-wrap: anywhere; font-weight: 600; }
+.tag { color: var(--text-2); }
+.number { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* the newest trips */
+.rides { margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.ride-head, .ride > summary { display: grid; grid-template-columns: 52px 120px minmax(0, 1fr) minmax(0, 1.2fr) 190px 100px 150px; gap: 6px 12px; align-items: center; padding: 6px 12px; }
+.ride-head { letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600; border-bottom: 1px solid var(--line); }
+.ride-head span:nth-child(6) { text-align: right; }
+.ride { border-bottom: 1px solid var(--line); }
+.ride:last-child { border-bottom: 0; }
+.ride > summary { cursor: pointer; list-style: none; }
+.ride > summary::-webkit-details-marker { display: none; }
+.ride > summary:hover, .ride[open] > summary { background: var(--surface-3); }
+.cart { width: 52px; height: auto; display: block; }
+.when { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.type { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.type.golden { color: var(--gold); }
+.role { color: var(--text-2); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.role-icon { width: 18px; height: 18px; vertical-align: -4px; margin-right: 4px; }
+.who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.who .name, .who .role { flex: none; }
+.who .name { flex: 0 1 auto; }
+.avatar { width: 24px; height: 24px; flex: none; border-radius: 50%; object-fit: cover; background: var(--surface-2); }
+.avatar.big { width: 40px; height: 40px; }
+.lead { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; }
+.defence { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.attempts { display: flex; flex-direction: column; }
+.plundered { color: var(--warn); }
+.defended { color: var(--good); }
+
+.detail { padding: 12px 18px 18px; border-top: 1px solid var(--line); background: var(--surface-3); }
+.detail > p { margin: 0 0 10px; }
+.detail > h3 { margin: 16px 0 8px; }
+.panels { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.panel { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; min-width: 190px; }
+.panel:last-child { flex: 1 1 380px; min-width: 0; }
+.panel p { margin: 0; }
+.panel table { border: 0; background: none; }
+.person { overflow-wrap: anywhere; line-height: 1.25; }
+.person.strong { font-weight: 600; }
+.squad { display: flex; justify-content: space-between; gap: 24px; padding: 2px 0; font-variant-numeric: tabular-nums; }
+.squad.total { margin-top: 4px; padding-top: 5px; border-top: 1px solid var(--line); font-weight: 600; }
+/* a card per wagon: up to six passengers each, as many cards in a row as fit */
+.wagons { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.wagon { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.detail.golden .wagon { border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); }
+.wagon-title { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-bottom: 4px; }
+
+/* tables */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; }
+th { text-align: left; color: var(--text-2); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th.number { text-align: right; }
+td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; font-variant-numeric: tabular-nums; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--surface-3); }
+td.won { color: var(--good); }
+td.lost { color: var(--bad); }
+.sort { color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+.sort:hover, .sort:focus-visible { color: var(--text); outline: none; }
+th[aria-sort='descending'] .sort { color: var(--text); }
+th[aria-sort='descending'] .sort::after { content: ' ▾'; }
+
+/* the statistics: three tables side by side where there is room */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 22px; margin-top: 12px; align-items: start; }
+.stat-box { min-width: 0; }
+
+@media (max-width: 760px) {
+    .ride-head { display: none; }
+    .ride > summary { grid-template-columns: 52px minmax(0, 1fr); }
+    .ride > summary > :nth-child(n + 3) { grid-column: 2; }
+    .detail { padding: 10px 12px 14px; }
+}

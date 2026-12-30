@@ -1,0 +1,75 @@
+{
+  "header": {
+    "title": "Karawanenfahrten"
+  },
+  "empty": "Noch keine Karawanenfahrt aufgezeichnet. Die Fahrten der letzten Tage werden einmal täglich nach dem Reset des Spiels gelesen.",
+  "recent": {
+    "title": "Neueste Karawanen",
+    "note": "Die neuesten Fahrten zuerst (bis zu {n}). Öffne eine, um alle Mitfahrer zu sehen.",
+    "date": "Abfahrt",
+    "coachman": "Kutscher",
+    "guest": "VIP / Wächter",
+    "defence": "Verteidigung",
+    "passengers": "Passagiere",
+    "plundered": "Plünderversuche"
+  },
+  "type": {
+    "golden": "Golden",
+    "regular": "Normal"
+  },
+  "role": {
+    "vip": "VIP",
+    "guard": "Wächter"
+  },
+  "ride": {
+    "no_guest": "niemand eingeladen",
+    "no_attempts": "keine Versuche",
+    "attempts": {
+      "one": "{n} Versuch",
+      "other": "{n} Versuche"
+    },
+    "attempts_won": "{n} erfolgreich",
+    "attempts_none": "alle gescheitert",
+    "passengers": {
+      "one": "{n} Passagier",
+      "other": "{n} Passagiere"
+    },
+    "arrival": "Ankunft: {time}",
+    "crew": "Besatzung",
+    "defence": "Verteidigung",
+    "squad": "Truppe {n}",
+    "squads_total": "Gesamt",
+    "wagons": "Wagen",
+    "wagon": "Wagen {n}",
+    "wagon_unknown": "Wagen unbekannt",
+    "plunders": "Plünderversuche",
+    "no_plunders": "Niemand hat versucht, diese Fahrt zu plündern.",
+    "plunder_time": "Zeit",
+    "plunder_player": "Plünderer",
+    "plunder_server": "Server",
+    "plunder_result": "Ergebnis",
+    "won": "geplündert",
+    "lost": "gescheitert"
+  },
+  "stats": {
+    "title": "Statistik",
+    "since": {
+      "one": "Alles seit {date} aufgezeichnet: {n} Fahrt.",
+      "other": "Alles seit {date} aufgezeichnet: {n} Fahrten."
+    },
+    "coachmen": "Kutscher",
+    "guests": "VIPs und Wächter",
+    "passengers": "Passagiere",
+    "player": "Spieler",
+    "rides": "Fahrten",
+    "vip": "VIP",
+    "guard": "Wächter",
+    "last": "Letzte Fahrt",
+    "sort": "Nach dieser Spalte sortieren"
+  },
+  "error": {
+    "network": "Der Server ist nicht erreichbar.",
+    "not_found": "Diese Seite gibt es nicht.",
+    "generic": "Die Fahrten konnten nicht geladen werden ({error})."
+  }
+}

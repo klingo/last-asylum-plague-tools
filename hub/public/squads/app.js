@@ -2,9 +2,9 @@
 // table, and opens a player's details in the row below. Every text comes from i18n/<language>.json; the player names are put
 // in as text, never as markup. The language is the masthead's (shell/nav.js). On a phone in portrait the tables have only
 // the columns marked `phone`, so that the ranking fits the screen (and a screenshot of it).
-import { ageDays, ageHours, fmt, fmtChange, fmtMoment, fmtPower, isHttpsUrl, referenceSeconds } from './format.js';
+import { ageDays, ageHours, fmt, fmtChange, fmtMoment, fmtPower, referenceSeconds } from './format.js';
 import { PLACE_CHART_HEIGHT, chartBox } from '../shell/chart-box.js';
-import { h } from '../shell/dom.js';
+import { avatarOf, h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
 import { BOARDS, playerRanks, rankText } from '../shell/ranks.js';
 import { SHOW_WORLD_RANKS } from './config.js';
@@ -77,18 +77,6 @@ function iconOf(name) {
     icon.remove();
   });
   return icon;
-}
-
-/**
- * A round avatar: the picture (an `https` link only; lazy, as each is about 40 KB; no referrer, the game's picture server
- * needn't know where it is shown), or an empty circle where there is none or it can't be loaded. `className` sets the size.
- */
-function avatarOf(url, className = 'avatar') {
-  const blank = () => h('span', { className });
-  if (!isHttpsUrl(url)) return blank();
-  const picture = h('img', { className, src: url, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' });
-  picture.addEventListener('error', () => picture.replaceWith(blank()));
-  return picture;
 }
 
 /** The player's avatar and their name. */

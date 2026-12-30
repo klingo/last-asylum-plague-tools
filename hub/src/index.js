@@ -12,6 +12,7 @@ import { runCron } from './cron.js';
 import { fail, json } from './http.js';
 import * as admin from './tools/admin/index.js';
 import * as arena from './tools/arena/index.js';
+import * as caravanRides from './tools/caravan-rides/index.js';
 import * as caravans from './tools/caravans/index.js';
 import * as leadership from './tools/leadership/index.js';
 import * as map from './tools/map/index.js';
@@ -22,7 +23,7 @@ import * as squads from './tools/squads/index.js';
 import * as territory from './tools/territory/index.js';
 import * as thieves from './tools/thieves/index.js';
 
-const TOOLS = { admin, arena, caravans, leadership, map, playerwatch, plunder, ranks, squads, territory, thieves };
+const TOOLS = { admin, arena, 'caravan-rides': caravanRides, caravans, leadership, map, playerwatch, plunder, ranks, squads, territory, thieves };
 
 /** `GET /api/config`: what the pages show of our own: the home server (the player's profile's, `base.js`) and our alliance's tag (wrangler.toml). */
 async function siteConfig(env) {
@@ -56,7 +57,7 @@ async function serve(request, env, now) {
 
     if (pathname === '/api/auth') return handleAuth(request, env, now);
     if (pathname === '/api/config' && request.method === 'GET') return siteConfig(env);
-    const match = pathname.match(/^\/api\/([a-z]+)(\/.*)$/);
+    const match = pathname.match(/^\/api\/([a-z-]+)(\/.*)$/);
     const tool = match && Object.hasOwn(TOOLS, match[1]) ? TOOLS[match[1]] : null;
     if (!tool) return fail('not_found', 404);
     const refused = await refuse(request, env, tool.levelFor(request.method, match[2]), now);

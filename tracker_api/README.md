@@ -31,6 +31,7 @@ easy on them (cache, never poll), and never call what the spec marks `x-never-ca
 | `getAllianceByTag` | `GET /v1/alliances/{server}/{tag}` | alliance and roster (no squads, no shield) | hub: squads |
 | `getAllianceByName` | `GET /v1/alliances/name/{name}` | the same, by full name | |
 | `getAlliance` | `GET /v1/alliances/{aid}` | the same, by id | |
+| `getAllianceCaravanHistory`, `getAllianceCaravans`, `getCaravan` | `GET /v1/alliances/{alliance_id}/caravans/history` (Pro), `.../caravans`, `GET /v1/caravans/{caravan_id}` | an alliance's caravan trips: coachman, guest (VIP / Guard), passengers by wagon, plunders; the history keeps 30 days | hub: caravan rides (the history) |
 | `getQuota` | `GET /v1/quota` | the key's limit and use | |
 | `getStatus`, `getGameStatus` | `GET /v1/status`, `GET /api/game-status` | whether the game is reachable | |
 | `getMap` | `GET /v1/map/{server}?layers=` (Pro) | a server's map by layer: players (`cities`), thief camps, caravans; also `resources`, `mechs`, `royal_city` (never asked for) | hub: caravans, thieves |
@@ -64,7 +65,7 @@ The markers (`x-undocumented`, `x-meaning`, `x-seen-values`, `x-always-empty`, `
 
 ```bash
 npm test          # the spec is consistent (refs, ids, parameters), every example matches its own schema
-npm run probe     # calls every route once and reports drift (needs LAT_API_KEY, about 9 requests of the quota)
+npm run probe     # calls every route once and reports drift (needs LAT_API_KEY, about 10 requests of the quota)
 npm run probe -- --no-map     # without the map (a Pro key's `/v1/map`, 3 MB, one request)
 npm run probe -- --offline    # checks the saved samples/ instead of calling anything
 ```

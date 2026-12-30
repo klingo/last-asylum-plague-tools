@@ -17,6 +17,10 @@
       "name": "Mein Profil & Plünderziele",
       "text": "Meine Basis, mein Server und meine Allianz (die Seiten Diebesjagd und Allianzen & Besucher nutzen sie) und wo die Ziele der Plünder-Wache jetzt sind. Je ein Schlüssel-Aufruf."
     },
+    "caravanRides": {
+      "name": "Karawanenfahrten",
+      "text": "Die Karawanenfahrten unserer Allianz der letzten Tage (Kutscher, VIP oder Wächter, Passagiere, Plünderungen) in die Datenbank, wo sie dauerhaft bleiben. Ein bis zwei Schlüssel-Aufrufe."
+    },
     "cleanup": {
       "name": "Zwischenspeicher aufräumen",
       "text": "Entfernt Tracker-Antworten, die älter als ein Tag sind, aus dem gemeinsamen Zwischenspeicher. Ohne Schlüssel-Aufrufe."
@@ -44,6 +48,10 @@
     "players": {
       "one": "{n} Spieler gelesen",
       "other": "{n} Spieler gelesen"
+    },
+    "rides": {
+      "one": "{n} Fahrt gelesen",
+      "other": "{n} Fahrten gelesen"
     },
     "failed_reads": {
       "one": "{n} Abfrage fehlgeschlagen",
