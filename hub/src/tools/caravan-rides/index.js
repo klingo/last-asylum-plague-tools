@@ -34,7 +34,7 @@ async function avatarsOf(db) {
 async function recent(env) {
     const { DB } = env;
     const { results: rides } = await DB.prepare(
-        'SELECT id, server, type, departed_at, arrives_at, passenger_count, times_plundered, guard_power, json FROM caravan_rides ORDER BY departed_at DESC, id DESC LIMIT ?1',
+        'SELECT id, type, departed_at, arrives_at, passenger_count, times_plundered, guard_power, json FROM caravan_rides ORDER BY departed_at DESC, id DESC LIMIT ?1',
     )
         .bind(RECENT)
         .all();
