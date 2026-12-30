@@ -19,7 +19,8 @@
  *
  * Scans: while somebody has a map page open its poll of `GET /update` marks the server as watched (auto.js), and that same request starts the
  * next scan when one is due: the kingdom's 10 minutes are over, a key's 10 minutes (the slots) are over, the budget has room. Nothing is scanned while nobody
- * watches (except for Player Watch, the one standing watcher: while it is switched on `scanForWatch` counts the home server as watched), and a request starts no more than that, so don't add a way around it. A poll with `auto=0` (the Territory Plan, which leaves the scans to Player Watch's cron and the button) follows the job
+ * watches (except for Player Watch, the one standing watcher: while it is switched on `scanForWatch` counts the home server as watched), and a request starts no more than that, so don't add a way around it. Where Player Watch has a key
+ * of its own (`homeKeyReserved`) that key scans the home server and nothing else, and the other keys scan every server but home: a caravan page's poll neither starts a home scan nor waits behind one. A poll with `auto=0` (the Territory Plan, which leaves the scans to Player Watch's cron and the button) follows the job
  * but neither counts as watching nor starts a scan; for the home server it is answered `manual: false` while the cron can scan it (`cronScans`: Player Watch is on and
  * a key of the cron may scan), with the countdown to that scan, so the page can wait for the new map whoever the visitor is. Only a poll with the action password counts as watching and may start a scan
  * (a public visitor's poll is answered with `auto: false`, and the page then polls no more and shows only the link to the tracker's own site, unless it is a page with `auto=0` that waits for the cron). The button (`POST /update`, the action password) starts the same
@@ -54,7 +55,8 @@ const FAILED_RETRY_MS = 60_000;
 
 // What a read of a map is, a `group` of views: `layers` it asks for, `builds` (view name > how the view is built from the tracker's map; all are kept from the one read; a build
 // gets the map, the time and the group's `context`, if it has one, which is read only when the map is), `afterRead` (an optional hook, `(env, built)`, run once the views are kept: the home map's records the territories' changes) and `log` (how a look at each is logged). Our own
-// server's map is read once for the visitors, the thieves, the territories and Player Watch's players (`HOME_VIEW`); the caravans' and the raid's groups are in `../caravans/index.js`.
+// server's map is read once for the visitors, the thieves, the territories and Player Watch's players (`HOME_VIEW`: a new page of the home server adds its layer and its build here, never a read of its own:
+// the home key's one read is what all of them share); the caravans' and the raid's groups for the other servers are in `../caravans/index.js`.
 export const HOME_VIEW = {
     group: 'home',
     layers: 'cities,thieves,mechs,royal_city',
@@ -129,7 +131,8 @@ export async function handleView(name, group, kid, env, now, { watch = false } =
     const scanPath = pending || (state.job?.status === 'done' && state.doneAt !== null && kept && state.doneAt > kept.fetchedAt) ? scanMapPath(state.job?.mapUrl, group.layers) : null;
     if (scanPath) console.log(`server ${kid}: the map after the scan is read from the job's map_url: ${scanPath}`);
     // a map is a Pro read: only the keys that have not answered `pro_required` today (the scans' list), unless none is left (then any, so that the failure says why)
-    const own = watch ? watchKeyIndex(env) : null; // Player Watch's read uses its own key, if it has one, and nothing else
+    // the home server's map is read with Player Watch's own key, if it has one, and nothing else (whoever asks: the cron, or a page); every other map with the pool's keys
+    const own = watch || (group === HOME_VIEW && homeKeyReserved(env)) ? watchKeyIndex(env) : null;
     const proKeys = own === null ? usableKeys(latKeysOf(env).length, env.MAP_KEYS, storedSlots?.notPro, today(now)) : [own];
     const [result] = await askApi(env, [scanPath ?? `/v1/map/${kid}?layers=${group.layers}`], { fresh: false, keep: false, only: proKeys.length ? proKeys : undefined, now });
     if (lacksPro(result)) await putDoc(env.DB, 'map', 'slots', { nextAt: {}, ...storedSlots, notPro: withNotPro(storedSlots?.notPro, result.keyIndex, now) });
@@ -180,12 +183,15 @@ const withNotPro = (notPro, index, now) => ({ day: today(now), keys: [...new Set
 /**
  * What decides the scans, read for the servers somebody watches (and `kid`, which is the one asking): per server whether it is watched, a scan of
  * it is going, when its kingdom may be scanned and when it was last (auto.js), and the key slot that is first free. `watching` is the stored
- * presence (`kid` is marked as seen now); `standing` says that Player Watch is on, which watches the home server whether a page is open or not.
+ * presence (`kid` is marked as seen now); `standing` says that Player Watch is on, which watches the home server whether a page is open or not. `only` is the
+ * keys that may scan (null: the pool's). Where Player Watch has a key of its own (`homeKeyReserved`) the two don't mix: the own key (`only`) scans the home server
+ * and nothing else, the pool's keys every other server and never home.
  */
 async function overview(env, kid, home, watching, slots, usage, standing, now, only = null) {
     const nowMs = now.getTime();
-    const watched = Object.keys(watching).map(Number).filter((other) => nowMs - watching[other] < WATCH_MS && offered('update', other, home, nowMs));
+    let watched = Object.keys(watching).map(Number).filter((other) => nowMs - watching[other] < WATCH_MS && offered('update', other, home, nowMs));
     if (standing && home !== null && !watched.includes(home)) watched.push(home);
+    if (homeKeyReserved(env)) watched = watched.filter((other) => (other === home) === (only !== null));
     const kids = [...new Set([...watched, kid])];
     const found = await readCache(env.DB, kids.flatMap((other) => [stateKey(other), ...VIEW_NAMES.map((name) => `view:${name}:${other}`)]), KEEP_MS, now);
     const servers = {};
@@ -264,7 +270,16 @@ async function stepScans(env, kid, home, { looked, state, slots, usage, canScan,
 }
 
 /**
- * The keys Player Watch's cron scans with, as `overview` takes them: its own key (`PLAYERWATCH_API_KEY`), unless that answered `pro_required` today (none then), the others' keys
+ * Whether the home server has a key of its own: Player Watch's (`PLAYERWATCH_API_KEY`) when it isn't one of `LAT_API_KEYS` too (then it stays shared, and
+ * so does the home server's scan). Such a key scans the home server only, whoever asks (the cron, a home page's poll, the button), and the pool's keys never do.
+ */
+const homeKeyReserved = (env) => {
+    const own = watchKeyIndex(env);
+    return own !== null && own >= latKeysOf(env).length;
+};
+
+/**
+ * The keys that scan the home server, as `overview` takes them: Player Watch's own key (`PLAYERWATCH_API_KEY`), unless that answered `pro_required` today (none then), the others' keys
  * are left alone; null where it has no key of its own (the pool's usable keys scan then).
  */
 function cronKeys(env, slots, now) {
@@ -333,7 +348,8 @@ async function handleUpdate(request, env, kid, home, now) {
         }
     }
     if (automatic) watching[kid] = nowMs; // the server asked about is watched in what follows
-    const looked = await overview(env, kid, home, watching, slots, usage, standing, now, forCron ? cronKeys(env, slots, now) : null);
+    // the home server's polls (and its button) scan with the home key where there is one reserved; the pool's keys scan the other servers
+    const looked = await overview(env, kid, home, watching, slots, usage, standing, now, forCron || (kid === home && homeKeyReserved(env)) ? cronKeys(env, slots, now) : null);
     const { servers, keys, found } = looked;
     let { slot } = looked;
     const stored = found.get(stateKey(kid))?.body ?? emptyState();

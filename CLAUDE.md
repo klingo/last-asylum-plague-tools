@@ -149,7 +149,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   and one request; a Thieves request can now be the one that pays the ~3 MB parse: watch Observability for CPU exceeded on `/api/thieves/list`, and if it happens let only the request that sees a scan `done` read it); a bubble server is read for `caravans` (`LIST_VIEW`).
 - **The data is the key API's `GET /v1/map/<server>?layers=`** (a **Pro** key; the website's own `/api/map` answers 403 since 2026-12), in the shape of
   `tracker_api/openapi.json` (`getMap`): named fields, times in Unix seconds, `scanned_at` and `age_sec` (their sum is the tracker's own "now", `serverMs`).
-  Each look is **one request of the key** whatever the layers (we ask for `caravans` or `cities,thieves,mechs,royal_city`, never `resources`), and a map is
+  Each look is **one request of the key** whatever the layers (we ask for `caravans` or `cities,thieves,mechs,royal_city`, never `resources`; the home server always with the second: one read for all its pages, with the home key where there is one), and a map is
   several MB (the visitors view parses about 3 MB of `cities`: the free plan's 10 ms CPU is thin there; watch Observability). **The `caravans` and `thieves`
   lists were EMPTY on every server when this was written (their events were off), so the shape of their rows (`owner`, `found_by`, `from`, `to`) is read
   leniently and not checked against real data**: say so where it matters, replace the fixture's rows with a real answer when an event runs, and run
@@ -240,7 +240,8 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   itself (`scanForWatch` in `map/index.js`: the page polls' slots, kingdom gap, map budget and leases; a reading about every 10 minutes, the kingdom's own gap, whatever the number of keys,
   about 288 of `MAP_DAILY_BUDGET` a day) with **its own key** where one is set (the secret `PLAYERWATCH_API_KEY`: appended to the pool by `keysOf`, taken only by name
   (`take(index)`), so the other tools never use it; the same key as one of `LAT_API_KEYS` is allowed, then it stays shared; its scans, map reads and profile lookups use
-  that key alone, and a pool without one lets them use the general keys) and reads the `playerwatch` build of `HOME_VIEW` (`findWatched`, the watched uids come from `context`), so any look at the
+  that key alone, and a pool without one lets them use the general keys; a separate own key is **reserved for the home server**: it scans home for every poll and button of a home page as well, and the
+  general keys scan every other server and never home, so a caravan page doesn't start a home scan or wait behind one: `homeKeyReserved` in `map/index.js`) and reads the `playerwatch` build of `HOME_VIEW` (`findWatched`, the watched uids come from `context`), so any look at the
   home map feeds it. This is the one exception to "nothing is scanned while nobody watches", only while it is switched on.
 - Two documents so an edit and a tick never overwrite each other: `playerwatch/list` (admin routes only: `active`, `players`) and `playerwatch/seen` (the tick only: last readings,
   `announced`, stall state). News no channel took stays pending (the old reading is kept). A player the home map doesn't list is read from the profile at most once an hour.

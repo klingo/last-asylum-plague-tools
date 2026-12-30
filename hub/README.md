@@ -36,7 +36,7 @@ npx wrangler secret put LAT_API_KEYS             # the tracker API key(s), sever
 npx wrangler secret put VIEW_PASSWORD
 npx wrangler secret put ACTION_PASSWORD
 npx wrangler secret put ADMIN_PASSWORD
-npx wrangler secret put PLAYERWATCH_API_KEY      # optional: a key only Player Watch uses (the same as one of LAT_API_KEYS is fine, then it is shared)
+npx wrangler secret put PLAYERWATCH_API_KEY      # optional: a key only the home server's scans use (Player Watch's, and the home pages'; the same as one of LAT_API_KEYS is fine, then it is shared)
 npm run deploy
 ```
 
@@ -223,7 +223,8 @@ per run): if Observability shows the Worker exceeding its CPU on `/api/caravans/
   A scan is due when **the kingdom's 10 minutes are over** (a map can be refreshed every 10 minutes at most, by anybody; the map's own scan time says when) and **a Pro key's slot is free**
   (each key starts one scan per 10 minutes across all servers, so one key means one scan per 10 minutes for everything; a second key doesn't shorten it for one kingdom, as the kingdom itself takes a scan only every 10 minutes).
   The home server (Thief Hunt, Visitors, Plunder Watch) goes first, but of two watched servers the one with the older map goes first, so a caravan server is not starved (the ring then says
-  "after the home server"). With the action password (or the admin's) there is also an **"Update map"** button once the wait is over: the same scan a little early, never against the kingdom's wait or the
+  "after the home server"). That is for a pool of general keys only: with a key of Player Watch's own (`PLAYERWATCH_API_KEY`, a different one) that key scans the home server and nothing else, and the general keys scan every other server and never
+  home, so a caravan server never waits behind home. With the action password (or the admin's) there is also an **"Update map"** button once the wait is over: the same scan a little early, never against the kingdom's wait or the
   keys' slots. The tracker seems to reuse its map answers for about 30 seconds (not documented, seen once), so the first read after a scan can still be the old map (it is read from the job's `map_url` first, whose shape the logs will show): then the page waits (up to 10 minutes) and asks again every 35 seconds
   until the map shows it. A scan somebody else started (the tracker's own site, other API users) shows within a minute of a page being open (a map older than 10 minutes is read again every minute);
   a job nobody follows is given up after 3 minutes. **The admin always has "Update on the site"** next to it (the tracker's own map update is for its Pro members only, so the others don't see it, and a box with nothing else in it is hidden for them): a link to the

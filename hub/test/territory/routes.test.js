@@ -162,7 +162,7 @@ test('with Player Watch on, the auto=0 poll of the home server is not manual: it
 test('the countdown is the key of the cron\'s: its own key (PLAYERWATCH_API_KEY) sets the slot, and one that answered pro_required today makes the poll manual again', async () => {
     const own = makeEnv({ LAT_API_KEYS: 'general', PLAYERWATCH_API_KEY: 'own' });
     await putDoc(own.DB, 'playerwatch', 'list', { active: true, players: { 111: { name: 'Anna', addedAt: 'x' } } });
-    mapApi({});
+    const api = mapApi({});
     await putDoc(own.DB, 'map', 'slots', { nextAt: { 1: Date.now() + 200_000 } }); // the general key (0) is free now, Player Watch's (1) in 200 s
     const waiting = await call(own, '/api/map/update?kid=127&auto=0', { password: null });
     assert.equal(waiting.body.manual, false);
@@ -170,6 +170,7 @@ test('the countdown is the key of the cron\'s: its own key (PLAYERWATCH_API_KEY)
     await putDoc(own.DB, 'map', 'slots', { nextAt: {}, notPro: { day: new Date().toISOString().slice(0, 10), keys: [1] } });
     const noPro = await call(own, '/api/map/update?kid=127&auto=0', { password: null });
     assert.deepEqual([noPro.body.manual, noPro.body.nextAutoSec], [true, null]);
+    assert.deepEqual(api.calls, []); // the page only waits for the cron's scan: no key of either kind was used for one
 });
 
 test('the button still starts a scan with the action password, as on every map page', async () => {

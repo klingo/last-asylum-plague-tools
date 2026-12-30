@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
+import { putDoc } from '../../src/db.js';
 import { handle as caravans } from '../../src/tools/caravans/index.js';
-import { handle as map, scanForWatch } from '../../src/tools/map/index.js';
+import { HOME_VIEW, handle as map, scanForWatch } from '../../src/tools/map/index.js';
 import { ACTION, ADMIN, VIEW, call, isolate, makeEnv, mapApi } from '../helpers.js';
 
 isolate();
@@ -380,6 +381,34 @@ test('of two watched servers the one whose map is older gets the slot, home on a
     assert.deepEqual([otherOlder.waiting.body.behindHome, otherOlder.waiting.body.nextAutoSec], [false, 297]);
     const tie = await secondSlot({ homeAge: 900, otherAge: 900 });
     assert.deepEqual(tie.scans, ['/v1/map/98/update', '/v1/map/127/update']);
+});
+
+test('with a key of its own for the home server, that key scans home only and the pool\'s keys every other server, which then never waits behind home', async () => {
+    const api = mapApi({ jobs: { 7: { status: 'done', progress_pct: 100 } } });
+    const split = makeEnv({ LAT_API_KEYS: 'pool', PLAYERWATCH_API_KEY: 'own', PRO_DAILY_BUDGET: 900 });
+    await putDoc(split.DB, 'playerwatch', 'list', { active: true, players: { 111: { name: 'Anna', addedAt: 'x' } } }); // Player Watch is on: home is watched all the time
+    await look(split, 'POST', '/update?kid=98', at(0), ACTION); // the first scan of the caravan server, by hand: the pool's key
+    const waiting = await poll(split, 98, 1);
+    assert.deepEqual([waiting.body.behindHome, waiting.body.nextAutoSec], [false, 540]); // not behind home's scan
+    await poll(split, 98, 10.1);
+    assert.deepEqual(posts(api), [['/v1/map/98/update', 'pool'], ['/v1/map/98/update', 'pool']]); // the pool's key never took home
+    await poll(split, 127, 10.2); // a page of the home server: the own key
+    assert.deepEqual(posts(api).at(-1), ['/v1/map/127/update', 'own']);
+    await scanForWatch(split, 127, at(20.5)); // the cron: the own key again, and not the pool's
+    assert.deepEqual(posts(api).slice(-2).map(([path, key]) => [path, key]), [['/v1/map/127/update', 'own'], ['/v1/map/127/update', 'own']]);
+    assert.equal(posts(api).filter(([, key]) => key === 'pool').length, 2);
+});
+
+test('the home server\'s map is read with the home key, once for every page, and every other map with the pool\'s keys', async () => {
+    const needs = { foreigners: ['cities'], thieves: ['thieves'], territory: ['mechs', 'royal_city'], playerwatch: ['cities'] };
+    assert.deepEqual(Object.keys(HOME_VIEW.builds).sort(), Object.keys(needs).sort(), 'a view of the home map without its layers listed here');
+    for (const [view, layers] of Object.entries(needs)) for (const layer of layers) assert.ok(HOME_VIEW.layers.split(',').includes(layer), `${view} needs the ${layer} layer`);
+
+    const api = mapApi({ maps: { 98: mapOf(98, []), 127: citiesOf(127, []) } });
+    const split = makeEnv({ LAT_API_KEYS: 'pool', PLAYERWATCH_API_KEY: 'own', PRO_DAILY_BUDGET: 900 });
+    await look(split, 'GET', '/foreigners?kid=127', at(0));
+    await list(split, 98, at(0));
+    assert.deepEqual(api.calls.map((c) => [c.path, c.key]), [['/v1/map/127?layers=cities,thieves,mechs,royal_city', 'own'], ['/v1/map/98?layers=caravans', 'pool']]);
 });
 
 test('a key without a Pro membership is taken out for the day, and the other one scans', async () => {
