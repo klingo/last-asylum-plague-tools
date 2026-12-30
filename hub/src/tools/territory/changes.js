@@ -1,6 +1,6 @@
 /**
  * The ownership changes of the home server's territories, found by comparing two reads of the tracker's map (every read of the home map goes through
- * `../map/index.js` `handleView`, which calls `recordChanges` after it kept the views: no request of its own).
+ * `../map/view.js` `handleView`, which calls `recordChanges` after it kept the views: no request of its own).
  *
  * The tracker has no capture time for a territory (`fight_at` means something unknown), so a change is dated by the two scans it falls between: it
  * happened after `since` (the scan of the snapshot) and by `at` (the scan that shows it). Rough by design; a tile taken and lost again between two reads

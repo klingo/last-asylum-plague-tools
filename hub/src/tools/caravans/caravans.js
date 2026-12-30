@@ -1,5 +1,5 @@
 /**
- * The caravans of a server's map, from the tracker's key API (pure, no I/O: index.js and ../map/index.js do the calls).
+ * The caravans of a server's map, from the tracker's key API (pure, no I/O: index.js and ../map/view.js do the calls).
  *
  * `GET /v1/map/<server>?layers=caravans` (a Pro key, 1 request; the envelope and the clock are ../map/map.js) has a `caravans` list: the
  * caravans and alliance trains on the road, each with `kind`, `quality_name` (`N` to `UR+`, the rarest), `times_plundered`, `owner`,

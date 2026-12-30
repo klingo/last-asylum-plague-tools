@@ -1,5 +1,5 @@
 /**
- * The territories of the home server's map, from the tracker's key API (pure, no I/O: `../map/index.js` does the call).
+ * The territories of the home server's map, from the tracker's key API (pure, no I/O: `../map/view.js` does the call).
  *
  * `GET /v1/map/<server>?layers=mechs,royal_city` (a Pro key; read together with the cities and the thieves, `HOME_VIEW`) has a `mechs` list: since 2026-12-27 one row
  * for each of the Frozen Era's 168 cities and strongholds (`tracker_api/openapi.json`, `MapMech`). A row is read leniently (its place `x`, `y`, and the
