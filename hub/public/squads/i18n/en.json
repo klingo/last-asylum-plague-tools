@@ -18,11 +18,18 @@
   },
   "col": {
     "place": "#",
+    "place_title": "Place by Σ Top 3",
     "change": "Δ",
     "change_title": "Places gained (▲) or lost (▼) since {date}",
     "player": "Player",
     "rank": "Rank",
     "rank_title": "Alliance rank (R5 is the highest)",
+    "level": "Sanctuary",
+    "level_title": "Sanctuary level",
+    "troopTier": "Soldiers",
+    "troopTier_title": "The highest soldier tier among the player's squads",
+    "vip": "VIP",
+    "vip_title": "VIP level",
     "top3": "Top 3 squads, strongest first",
     "nth": {
       "first": "1st",
@@ -38,6 +45,18 @@
     "might_change": "Change",
     "might_change_title": "Change of the total since {date}",
     "last": "Left after"
+  },
+  "sort": {
+    "label": "Sort",
+    "group": "Sort the list by",
+    "on": "Sort by {name}",
+    "current": "Sorted by {name}",
+    "off": "Sorted by {name}. Click to sort by Σ Top 3 again.",
+    "total": "Σ Top 3",
+    "rank": "Rank",
+    "level": "Sanctuary level",
+    "troopTier": "Soldier tier",
+    "vip": "VIP level"
   },
   "change": {
     "new": "new",

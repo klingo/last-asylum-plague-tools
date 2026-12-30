@@ -97,6 +97,9 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   `outdated` (the amber dot before the sum) marks both. The player's details stay live: `days` (charts, day table) and the squad
   cards show the readings as they were, `mixed` marks the days the ranking held back (charts: hollow point, dashed lines; day
   table: amber dot). A row is faded when its newest counted sighting is older than `STALE_SQUAD_DAYS`.
+- In the table's sticky group row (left of "Top 3 squads"; above the table on a phone), single-choice sort buttons (Σ Top 3 by default, Rank, Sanctuary level, Soldier tier, VIP; `sortRows` in `table.js`, `sortBy` in `app.js`): the chosen value
+  becomes the fourth column and the list's order, `#` and `Δ` stay the place by Σ Top 3, and the choice is **not remembered** (the user's decision). The Rank button's picture is
+  `assets/icons/rank.png`, the user's to add (the letter R until then).
 - One player's details are open at a time, and that player is in the address, `?player=<uid>` (`url.js`, pure and tested;
   `history.replaceState`, no history entries): a reload or a shared link reopens them. Opening a row keeps it where it was
   on screen, as the details that close above it shift the page.

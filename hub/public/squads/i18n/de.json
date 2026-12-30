@@ -18,11 +18,18 @@
   },
   "col": {
     "place": "#",
+    "place_title": "Platz nach Σ Top 3",
     "change": "Δ",
     "change_title": "Gewonnene (▲) oder verlorene (▼) Plätze seit {date}",
     "player": "Spieler",
     "rank": "Rang",
     "rank_title": "Allianzrang (R5 ist der höchste)",
+    "level": "Zuflucht",
+    "level_title": "Zufluchtsstufe",
+    "troopTier": "Soldaten",
+    "troopTier_title": "Die höchste Soldatenstufe in den Truppen des Spielers",
+    "vip": "VIP",
+    "vip_title": "VIP-Stufe",
     "top3": "Die 3 stärksten Truppen, stärkste zuerst",
     "nth": {
       "first": "1.",
@@ -38,6 +45,18 @@
     "might_change": "Änderung",
     "might_change_title": "Änderung der Gesamtstärke seit {date}",
     "last": "Ausgetreten nach"
+  },
+  "sort": {
+    "label": "Sortieren",
+    "group": "Liste sortieren nach",
+    "on": "Nach {name} sortieren",
+    "current": "Sortiert nach {name}",
+    "off": "Sortiert nach {name}. Klicken, um wieder nach Σ Top 3 zu sortieren.",
+    "total": "Σ Top 3",
+    "rank": "Rang",
+    "level": "Zufluchtsstufe",
+    "troopTier": "Soldatenstufe",
+    "vip": "VIP-Stufe"
   },
   "change": {
     "new": "neu",

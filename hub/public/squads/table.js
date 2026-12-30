@@ -24,6 +24,8 @@
  *   were recent (`heldDate`, for as long as it takes), and has no total, no place and comes last when there was none yet.
  *   The row's `outdated` marks both. The player's details keep the readings as they were: `days` (charts, day table) and
  *   `slots` (cards) are live, `mixed` marks the days the ranking held back.
+ * - The page can re-order the members by another value (`sortRows`: rank, sanctuary level, soldier tier, VIP); the places
+ *   and changes stay the ones by total.
  */
 import { COMPARE_DAYS, OUTDATED_HOURS, TOP_SQUADS } from './config.js';
 import { dayNumber } from './dates.js';
@@ -41,6 +43,29 @@ function compareRows(a, b) {
     const [nameA, nameB] = [a.name.toLowerCase(), b.name.toLowerCase()];
     if (nameA !== nameB) return nameA < nameB ? -1 : 1;
     return a.uid - b.uid;
+}
+
+/** The values the list can be sorted by (the page's sort buttons), and what each is for a row; `null`: the row has none. */
+const SORT_VALUES = {
+    rank: (row) => {
+        const number = /^R(\d+)/.exec(row.rank ?? '');
+        return number ? Number(number[1]) : null; // "R4 · Recruiter" is 4
+    },
+    level: (row) => row.level ?? null,
+    troopTier: (row) => row.troopTier ?? null,
+    vip: (row) => row.vip ?? null,
+};
+
+export const SORT_KEYS = Object.keys(SORT_VALUES);
+
+/** A copy of `rows` with the highest `key` first (one of `SORT_KEYS`), those without one last; a tie keeps the order by total. */
+export function sortRows(rows, key) {
+    const value = SORT_VALUES[key];
+    return [...rows].sort((a, b) => {
+        const [x, y] = [value(a), value(b)];
+        if ((x === null) !== (y === null)) return x === null ? 1 : -1;
+        return x === y || x === null ? compareRows(a, b) : y - x;
+    });
 }
 
 /**
@@ -152,6 +177,9 @@ export function buildTable(snapshots) {
             name: row.name,
             rank: row.rank,
             avatar: row.avatar,
+            vip: row.vip,
+            level: row.level,
+            troopTier: row.troopTier,
             place: row.place,
             change: changeOf(row, compared, before),
             squads: padSquads(row.top),
@@ -222,6 +250,9 @@ export function buildTable(snapshots) {
                 name: last.name,
                 rank: lastRow.rank,
                 avatar: lastRow.avatar,
+                vip: lastRow.vip,
+                level: lastRow.level,
+                troopTier: lastRow.troopTier,
                 lastDate: last.date,
                 squads: padSquads(lastRow.top),
                 squadNumbers: padNumbers(lastRow.top),

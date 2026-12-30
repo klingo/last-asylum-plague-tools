@@ -119,6 +119,12 @@ The rules: `public/squads/table.js` (which reading counts, the places, the compa
   squads has gaps, one without any comes last with no place. **Δ** is the places gained or lost and **Change** the change of
   the total, both against the newest snapshot at least `COMPARE_DAYS` (7) older than the newest (`new` for a player who wasn't a
   member then; nothing in the first week).
+- **Sort buttons.** Σ (the default), Rank, Sanctuary level, Soldier tier and VIP, as bare pictures that are gray and dimmed
+  until chosen. They sit in the table's group row, left of "Top 3 squads", so they stay in view with the sticky heads (on a
+  phone, which has no sticky heads, in a row above the table). Choosing one shows it as the fourth column (instead of the rank) and sorts the members by it,
+  highest first, those without a value last, ties by the total (`sortRows` in `table.js`); a click on the chosen one or on Σ
+  goes back to Σ Top 3 and the rank. **#** and **Δ** stay the place by Σ Top 3, so they are out of order while another sort is on.
+  The choice is not remembered (a new visit starts with Σ Top 3); the former members keep their order (last day) but show the same column.
 - **A squad counts with the latest reading the tracker has for it, not the highest**: a might doesn't only go up.
   A squad the tracker hasn't seen again keeps its old reading. The squad cards say when each squad was last seen.
 - **A faded row**: the newest sighting of its counted squads is more than `STALE_SQUAD_DAYS` (14) days old (counted up to the
@@ -465,7 +471,8 @@ What the numbers are, and are not:
 
   | File | Shown in front of |
   | --- | --- |
-  | `vip.png` | the VIP chip in a player's details (Squad ranking) |
+  | `vip.png` | the VIP chip in a player's details and the VIP sort button (Squad ranking) |
+  | `rank.png` | the Rank sort button above the Squad ranking (the letter R where there is no file); the Sanctuary and soldier tier buttons use `skins/castle_7.png` and `soldiers/t10.png` |
   | `skins/skin_<skin id>.png`, `skins/castle_7.png` | the Sanctuary level chip: the picture of the player's current castle skin (the latest `skin_id` seen; the tracker serves the same picture as its `hq_skin`); `castle_7.png` where none is recorded yet; a skin without a file shows no icon |
   | `tracker.png` | the Profile chip, which opens the player's page on the tracker in a new tab |
   | `soldiers/t<tier>.png`, tier 1 to 10 | the soldiers' icon, which depends on the tier: on the chip the player's highest, on a squad card that squad's own (the player's highest where an older squad has none recorded) |

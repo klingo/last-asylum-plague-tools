@@ -22,6 +22,24 @@ main { max-width: var(--page-width); margin: 0 auto; padding: 14px; }
 .info .rule { display: block; margin-top: 4px; font-size: 12px; }
 #message { padding: 24px 0; color: #c9a227; }
 
+/* what the list is sorted by: bare pictures in the table's group row (above the table on a phone), gray and dimmed until chosen (the chosen one in colour and underlined,
+   so that it isn't told by colour alone); above the table a hit area of 36 px (40 on a phone) around the 22 px picture */
+.sortbar { margin: 12px 0 4px; }
+.sortbar:empty { display: none; }
+.sortbar-group { display: flex; align-items: center; gap: 2px; }
+.sort-label { margin-right: 6px; font-size: 12px; color: var(--text-2); }
+.sort-button { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+.sort-button .icon { width: 22px; height: 22px; margin: 0; filter: grayscale(1); opacity: 0.7; }
+.sort-button .icon-text { display: inline-flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; }
+.sort-button:hover .icon, .sort-button:focus-visible .icon { opacity: 1; }
+.sort-button:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+.sort-button[aria-pressed="true"] { border-bottom-color: var(--series-1); }
+.sort-button[aria-pressed="true"] .icon { filter: none; opacity: 1; }
+/* in the group row they are smaller, so that the row keeps its height: 25 px, with 2 px of the row's padding and its 1 px border below (24 px is the least a target may be) */
+th.groupgap .sort-button { min-width: 28px; height: 25px; padding: 0 4px; }
+th.groupgap .sort-button .icon { width: 18px; height: 18px; }
+th.groupgap .sort-button .icon-text { font-size: 15px; }
+
 /* the tables: numbers right-aligned, in tabular figures */
 table { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
 th, td { padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: right; }
@@ -31,7 +49,7 @@ td.place, td.rank { color: var(--text-2); }
 /* the header row over the top 3 squads and their sum: one label, underlined across the group */
 tr.grouprow th { padding-bottom: 2px; }
 th.group { text-align: center; font-weight: normal; border-bottom: 2px solid #3a3f4a; }
-th.groupgap { background: var(--surface); }
+th.groupgap { background: var(--surface); text-align: left; padding-top: 0; font-weight: normal; } /* the first one holds the sort buttons */
 /* A table wider than the screen scrolls sideways in its wrapper. */
 .scroll { overflow-x: auto; }
 /* From 720 px the table fits and needs no wrapper, and its two head rows (the group label, the column heads) stay in view
@@ -121,6 +139,7 @@ details.former > summary { cursor: pointer; font-size: 15px; font-weight: 600; p
   body { font-size: 13px; }
   main { padding: 10px; }
   th, td { padding: 6px 8px; }
+  .sort-button { min-width: 40px; height: 40px; }
   .detail-box table { min-width: 0; }
   .detail-box th, .detail-box td { padding: 5px 6px; } /* the small tables fit the screen without sideways scrolling */
   /* the ranking has only a few columns here (app.js): tight rows, so more of it fits a screen, and a long name wraps */

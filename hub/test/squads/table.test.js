@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildTable } from '../../public/squads/table.js';
+import { SORT_KEYS, buildTable, sortRows } from '../../public/squads/table.js';
 
 const squad = (slot, power, extra = {}) => ({ slot, power, soldier_load: 100, seen_at: 1000, heroes: [], ...extra });
 const member = (uid, name, squads, extra = {}) => ({ uid, name, rank: 'R1', power: 1, squads, ...extra });
@@ -137,7 +137,7 @@ test('a leaver moves to the former members with their last values, their history
         day('2026-12-02', [withMights(2, 'Bob', [5])]),
     ]);
     assert.deepEqual(table.members.map((row) => row.uid), [2]);
-    assert.deepEqual(table.former, [{ uid: 1, name: 'Anna', rank: 'R1', avatar: null, lastDate: '2026-12-01', squads: [30, 20, 10], squadNumbers: [1, 2, 3], total: 60, outdated: false, heldDate: null }]);
+    assert.deepEqual(table.former, [{ uid: 1, name: 'Anna', rank: 'R1', avatar: null, vip: null, level: null, troopTier: null, lastDate: '2026-12-01', squads: [30, 20, 10], squadNumbers: [1, 2, 3], total: 60, outdated: false, heldDate: null }]);
     const anna = table.players.find((player) => player.uid === 1);
     assert.equal(anna.member, false);
     assert.equal(anna.lastDate, '2026-12-01');
@@ -292,6 +292,35 @@ test('the details carry what the head shows: avatar, castle skin, VIP, sanctuary
     const bob = table.players.find((player) => player.uid === 2);
     assert.deepEqual([anna.avatar, anna.skinId, anna.vip, anna.level, anna.troopTier], ['https://cdn/a.jpg', 1014, 14, 30, 10]);
     assert.deepEqual([bob.avatar, bob.skinId, bob.vip, bob.level, bob.troopTier], [null, null, null, null, null]);
+});
+
+test('rows carry VIP, sanctuary level and troop tier, for members and former members alike', () => {
+    const table = buildTable([
+        day('2026-12-01', [withMights(1, 'Anna', [30], { vip: 14, level: 30, troop_tier: 10 }), withMights(2, 'Bob', [20], { vip: 3, level: 25, troop_tier: 8 })]),
+        day('2026-12-02', [withMights(1, 'Anna', [30], { vip: 14, level: 30, troop_tier: 10 })]),
+    ]);
+    assert.deepEqual([table.members[0].vip, table.members[0].level, table.members[0].troopTier], [14, 30, 10]);
+    assert.deepEqual([table.former[0].vip, table.former[0].level, table.former[0].troopTier], [3, 25, 8]);
+});
+
+test('sortRows orders by rank, level, tier or VIP, highest first, rows without a value last, ties by total then name', () => {
+    assert.deepEqual(SORT_KEYS, ['rank', 'level', 'troopTier', 'vip']);
+    const table = buildTable([
+        day('2026-12-01', [
+            withMights(1, 'Anna', [10], { rank: 'R4 · Recruiter', vip: 5, level: 30, troop_tier: 9 }),
+            withMights(2, 'Bob', [50], { rank: 'R4', vip: 5, level: 28, troop_tier: 10 }),
+            withMights(3, 'Cleo', [30], { rank: 'R5', vip: 12, level: 30 }),
+            withMights(4, 'Dan', [40], { rank: null }),
+            withMights(5, 'Eve', [20], { rank: 'R1', vip: 0 }),
+        ]),
+    ]);
+    const order = (key) => sortRows(table.members, key).map((row) => row.name);
+    assert.deepEqual(order('rank'), ['Cleo', 'Bob', 'Anna', 'Eve', 'Dan'], 'R5 first; R4 tied: Bob has the higher total; no rank last');
+    assert.deepEqual(order('level'), ['Cleo', 'Anna', 'Bob', 'Dan', 'Eve'], 'a tie on 30: Cleo has the higher total; no level: by total');
+    assert.deepEqual(order('troopTier'), ['Bob', 'Anna', 'Dan', 'Cleo', 'Eve'], 'those without a tier by total');
+    assert.deepEqual(order('vip'), ['Cleo', 'Bob', 'Anna', 'Eve', 'Dan'], 'VIP 0 is a value, not a gap');
+    assert.deepEqual(table.members.map((row) => row.name), ['Bob', 'Dan', 'Cleo', 'Eve', 'Anna'], 'the input stays as it was');
+    assert.deepEqual(sortRows(table.members, 'vip').map((row) => row.place), [3, 1, 5, 4, 2],'the places stay the ones by total');
 });
 
 test('the avatar of a player is on their row, null where they have none, for members and former members alike', () => {

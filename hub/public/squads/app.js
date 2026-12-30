@@ -9,12 +9,14 @@ import { loadTexts } from '../shell/i18n.js';
 import { BOARDS, playerRanks, rankText } from '../shell/ranks.js';
 import { SHOW_WORLD_RANKS } from './config.js';
 import { rankingFrom } from './ranking.js';
+import { sortRows } from './table.js';
 import { openPlayer, withOpenPlayer } from '../shell/url.js';
 
 // ranking: the table; failed: the data could not be loaded; players: every player's details, by uid;
 // open: the uid whose details are open, or null (it stays open when the language changes); world: the answer of
-// /api/ranks/latest as a promise (null where there is none), the details wait for it
-const state = { lang: 'en', ranking: null, failed: false, players: new Map(), open: openPlayer(location.search), heroes: {}, world: Promise.resolve(null) };
+// /api/ranks/latest as a promise (null where there is none), the details wait for it; sortBy: what the list is sorted by
+// instead of Σ Top 3 (a key of `sortRows`, shown as the fourth column), null by default and not kept between visits
+const state = { lang: 'en', ranking: null, failed: false, players: new Map(), open: openPlayer(location.search), heroes: {}, world: Promise.resolve(null), sortBy: null };
 
 const el = (id) => document.getElementById(id);
 
@@ -71,13 +73,16 @@ const totalColumn = (sorted = false) => ({
 
 const missingIcons = new Set(); // icons whose file isn't there: not asked for again
 
-/** A small icon, `/assets/icons/<name>.png`, to go in front of a text; nothing where there is no such file (yet). */
-function iconOf(name) {
-  if (missingIcons.has(name)) return null;
+/** A small icon, `/assets/icons/<name>.png`, to go in front of a text; where there is no such file (yet) `fallback`, a short text, or nothing. */
+function iconOf(name, fallback = null) {
+  const stand = () => (fallback === null ? null : h('span', { className: 'icon icon-text' }, fallback));
+  if (missingIcons.has(name)) return stand();
   const icon = h('img', { className: 'icon', src: `/assets/icons/${name}.png`, alt: '' });
   icon.addEventListener('error', () => {
     missingIcons.add(name);
-    icon.remove();
+    const instead = stand();
+    if (instead) icon.replaceWith(instead);
+    else icon.remove();
   });
   return icon;
 }
@@ -91,17 +96,33 @@ const nameColumn = () => ({ cls: 'text name', phone: true, head: t('col.player')
 // on a phone only the rank itself (R4), without the office an officer holds with it (R4 · Recruiter)
 const rankColumn = () => ({ cls: 'rank', phone: true, head: t('col.rank'), title: t('col.rank_title'), cell: (row) => (PHONE.matches ? row.rank?.split(' ')[0] : row.rank) ?? '' });
 
+// what the fourth column shows when the list is sorted by the player's tier, sanctuary level or VIP (the rank has its own column)
+const SORT_VALUES = {
+  level: (row) => row.level,
+  troopTier: (row) => (row.troopTier == null ? null : `T${row.troopTier}`),
+  vip: (row) => row.vip,
+};
+
+/** The fourth column: the rank, or what the list is sorted by instead of Σ Top 3 (`sorted`: the list is in its order, not so in the former members'). */
+function fourthColumn(sorted) {
+  const key = state.sortBy;
+  if (key === null) return rankColumn();
+  if (key === 'rank') return { ...rankColumn(), sorted };
+  const value = SORT_VALUES[key];
+  return { cls: 'rank', phone: true, sorted, head: t(`col.${key}`), title: t(`col.${key}_title`), cell: (row) => value(row) ?? '—', none: (row) => value(row) == null };
+}
+
 function memberColumns() {
   const date = state.ranking.compareDate;
   return [
-    { cls: 'place', phone: true, head: t('col.place'), cell: (row) => row.place ?? '—' },
+    { cls: 'place', phone: true, head: t('col.place'), title: t('col.place_title'), cell: (row) => row.place ?? '—' },
     { cls: 'change', phone: true, head: t('col.change'), title: date ? t('col.change_title', { date }) : '', cell: changeCell },
     nameColumn(),
-    rankColumn(),
+    fourthColumn(true),
     squadColumn(0),
     squadColumn(1),
     squadColumn(2),
-    totalColumn(true),
+    totalColumn(state.sortBy === null),
     {
       cls: 'delta',
       head: t('col.might_change'),
@@ -114,7 +135,7 @@ function memberColumns() {
 
 const formerColumns = () => [
   nameColumn(),
-  rankColumn(),
+  fourthColumn(false),
   squadColumn(0),
   squadColumn(1),
   squadColumn(2),
@@ -168,8 +189,8 @@ function rowOf(columns, row) {
   return tr;
 }
 
-/** The header row above the columns' heads: one cell spanning the columns of the group (the top 3 squads and their sum). */
-function groupRow(columns) {
+/** The header row above the columns' heads: one cell spanning the columns of the group (the top 3 squads and their sum); `bar`, a node, goes into the empty cell before it, so it sticks with the row. */
+function groupRow(columns, bar) {
   const first = columns.findIndex((column) => column.group);
   const count = columns.filter((column) => column.group).length;
   if (count < 2) return null;
@@ -177,13 +198,13 @@ function groupRow(columns) {
   return h(
     'tr',
     { className: 'grouprow' },
-    first > 0 ? h('th', { className: 'groupgap', colSpan: first }) : null,
+    first > 0 ? h('th', { className: 'groupgap', colSpan: first }, bar) : null,
     h('th', { className: 'group', colSpan: count }, t('col.top3')),
     after > 0 ? h('th', { className: 'groupgap', colSpan: after }) : null,
   );
 }
 
-function tableOf(all, rows) {
+function tableOf(all, rows, bar = null) {
   const columns = PHONE.matches ? all.filter((column) => column.phone) : all;
   const head = h(
     'tr',
@@ -200,7 +221,7 @@ function tableOf(all, rows) {
   for (const tr of body.querySelectorAll('tr.row')) {
     if (state.open === tr.dataset.uid) openDetail(tr, columns.length);
   }
-  return h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, groupRow(columns), head), body));
+  return h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, groupRow(columns, bar), head), body));
 }
 
 // ---- a player's details ----------------------------------------------------------------------------------------
@@ -436,6 +457,39 @@ function syncUrl() {
   }
 }
 
+// the sort buttons: Σ Top 3 (the default, a glyph) and the four values to sort by, each a picture (the rank's a letter until its picture is there)
+const SORT_OPTIONS = [
+  { key: null, glyph: 'Σ' },
+  { key: 'rank', icon: 'rank', glyph: 'R' },
+  { key: 'level', icon: DEFAULT_CASTLE },
+  { key: 'troopTier', icon: 'soldiers/t10' },
+  { key: 'vip', icon: 'vip' },
+];
+
+/** The single choice of what the list is sorted by; a click on the one that is on goes back to Σ Top 3. */
+function sortBar() {
+  const buttons = SORT_OPTIONS.map(({ key, icon, glyph }) => {
+    const name = t(`sort.${key ?? 'total'}`);
+    const on = state.sortBy === key;
+    const title = on ? (key === null ? t('sort.current', { name }) : t('sort.off', { name })) : t('sort.on', { name });
+    const button = h(
+      'button',
+      { type: 'button', className: 'sort-button', title, 'aria-label': title, 'aria-pressed': String(on) },
+      icon ? iconOf(icon, glyph) : h('span', { className: 'icon icon-text' }, glyph),
+    );
+    button.dataset.sort = key ?? 'total';
+    button.addEventListener('click', () => {
+      state.sortBy = on ? null : key;
+      render();
+      document.querySelector(`.sortbar-group [data-sort="${button.dataset.sort}"]`)?.focus(); // the bar was rebuilt: the keyboard stays on its button
+    });
+    return button;
+  });
+  const bar = h('div', { className: 'sortbar-group', 'aria-label': t('sort.group') }, h('span', { className: 'sort-label' }, t('sort.label')), ...buttons);
+  bar.setAttribute('role', 'group');
+  return bar;
+}
+
 function render() {
   document.documentElement.lang = state.lang;
   const title = state.ranking?.alliance ? t('header.title', { alliance: state.ranking.alliance }) : t('header.title_plain');
@@ -451,14 +505,19 @@ function render() {
   el('message').hidden = !empty;
   el('info').hidden = empty;
   el('former').hidden = empty || ranking.former.length === 0;
+  el('sortbar').replaceChildren();
   el('ranking').replaceChildren();
   if (empty) return;
+  // The sort buttons stick with the table's group row, where the heads stick (not on a phone, whose table has no group row and
+  // scrolls sideways): there they stay above the table.
+  const bar = sortBar();
+  if (PHONE.matches) el('sortbar').append(bar);
 
   const parts = [t('info.data', { date: ranking.fetchedAt ? fmtMoment(ranking.fetchedAt, state.lang) : ranking.date })];
   if (ranking.compareDate) parts.push(t('info.compared', { date: ranking.compareDate }));
   parts.push(t('info.members', { n: ranking.members.length }));
   el('info').replaceChildren(parts.join(' · '), h('span', { className: 'rule' }, t('info.rule')));
-  el('ranking').append(tableOf(memberColumns(), ranking.members));
+  el('ranking').append(tableOf(memberColumns(), state.sortBy === null ? ranking.members : sortRows(ranking.members, state.sortBy), PHONE.matches ? null : bar));
   el('former').replaceChildren(
     h('summary', {}, t('former.title', { n: ranking.former.length })),
     h('p', { className: 'hint' }, t('former.hint', { days: ranking.historyDays })),
