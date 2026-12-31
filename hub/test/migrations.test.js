@@ -141,3 +141,14 @@ test('0008 on a database that has no territory documents leaves the tables empty
     assert.deepEqual(await readState(db), { version: 0, owners: {}, steps: [{ take: [], release: [] }, { take: [], release: [] }, { take: [], release: [] }] });
     assert.equal(JSON.parse(await readChanges(db)).changes.length, 0);
 });
+
+test('0009 deletes the old territory documents, and no other document', () => {
+    const db = fakeD1({ stopBefore: '0009_drop_territory_documents.sql' });
+    territoryDocuments(db);
+    const put = db.sqlite.prepare("INSERT INTO documents (tool, id, json) VALUES (?, ?, '{}')");
+    for (const [tool, id] of [['map', 'usage'], ['plunder', 'state'], ['squads', 'meta'], ['leadership', 'draft']]) put.run(tool, id);
+    db.sqlite.prepare('INSERT INTO territory_scan (id, kid, scan_at) VALUES (1, 127, 1)').run();
+    db.migrate();
+    assert.deepEqual(db.sqlite.prepare('SELECT tool, id FROM documents ORDER BY tool, id').all().map((row) => `${row.tool}/${row.id}`), ['leadership/draft', 'map/usage', 'plunder/state', 'squads/meta']);
+    assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM territory_scan').get().n, 1, 'the territory tables are not touched');
+});
