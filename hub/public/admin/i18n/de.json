@@ -130,5 +130,10 @@
     "confirm_on": "Wirklich einschalten?",
     "hint_on": "Scannt von selbst etwa alle 10 Minuten.",
     "hint_off": "Für den Fall, dass der Schlüssel aufgebraucht ist oder der Cron nicht gewollt ist."
+  },
+  "version": {
+    "title": "Bereitgestellte Version",
+    "uploaded": "hochgeladen {time}",
+    "note": "Die Versions-ID des Workers: dieselbe wie die „Current Version ID“, die ein Deploy ausgibt."
   }
 }

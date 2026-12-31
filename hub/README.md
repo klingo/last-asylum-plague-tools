@@ -15,7 +15,7 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | `/thieves/` | view password (the automatic scans and the "Update map" button: action password) | The thieves on our own server's map, the one that disappears first on top, in a fair-game and a reserved table with level, owner and when they turn fair game, with an alert for the switch (with the view password a thief's place and owner only 15 minutes after it turns fair game; your base on the map only with the admin password). |
 | `/plunder/` | admin password | Plunder targets, nearest first. |
 | `/arena/` | admin password | My arena teams and Raven against others, read daily. |
-| `/admin/` | admin password | When each scheduled job runs and how its last run went, the API calls left today per key (with a chart of the day, its pace and the soft cap) and the day's map calls. |
+| `/admin/` | admin password | When each scheduled job runs and how its last run went, the API calls left today per key (with a chart of the day, its pace and the soft cap) and the day's map calls, and the deployed version of the Worker (its version ID and upload time, to compare with the `Current Version ID` a deploy prints). |
 
 Four levels, each opening what is below it. Nobody needs a password for the squad ranking, the Pumpkin Caravans and the Alliances & Visitors page; none of them can make the tracker's key do anything the cache and the day's map budget don't allow.
 The **view password** (the alliance) opens the Alliance Duel, the Alliance Duel Raid and the Thief Hunt (without your base, and without the newest thieves' places), which like the public map pages only shows the

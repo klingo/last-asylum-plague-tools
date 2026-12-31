@@ -2,7 +2,7 @@
  * The admin page's data, shown by `public/admin/`: `GET /api/admin/status` (admin password) says when each scheduled job
  * starts (cron.js; `jobs`) or that it runs every minute (`recurring`: the home map's scan and Player Watch: whether the scans are on, whether Player Watch's notifications are, the key it scans with and the map it last handled) and what its last run came to, and what is left of every API key today. A key is told by its place in
  * `LAT_API_KEYS`, never by its text. Asking the tracker about a key (`/v1/quota`) is itself one request, so the answer is
- * reused for `QUOTA_MAX_AGE`. `usage` is today's key usage per key and five minutes (tracker/keys.js), for the chart of the day. `maps` is the day's map calls (looks and scans) against their budget of their own, from `../map/usage.js`.
+ * reused for `QUOTA_MAX_AGE`. `version` is the deployed version of the Worker (the `CF_VERSION_METADATA` binding of wrangler.toml: its `id`, the `Current Version ID` that a deploy prints, and when it was uploaded), null where there is no binding (a local run). `usage` is today's key usage per key and five minutes (tracker/keys.js), for the chart of the day. `maps` is the day's map calls (looks and scans) against their budget of their own, from `../map/usage.js`.
  */
 import { ADMIN } from '../../auth.js';
 import { RECURRING, SCHEDULE } from '../../cron.js';
@@ -16,6 +16,9 @@ import { isNotifying, loadDocs } from '../playerwatch/list.js';
 import { slotOf } from '../squads/job.js';
 
 export const QUOTA_MAX_AGE = 10 * 60_000;
+
+/** The deployed version, `{ id, tag, uploadedAt }`, or null where the Worker has none (the binding is Cloudflare's, so a local run or a test has none). */
+const versionOf = (env) => (env.CF_VERSION_METADATA?.id ? { id: env.CF_VERSION_METADATA.id, tag: env.CF_VERSION_METADATA.tag || null, uploadedAt: env.CF_VERSION_METADATA.timestamp || null } : null);
 /** The usage rows of today (one per key and five minutes) as the points of each key's chart, in the keys' order: `[at, used, remaining]`. */
 function pointsOf(rows, keyCount) {
     const points = Array.from({ length: keyCount }, () => []);
@@ -73,6 +76,7 @@ async function status(env, now) {
         keys,
         usage: pointsOf(await readLog(env, now), keys.length), // after the keys: asking them is a request too, and is in it
         maps: await mapCalls(env, now),
+        version: versionOf(env),
     });
 }
 

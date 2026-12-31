@@ -183,7 +183,7 @@ test('the next run is the first of the times still to come, tomorrow once today 
 test('the page has a text for everything it can show', () => {
     const read = (file) => readFileSync(new URL(`../public/admin/${file}`, import.meta.url), 'utf8');
     const english = JSON.parse(read('i18n/en.json'));
-    const used = new Set([...read('app.js').matchAll(/'((?:jobs|job|result|keys|usage|maps)\.[\w.]+|title|error)'/g)].map((m) => m[1]));
+    const used = new Set([...read('app.js').matchAll(/'((?:jobs|job|result|keys|usage|maps|version)\.[\w.]+|title|error)'/g)].map((m) => m[1]));
     for (const name of [...Object.keys(SCHEDULE), ...Object.keys(RECURRING)]) for (const part of ['name', 'text']) used.add(`job.${name}.${part}`); // a new job, daily or recurring, needs its texts
     for (const state of ['never', 'ok', 'failed', 'running', 'unfinished', 'stalled']) used.add(`result.${state}`);
     for (const error of ['rejected', 'used_up', 'unreachable']) used.add(`keys.error.${error}`);
@@ -218,4 +218,11 @@ test('the map calls of the day come with their budget and the last ones, and sta
     assert.deepEqual([maps.views, maps.scans, maps.left, maps.recent], [3, 1, 46, [{ at: '2026-12-08T10:00:00.000Z', what: 'scan', kid: 98 }]]);
     assert.deepEqual((await status(env, later(86_400_000))).maps, { budget: 50, views: 0, scans: 0, left: 50, recent: [] });
     assert.equal((await status(makeEnv())).maps.budget, 1000); // the default
+});
+
+test('the status says which version of the Worker is deployed, and nothing where there is no binding', async () => {
+    tracker();
+    assert.equal((await status(makeEnv())).version, null);
+    const env = makeEnv({ CF_VERSION_METADATA: { id: '12ba7774-3389-42e0-a00c-4129320e01d4', tag: '', timestamp: '2027-01-01T10:00:00.000Z' } });
+    assert.deepEqual((await status(env)).version, { id: '12ba7774-3389-42e0-a00c-4129320e01d4', tag: null, uploadedAt: '2027-01-01T10:00:00.000Z' });
 });

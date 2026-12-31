@@ -1,6 +1,6 @@
 // The admin page: the scheduled jobs (when they run, in the viewer's own time and in UTC, and what the last run came to; the recurring ones, the home map's scan and Player Watch, every minute, with the switch of those scans)
 // what is left of every API key today, with a chart of each key's day (calls left, the soft cap, the pace so far: usage-chart.js), and the day's
-// map calls (looks and scans) against their budget, from /api/admin/status. It needs the admin password (shell/nav.js).
+// map calls (looks and scans) against their budget, and the deployed version of the Worker, from /api/admin/status. It needs the admin password (shell/nav.js).
 // The Worker's side is src/tools/admin/index.js.
 import { api, el, h } from '../shell/dom.js';
 import { fmt } from '../shell/format.js';
@@ -172,7 +172,17 @@ function mapsSection({ budget, views, scans, left, recent }) {
     ];
 }
 
-function render({ jobs, recurring, keys, usage, maps }) {
+/** The deployed version: its id (what `npm run deploy` prints as `Current Version ID`) and when it was uploaded; nothing where the Worker has none. */
+function versionSection(version) {
+    if (!version) return [];
+    return [
+        h('h2', {}, t('version.title')),
+        h('p', {}, h('code', { className: 'version' }, version.id), version.uploadedAt ? ` · ${t('version.uploaded', { time: moment(version.uploadedAt) })}` : ''),
+        h('p', { className: 'muted' }, t('version.note')),
+    ];
+}
+
+function render({ jobs, recurring, keys, usage, maps, version }) {
     const now = new Date();
     el('jobs').replaceChildren(
         h('h2', {}, t('jobs.title')),
@@ -190,6 +200,7 @@ function render({ jobs, recurring, keys, usage, maps }) {
         ...(keys.length ? [...keys.map((key, index) => usageBox(key, index, usage[index], now)), h('p', { className: 'muted' }, t('usage.note'))] : []),
     );
     el('maps').replaceChildren(...mapsSection(maps));
+    el('version').replaceChildren(...versionSection(version));
 }
 
 async function start() {

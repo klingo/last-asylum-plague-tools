@@ -130,5 +130,10 @@
     "confirm_on": "Really switch on?",
     "hint_on": "Scans by itself about every 10 minutes.",
     "hint_off": "For when the key is spent or the cron isn’t wanted."
+  },
+  "version": {
+    "title": "Deployed version",
+    "uploaded": "uploaded {time}",
+    "note": "The Worker’s version ID: the same as the “Current Version ID” that a deploy prints."
   }
 }
