@@ -71,7 +71,7 @@ test('0006 turns the squad documents into tables that read back as the same file
     for (const player of players) insert.run(String(player.uid), formatPlayer(player));
     insert.run('104', older);
     db.sqlite.prepare("INSERT INTO documents (tool, id, json) VALUES ('squads', 'meta', '{}')").run();
-    db.migrate();
+    db.migrate('0006_squads.sql');
 
     const date = '2026-11-29'; // 60 days from 2026-10-01 on: the window (90 days) holds everything
     const files = new Map((await playerFiles(db, date)).map((text) => [JSON.parse(text).uid, text]));
@@ -85,4 +85,14 @@ test('0006 turns the squad documents into tables that read back as the same file
     assert.ok(rows < 12 * 3, `${rows} rows for 12 days of 3 squads`);
     assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM documents WHERE tool = 'squad_players'").get().n, 4, 'the documents are left');
     assert.equal(db.sqlite.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'squad_migration%'").get(), undefined, 'the scratch tables are gone');
+});
+
+test('0007 deletes the old squad player documents, and no other document', () => {
+    const db = fakeD1({ stopBefore: '0007_drop_squad_players.sql' });
+    const put = db.sqlite.prepare("INSERT INTO documents (tool, id, json) VALUES (?, ?, '{}')");
+    for (const [tool, id] of [['squad_players', '1'], ['squad_players', '2'], ['squads', 'meta'], ['squads', 'job'], ['arena_players', '1'], ['plunder', 'state']]) put.run(tool, id);
+    db.sqlite.prepare("INSERT INTO squad_members (uid, last_date) VALUES (1, '2026-12-30')").run();
+    db.migrate();
+    assert.deepEqual(db.sqlite.prepare('SELECT tool, id FROM documents ORDER BY tool, id').all().map((row) => `${row.tool}/${row.id}`), ['arena_players/1', 'plunder/state', 'squads/job', 'squads/meta']);
+    assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM squad_members').get().n, 1, 'the squad tables are not touched');
 });

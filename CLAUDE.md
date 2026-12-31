@@ -84,8 +84,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   reading the tracker has for it (its `seen_at`, the newest snapshot on a tie), never the highest: gear moves between squads, so
   a might isn't assumed to only go up (the user's finding; a best-of window kept stale highs alive); the strongest 3 of up to 4 squads (`TOP_SQUADS`) are ranked, players are their
   `uid`, a failed profile is `squads: null` (present, adds nothing). **The history is kept for good in real tables** (the user's decision
-  since the Paid plan, 2026-12-31; before it one JSON document per player trimmed to 90 days, which migration 0006 converted: the documents `squad_players` are left, delete them with
-  `DELETE FROM documents WHERE tool = 'squad_players'` once the page is seen to be right): a squad's state is a row of `squad_readings` only when it changes
+  since the Paid plan, 2026-12-31; before it one JSON document per player trimmed to 90 days, which migration 0006 converted and 0007 deleted): a squad's state is a row of `squad_readings` only when it changes
   (`from_date`, `gone` where the squad vanished; a slot's squad on a day is its newest row up to that day), a day a player was on the roster is a `squad_days` row (`failed`: the profile could not be read), names are `squad_names`
   rows, and `squad_members` keeps once the newest day and `vip`, `level`, `troop_tier` (highest ever), `rank`, `avatar_url`, `skin_id` (latest). **The 90 days (`HISTORY_DAYS`) are only what the page is
   given**: `playerFiles` reads the rows from `windowStart(meta.date)` on (plus, per slot, the newest reading before it, which is the state the window starts with) and writes them in the file format, so the page is as it was; a leaver is in the

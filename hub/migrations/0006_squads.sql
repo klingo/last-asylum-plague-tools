@@ -51,8 +51,8 @@ CREATE INDEX squad_readings_from ON squad_readings (from_date);
 -- What the 90 days the documents hold become. A document's days are `[date, "=" | null | [squad, ...]]`: `null` a failed day, `"="` the squads of the
 -- last known day, a list every squad of the day, each in full (`[slot, power, soldier_load, seen_at, heroes, troop_tier]`; older files lack the tier or
 -- hold the current soldier count as a third value) or as `[slot]` where it is as it was. So a squad in full is a new state of its slot, and a slot that
--- was in the last list and is not in this one is gone from that day. The documents are left where they are (nothing reads them any more); delete them
--- once the new data has been seen: DELETE FROM documents WHERE tool = 'squad_players'.
+-- was in the last list and is not in this one is gone from that day. The documents are left where they are by this migration (0007 deletes them
+-- once the new data has been seen to be right).
 INSERT INTO squad_members (uid, rank, vip, level, avatar_url, skin_id, troop_tier, last_date)
 SELECT json_extract(json, '$.uid'), json_extract(json, '$.rank'), json_extract(json, '$.vip'), json_extract(json, '$.level'), json_extract(json, '$.avatar_url'),
        json_extract(json, '$.skin_id'), json_extract(json, '$.troop_tier'), json_extract(json, '$.days[#-1][0]')

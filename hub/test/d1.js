@@ -11,11 +11,11 @@ const FILES = readdirSync(MIGRATIONS)
     .sort();
 const sqlOf = (file) => readFileSync(new URL(file, MIGRATIONS), 'utf8');
 
-/** With `stopBefore` (a migration's file name) the database is as it was before that migration; `db.migrate(file)` applies it, then the ones after it follow in their order. */
+/** With `stopBefore` (a migration's file name) the database is as it was before that migration; `db.migrate(last)` applies it and the ones after it in their order, up to the file `last` (all of them without it). */
 export function fakeD1({ stopBefore = null } = {}) {
     const sqlite = new DatabaseSync(':memory:');
     sqlite.exec(FILES.filter((file) => stopBefore === null || file < stopBefore).map(sqlOf).join('\n'));
-    const db = { sqlite, queries: 0, migrate: () => sqlite.exec(FILES.filter((file) => stopBefore !== null && file >= stopBefore).map(sqlOf).join('\n')) };
+    const db = { sqlite, queries: 0, migrate: (last = null) => sqlite.exec(FILES.filter((file) => stopBefore !== null && file >= stopBefore && (last === null || file <= last)).map(sqlOf).join('\n')) };
 
     // `?1`-style parameters are bound by number
     const named = (values) => (values.length ? [Object.fromEntries(values.map((value, i) => [`?${i + 1}`, value]))] : []);
