@@ -3,12 +3,12 @@
     "title": "Player Watch"
   },
   "status": {
-    "on": "Watching",
-    "off": "Switched off",
-    "switch_on": "Switch on",
-    "switch_off": "Switch off",
-    "hint_on": "While it is on, the Worker tells Discord and Telegram when a watched player drops their shield, moves, changes their name or their alliance. The map of our server is scanned by itself about every 10 minutes either way.",
-    "hint_off": "Nobody is told while it is off. The map of our server is still scanned by itself about every 10 minutes."
+    "on": "Notifications on",
+    "off": "Notifications off",
+    "switch_on": "Turn notifications on",
+    "switch_off": "Turn notifications off",
+    "hint_on": "The watched players are always followed on the map, whatever this says: the map of our server is scanned by itself about every 10 minutes (the scans are switched on the admin page). While notifications are on, the Worker also tells Discord and Telegram when a watched player drops their shield, moves, changes their name or their alliance, or starts gathering resources (a message of its own).",
+    "hint_off": "Nobody is told while notifications are off. The players are still followed, and this page shows them as usual."
   },
   "scan": {
     "age": "Map scan {age} ago",
@@ -52,7 +52,29 @@
   },
   "legend": {
     "unshielded": "Unshielded",
-    "shielded": "Shielded"
+    "shielded": "Shielded",
+    "gathering": "Gathering (time left)"
+  },
+  "gather": {
+    "kind": {
+      "herb": "Herbs",
+      "grain": "Grain",
+      "timber": "Timber",
+      "diamond": "Diamonds",
+      "unknown": "Resources"
+    },
+    "what": "{kind} Lv.{level}",
+    "unit": {
+      "lt1": "under 1 min",
+      "min": "{n} min",
+      "h": "{n} h",
+      "d": "{n} d"
+    },
+    "left": "{time} left",
+    "left_unknown": "time left unknown",
+    "over": "estimated to be over",
+    "title": "{amount} in the field, gathered at {rate} an hour. The time left is an estimate.",
+    "map": "{name}{tag}: gathering {what} at {place}, {left}"
   },
   "add": {
     "placeholder": "Player name or player id",

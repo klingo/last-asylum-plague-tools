@@ -3,12 +3,12 @@
     "title": "Spieler-Wache"
   },
   "status": {
-    "on": "Wacht",
-    "off": "Ausgeschaltet",
-    "switch_on": "Einschalten",
-    "switch_off": "Ausschalten",
-    "hint_on": "Solange sie an ist, meldet der Worker per Discord und Telegram, wenn ein beobachteter Spieler seinen Schild verliert, sich bewegt, seinen Namen oder seine Allianz ändert. Die Karte unseres Servers wird so oder so etwa alle 10 Minuten von selbst gescannt.",
-    "hint_off": "Solange sie aus ist, wird niemand benachrichtigt. Die Karte unseres Servers wird trotzdem etwa alle 10 Minuten von selbst gescannt."
+    "on": "Benachrichtigungen an",
+    "off": "Benachrichtigungen aus",
+    "switch_on": "Benachrichtigungen einschalten",
+    "switch_off": "Benachrichtigungen ausschalten",
+    "hint_on": "Die beobachteten Spieler werden immer auf der Karte verfolgt, egal was hier steht: Die Karte unseres Servers wird etwa alle 10 Minuten von selbst gescannt (die Scans schaltet man auf der Admin-Seite). Solange die Benachrichtigungen an sind, meldet der Worker außerdem per Discord und Telegram, wenn ein beobachteter Spieler seinen Schild verliert, sich bewegt, seinen Namen oder seine Allianz ändert oder anfängt, Rohstoffe zu sammeln (in einer eigenen Nachricht).",
+    "hint_off": "Solange die Benachrichtigungen aus sind, wird niemand benachrichtigt. Die Spieler werden trotzdem verfolgt und hier wie gewohnt angezeigt."
   },
   "scan": {
     "age": "Kartenscan vor {age}",
@@ -52,7 +52,29 @@
   },
   "legend": {
     "unshielded": "Ohne Schild",
-    "shielded": "Mit Schild"
+    "shielded": "Mit Schild",
+    "gathering": "Sammelt (Restdauer)"
+  },
+  "gather": {
+    "kind": {
+      "herb": "Kräuter",
+      "grain": "Getreide",
+      "timber": "Holz",
+      "diamond": "Diamanten",
+      "unknown": "Rohstoffe"
+    },
+    "what": "{kind} Lv.{level}",
+    "unit": {
+      "lt1": "unter 1 Min.",
+      "min": "{n} Min.",
+      "h": "{n} Std.",
+      "d": "{n} T."
+    },
+    "left": "noch {time}",
+    "left_unknown": "Restdauer unbekannt",
+    "over": "voraussichtlich beendet",
+    "title": "{amount} im Feld, Abbau mit {rate} pro Stunde. Die Restdauer ist eine Schätzung.",
+    "map": "{name}{tag}: sammelt {what} bei {place}, {left}"
   },
   "add": {
     "placeholder": "Spielername oder Spieler-ID",

@@ -34,7 +34,7 @@ easy on them (cache, never poll), and never call what the spec marks `x-never-ca
 | `getAllianceCaravanHistory`, `getAllianceCaravans`, `getCaravan` | `GET /v1/alliances/{alliance_id}/caravans/history` (Pro), `.../caravans`, `GET /v1/caravans/{caravan_id}` | an alliance's caravan trips: coachman, guest (VIP / Guard), passengers by wagon, plunders; the history keeps 30 days | hub: caravan rides (the history) |
 | `getQuota` | `GET /v1/quota` | the key's limit and use | |
 | `getStatus`, `getGameStatus` | `GET /v1/status`, `GET /api/game-status` | whether the game is reachable | |
-| `getMap` | `GET /v1/map/{server}?layers=` (Pro) | a server's map by layer: players (`cities`), thief camps, caravans; also `resources`, `mechs`, `royal_city` (never asked for) | hub: caravans, thieves |
+| `getMap` | `GET /v1/map/{server}?layers=` (Pro) | a server's map by layer: players (`cities`), resource fields and their gatherers (`resources`), thief camps, caravans, territories (`mechs`), `royal_city`; the default is all | hub: caravans, thieves, territories, Player Watch |
 | `postMapUpdate` | `POST /v1/map/{server}/update` (Pro) | starts a scan of the server's map (20 to 40 s); `x-starts-work`, **only on a click** | hub: map (action password) |
 | `getMapJob` | `GET /v1/map/jobs/{job_id}` (Pro) | the scan's progress (free, about once a second) | hub: map |
 | `getSite...` | `GET /api/players/{uid}`, `/trend`, `/arena`, `/refresh/status`; `/api/alliances/{aid}`, `/trend`, `/history`, `/events`, `/refresh/status` | the website's own, **fresher** player and alliance data, charts, arena heroes, joins and leaves | hub: arena (`/api/players/{uid}`, `/arena`, `/api/search`) |

@@ -124,5 +124,7 @@ test("the finished job's map_url is read only where it is an address of the key 
     assert.equal(done.job.mapUrl, '/v1/map/98?v=abc');
     assert.equal(scanMapPath('/v1/map/98?v=abc', 'caravans'), '/v1/map/98?v=abc&layers=caravans');
     assert.equal(scanMapPath('https://api.lastasylumtracker.com/v1/map/127?layers=cities', 'cities,thieves'), '/v1/map/127?layers=cities%2Cthieves');
+    assert.equal(scanMapPath('/v1/map/127?v=abc&layers=cities', null), '/v1/map/127?v=abc'); // all layers: no `layers` parameter, whatever the job's address had
+    assert.equal(scanMapPath('/v1/map/127', null), '/v1/map/127');
     for (const bad of [null, undefined, '', 42, 'https://evil.example/v1/map/98', 'https://api.lastasylumtracker.com/v1/players/1', '/api/map?kid=98', '//evil.example/v1/map/98', 'http://[']) assert.equal(scanMapPath(bad, 'caravans'), null, String(bad));
 });

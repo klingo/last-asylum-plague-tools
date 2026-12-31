@@ -320,7 +320,7 @@
           "Map"
         ],
         "summary": "A server's map, by layer (Pro)",
-        "description": "One kingdom's map as the tracker last scanned it (`scanned_at`, Unix seconds; `age_sec` is how old that is as it answers), by layer. **Needs a Pro key** (an active Patreon membership of the tracker): any other key gets `403 pro_required` and is not charged. Every call is one request of the key's day, whatever `layers` is. `layers` is a comma list of `cities` (which brings `alliances`), `resources`, `thieves`, `caravans`, `mechs`, `royal_city`; the default is all of them, and a full kingdom is several MB (about 15'000 cities: 3 MB for `cities` alone, 0.5 MB gzipped), so ask for what is needed. The tools use `cities`, `thieves`, `caravans` and `mechs`. `x0`, `y0`, `x1`, `y1` keep only what lies in that box. A kingdom is scanned every 6 hours and whenever somebody runs `postMapUpdate`. An unknown server answers `404 unknown_server`. **Not documented, observed once (2026-12-12): the answer seemed to be reused for about 30 seconds** (the response said `cache-control: private, max-age=30`, which only addresses clients; two reads 21 s apart had the same `age_sec`). The tracker's docs say nothing of caching on the map routes and nothing of how soon a finished scan shows in the map (they say only: when the job is `done`, read its `map_url`). So a map read right after a scan finished may still be the old one: check `scanned_at` against the scan and ask again later (the hub does, `scanMissing`), and read the job's `map_url` once (the hub does, if it is an address of this API's own map: `scanMapPath`).\n\nWhat was seen and what was not: the envelope, `cities`, `alliances` and `bounds` are real answers (server 88, 2026-12-12). The `thieves` and `caravans` lists were EMPTY on every server asked (98, 100, 107, 110, 127, 88: their events were off), so the rows of those two are written from the docs' field names only (`x-meaning: inferred`: the shape of `owner`, `found_by`, `from` and `to` is a guess, which the hub's readers `src/tools/map/map.js` accept leniently). `mechs` was EMPTY on server 127 on 2026-12-25 and carries rows since 2026-12-27 (168 territories: 84 cities and 84 strongholds; `MapMech` is written from that real answer, the meaning of `state` and `fight_at` is inferred); `royal_city` was asked for there and answered with the Royal City and its holding alliance; on 2026-12-27 its fields were only `x`, `y` (500, 500), `alliance` and `king` (`player_id`, `name`): **no protection timer or any other time**, and the Royal City is not in `mechs` either. `resources` was never asked for. The hub's Territory Plan reads `mechs` (`src/tools/territory/territory.js`: the holder and the protection timer). This replaces the website's `/api/map`, which answers 403 to everybody but the website since 2026-12.",
+        "description": "One kingdom's map as the tracker last scanned it (`scanned_at`, Unix seconds; `age_sec` is how old that is as it answers), by layer. **Needs a Pro key** (an active Patreon membership of the tracker): any other key gets `403 pro_required` and is not charged. Every call is one request of the key's day, whatever `layers` is. `layers` is a comma list of `cities` (which brings `alliances`), `resources`, `thieves`, `caravans`, `mechs`, `royal_city`; the default is all of them, and a full kingdom is several MB (about 15'000 cities: 3 MB for `cities` alone, 0.5 MB gzipped), so ask for what is needed. The hub reads our own server's map with all layers (no `layers` parameter: one read for every page of the home server, 2.3 MB on server 127 with 4'198 cities and 8'005 resources on 2026-12-31), a caravan server's with `caravans` and a raid server's with `cities`. `x0`, `y0`, `x1`, `y1` keep only what lies in that box. A kingdom is scanned every 6 hours and whenever somebody runs `postMapUpdate`. An unknown server answers `404 unknown_server`. **Not documented, observed once (2026-12-12): the answer seemed to be reused for about 30 seconds** (the response said `cache-control: private, max-age=30`, which only addresses clients; two reads 21 s apart had the same `age_sec`). The tracker's docs say nothing of caching on the map routes and nothing of how soon a finished scan shows in the map (they say only: when the job is `done`, read its `map_url`). So a map read right after a scan finished may still be the old one: check `scanned_at` against the scan and ask again later (the hub does, `scanMissing`), and read the job's `map_url` once (the hub does, if it is an address of this API's own map: `scanMapPath`).\n\nWhat was seen and what was not: the envelope, `cities`, `alliances` and `bounds` are real answers (server 88, 2026-12-12). The `thieves` and `caravans` lists were EMPTY on every server asked (98, 100, 107, 110, 127, 88: their events were off), so the rows of those two are written from the docs' field names only (`x-meaning: inferred`: the shape of `owner`, `found_by`, `from` and `to` is a guess, which the hub's readers `src/tools/map/map.js` accept leniently). `mechs` was EMPTY on server 127 on 2026-12-25 and carries rows since 2026-12-27 (168 territories: 84 cities and 84 strongholds; `MapMech` is written from that real answer, the meaning of `state` and `fight_at` is inferred); `royal_city` was asked for there and answered with the Royal City and its holding alliance; on 2026-12-27 its fields were only `x`, `y` (500, 500), `alliance` and `king` (`player_id`, `name`): **no protection timer or any other time**, and the Royal City is not in `mechs` either. `resources` is a real answer since 2026-12-31 (server 127, all layers: 8'005 rows, 141 of them with a gatherer; see `MapResource`; no diamond mine was among them). The hub's Player Watch reads the gatherers of `resources` (`src/tools/playerwatch/detect.js`), the Territory Plan reads `mechs` (`src/tools/territory/territory.js`: the holder and the protection timer). This replaces the website's `/api/map`, which answers 403 to everybody but the website since 2026-12.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Server"
@@ -418,9 +418,39 @@
                   },
                   "layers": [
                     "cities",
+                    "resources",
                     "thieves",
                     "caravans",
                     "mechs"
+                  ],
+                  "resources": [
+                    {
+                      "x": 621,
+                      "y": 441,
+                      "resource_id": 310,
+                      "type": "iron",
+                      "level": 10,
+                      "capacity": null,
+                      "amount": 1080000,
+                      "gatherer": {
+                        "player_id": 100000000001,
+                        "name": "ExamplePlayer"
+                      },
+                      "gather_per_hour": 137159,
+                      "gather_started_at": 1797070000
+                    },
+                    {
+                      "x": 228,
+                      "y": 509,
+                      "resource_id": 105,
+                      "type": "food",
+                      "level": 5,
+                      "capacity": 675000,
+                      "amount": 675000,
+                      "gatherer": null,
+                      "gather_per_hour": 0,
+                      "gather_started_at": null
+                    }
                   ],
                   "cities": [
                     {
@@ -2144,9 +2174,10 @@
           },
           "resources": {
             "type": "array",
-            "items": {},
-            "x-meaning": "unknown",
-            "description": "Never asked for. The docs: `x`, `y`, `type` (food, wood, iron), `level`, `capacity`, `amount` and a `gatherer` (`gather_per_hour`, `gather_started_at`)."
+            "items": {
+              "$ref": "#/components/schemas/MapResource"
+            },
+            "description": "The resource fields on the map, gathered or not (8'005 on server 127, 2026-12-31)."
           },
           "mechs": {
             "type": "array",
@@ -2408,6 +2439,108 @@
         },
         "additionalProperties": true
       },
+      "MapResource": {
+        "type": "object",
+        "description": "One resource field of the map (a gatherable node), as the `resources` layer lists it. Written from the real answer of server 127 (2026-12-31, 8'005 rows, 141 with a gatherer). **What it is called in the game comes from `resource_id` (the game's `ResourceInfo` table: 1xx / 11xx / 21xx / 31xx / 7001 to 7003 Farm = grain, 2xx / 10xx / 20xx / 30xx Lumberyard = timber, 3xx / 12xx / 22xx / 32xx Herb Garden = herb, 5xx / 13xx / 23xx / 33xx / 150xx Diamond Mine = diamond), not from `type`: the tracker's `food` is the Farm (grain), `wood` the Lumberyard (timber) and `iron` the Herb Garden (herb: a name from the tracker, not the game's).** No diamond mine was in the answer, so what `type` such a row has is unknown. **`amount` does not shrink while somebody gathers**: on 87 of the 90 gathered nodes with a `capacity` it equals it, and the other three differ a little (so a node can hold a bit less than its capacity; a fourth, ungathered one does too). So the gathering ends at `gather_started_at + amount / gather_per_hour` hours (the hub's estimate: on all 141 gatherings it lay after the scan, the nearest 1 minute, the farthest 6.9 hours away), which is the figure the Player Watch shows. A player can gather on several nodes (68 players gathered, 48 of them on more than one, up to 4).",
+        "required": [
+          "x",
+          "y",
+          "resource_id",
+          "type",
+          "level",
+          "amount",
+          "gatherer",
+          "gather_per_hour",
+          "gather_started_at"
+        ],
+        "properties": {
+          "x": {
+            "type": "integer",
+            "description": "Place."
+          },
+          "y": {
+            "type": "integer",
+            "description": "Place."
+          },
+          "resource_id": {
+            "type": "integer",
+            "description": "The game's resource id (`ResourceInfo`): 101 to 110 a Farm of level 1 to 10, 201 to 210 a Lumberyard, 301 to 310 a Herb Garden (the three seen on almost every row); four rows of the higher levels (1107, 2209, 2210, 3210) were seen too. The first digits say the kind, see the schema's description.",
+            "x-seen-values": [
+              101,
+              210,
+              310,
+              1107,
+              2209,
+              3210
+            ]
+          },
+          "type": {
+            "type": "string",
+            "description": "The tracker's name of the kind: `food` (Farm, grain), `wood` (Lumberyard, timber), `iron` (Herb Garden, herb). Never the game's wording; see the schema's description.",
+            "x-seen-values": [
+              "food",
+              "wood",
+              "iron"
+            ]
+          },
+          "level": {
+            "type": "integer",
+            "description": "The field's level: 1 to 10, and 21, 22 and 27 on four rows (with a gather rate of millions an hour, more than ten times the others').",
+            "x-seen-values": [
+              1,
+              10,
+              21,
+              22,
+              27
+            ]
+          },
+          "capacity": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "What the field holds when full (67'500 for a level 1 Herb Garden up to 2'160'000 for a level 10 Farm); null on 852 of 8'005 rows, the ids 107, 207, 310 and 2210 (`amount` is there: 1'080'000 on all four).",
+            "x-meaning": "inferred"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "What the field holds: equal to `capacity` where there is one, but for 4 rows of 7'155 (not reduced by a gatherer, see the schema's description)."
+          },
+          "gatherer": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Who gathers on the field now, null where nobody does (7'864 of 8'005).",
+            "required": [
+              "player_id",
+              "name"
+            ],
+            "properties": {
+              "player_id": {
+                "type": "integer",
+                "description": "The player's id (`uid` elsewhere): always a player of `cities` of the same map."
+              },
+              "name": {
+                "type": "string",
+                "description": "The player's name."
+              }
+            }
+          },
+          "gather_per_hour": {
+            "type": "integer",
+            "description": "How much the gatherer takes an hour (0 without a gatherer); 127'440 to 464'400 on the ordinary fields (level 1 to 10), millions on the four high ones."
+          },
+          "gather_started_at": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "When the gatherer started (Unix seconds, never after the scan), null without one."
+          }
+        },
+        "additionalProperties": true
+      },
       "MapThief": {
         "type": "object",
         "description": "A Thief Leader camp. Written from the docs (`x`, `y`, `level`, `power`, `leaves_at`, `protected_until`, `found_by`); the list was empty when this was written, so the type of `found_by` (a name, or an object with the name and the alliance tag as here) is a guess.",
@@ -2458,6 +2591,18 @@
             ],
             "additionalProperties": true,
             "description": "Who owns the camp.",
+            "x-meaning": "inferred"
+          },
+          "rally_id": {
+            "type": "integer",
+            "description": "Not in the docs; seen with data on server 127, 2026-12-31 (33 camps). The game's id of the camp's kind: 100301 to 100317 for the levels 5 to 85 in steps of 5 (100301 = level 5, 100306 = level 30, 100317 = level 85). Not used by the hub.",
+            "x-undocumented": true,
+            "x-meaning": "inferred"
+          },
+          "ability": {
+            "type": "integer",
+            "description": "Not in the docs; seen with data on server 127, 2026-12-31: equal to `power` on all 33 camps. Not used by the hub.",
+            "x-undocumented": true,
             "x-meaning": "inferred"
           }
         }
@@ -2541,7 +2686,18 @@
               "array"
             ],
             "additionalProperties": true,
-            "description": "Where it is as the tracker answers (worked out from the two ends and the times; the hub works its own out).",
+            "description": "Where it is as the tracker answers (worked out from the two ends and the times; the hub works its own out). Seen with data on server 127, 2026-12-31 (155 caravans): an object `{ x, y }` with decimals (`{ \"x\": 683.2, \"y\": 260.9 }`).",
+            "x-meaning": "inferred"
+          },
+          "quality": {
+            "type": "integer",
+            "description": "Not in the docs; seen with data on server 127, 2026-12-31 (155 caravans, all `kind: caravan`): the number behind `quality_name`, 1 = N, 2 = R, 3 = SR, 4 = SSR, 5 = UR, 6 = UR+. Not used by the hub (it reads `quality_name`).",
+            "x-undocumented": true
+          },
+          "seen_at": {
+            "type": "number",
+            "description": "Not in the docs; seen with data on server 127, 2026-12-31: Unix seconds, 0 to 4 seconds before the map's `scanned_at` (when the tracker last saw the caravan). Not used by the hub.",
+            "x-undocumented": true,
             "x-meaning": "inferred"
           }
         }

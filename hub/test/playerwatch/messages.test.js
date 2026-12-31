@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { STALE_MINUTES, alertLine, allianceLine, chunkLines, formatAge, listChangeLines, moveLine, privateBotLine, renameLine, serverTime, toTelegramHtml, welcomeLines } from '../../src/tools/playerwatch/messages.js';
+import { STALE_MINUTES, alertLine, allianceLine, chunkLines, formatAge, formatLeft, gatherLine, listChangeLines, moveLine, privateBotLine, renameLine, serverTime, toTelegramHtml, welcomeLines } from '../../src/tools/playerwatch/messages.js';
 
 const NOW = new Date('2026-12-26T12:15:00Z');
 const entry = (extra = {}) => ({ nick: 'QueenSirox', tag: 'STBF', x: 537, y: 422, kid: 127, power: 189_599_950, shielded: false, scanAt: NOW.getTime() - 20 * 60_000, ...extra });
@@ -25,6 +25,22 @@ test('the rename and alliance lines', () => {
     assert.match(allianceLine(entry({ tag: 'NML' }), { from: '' }, NOW), /^🤝 \*\*QueenSirox\*\* joined \[NML\] \(had no alliance\) · at /);
 });
 
+test('the gathering line has the emoji of the resource, the field, the place and the time left by the estimate', () => {
+    const gather = (extra = {}) => ({ uid: '1', kind: 'herb', type: 'iron', resourceId: 308, level: 8, x: 512, y: 390, amount: 675_000, perHour: 180_000, startedAt: NOW.getTime() - 3_600_000, endsAt: NOW.getTime() + 165 * 60_000, ...extra });
+    const view = { kid: 127, scanAt: NOW.getTime() - 3 * 60_000 };
+    assert.equal(gatherLine(entry(), gather(), view, NOW), '🌿 **QueenSirox** [STBF] is gathering Herbs (Lv.8) at **X 512 : Y 390** (K127) · ~2 h 45 min left · scan 3 min old · 10:15 ST');
+    const named = (kind) => gatherLine(entry(), gather({ kind }), view, NOW).split(' ').slice(0, 1).concat(gatherLine(entry(), gather({ kind }), view, NOW).match(/gathering (\w+)/)[1]);
+    assert.deepEqual(['herb', 'grain', 'timber', 'diamond'].map(named), [['🌿', 'Herbs'], ['🌾', 'Grain'], ['🪵', 'Timber'], ['💎', 'Diamonds']]);
+    // a kind nobody knows: the pickaxe and the tracker's own word; no estimate, no level, no kingdom
+    assert.equal(gatherLine(entry({ tag: '' }), gather({ kind: null, type: 'ore_1', level: null, endsAt: null }), { kid: null, scanAt: null }, NOW), '⛏️ **QueenSirox** is gathering ore\\_1 at **X 512 : Y 390** · time left unknown · scan age unknown · 10:15 ST');
+    assert.match(toTelegramHtml(gatherLine(entry(), gather(), view, NOW)), /^🌿 <b>QueenSirox<\/b> \[STBF\] is gathering Herbs/);
+});
+
+test('the time left: hours and minutes, minutes, under a minute, days; past the estimate it says so', () => {
+    const minutes = (n) => n * 60_000;
+    assert.deepEqual([minutes(165), minutes(125), minutes(47), minutes(59.6), 20_000, 0, -5000, minutes(27 * 60)].map(formatLeft), ['~2 h 45 min left', '~2 h 05 min left', '~47 min left', '~1 h 00 min left', 'under 1 min left', 'estimated to be over', 'estimated to be over', '~1 d 3 h left']);
+});
+
 test('names are escaped for Discord and turned into bold Telegram HTML without the backslashes', () => {
     const line = alertLine(entry({ nick: 'a_b*c<d>&', tag: 'X_Y' }), NOW);
     assert.match(line, /^⚔️ \*\*a\\_b\\\*c<d\\>&\*\* \[X\\_Y\] unshielded/);
@@ -32,17 +48,19 @@ test('names are escaped for Discord and turned into bold Telegram HTML without t
     assert.equal(toTelegramHtml('plain <b> & text'), 'plain &lt;b&gt; &amp; text');
 });
 
-test('what changed in the list: players added or removed, switched off or on; nothing for no change', () => {
+test('what changed in the list: players added or removed, the notifications switched off or on; nothing for no change', () => {
     const list = (active, players) => ({ active, players });
     assert.deepEqual(listChangeLines(list(true, { 1: 'Anna' }), list(true, { 1: 'Anna', 2: 'Bob_x' })), ['📋 **Watch list changed**', '+ **Bob\\_x**']);
-    assert.deepEqual(listChangeLines(list(true, { 1: 'Anna', 2: 'Bob' }), list(false, { 1: 'Anna' })), ['📋 **Watch list changed**', '⏸ switched off', '− **Bob**']);
-    assert.deepEqual(listChangeLines(list(false, {}), list(true, {})), ['📋 **Watch list changed**', '▶️ switched on']);
+    assert.deepEqual(listChangeLines(list(true, { 1: 'Anna', 2: 'Bob' }), list(false, { 1: 'Anna' })), ['📋 **Watch list changed**', '⏸ notifications off', '− **Bob**']);
+    assert.deepEqual(listChangeLines(list(false, {}), list(true, {})), ['📋 **Watch list changed**', '▶️ notifications on']);
     assert.equal(listChangeLines(list(true, { 1: 'Anna' }), list(true, { 1: 'Renamed label' })), null);
 });
 
 test('the greeting, the private bot line, the server time and the ages', () => {
-    assert.deepEqual(welcomeLines({ kid: 127, active: true, players: [{ nick: 'Anna', tag: 'STBF' }, { nick: 'Bob', tag: '' }] }).slice(3), ['Watching on K127:', '• **Anna** [STBF]', '• **Bob**']);
-    assert.deepEqual(welcomeLines({ kid: 127, active: false, players: [] }).slice(3), ['Watching on K127 (switched off):', '• nobody yet']);
+    assert.deepEqual(welcomeLines({ kid: 127, active: true, players: [{ nick: 'Anna', tag: 'STBF' }, { nick: 'Bob', tag: '' }] }).slice(4), ['Watching on K127:', '• **Anna** [STBF]', '• **Bob**']);
+    assert.deepEqual(welcomeLines({ kid: 127, active: false, players: [] }).slice(4), ['Watching on K127 (notifications off):', '• nobody yet']);
+    assert.match(welcomeLines({ kid: 127, active: true, players: [] })[0], /or starts gathering resources\.$/);
+    assert.equal(welcomeLines({ kid: 127, active: true, players: [] })[2], '🌿 herbs · 🌾 grain · 🪵 timber · 💎 diamonds');
     assert.equal(privateBotLine(5), 'Private bot. Your chat id is 5: ask the owner to add it to TELEGRAM_CHAT_ID.');
     assert.equal(serverTime(new Date('2026-12-26T01:30:00Z')), '23:30 ST');
     assert.deepEqual([formatAge(NOW.getTime() - 138 * 60_000, NOW), formatAge(NOW.getTime() - 27 * 3_600_000, NOW), formatAge(null, NOW)], ['138 min', '1 d 3 h', null]);

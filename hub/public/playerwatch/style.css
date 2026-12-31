@@ -13,6 +13,10 @@
     --warn: #c9a227;
     --unshielded: #e5484d;
     --shielded: #3b82f6;
+    --grain: #d9b23c;
+    --herb: #4cc38a;
+    --timber: #a8743f;
+    --diamond: #5ec8e8;
 }
 body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: var(--surface); color: var(--text); }
 input[type='text'] { background: var(--surface-3); color: inherit; border: 1px solid #444; border-radius: 4px; padding: 7px 10px; font: inherit; }
@@ -59,18 +63,47 @@ tr.shielded td:first-child { box-shadow: inset 3px 0 0 var(--shielded); }
 .remove { padding: 2px 8px; color: var(--text-2); background: none; border-color: transparent; }
 .remove.sure { color: var(--unshielded); border-color: var(--unshielded); }
 
+/* a player's gatherings: a line each within their row (the row has no line below it, the last gathering has), the resource's picture or a coloured dot first */
+tr.has-gathers td { border-bottom: 0; }
+tr.gathering td { padding: 2px 8px 3px; font-size: 13px; border-bottom: 0; }
+tr.gathering td:first-child { padding-left: 20px; }
+tr.gathering.last td { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+tr.gathering .icon { width: 18px; height: 18px; vertical-align: -4px; margin-right: 6px; }
+tr.gathering .swatch { margin-right: 8px; }
+.gather-what { font-weight: 600; }
+.gather-left { color: var(--text-2); }
+.gather-left.over { font-style: italic; }
+.swatch.gather-grain { background: var(--grain); }
+.swatch.gather-herb { background: var(--herb); }
+.swatch.gather-timber { background: var(--timber); }
+.swatch.gather-diamond { background: var(--diamond); }
+.swatch.gather-unknown { background: var(--text-2); }
+
 /* the map: a square playfield with a few grid lines; a dot per player, red or blue, with the name beside it */
 .map svg { display: block; width: 100%; height: auto; }
 .map .player circle { stroke: var(--surface); stroke-width: 3; vector-effect: non-scaling-stroke; fill: var(--unshielded); }
 .map .player.shielded circle { fill: var(--shielded); }
 .map .player text { fill: var(--text); font-size: 26px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
 .map .player.hot circle { stroke: #fff; }
+/* a field somebody gathers on: its picture (a coloured dot without one) on a dark disc, the time left beside it, and a dashed line to the player's city in the colour of their shield */
+.map .gather-line { stroke-width: 2; stroke-dasharray: 7 7; vector-effect: non-scaling-stroke; opacity: 0.85; fill: none; }
+.map .gather-line.unshielded { stroke: var(--unshielded); }
+.map .gather-line.shielded { stroke: var(--shielded); }
+.map .gather-back { fill: var(--surface); fill-opacity: 0.82; stroke: var(--text-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.map .gather-dot { stroke: var(--surface); stroke-width: 2; vector-effect: non-scaling-stroke; fill: var(--text-2); }
+.map .gather-dot.grain { fill: var(--grain); }
+.map .gather-dot.herb { fill: var(--herb); }
+.map .gather-dot.timber { fill: var(--timber); }
+.map .gather-dot.diamond { fill: var(--diamond); }
+.map .gather text { fill: var(--text); font-size: 24px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
+.map .gather.hot .gather-back { stroke: #fff; }
 .map .note { margin: 8px 0 0; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; }
 .legend-item { white-space: nowrap; }
 .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
 .swatch.unshielded { background: var(--unshielded); }
 .swatch.shielded { background: var(--shielded); }
+.swatch.gathering { width: 18px; height: 0; border-radius: 0; border-top: 2px dashed var(--text-2); background: none; vertical-align: middle; }
 
 /* the admin's part: the add form, and where the alerts go */
 #admin { margin-top: 28px; }

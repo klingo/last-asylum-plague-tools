@@ -121,7 +121,7 @@ test('the views of a server are kept apart: the caravans, and the visitors of ou
     assert.deepEqual(visitors.body.players.map((p) => [p.nick, p.home]), [['Other', 99], ['Guest', 108]]); // the stronger first
     assert.deepEqual([visitors.body.kid, visitors.body.total], [127, 3]);
     assert.equal((await list(env, 98)).body.caravans.length, 1);
-    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/127?layers=cities,thieves,mechs,royal_city', '/v1/map/98?layers=caravans']);
+    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/127', '/v1/map/98?layers=caravans']);
 });
 
 test('the visitors are the home server of the profile, so a move to another server follows it', async () => {
@@ -129,7 +129,7 @@ test('the visitors are the home server of the profile, so a move to another serv
     await putDoc(env.DB, 'plunder', 'state', { me: { nick: 'Klingo', abbr: 'SoIM', kid: 88, x: 5, y: 6 }, targets: {} });
     assert.equal((await look(env, 'GET', '/foreigners?kid=127')).body.error, 'server_not_offered');
     assert.equal((await look(env, 'GET', '/foreigners?kid=88')).body.players.length, 1);
-    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/88?layers=cities,thieves,mechs,royal_city']);
+    assert.deepEqual(api.calls.map((c) => c.path), ['/v1/map/88']);
 });
 
 test('what the tracker says is told with its own reason: no Pro key, a limit, no answer, text, a new format, no key left', async () => {

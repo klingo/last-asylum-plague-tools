@@ -193,7 +193,7 @@ test('every public route asks the tracker for nothing but one map of an offered 
         for (const path of paths) await look(env, 'GET', path, at(round * 0.5));
         for (const path of ['/api/squads/data', '/api/ranks/latest', '/api/config']) await call(env, path, { password: null });
     }
-    assert.deepEqual(api.calls.map((c) => c.path).sort(), ['/v1/map/127?layers=cities,thieves,mechs,royal_city', '/v1/map/98?layers=caravans']); // once each, the second round was kept
+    assert.deepEqual(api.calls.map((c) => c.path).sort(), ['/v1/map/127', '/v1/map/98?layers=caravans']); // once each, the second round was kept
 });
 
 test('a scan that finishes soon after the page was loaded still gets its new map: the lease of a finished read is let go', async () => {
@@ -412,15 +412,17 @@ test('the home pages scan themselves, with the home key, only where the cron doe
 });
 
 test('the home server\'s map is read with the home key, once for every page, and every other map with the pool\'s keys', async () => {
-    const needs = { foreigners: ['cities'], thieves: ['thieves'], territory: ['mechs', 'royal_city'], playerwatch: ['cities'] };
+    const needs = { foreigners: ['cities'], thieves: ['thieves'], territory: ['mechs', 'royal_city'], playerwatch: ['cities', 'resources'] };
     assert.deepEqual(Object.keys(HOME_VIEW.builds).sort(), Object.keys(needs).sort(), 'a view of the home map without its layers listed here');
-    for (const [view, layers] of Object.entries(needs)) for (const layer of layers) assert.ok(HOME_VIEW.layers.split(',').includes(layer), `${view} needs the ${layer} layer`);
+    // the home map is read with no `layers` (all of them): if that ever changes to a list, it has to hold what every view needs
+    const read = HOME_VIEW.layers === null ? null : HOME_VIEW.layers.split(',');
+    for (const [view, layers] of Object.entries(needs)) for (const layer of layers) assert.ok(read === null || read.includes(layer), `${view} needs the ${layer} layer`);
 
     const api = mapApi({ maps: { 98: mapOf(98, []), 127: citiesOf(127, []) } });
     const split = makeEnv({ LAT_API_KEYS: 'pool', PLAYERWATCH_API_KEY: 'own', PRO_DAILY_BUDGET: 900 });
     await look(split, 'GET', '/foreigners?kid=127', at(0));
     await list(split, 98, at(0));
-    assert.deepEqual(api.calls.map((c) => [c.path, c.key]), [['/v1/map/127?layers=cities,thieves,mechs,royal_city', 'own'], ['/v1/map/98?layers=caravans', 'pool']]);
+    assert.deepEqual(api.calls.map((c) => [c.path, c.key]), [['/v1/map/127', 'own'], ['/v1/map/98?layers=caravans', 'pool']]);
 });
 
 test('a key without a Pro membership is taken out for the day, and the other one scans', async () => {

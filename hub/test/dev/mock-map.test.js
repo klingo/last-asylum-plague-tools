@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { mapAt, mockChanges, mockRanks, mockScans, mockServers } from '../../dev/mock-map.js';
+import { mapAt, mockChanges, mockRanks, mockScans, mockServers, watchedCities } from '../../dev/mock-map.js';
 import { getDoc } from '../../src/db.js';
 import { tick } from '../../src/tools/ranks/job.js';
 import { findCaravans } from '../../src/tools/caravans/caravans.js';
@@ -73,9 +73,11 @@ test('the mock servers and boards are what the world rank sweep reads: it finish
     assert.ok(boards.power.rows[0][4] > 1, 'stronger servers are ahead of its best player');
 });
 
-test('the mock map lists made-up territories only when `mechs` is asked for, and the Territory Plan reads them', async () => {
+test('the mock map answers every layer when none is asked for, and made-up territories only when `mechs` is among them, which the Territory Plan reads', async () => {
     const { findTerritories } = await import('../../src/tools/territory/territory.js');
-    assert.equal(mapAt(FIXTURE, NOW).mechs, undefined);
+    assert.deepEqual(mapAt(FIXTURE, NOW).layers, ['cities', 'resources', 'thieves', 'caravans', 'mechs', 'royal_city']);
+    assert.equal(mapAt(FIXTURE, NOW).mechs.length, 12);
+    assert.equal(mapAt(FIXTURE, NOW, 'cities,thieves').mechs, undefined);
     const found = findTerritories(mapAt(FIXTURE, NOW, 'cities,thieves,mechs,royal_city'), NOW);
     assert.equal(found.total, 12);
     assert.equal(found.tiles.filter((t) => t.tag === 'SOIM').length, 4);
@@ -83,6 +85,19 @@ test('the mock map lists made-up territories only when `mechs` is asked for, and
     assert.deepEqual([left('962:412'), left('812:337')], [54, 80]); // protected, held or not
     assert.equal(found.tiles.find((t) => t.id === '962:337').protectedUntil, null);
     assert.equal(found.royal.tag, 'FLOK'); // the Royal City's holder, from the `royal_city` layer
+});
+
+test('the mock map has resources, some gathered by the watched players, with the live rows\' fields and a time left', () => {
+    const rows = mapAt(FIXTURE, NOW, 'resources', 60).resources;
+    assert.equal(mapAt(FIXTURE, NOW, 'cities').resources, undefined);
+    const watched = new Set(watchedCities(FIXTURE).map((city) => city.player_id));
+    const gathered = rows.filter((row) => row.gatherer);
+    assert.deepEqual(Object.keys(rows[0]), ['x', 'y', 'resource_id', 'type', 'level', 'capacity', 'amount', 'gatherer', 'gather_per_hour', 'gather_started_at']);
+    assert.equal(gathered.filter((row) => watched.has(row.gatherer.player_id)).length, 4);
+    assert.equal(gathered.filter((row) => !watched.has(row.gatherer.player_id)).length, 1); // somebody who isn't watched gathers too
+    const scannedAt = NOW / 1000 - 60;
+    for (const row of gathered) assert.ok(row.gather_started_at + (row.amount / row.gather_per_hour) * 3600 > scannedAt, 'every gathering is still on at the scan');
+    assert.ok(rows.every((row) => row.x >= 1 && row.x <= 999 && row.y >= 1 && row.y <= 999));
 });
 
 test('the seeded changes are older ones, and the first read of the mock map finds three more through the real code', () => {

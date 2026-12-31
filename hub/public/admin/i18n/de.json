@@ -33,7 +33,7 @@
     },
     "playerwatch": {
       "name": "Heimat-Kartenscan & Player Watch",
-      "text": "Startet einen Scan der Karte des Heimat-Königreichs, sobald Schlüssel und Königreich es erlauben (etwa alle 10 Minuten), ob jemand hinschaut oder nicht; Gebietsplan, Diebesjagd und Allianzen & Besucher lesen die Karte dann nur noch. Solange Player Watch eingeschaltet ist, liest er außerdem die beobachteten Spieler aus der Karte und meldet, was sich geändert hat."
+      "text": "Startet einen Scan der Karte des Heimat-Königreichs, sobald Schlüssel und Königreich es erlauben (etwa alle 10 Minuten), ob jemand hinschaut oder nicht; Gebietsplan, Diebesjagd und Allianzen & Besucher lesen die Karte dann nur noch. Außerdem liest er für Player Watch die beobachteten Spieler aus der Karte; Player Watch meldet, was sich geändert hat, solange seine Benachrichtigungen an sind."
     }
   },
   "result": {

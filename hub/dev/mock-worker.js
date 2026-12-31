@@ -10,7 +10,7 @@
  *    which is what makes server 88 the home server and AP3X "our alliance", as in the fixture, and the world rank sweep is run for the last
  *    three days (the real job, on the mock servers), so that the World ranks page has data and a history at once, and the Squad ranking gets
  *    40 made-up players with 30 days of squads (`mockSquads`, written straight into the database as the job would have: the tracker's player
- *    routes stay down, so the job itself finds nothing to read), and Player Watch is switched on with six players of the map's fixture (the
+ *    routes stay down, so the job itself finds nothing to read), and Player Watch is switched on with six players of the map's fixture, their readings and gatherings (the map's `resources`: herbs, grain and timber, diamonds, and one gatherer who isn't watched) already kept as a tick would have, so the page shows them at once (the
  *    tracker's player routes being down, adding one on the page fails: a firing of an odd minute, `/cdn-cgi/handler/scheduled?time=<seconds>`, runs its tick);
  *  - the Territory Plan's recent changes are seeded too (`mockChanges`: 26 older ones, and a snapshot that differs from the made-up territories in three tiles, so that the first map read finds three more) while no change is stored;
  *  - the Caravan Rides page gets 40 made-up trips over 20 days (`mockTrips`, written straight into the database as the job would have: the tracker's history route stays down);
@@ -27,7 +27,8 @@ import { API, SITE } from '../src/tracker/client.js';
 import { entryFromProfile } from '../src/tools/plunder/watchlist.js';
 import fixture from '../test/fixtures/map-88.json';
 import { changeRowId } from '../src/tools/territory/changes.js';
-import { mapAt, mockChanges, mockRanks, mockScans, mockServers } from './mock-map.js';
+import { findWatched, readingOfPlayer } from '../src/tools/playerwatch/detect.js';
+import { mapAt, mockChanges, mockRanks, mockScans, mockServers, watchedCities } from './mock-map.js';
 import { caravanRideStatements } from './mock-caravan-rides.js';
 import { mockSquads } from './mock-squads.js';
 
@@ -74,8 +75,20 @@ async function seed(env) {
         await putDoc(env.DB, 'plunder', 'state', { me, meName: 'Mock Player', targets: {}, refreshedAt: new Date().toISOString(), lastAttemptAt: null });
     }
     if (!(await getDoc(env.DB, 'playerwatch', 'list'))) {
-        const watched = fixture.cities.filter((city) => city.home_server === fixture.server).slice(0, 8).filter((_, i) => i !== 4 && i !== 5);
+        const watched = watchedCities(fixture);
         await putDoc(env.DB, 'playerwatch', 'list', { active: true, players: Object.fromEntries(watched.map((city) => [String(city.player_id), { name: city.name, addedAt: new Date().toISOString() }])) });
+    }
+    // what the tick would have kept after one scan: the watched players' readings and their gatherings (`findWatched` of the mock map, the real code), so the page shows them
+    // without a firing of the cron; an older mock database with readings but no gatherings gets the gatherings added
+    const list = await getDoc(env.DB, 'playerwatch', 'list');
+    const seen = await getDoc(env.DB, 'playerwatch', 'seen');
+    if (list && !seen?.gathers) {
+        const nowMs = Date.now();
+        const uids = Object.keys(list.players);
+        const view = findWatched(mapAt(fixture, nowMs, 'cities,resources', 600), nowMs, uids); // scanned ten minutes ago
+        const gathers = Object.fromEntries(uids.map((uid) => [uid, view.gathers.filter((gather) => gather.uid === uid)]));
+        const readings = Object.fromEntries(view.players.map((player) => [player.id, readingOfPlayer(player, view)]));
+        await putDoc(env.DB, 'playerwatch', 'seen', seen ? { ...seen, gathers } : { kid: view.kid, scanAt: view.scanAt, bounds: view.bounds, lastScanAt: view.scanAt, players: readings, gathers, checked: {}, announced: null, stalledAt: null, since: null });
     }
     if (!env.MOCK_NO_TERRITORIES && (await latestDocs(env.DB, 'territory_change', 1)).length === 0) {
         const { snapshot, changes } = mockChanges(Date.now(), Number(env.SERVER));

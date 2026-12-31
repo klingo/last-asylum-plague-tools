@@ -1,7 +1,7 @@
 /**
  * The hub's one cron and what each firing does. A free account has 5 cron triggers for all its Workers, so the hub takes
  * one: every minute, and the time of the firing picks the job. A daily job takes its (even) minute, during the 02:00, 09:00 and 21:00 UTC hours only; every
- * other firing is Player Watch's (`tick`, which makes its own scans and posts, and does nothing while it is switched off), so the two never share
+ * other firing is Player Watch's (`tick`, which makes its own scans, follows the watched players and posts, unless its notifications are switched off), so the two never share
  * a run's 50 requests and 50 queries (`SCHEDULE`, which the admin page shows too):
  *
  *   02:30          the Plunder Watch's refresh

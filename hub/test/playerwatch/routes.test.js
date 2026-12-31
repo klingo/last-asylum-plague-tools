@@ -88,6 +88,16 @@ test('removing a player, switching on and off, and what the state shows of a pla
     assert.equal((await list()).active, true); // the switch survived the edit
 });
 
+test('the state gives each player the gatherings the Worker kept for them, and none for a player without (also from a document written before there were any)', async () => {
+    await putDoc(env.DB, 'playerwatch', 'list', { active: true, players: { 111: { name: 'Anna', addedAt: 'x' }, 222: { name: 'Bob', addedAt: 'x' } } });
+    const gather = { uid: '111', kind: 'herb', type: 'iron', resourceId: 308, level: 8, x: 512, y: 390, amount: 675_000, perHour: 180_000, startedAt: NOW - 3_600_000, endsAt: NOW + 9_900_000 };
+    const old = { kid: 127, scanAt: NOW, bounds: { min: 1, max: 1000 }, lastScanAt: NOW, players: {}, checked: {}, announced: null, stalledAt: null, since: null }; // no `gathers` in it
+    await putDoc(env.DB, 'playerwatch', 'seen', old);
+    assert.deepEqual((await api('/state', { password: VIEW })).body.players.map((p) => p.gathers), [[], []]);
+    await putDoc(env.DB, 'playerwatch', 'seen', { ...old, gathers: { 111: [gather] } });
+    assert.deepEqual((await api('/state', { password: VIEW })).body.players.map((p) => [p.uid, p.gathers]), [['111', [gather]], ['222', []]]);
+});
+
 test('the test message goes to every channel, and says so when none is set', async () => {
     assert.equal((await api('/test', { method: 'POST' })).body.error, 'no_channels');
     env = makeEnv({ DISCORD_WEBHOOK_URL: 'https://discord.test/hook', TELEGRAM_BOT_TOKEN: 'tok', TELEGRAM_CHAT_ID: '5' });

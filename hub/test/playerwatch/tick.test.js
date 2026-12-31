@@ -30,8 +30,33 @@ const city = (uid, name, x, y, shielded, tag = 'STBF') => ({
     skin_id: null,
 });
 
-/** The home map as the tracker answers it at `now`, scanned a minute before. */
-const mapOf = (now, cities) => ({ server: 127, scanned_at: now.getTime() / 1000 - 60, age_sec: 60, bounds: { min: 1, max: 1000 }, layers: ['cities', 'thieves', 'mechs'], cities, thieves: [], mechs: [] });
+/** The home map as the tracker answers it at `now`, scanned a minute before; with `resources` (a list of `field`s) it has that layer too, without it the map has none. */
+const mapOf = (now, cities, resources) => ({
+    server: 127,
+    scanned_at: now.getTime() / 1000 - 60,
+    age_sec: 60,
+    bounds: { min: 1, max: 1000 },
+    layers: ['cities', 'thieves', 'mechs', ...(resources ? ['resources'] : [])],
+    cities,
+    thieves: [],
+    mechs: [],
+    ...(resources ? { resources } : {}),
+});
+
+/** A field of the map's `resources` list that `uid` has been gathering for `hoursAgo` hours (T0 is the first scan's time): 675'000 at 180'000 an hour, 3.75 hours in all. */
+const field = (uid, x, y, hoursAgo = 1, extra = {}) => ({
+    x,
+    y,
+    resource_id: 308,
+    type: 'iron',
+    level: 8,
+    capacity: 675_000,
+    amount: 675_000,
+    gatherer: { player_id: uid, name: 'x' },
+    gather_per_hour: 180_000,
+    gather_started_at: T0.getTime() / 1000 - hoursAgo * 3600,
+    ...extra,
+});
 
 let env;
 let api;
@@ -54,8 +79,8 @@ function world(extra = {}) {
 const setList = (players, active = true) => putDoc(env.DB, 'playerwatch', 'list', { active, players: Object.fromEntries(players.map(([uid, name]) => [uid, { name, addedAt: T0.toISOString() }])) });
 const seen = () => getDoc(env.DB, 'playerwatch', 'seen');
 /** Runs a tick at `n` minutes after T0 against the map `cities` (the map is scanned a minute before). */
-async function at(n, cities) {
-    if (cities) api.maps[127] = mapOf(minutes(n), cities);
+async function at(n, cities, resources) {
+    if (cities) api.maps[127] = mapOf(minutes(n), cities, resources);
     await tick(env, minutes(n), { waitMs: 0 });
 }
 
@@ -69,7 +94,7 @@ beforeEach(() => {
 test('the first tick starts the home scan, reads the map once, tells an open player once and keeps what it saw', async () => {
     await setList([['111', 'Anna'], ['222', 'Bob']]);
     await at(0, [city(111, 'Anna', 500, 400, false), city(222, 'Bob', 300, 200, true)]);
-    assert.deepEqual(api.calls.map((c) => [c.method, c.path]), [['POST', '/v1/map/127/update'], ['GET', '/v1/map/127?layers=cities,thieves,mechs,royal_city']]);
+    assert.deepEqual(api.calls.map((c) => [c.method, c.path]), [['POST', '/v1/map/127/update'], ['GET', '/v1/map/127']]);
     assert.equal(posts.length, 1);
     assert.match(posts[0], /^⚔️ \*\*Anna\*\* \[STBF\] unshielded at \*\*X 500 : Y 400\*\* \(K127\) · power 189\.6M · scan 1 min old · 10:01 ST$/);
     const kept = await seen();
@@ -142,18 +167,30 @@ test('a changed list is told once, as a diff; the very first list is not; switch
     assert.equal(posts.length, 1);
     await setList([['222', 'Bob']], false);
     await at(6);
-    assert.deepEqual(posts[1].split('\n'), ['📋 **Watch list changed**', '⏸ switched off', '− **Anna**']);
+    assert.deepEqual(posts[1].split('\n'), ['📋 **Watch list changed**', '⏸ notifications off', '− **Anna**']);
     await at(8);
     assert.equal(posts.length, 2);
 });
 
-test('Player Watch switched off or empty only stops the notifications: the scan is made, but no map is read, no profile asked and nothing posted', async () => {
+test('with the notifications off the players are followed all the same, nothing is posted, and switching them on tells nothing old', async () => {
     await setList([['111', 'Anna']], false);
-    await at(0);
+    await at(0, [city(111, 'Anna', 500, 400, true)], [field(111, 512, 390)]);
+    await at(11, [city(111, 'Anna', 501, 401, false)], [field(111, 512, 390), field(111, 520, 400, 0.2, { resource_id: 105, type: 'food', level: 5 })]); // she moved, dropped her shield and started a second gathering
+    assert.deepEqual(posts, []);
+    const kept = await seen();
+    assert.deepEqual([kept.players['111'].shielded, kept.players['111'].x, kept.gathers['111'].length], [false, 501, 2]); // all of it is kept: the page shows it
+    await setList([['111', 'Anna']], true);
+    await at(22, [city(111, 'Anna', 501, 401, false)], [field(111, 512, 390), field(111, 520, 400, 0.2, { resource_id: 105, type: 'food', level: 5 })]);
+    assert.deepEqual(posts, ['📋 **Watch list changed**\n▶️ notifications on']); // only the switch itself is told, nothing of the shield and the gathering from before
+    await at(33, [city(111, 'Anna', 501, 401, true)], [field(111, 512, 390), field(111, 520, 400, 0.2, { resource_id: 105, type: 'food', level: 5 })]);
+    assert.equal(posts.length, 1);
+});
+
+test('an empty list makes the scan but reads no map, asks no profile and posts nothing', async () => {
     await setList([], true);
     await at(2);
-    assert.deepEqual(api.calls.filter((c) => !c.path.startsWith('/v1/map/jobs/')).map((c) => [c.method, c.path]), [['POST', '/v1/map/127/update']]); // the job is followed (free) // the one scan (the kingdom's ten minutes keep the second away); the home pages read the map when they need it
-    assert.equal(posts.some((post) => /unshielded|moved|renamed/.test(post)), false); // no player news (a changed list is still told)
+    assert.deepEqual(api.calls.filter((c) => !c.path.startsWith('/v1/map/jobs/')).map((c) => [c.method, c.path]), [['POST', '/v1/map/127/update']]); // the job is followed (free) // the one scan; the home pages read the map when they need it
+    assert.equal(posts.some((post) => /unshielded|moved|renamed/.test(post)), false);
     assert.equal(await seen().then((doc) => doc?.scanAt ?? null), null);
 });
 
@@ -241,9 +278,81 @@ test('a run that waited for its scan keeps the map as read after the wait, so th
     await new Promise((resolve) => setTimeout(resolve, 300)); // the run is waiting for its scan (a real pause of two seconds)
     t.mock.timers.tick(13_000);
     await running;
-    const reads = () => api.calls.filter((c) => c.method === 'GET' && c.path.startsWith('/v1/map/127?')).length;
+    const reads = () => api.calls.filter((c) => c.method === 'GET' && c.path === '/v1/map/127').length;
     assert.equal(reads(), 1);
     const look = await caravans(new Request('https://hub.test/api/caravans/foreigners?kid=127'), env, '/foreigners', new Date(T0.getTime() + 14_000));
     assert.equal(look.status, 200);
     assert.equal(reads(), 1); // the map the run read is the one shown
+});
+
+test('a watched player who starts gathering is told in a message of its own, with the resource\'s emoji and the time left, once per gathering', async () => {
+    await setList([['111', 'Anna'], ['222', 'Bob']]);
+    const cities = [city(111, 'Anna', 500, 400, true), city(222, 'Bob', 300, 200, true)];
+    await at(0, cities, [field(111, 512, 390), field(333, 5, 5), { ...field(null, 6, 6), gatherer: null }]); // 333 isn't watched, the third field has nobody
+    assert.deepEqual(posts, ['🌿 **Anna** [STBF] is gathering Herbs (Lv.8) at **X 512 : Y 390** (K127) · ~2 h 45 min left · scan 1 min old · 10:01 ST']);
+    const kept = await seen();
+    assert.deepEqual(kept.gathers['111'].map((g) => [g.x, g.y, g.kind, g.endsAt - T0.getTime()]), [[512, 390, 'herb', 165 * 60_000]]);
+    assert.deepEqual(kept.gathers['222'], []);
+
+    // the next scan with the same gathering tells nothing; a second field, grain, is news; Bob's diamonds too, together in one message
+    await at(11, cities, [field(111, 512, 390), field(111, 520, 400, 0.2, { resource_id: 105, type: 'food', level: 5 }), field(222, 301, 201, 2, { resource_id: 501, type: 'diamond', level: 3, amount: 100_000, gather_per_hour: 25_000 })]);
+    assert.equal(posts.length, 2);
+    assert.deepEqual(posts[1].split('\n'), [
+        '🌾 **Anna** [STBF] is gathering Grain (Lv.5) at **X 520 : Y 400** (K127) · ~3 h 22 min left · scan 1 min old · 10:12 ST', // the second tick is 11 minutes after the first
+        '💎 **Bob** [STBF] is gathering Diamonds (Lv.3) at **X 301 : Y 201** (K127) · ~1 h 49 min left · scan 1 min old · 10:12 ST',
+    ]);
+
+    // one gathering ends, a new one starts on the same field later: the end is silent, the new start is told
+    await at(22, cities, [field(111, 520, 400, 0.4, { resource_id: 105, type: 'food', level: 5, gather_started_at: T0.getTime() / 1000 + 20 * 60 }), field(222, 301, 201, 2, { resource_id: 501, type: 'diamond', level: 3, amount: 100_000, gather_per_hour: 25_000 })]);
+    assert.equal(posts.length, 3);
+    assert.match(posts[2], /^🌾 \*\*Anna\*\* \[STBF\] is gathering Grain \(Lv\.5\) at \*\*X 520 : Y 400\*\*/);
+    assert.equal(posts.filter((post) => post.includes('Diamonds')).length, 1);
+});
+
+test('the gathering message comes after the shield news, as a message of its own', async () => {
+    await setList([['111', 'Anna']]);
+    await at(0, [city(111, 'Anna', 500, 400, false)], [field(111, 512, 390)]);
+    assert.equal(posts.length, 2);
+    assert.match(posts[0], /^⚔️ \*\*Anna\*\* \[STBF\] unshielded at /);
+    assert.match(posts[1], /^🌿 \*\*Anna\*\* \[STBF\] is gathering Herbs /);
+    assert.doesNotMatch(posts[0], /gathering/);
+});
+
+test('a map without a resources list tells nothing and forgets nothing; an untaken gathering stays pending and comes again; no channel, nothing waits', async () => {
+    await setList([['111', 'Anna']]);
+    const cities = [city(111, 'Anna', 500, 400, true)];
+    webhookStatus = 500;
+    await at(0, cities, [field(111, 512, 390)]);
+    assert.equal(posts.length, 1); // tried, not taken
+    assert.deepEqual((await seen()).gathers['111'] ?? [], []); // so it stays pending
+    await at(11, cities, [field(111, 512, 390)]);
+    assert.equal(posts.length, 2); // told again
+    webhookStatus = 204;
+    await at(22, cities, [field(111, 512, 390)]);
+    assert.equal(posts.length, 3);
+    assert.equal((await seen()).gathers['111'].length, 1);
+
+    await at(33, cities); // a map with no `resources` at all: nothing is compared, what was kept stays
+    assert.equal(posts.length, 3);
+    assert.equal((await seen()).gathers['111'].length, 1);
+    await at(44, cities, [field(111, 512, 390)]);
+    assert.equal(posts.length, 3); // the gathering is still the one that was told: not told again
+
+    env = makeEnv(); // no channel at all: nothing is posted, nothing waits
+    await setList([['111', 'Anna']]);
+    await at(0, cities, [field(111, 512, 390)]);
+    assert.equal((await seen()).gathers['111'].length, 1);
+});
+
+test('a player who leaves the list takes the kept gatherings with them, and a player added later who is gathering already is told once', async () => {
+    await setList([['111', 'Anna']]);
+    const cities = [city(111, 'Anna', 500, 400, true), city(222, 'Bob', 300, 200, true)];
+    await at(0, cities, [field(111, 512, 390), field(222, 301, 201)]);
+    assert.equal(posts.length, 1);
+    await setList([['222', 'Bob']]);
+    await at(11, cities, [field(111, 512, 390), field(222, 301, 201)]);
+    assert.equal(posts.length, 3); // the changed list (Anna out, Bob in), then Bob, who is gathering already
+    assert.match(posts[1], /^📋 \*\*Watch list changed\*\*/);
+    assert.match(posts[2], /^🌿 \*\*Bob\*\*/);
+    assert.deepEqual(Object.keys((await seen()).gathers), ['222']);
 });

@@ -52,14 +52,61 @@ export function mockChanges(nowMs, kid) {
     return { snapshot: { kid, scanAt: nowMs - 6 * H, tags, ids }, changes };
 }
 
+/** Every layer of the key API's map, in the order the tracker lists them (what `GET /v1/map/<server>` without `layers` answers). */
+const ALL_LAYERS = ['cities', 'resources', 'thieves', 'caravans', 'mechs', 'royal_city'];
+
+/** The players Player Watch's mock list holds: six of the fixture's own residents (dev/mock-worker.js seeds the list from them, `mockResources` lets some of them gather). */
+export const watchedCities = (fixture) => fixture.cities.filter((city) => city.home_server === fixture.server).slice(0, 8).filter((_, i) => i !== 4 && i !== 5);
+
 /**
- * The fixture as `GET /v1/map/88?layers=` answers it at `nowMs`: only the layers asked for (a comma list; none means all, `alliances` comes with
+ * The mock's `resources` layer in the shape of the live rows (`MapResource` in tracker_api/openapi.json): 24 made-up fields nobody gathers on and the gatherings of
+ * the watched players: one gathers herbs, one grain and timber (the timber nearly done), one diamonds (the live answer had no diamond mine, so its `type` here is
+ * a guess), and a player who isn't watched herbs too (Player Watch must leave it out). `scannedAt` is the scan's time in Unix seconds, the gatherings started
+ * hours before it.
+ */
+function mockResources(fixture, scannedAt) {
+    const [first, second, third] = watchedCities(fixture);
+    const other = fixture.cities.find((city) => city.home_server === fixture.server && !watchedCities(fixture).includes(city));
+    const spot = (city, dx, dy) => ({ x: Math.min(999, Math.max(1, city.x + dx)), y: Math.min(999, Math.max(1, city.y + dy)) });
+    const free = ['food', 'wood', 'iron'];
+    const nodes = Array.from({ length: 24 }, (_, i) => ({
+        x: 40 + ((i * 197) % 900),
+        y: 60 + ((i * 331) % 880),
+        resource_id: [101, 201, 301][i % 3] + (i % 10),
+        type: free[i % 3],
+        level: (i % 10) + 1,
+        capacity: 135_000 * ((i % 10) + 1),
+        amount: 135_000 * ((i % 10) + 1),
+        gatherer: null,
+        gather_per_hour: 0,
+        gather_started_at: null,
+    }));
+    const gathered = (city, row, perHour, hoursAgo, at) => ({
+        ...spot(city, ...at),
+        ...row,
+        capacity: row.amount,
+        gatherer: { player_id: city.player_id, name: city.name },
+        gather_per_hour: perHour,
+        gather_started_at: Math.round(scannedAt - hoursAgo * 3600),
+    });
+    return [
+        ...nodes,
+        gathered(first, { resource_id: 308, type: 'iron', level: 8, amount: 675_000 }, 181_439, 1, [55, -40]),
+        gathered(second, { resource_id: 110, type: 'food', level: 10, amount: 2_160_000 }, 426_600, 0.5, [-60, 35]),
+        gathered(second, { resource_id: 206, type: 'wood', level: 6, amount: 810_000 }, 162_000, 4.7, [40, 70]),
+        gathered(third, { resource_id: 501, type: 'diamond', level: 3, amount: 100_000 }, 25_000, 1, [-45, -50]),
+        gathered(other, { resource_id: 305, type: 'iron', level: 5, amount: 337_500 }, 150_119, 0.2, [70, 30]),
+    ];
+}
+
+/**
+ * The fixture as `GET /v1/map/88?layers=` answers it at `nowMs`: only the layers asked for (a comma list; none means all of them, `alliances` comes with
  * `cities`), the tracker's own clock at `nowMs` and every thief's and caravan's time moved by the age of the fixture. `scanAgeSec` is how old
  * the scan is (the fixture's own where not given).
  */
 export function mapAt(fixture, nowMs, layers = '', scanAgeSec = fixture.age_sec) {
     const delta = nowMs / 1000 - (fixture.scanned_at + fixture.age_sec);
-    const asked = layers ? layers.split(',') : ['cities', 'thieves', 'caravans'];
+    const asked = layers ? layers.split(',') : ALL_LAYERS;
     const map = {
         quota: { limit: 2000, used: 1, remaining: 1999, patron: true, pro: true, resets: '00:00 UTC' },
         server: fixture.server,
@@ -81,6 +128,7 @@ export function mapAt(fixture, nowMs, layers = '', scanAgeSec = fixture.age_sec)
             protected_until: hours ? Math.round(nowMs / 1000 + hours * 3600) : null,
         }));
     if (asked.includes('royal_city')) map.royal_city = { x: 500, y: 500, alliance: { id: idOf('FLOK'), tag: 'FLOK', name: 'Made-up FLOK', server: fixture.server }, king: { name: 'Made-up king' } };
+    if (asked.includes('resources')) map.resources = mockResources(fixture, map.scanned_at);
     if (asked.includes('caravans')) map.caravans = fixture.caravans.map((c) => ({ ...c, departed_at: c.departed_at + delta, arrives_at: c.arrives_at + delta }));
     return map;
 }

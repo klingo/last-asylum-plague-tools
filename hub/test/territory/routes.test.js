@@ -95,7 +95,7 @@ test("the map is the home server's `mechs` list: one row per tile with its holde
     ]); // the Royal City is not a tile to hold
     assert.deepEqual([answer.body.kid, answer.body.total], [127, 4]);
     assert.ok(answer.body.scanAt < answer.body.serverMs);
-    assert.deepEqual(api.calls.map((c) => [c.method, c.path]), [['GET', '/v1/map/127?layers=cities,thieves,mechs,royal_city']]);
+    assert.deepEqual(api.calls.map((c) => [c.method, c.path]), [['GET', '/v1/map/127']]);
     await call(env, '/api/thieves/list', { password: ACTION });
     await call(env, '/api/caravans/foreigners?kid=127', { password: null });
     assert.equal(api.calls.length, 1, 'the territories, the thieves and the visitors are one scan');

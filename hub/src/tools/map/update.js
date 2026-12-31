@@ -112,7 +112,7 @@ export function keyWait(status, body, nowMs) {
 
 /**
  * Where to read the map of a finished scan: the job's `map_url` (the docs say "when it is done, read `map_url`"; its shape was not seen yet), as a path on the
- * key API with the layers asked for, or null where there is none or it is not an address of the key API's own map (the key is never sent anywhere else).
+ * key API with the layers asked for (none, `layers` null: all of them, so no `layers` parameter), or null where there is none or it is not an address of the key API's own map (the key is never sent anywhere else).
  */
 export function scanMapPath(mapUrl, layers) {
     if (typeof mapUrl !== 'string' || !mapUrl) return null;
@@ -123,7 +123,8 @@ export function scanMapPath(mapUrl, layers) {
         return null;
     }
     if (url.origin !== API || !/^\/v1\/map\/\d+$/.test(url.pathname)) return null;
-    url.searchParams.set('layers', layers);
+    if (layers) url.searchParams.set('layers', layers);
+    else url.searchParams.delete('layers');
     return `${url.pathname}${url.search}`;
 }
 

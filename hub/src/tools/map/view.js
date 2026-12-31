@@ -6,7 +6,7 @@
  * The maps come from the tracker's key API (`GET /v1/map/<server>?layers=...`, a Pro key: only keys of `MAP_KEYS` that have not answered `pro_required` today are used, as for the scans, and a read that gets that answer takes its key out for the day; one request of the key each time,
  * a few MB for the cities), of which only the filtered answer is kept: the raw map would cost more CPU to store than a free
  * Worker has. Our own server is read in one request for everything its pages show (`HOME_VIEW`: the visitors, the thieves and the territories,
- * `layers=cities,thieves,mechs,royal_city`), so Visitors, Thief Hunt and the Territory Plan are always the same map; a bubble server is read for its caravans (`LIST_VIEW`) and a raid server for its cities (`raidView`), both in `../caravans/index.js`. The pages are public, so they must
+ * every layer: no `layers` parameter), so Visitors, Thief Hunt, the Territory Plan and Player Watch are always the same map; a bubble server is read for its caravans (`LIST_VIEW`) and a raid server for its cities (`raidView`), both in `../caravans/index.js`. The pages are public, so they must
  * not decide what the key is spent on:
  *  - only the offered servers (`public/caravans/servers.js`) are looked at, anything else is `server_not_offered` before a cache or
  *    the tracker is touched; nothing is asked of the tracker for a request that can be answered from what is kept;
@@ -37,13 +37,13 @@ import { callsLeft, countCall, readMapDocs } from './usage.js';
 /** How long one run holds the right to read a view's map (ms). */
 const VIEW_LEASE_MS = 30_000;
 
-// What a read of a map is, a `group` of views: `layers` it asks for, `builds` (view name > how the view is built from the tracker's map; all are kept from the one read; a build
+// What a read of a map is, a `group` of views: `layers` it asks for (a comma list; null asks for none, so the tracker answers with all of them), `builds` (view name > how the view is built from the tracker's map; all are kept from the one read; a build
 // gets the map, the time and the group's `context`, if it has one, which is read only when the map is), `afterRead` (an optional hook, `(env, built)`, run once the views are kept: the home map's records the territories' changes) and `log` (how a look at each is logged). Our own
-// server's map is read once for the visitors, the thieves, the territories and Player Watch's players (`HOME_VIEW`: a new page of the home server adds its layer and its build here, never a read of its own:
+// server's map is read once, with every layer, for the visitors, the thieves, the territories and Player Watch's players and gatherings (`HOME_VIEW`: a new page of the home server adds its build here, never a read of its own:
 // the home key's one read is what all of them share); the caravans' and the raid's groups for the other servers are in `../caravans/index.js`.
 export const HOME_VIEW = {
     group: 'home',
-    layers: 'cities,thieves,mechs,royal_city',
+    layers: null, // all of them: cities, resources, thieves, caravans, mechs and royal_city (the paid plan has the CPU for it; Player Watch needs `cities` and `resources`, the pages the rest)
     builds: { foreigners: findForeigners, thieves: findThieves, territory: findTerritories, playerwatch: findWatched },
     context: watchedUids, // the uids Player Watch follows: the view of them is built from the same read
     afterRead: (env, built) => recordChanges(env, built.territory),
@@ -127,7 +127,7 @@ export async function readView(name, group, kid, env, now, { watch = false } = {
     // the home server's map is read with Player Watch's own key, if it has one, and nothing else (whoever asks: the cron, or a page); every other map with the pool's keys
     const own = watch || (group === HOME_VIEW && homeKeyReserved(env, storedSlots, now)) ? watchKeyIndex(env) : null;
     const proKeys = own === null ? usableKeys(latKeysOf(env).length, env.MAP_KEYS, storedSlots?.notPro, utcDay(now)) : [own];
-    const [result] = await askApi(env, [scanPath ?? `/v1/map/${kid}?layers=${group.layers}`], { fresh: false, keep: false, only: proKeys.length ? proKeys : undefined, now });
+    const [result] = await askApi(env, [scanPath ?? (group.layers ? `/v1/map/${kid}?layers=${group.layers}` : `/v1/map/${kid}`)], { fresh: false, keep: false, only: proKeys.length ? proKeys : undefined, now });
     if (lacksPro(result)) await putDoc(env.DB, 'map', 'slots', { nextAt: {}, ...storedSlots, notPro: withNotPro(storedSlots?.notPro, result.keyIndex, now) });
     let failure;
     if (result?.ok) {

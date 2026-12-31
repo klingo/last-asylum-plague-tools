@@ -7,7 +7,7 @@
  *    pages and scripts against ours (`src/routes.js`; `x-ignored-routes` in the spec lists what is left out on purpose).
  * 2. Every answer against its schema (`src/validate.js`): a field that is new, missing or of another type is a problem.
  *    The key API's routes cost about 10 requests of the key's quota in all; the website's routes are free and are asked
- *    half a second apart (be easy on the site). `--no-map` skips the map (a Pro key's `/v1/map`, about 3 MB: one request). The raw answers are saved in the
+ *    half a second apart (be easy on the site). `--no-map` skips the map (a Pro key's `/v1/map` with all layers, 2 to 3 MB: one request). The raw answers are saved in the
  *    git-ignored `samples/<operationId>.json`.
  *
  * `--offline` checks the saved samples instead of calling anything (no key, no network; for after an edit of the spec).
@@ -66,7 +66,7 @@ export function probes(args) {
         { operationId: 'getAlliance', host: API, key: true, path: (ctx) => `/v1/alliances/${ctx.aid}` },
         { operationId: 'getAllianceCaravanHistory', host: API, key: true, path: (ctx) => `/v1/alliances/${ctx.aid}/caravans/history?limit=3` },
         { operationId: 'getQuota', host: API, key: true, path: () => '/v1/quota' },
-        ...(args.map ? [{ operationId: 'getMap', host: API, key: true, path: () => `/v1/map/${args.server}?layers=cities,thieves,caravans` }] : []),
+        ...(args.map ? [{ operationId: 'getMap', host: API, key: true, path: () => `/v1/map/${args.server}` }] : []),
         { operationId: 'getStatus', host: API, key: false, path: () => '/v1/status' },
         site('getGameStatus', () => '/api/game-status'),
         site('getSitePlayer', (ctx) => `/api/players/${ctx.uid}`),

@@ -33,7 +33,7 @@
     },
     "playerwatch": {
       "name": "Home map scan & Player Watch",
-      "text": "Starts a scan of the home kingdom's map as soon as the key and the kingdom allow it (about every 10 minutes), whether anybody looks or not, so the Territory Plan, Thief Hunt and Alliances & Visitors only read the map. While Player Watch is switched on it also reads the watched players from the map and posts what changed."
+      "text": "Starts a scan of the home kingdom's map as soon as the key and the kingdom allow it (about every 10 minutes), whether anybody looks or not, so the Territory Plan, Thief Hunt and Alliances & Visitors only read the map. It also reads the watched players from the map for Player Watch, which posts what changed while its notifications are on."
     }
   },
   "result": {

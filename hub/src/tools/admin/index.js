@@ -12,7 +12,7 @@ import { keyStatus } from '../../tracker/index.js';
 import { readLog, watchKeyIndex } from '../../tracker/keys.js';
 import { scansOn, setScans } from '../map/cron-switch.js';
 import { mapBudget, callsLeft, readUsage } from '../map/usage.js';
-import { isWatching, loadDocs } from '../playerwatch/list.js';
+import { isNotifying, loadDocs } from '../playerwatch/list.js';
 import { slotOf } from '../squads/job.js';
 
 export const QUOTA_MAX_AGE = 10 * 60_000;
@@ -46,14 +46,14 @@ async function mapCalls(env, now) {
 }
 
 /**
- * The recurring jobs (cron.js `RECURRING`) as `{ name, everyMinutes, ...state }`. Player Watch: `scans` (the cron scans the home server, the switch of this page), `on` (Player Watch is switched on with players to watch: only its notifications), `key` (the number of the key its scans use, 1-based like the keys table;
+ * The recurring jobs (cron.js `RECURRING`) as `{ name, everyMinutes, ...state }`. Player Watch: `scans` (the cron scans the home server, the switch of this page), `on` (Player Watch's notifications are switched on and there are players to watch), `key` (the number of the key its scans use, 1-based like the keys table;
  * null where it has no key of its own and takes any), `last` the map it last handled: `ok`, or `stalled` while no new map came for a long time.
  */
 async function recurringJobs(env) {
     const { list, seen } = await loadDocs(env);
     const key = watchKeyIndex(env);
     const state = {
-        playerwatch: { scans: await scansOn(env), on: isWatching(list), key: key === null ? null : key + 1, last: seen.scanAt ? { at: new Date(seen.scanAt).toISOString(), state: seen.stalledAt === null ? 'ok' : 'stalled' } : null },
+        playerwatch: { scans: await scansOn(env), on: isNotifying(list), key: key === null ? null : key + 1, last: seen.scanAt ? { at: new Date(seen.scanAt).toISOString(), state: seen.stalledAt === null ? 'ok' : 'stalled' } : null },
     };
     return Object.entries(RECURRING).map(([name, { everyMinutes }]) => ({ name, everyMinutes, ...state[name] }));
 }

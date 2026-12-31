@@ -1,13 +1,13 @@
 /**
- * Player Watch, shown by `public/playerwatch/`: a list of players (set by the admin on the page) that the Worker keeps an eye on, and tells Discord and / or
+ * Player Watch, shown by `public/playerwatch/`: a list of players (set by the admin on the page) that the Worker keeps an eye on, and (with the notifications switched on) tells Discord and / or
  * Telegram when one of them drops their shield, moves, changes their name or changes their alliance (also to or from none). The page shows the same on
  * the map: the players' last position, red if unshielded, blue if shielded. The texts posted are `messages.js`, the channels `notify.js`, what is
  * compared `detect.js`, the stored documents `list.js`.
  *
  * Where the data comes from: a player's position and shield are only as new as the tracker's last scan of the game map (a profile's `?fresh=1` doesn't
  * change that), so the Worker makes the scans: its cron scans the home server (`scanForWatch` in
- * `../map/index.js`, on whether Player Watch is switched on or not, only the admin page's switch for the scans stops it, and then the home server's pages scan it themselves: the same slots, kingdom gap, day's map budget and leases as a page's poll; one scan per key every 10 minutes and the tracker takes a kingdom only every 10 minutes, so a reading about every 10 minutes; with `PLAYERWATCH_API_KEY` set its scans, map reads and
- * profile lookups use that key alone) and, while Player Watch is switched on, its map is read once per scan for everything the home pages show; the watched players
+ * `../map/index.js`, whether the notifications are on or not, only the admin page's switch for the scans stops it, and then the home server's pages scan it themselves: the same slots, kingdom gap, day's map budget and leases as a page's poll; one scan per key every 10 minutes and the tracker takes a kingdom only every 10 minutes, so a reading about every 10 minutes; with `PLAYERWATCH_API_KEY` set its scans, map reads and
+ * profile lookups use that key alone) and, while the list has players (the notifications' switch has no say in it), its map is read once per scan for everything the home pages show; the watched players
  * are the `playerwatch` view of that read (`HOME_VIEW`), which every look at the home map keeps. The cron (`tick`, every minute that is no daily job's: cron.js) follows the scan, takes the
  * new view when its scan is newer than the last one handled and compares each player with the last reading. Players are followed by their `uid`
  * (added by name or id; the profile is read once), so a rename doesn't lose them. A player the home map doesn't list (in another kingdom now) is read from
@@ -15,8 +15,10 @@
  *
  * What is told: an alert when a player is unshielded at the first sighting (whoever is open when the watch starts or when they are added is told once) or
  * drops their shield; every move, shielded or not (not at the alert, which has the new place); a rename; an alliance change. When no channel takes the
- * lines (all fail), the players with news stay as they were, so it comes again at the next tick; with no channel set at all nothing waits. A changed
- * list (players added or removed, switched on or off) is told once, as a diff against the list the channels were last told about. Nothing technical goes to
+ * lines (all fail), the players with news stay as they were, so it comes again at the next tick; with no channel set at all nothing waits. A watched player who
+ * starts gathering on a resource field (the map's `resources` layer, `gatherOf` in detect.js) is told in a message of its own (`gatherLine`: 🌿 herbs, 🌾 grain, 🪵 timber,
+ * 💎 diamonds, with the time left by the estimate), once per gathering and only when it starts: the end of one is not told. A changed
+ * list (players added or removed, the notifications switched on or off) is told once, as a diff against the list the channels were last told about. Nothing technical goes to
  * the channels: no new map for `STALL_MS` is only logged (every `STALL_REPEAT_MS`), for Observability and the admin page.
  *
  * Levels: the view password sees the page (`GET /state`: the list, the readings, the map; the admin also gets how many channels are set up, never the
@@ -32,9 +34,9 @@ import { askApi } from '../../tracker/index.js';
 import { keysOf, watchKeyIndex } from '../../tracker/keys.js';
 import { lookupFailure, parseQuery, playerPath, queryPath } from '../../tracker/players.js';
 import { HOME_VIEW, scanForWatch, viewAfterScan } from '../map/index.js';
-import { detectChanges, readingOfPlayer, readingOfProfile } from './detect.js';
-import { MAX_PLAYERS, isWatching, loadDocs, readList } from './list.js';
-import { alertLine, allianceLine, chunkLines, listChangeLines, moveLine, privateBotLine, renameLine, testLine, toTelegramHtml, welcomeLines } from './messages.js';
+import { detectChanges, newGathers, readingOfPlayer, readingOfProfile } from './detect.js';
+import { MAX_PLAYERS, hasPlayers, loadDocs, readList } from './list.js';
+import { alertLine, allianceLine, chunkLines, gatherLine, listChangeLines, moveLine, privateBotLine, renameLine, testLine, toTelegramHtml, welcomeLines } from './messages.js';
 import { channelCount, channelSummary, notify, postTelegram, readChannels } from './notify.js';
 
 /** A player who isn't on the home map is read from their profile at most this often (ms). */
@@ -77,15 +79,18 @@ export async function tick(env, now = new Date(), { waitMs = SCAN_WAIT_MS } = {}
 async function run(env, now, waitMs) {
     const nowMs = now.getTime();
     const { list, seen } = await loadDocs(env);
-    const state = { ...seen, players: { ...seen.players }, checked: { ...seen.checked } };
+    const state = { ...seen, players: { ...seen.players }, gathers: { ...seen.gathers }, checked: { ...seen.checked } };
     const channels = readChannels(env);
     const total = channelCount(channels);
     const save = async () => {
         if (JSON.stringify(state) !== JSON.stringify(seen)) await putDoc(env.DB, 'playerwatch', 'seen', state);
     };
-    /** Lines in as few messages as fit; true when every message was taken by at least one channel (or there is none to take it). */
-    const send = async (lines) => {
-        if (total === 0) return true;
+    /**
+     * Lines in as few messages as fit; true when every message was taken by at least one channel (or there is none to take it). With the notifications switched off
+     * nothing is posted and the news counts as taken (it is only recorded, so switching on later tells nothing old); `always` is for the list's own changes, the switch's included.
+     */
+    const send = async (lines, { always = false } = {}) => {
+        if (total === 0 || (!list.active && !always)) return true;
         let taken = true;
         for (const message of chunkLines(lines)) {
             const count = await notify(channels, message);
@@ -98,10 +103,10 @@ async function run(env, now, waitMs) {
     // 1. A changed list is told once (the very first list is not), kept for the next tick if nothing took it.
     const signature = signatureOf(list);
     const change = state.announced === null ? null : listChangeLines(state.announced, signature);
-    if (!change || (await send(change))) state.announced = signature;
+    if (!change || (await send(change, { always: true }))) state.announced = signature;
 
-    // Player Watch's switch is only the notifications': the scan is made whether it is on or not (unless the admin page switched the scans off), and the map is read for the players only while it is on.
-    const watching = isWatching(list);
+    // Player Watch's switch is only the notifications': the scan is made (unless the admin page switched the scans off) and the players are read off the map, with their readings and gatherings kept, whether it is on or not; with it off nothing is posted.
+    const watching = hasPlayers(list);
     state.since = watching ? (state.since ?? nowMs) : null;
     const home = await homeServer(env);
     if (home === null || !keysOf(env).length) {
@@ -112,13 +117,14 @@ async function run(env, now, waitMs) {
     // 2. The scan, and the home map's view of the players when a scan finished that it doesn't have yet.
     const began = Date.now();
     await scanForWatch(env, home, now, { waitMs: watching ? waitMs : 0 }); // nobody waits for a scan that nothing is read for: the next run, or a page, follows it
-    if (!watching) return save();
+    if (!watching) return save(); // nobody to follow: nothing is read, and nobody waits for the scan
     // The run may have waited for its scan: the map is read, and kept, at the time it is read, not at the minute the run began. A view kept as fetched before the scan's end looks outdated to the next look, which reads it again.
     const view = await viewAfterScan('playerwatch', HOME_VIEW, home, env, new Date(nowMs + Date.now() - began));
     const viewAt = view ? (view.scanAt ?? view.serverMs) : null;
     const listed = Object.keys(list.players);
     const readings = new Map(); // uid > reading
     const onMap = new Set();
+    const olderScanAt = state.scanAt ?? 0; // the newest map handled before this one
     if (view) {
         Object.assign(state, { kid: view.kid, bounds: view.bounds, scanAt: Math.max(state.scanAt ?? 0, viewAt) });
         for (const player of view.players) {
@@ -160,8 +166,24 @@ async function run(env, now, waitMs) {
     if (taken && viewAt !== null) state.lastScanAt = Math.max(state.lastScanAt, viewAt);
     if (!taken) console.error('no Discord webhook or Telegram chat took the news: it stays pending');
 
+    // 4b. Who started gathering, in a message of its own after the lines above: each player's gatherings on the map now against the ones kept. A map without the
+    // `resources` list says nothing (null), a map older than one handled is left to that one. What is not taken stays as it was, so it comes again.
+    const gatherNews = [];
+    const gathersNow = {};
+    if (view?.gathers && viewAt >= olderScanAt) {
+        for (const uid of listed) {
+            gathersNow[uid] = view.gathers.filter((gather) => gather.uid === uid);
+            gatherNews.push(...newGathers(state.gathers[uid], gathersNow[uid]));
+        }
+    }
+    const gatherLines = gatherNews.map((gather) => gatherLine(state.players[gather.uid] ?? { nick: list.players[gather.uid]?.name ?? '?', tag: '' }, gather, view, now));
+    const gatherTaken = gatherLines.length === 0 || (await send(gatherLines));
+    for (const [uid, gathers] of Object.entries(gathersNow)) if (gatherTaken || !gatherNews.some((gather) => gather.uid === uid)) state.gathers[uid] = gathers;
+    if (!gatherTaken) console.error('no Discord webhook or Telegram chat took the news of the gatherings: it stays pending');
+
     // 5. Whoever left the list is forgotten.
     for (const uid of Object.keys(state.players)) if (!(uid in list.players)) delete state.players[uid];
+    for (const uid of Object.keys(state.gathers)) if (!(uid in list.players)) delete state.gathers[uid];
     for (const uid of Object.keys(state.checked)) if (!(uid in list.players)) delete state.checked[uid];
 
     // 6. No new map for a long time: logged (never posted: the channels are for the players' news), and again after a while.
@@ -174,16 +196,16 @@ async function run(env, now, waitMs) {
 
     await save();
     console.log(
-        [`${listed.length} watched`, `${onMap.size} on the map`, `${due.length} profiles read`, `${found.alerts.length} unshielded`, `${found.moves.length} moved`, `${found.renames.length} renamed`, `${found.alliances.length} alliance changes`].join(' · '),
+        [`${listed.length} watched`, `${onMap.size} on the map`, `${due.length} profiles read`, `${found.alerts.length} unshielded`, `${found.moves.length} moved`, `${found.renames.length} renamed`, `${found.alliances.length} alliance changes`, `${gatherNews.length} new gatherings`].join(' · '),
     );
 }
 
 // ---- the routes -------------------------------------------------------------------------------------------------
 
-/** The page's answer: the list with the last reading of each player, the map's scan and edges, the home server and, for the admin, what is set up to post to. */
+/** The page's answer: the list with the last reading and the gatherings of each player, the map's scan and edges, the home server and, for the admin, what is set up to post to. */
 async function stateAnswer(request, env, now) {
     const [{ list, seen }, kid, level] = await Promise.all([loadDocs(env), homeServer(env), levelOfRequest(request, env)]);
-    const players = Object.entries(list.players).map(([uid, { name, addedAt }]) => ({ uid, name, addedAt, reading: seen.players[uid] ?? null }));
+    const players = Object.entries(list.players).map(([uid, { name, addedAt }]) => ({ uid, name, addedAt, reading: seen.players[uid] ?? null, gathers: seen.gathers[uid] ?? [] }));
     return json({ kid, active: list.active, now: now.getTime(), scanAt: seen.scanAt, bounds: seen.bounds, max: MAX_PLAYERS, players, ...(level >= ADMIN ? { channels: channelSummary(readChannels(env)) } : {}) });
 }
 
