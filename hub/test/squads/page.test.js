@@ -44,6 +44,6 @@ test('every text key the page uses exists', () => {
     const used = new Set([...read('app.js').matchAll(/\bt\('([\w.]+)'/g)].map((match) => match[1]));
     assert.ok(used.size > 30);
     // and the keys that are used only through a computed name
-    for (const key of ['change.up', 'change.down', 'col.nth.first', 'col.nth.second', 'col.nth.third', 'detail.strongest.first', 'detail.strongest.second', 'detail.strongest.third', ...['total', 'rank', 'level', 'troopTier', 'vip'].map((key) => `sort.${key}`), ...['level', 'troopTier', 'vip'].flatMap((key) => [`col.${key}`, `col.${key}_title`]), 'world.chip_title', 'world.chip_title_lower', ...['power', 'kills', 'heroes', 'castle'].map((board) => `world.board.${board}`)]) used.add(key);
+    for (const key of ['change.up', 'change.down', 'col.nth.first', 'col.nth.second', 'col.nth.third', 'detail.strongest.first', 'detail.strongest.second', 'detail.strongest.third', ...['total', 'rank', 'level', 'troopTier', 'vip'].map((key) => `sort.${key}`), ...['level', 'troopTier', 'vip'].flatMap((key) => [`col.${key}`, `col.${key}_title`])]) used.add(key);
     for (const key of used) assert.notEqual(lookup(dictionary('en'), key), undefined, `missing text: ${key}`);
 });

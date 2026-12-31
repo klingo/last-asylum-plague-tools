@@ -9,13 +9,13 @@ import { LANGUAGES, lookup, mergeTexts, pickLanguage, translate } from '../publi
 import { hasLanguage } from './languages.js';
 import { openPlayer, withOpenPlayer } from '../public/shell/url.js';
 import { ageTier, mapAgeBox } from '../public/shell/map-age.js';
-import { LISTED, MENU, NAV, PAGES, allows, currentPage, listClass } from '../public/shell/pages.js';
+import { NAV, PAGES, allows, currentPage, listClass } from '../public/shell/pages.js';
 import { textOutsideTags } from './helpers.js';
 
 const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
 const read = (file) => readFileSync(join(PUBLIC, file), 'utf8');
-const FOLDERS = ['shell', 'squads', 'ranks', 'caravans', 'thieves', 'plunder', 'arena', 'admin', 'leadership', 'furnace', 'territory', 'playerwatch', 'caravan-rides'];
-const HTML = ['index.html', 'squads/index.html', 'ranks/index.html', 'caravans/index.html', 'caravans/visitors.html', 'thieves/index.html', 'plunder/index.html', 'arena/index.html', 'admin/index.html', 'leadership/index.html', 'furnace/index.html', 'territory/index.html', 'playerwatch/index.html', 'caravan-rides/index.html'];
+const FOLDERS = ['shell', 'squads', 'caravans', 'thieves', 'plunder', 'arena', 'admin', 'leadership', 'furnace', 'territory', 'playerwatch', 'caravan-rides'];
+const HTML = ['index.html', 'squads/index.html', 'caravans/index.html', 'caravans/visitors.html', 'thieves/index.html', 'plunder/index.html', 'arena/index.html', 'admin/index.html', 'leadership/index.html', 'furnace/index.html', 'territory/index.html', 'playerwatch/index.html', 'caravan-rides/index.html'];
 const dictionary = (folder, code) => JSON.parse(read(`${folder}/i18n/${code}.json`));
 
 const PLURAL = new Set(['zero', 'one', 'two', 'few', 'many', 'other']);
@@ -117,21 +117,14 @@ test('the masthead uses only texts that exist', () => {
 test('the current page is found by its address', () => {
     const key = (path) => currentPage(path)?.key ?? null;
     assert.deepEqual(
-        ['/', '/duel/', '/duel/details.html', '/duel/bottom', '/squads/', '/ranks/', '/caravans/', '/caravans/index.html', '/caravans/visitors', '/caravans/visitors.html', '/thieves/', '/plunder/', '/arena/', '/admin/', '/leadership/', '/furnace/', '/territory/', '/playerwatch/'].map(key),
-        [null, 'duel', 'duel', 'duel', 'squads', 'ranks', 'caravans', 'caravans', 'visitors', 'visitors', 'thieves', 'plunder', 'arena', 'admin', 'leadership', 'furnace', 'territory', 'playerwatch'],
+        ['/', '/duel/', '/duel/details.html', '/duel/bottom', '/squads/', '/caravans/', '/caravans/index.html', '/caravans/visitors', '/caravans/visitors.html', '/thieves/', '/plunder/', '/arena/', '/admin/', '/leadership/', '/furnace/', '/territory/', '/playerwatch/'].map(key),
+        [null, 'duel', 'duel', 'duel', 'squads', 'caravans', 'caravans', 'visitors', 'visitors', 'thieves', 'plunder', 'arena', 'admin', 'leadership', 'furnace', 'territory', 'playerwatch'],
     );
 });
 
 test('only the pages the action and view passwords cannot open are kept off the lists until the level they need is there', () => {
     const kept = (name) => PAGES.filter((page) => listClass(page) === name).map((page) => page.key);
     assert.deepEqual([kept('needs-action'), kept('needs-admin')], [[], ['leadership', 'plunder', 'arena', 'admin']]);
-});
-
-test('a hidden page is off the masthead and the home page, but still found by its address', () => {
-    assert.deepEqual(PAGES.filter((page) => page.hidden).map((page) => page.key), ['ranks']);
-    assert.ok(!LISTED.some((page) => page.key === 'ranks') && LISTED.length === PAGES.length - 1);
-    assert.deepEqual(MENU.find((entry) => entry.group === 'alliance').pages.map((page) => page.key), ['duel', 'squads', 'caravanRides', 'leadership']);
-    assert.equal(currentPage('/ranks/')?.key, 'ranks');
 });
 
 test('the age of the map is fresh under ten minutes, aging under an hour, old after, and unknown without a scan time', () => {
@@ -191,8 +184,8 @@ test('a picture address is only ever an https link or the tracker’s own static
 });
 
 test('every CSS variable a page’s stylesheets use is defined by them (an undefined colour draws nothing)', () => {
-    for (const folder of ['squads', 'ranks', 'caravans', 'thieves', 'plunder', 'arena', 'admin', 'leadership']) {
-        const charted = ['squads', 'ranks', 'admin'].includes(folder); // the pages with charts also use shell/chart.css
+    for (const folder of ['squads', 'caravans', 'thieves', 'plunder', 'arena', 'admin', 'leadership']) {
+        const charted = ['squads', 'admin'].includes(folder); // the pages with charts also use shell/chart.css
         const css = read(`${folder}/style.css`) + read('shell/map.css') + (charted ? read('shell/chart.css') : '');
         const used = new Set([...css.matchAll(/var\(--([\w-]+)\)/g)].map((m) => m[1]));
         const defined = new Set([...css.matchAll(/(?:^|[{;])\s*--([\w-]+):/gm)].map((m) => m[1]));

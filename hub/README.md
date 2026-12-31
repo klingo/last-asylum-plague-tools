@@ -6,7 +6,6 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | --- | --- | --- |
 | `/` | nothing | A card per tool; those that need a password only show once it is entered. |
 | `/squads/` | nothing | The alliance's squad ranking, read twice a day. |
-| `/ranks/` | nothing (hidden: not in the masthead or on `/`, since the sweep is paused) | Where the top 100 of our server stand in the world (power, kills, hero power, sanctuary level), counted daily from every server's top 100. |
 | `/caravans/`, `/caravans/visitors` | nothing (the automatic scans and the "Update map" button: action password) | Pumpkin Caravans nobody has plundered and Golden Trains (alliance caravans) plundered fewer than twice (on the offered servers), and "Alliances & Visitors": the alliance hives and the players from other servers on our own server. |
 | `/caravan-rides/` | view password | Caravan Rides: who drove, guarded (VIP or Guard) and rode in our alliance's caravans and who plundered them from which server, the newest 14 trips (two weeks) and statistics per coachman, VIP / Guard and passenger over everything recorded. |
 | `/raid/` | view password (the automatic scans and the "Update map" button: action password) | "Alliance Duel Raid", on the game's Saturday only: the cities to raid on another server (level 30, unshielded, 100M power or more, not from our own server) and our alliance's members there, with its alliance hives. |
@@ -18,7 +17,7 @@ One site for every web tool of this repository: a Cloudflare Worker (free plan) 
 | `/arena/` | admin password | My arena teams and Raven against others, read daily. |
 | `/admin/` | admin password | When each scheduled job runs and how its last run went, the API calls left today per key (with a chart of the day, its pace and the soft cap) and the day's map calls. |
 
-Four levels, each opening what is below it. Nobody needs a password for the squad ranking, the hidden world ranks, the Pumpkin Caravans and the Alliances & Visitors page; none of them can make the tracker's key do anything the cache and the day's map budget don't allow.
+Four levels, each opening what is below it. Nobody needs a password for the squad ranking, the Pumpkin Caravans and the Alliances & Visitors page; none of them can make the tracker's key do anything the cache and the day's map budget don't allow.
 The **view password** (the alliance) opens the Alliance Duel, the Alliance Duel Raid and the Thief Hunt (without your base, and without the newest thieves' places), which like the public map pages only shows the
 map as it was kept. The **action password** (close friends) opens that too, and makes the map pages update themselves and starts a map scan. The **admin password** (you) opens everything: the Plunder Watch, the
 Arena Compare, SoIM 2.0, the admin page and your base on the Thieves map; it may also change lists and plans and ask the tracker on
@@ -53,10 +52,9 @@ npm run dev                                      # build, migrate the local data
 npm run dev:mock                                 # the same with a mocked tracker (server 88's thieves), see below
 ```
 
-`dev:mock` is for the map, ranks and squad pages when the live data has nothing to show (the thieves are rarely on our own server): `dev/mock-worker.js` is
+`dev:mock` is for the map and squad pages when the live data has nothing to show (the thieves are rarely on our own server): `dev/mock-worker.js` is
 the Worker unchanged with the tracker mocked, `fetch` answers the key API's `/v1/map/<server>` with `test/fixtures/map-88.json` moved to the present (its thieves keep
-the time left they had; `dev/mock-map.js`), the map scans (`POST /v1/map/<server>/update` and `GET /v1/map/jobs/<id>`: a job of 30 seconds, ten minutes apart per server) and made-up players for the world ranks (servers 88, 127 and 128; the sweep is run for the last three days when it
-starts, so `/ranks/` has data and a history at once) and for the squad ranking (`dev/mock-squads.js`: 40 players with 30 days of squads written into the database as the job would have, renewed each day, with a new member, a former one, a rename, a failed read, a player without squads, a faint row and a row with outdated squads, so `/squads/` has everything to show), and every other tracker call fails (503). It runs with `SERVER` 88 and
+the time left they had; `dev/mock-map.js`), the map scans (`POST /v1/map/<server>/update` and `GET /v1/map/jobs/<id>`: a job of 30 seconds, ten minutes apart per server) and made-up players for the squad ranking (`dev/mock-squads.js`: 40 players with 30 days of squads written into the database as the job would have, renewed each day, with a new member, a former one, a rename, a failed read, a player without squads, a faint row and a row with outdated squads, so `/squads/` has everything to show), and every other tracker call fails (503). It runs with `SERVER` 88 and
 a player profile seeded once (server 88, alliance `AP3X`, so the Thief Hunt and Alliances & Visitors show server 88), a made-up key (`LAT_API_KEYS`) in a database of its own
 (`.wrangler/mock`), so `npm run dev` keeps its data. The passwords are the same `.dev.vars`.
 
@@ -99,9 +97,9 @@ clean-up drops the days before today. The chart's maths is `public/admin/usage-c
 
 | Limit | Where it matters |
 | --- | --- |
-| 50 outgoing requests per run | `MAX_TARGETS` (50; a full list's own base is read in a second run), `MAX_PLAYERS` (20), the squad job's batch of 35, the world rank sweep's 5 servers |
+| 50 outgoing requests per run | `MAX_TARGETS` (50; a full list's own base is read in a second run), `MAX_PLAYERS` (20), the squad job's batch of 35 |
 | 50 database queries per run | several rows are written in one `batch()`, which counts as one |
-| 10 ms CPU per run | the squad job merges 20 players per run; the world rank sweep counts 5 servers (about 110 KB each) per run; the ranking table is built by the page; of a server's map only the filtered answer is kept. The visitors view parses a whole kingdom's `cities` (about 3 MB, 8 to 10 ms of `JSON.parse` alone in Node): the margin is thin, see the Visitors section |
+| 10 ms CPU per run | the squad job merges 20 players per run; the ranking table is built by the page; of a server's map only the filtered answer is kept. The visitors view parses a whole kingdom's `cities` (about 3 MB, 8 to 10 ms of `JSON.parse` alone in Node): the margin is thin, see the Visitors section |
 | 5 cron triggers per account (all its Workers together) | the hub takes one, and the time of a firing picks the job (`src/cron.js`) |
 
 ## What the pages show
@@ -146,33 +144,8 @@ The rules: `public/squads/table.js` (which reading counts, the places, the compa
   frame of their quality; the most soldiers it can lead; when it was last seen), three charts at the full width (the sum, the three
   strongest squads, the place; hovering one marks the same day in all three; days away are gaps) and the day table. Only one
   player is open at a time, and the address holds it (`?player=<uid>`), so a reload or a shared link opens the same one.
-  A second row of chips shows the player's world place on each board they are in the server's top 100 of (a link to `/ranks/`), or
-  says they are on none. It is off while the world rank sweep is paused (`SHOW_WORLD_RANKS` in `public/squads/config.js`).
 - **Former members** (folded): everyone in the data who isn't on the roster, with their last values and history. They go 90
   days after their last day; if they come back, their history continues. A player is their `uid`, so a rename keeps it.
-
-### World ranks (`/ranks/`)
-
-The rules: `src/tools/ranks/count.js` (how a place is counted and when it is exact), `job.js` (the sweep), `snapshot.js` (what is kept).
-
-- **The sweep (paused since 2026-12-13, see `src/cron.js`: the tracker's website routes answer a Cloudflare challenge, 403).** Once a day the cron (every 2 minutes from 03:00 to 07:59 UTC) read the server list (`GET /api/servers`) and every
-  server's boards (`GET /api/servers/catalog/{sid}/ranks`, about 110 KB: the top 100 players by power, kills, hero power and
-  sanctuary level, and the alliances). Both are the tracker website's routes: no key, so nothing of the key budget, and about 460
-  requests a day. Five servers a run, so it takes about 3 hours; a server that fails is tried once more, and a server without
-  players is not asked for. The tracker's answers are not put into its cache.
-- **What is kept.** The latest boards of every server as they are (`documents` 'server_ranks' / server number, overwritten daily;
-  there is no page for them yet, they are there to reuse), the home server's rows with their world place ('world_ranks' / 'latest')
-  and, per day, the world place of each of those players ('world_rank_days' / date): 90 days, older days are deleted. Nothing of
-  the day is saved before every server was tried; a sweep that can't finish (more than 10 % of the servers failing, the window
-  ending) leaves yesterday's ranks.
-- **A world place** is 1 + the players of every server's top 100 with a higher score (equal scores share a place). Only the top 100
-  of a server is known, so the place is exact only where the score is at least every full board's 100th score, and when every
-  server was read. Otherwise it is shown with a **+** ("#1'234+"): players outside a server's top 100 may still be ahead, the true
-  place can only be worse. The home server is the one of the player's own profile (as everywhere), so a server transfer follows.
-- **The page.** A tab per board, each with the same columns in the same places: the player's avatar and name, the alliance tag (grey), the place on the
-  server, the place in the world and the score; our own alliance's rows are marked, as on the Arena Compare. A row opens into the player's place on every board and a chart of their world place
-  over the kept days per board (a hollow point and dashed line on a day the place was only a bound). The address holds the open
-  player (`?player=<uid>`); the squad ranking links to it.
 
 ### Pumpkin Caravans and Visitors (`/caravans/`, `/caravans/visitors`)
 

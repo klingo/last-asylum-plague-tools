@@ -1,4 +1,4 @@
-/* The page: dark, like the Ranks and Arena pages; mobile first, one breakpoint (1000px: the setup moves to a column of its own).
+/* The page: dark, like the Arena page; mobile first, one breakpoint (1000px: the setup moves to a column of its own).
    The colours are roles used by name. */
 :root {
   --page-width: 520px;

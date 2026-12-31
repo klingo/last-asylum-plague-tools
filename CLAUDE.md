@@ -19,7 +19,7 @@ tests and `.gitignore`; they share no code. The Python tools run on Windows with
   in the header of `main.py`; `start_gui.bat` opens its launcher window (`gui.py`).
 - `game_ad_ranking_capture/` reads the Alliance Duel's daily ranking from the game (ADB screenshots + OCR; the names are then snapped to the alliances' rosters from the tracker) into one file per
   calendar week and shows it in a local browser page. Usage is in the header of `main.py`, details in its `README.md`.
-- `hub/` is the one site of every web tool, a Cloudflare Worker with static pages and a D1 database: the squad ranking, the world ranks, the
+- `hub/` is the one site of every web tool, a Cloudflare Worker with static pages and a D1 database: the squad ranking, the
   Pumpkin Caravans and "Alliances & Visitors", the Caravan Rides, the Thief Hunt, the Plunder Watch, the Arena Compare, SoIM 2.0 and the Alliance Duel rankings.
   `hub/README.md` has the pages, what they show, the setup and the layout; see "Hub" below.
 - `tracker_api/` is our own OpenAPI reference of the Last Asylum Tracker (the key API and the website's routes): every route,
@@ -28,7 +28,7 @@ tests and `.gitignore`; they share no code. The Python tools run on Windows with
 
 ## Hub
 
-`hub/` serves `/squads/`, `/ranks/` (hidden: `hidden: true` in `public/shell/pages.js` keeps it off the masthead and the home page), `/caravan-rides/` (view password, masthead group "Alliance"), `/caravans/` (and `/caravans/visitors`), `/raid/`, `/thieves/`, `/playerwatch/` (Player Watch, masthead group "Map"), `/plunder/`, `/arena/`, `/leadership/`, `/furnace/` (the Blazing Furnace, under the masthead group "Frozen Era": a public page with no API), `/territory/` (the Territory Plan, same group), `/admin/` and, behind the
+`hub/` serves `/squads/`, `/caravan-rides/` (view password, masthead group "Alliance"), `/caravans/` (and `/caravans/visitors`), `/raid/`, `/thieves/`, `/playerwatch/` (Player Watch, masthead group "Map"), `/plunder/`, `/arena/`, `/leadership/`, `/furnace/` (the Blazing Furnace, under the masthead group "Frozen Era": a public page with no API), `/territory/` (the Territory Plan, same group), `/admin/` and, behind the
 view password, the Alliance Duel at `/duel/` (the viewer of `game_ad_ranking_capture/`, exported into the build). `hub/README.md`
 has the pages, what they show and what their numbers mean, the setup, the layout and the free plan's limits.
 
@@ -109,28 +109,6 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   never typed in or guessed), the hero pictures `public/assets/heroes/<hero id>.png` (the tracker's numeric hero id, e.g.
   `50010.png`; a hero without one shows a tile with its name). The squad cards show the hero's id, level, stars (`star` / 5),
   quality `q` (frame colour) and awakening: exactly the fields `table.js` publishes in a squad's `heroes`.
-
-### World ranks (`src/tools/ranks/`, `public/ranks/`)
-
-- **Paused since 2026-12-13:** the tracker's website host (`lastasylumtracker.com`, every `/api/...` route) answers the Worker a Cloudflare
-  managed challenge (403, `Cf-Mitigated: challenge`, an HTML "Just a moment..." page), so the sweep can't read anything. `cron.js` no longer fires it
-  (the steps to bring it back are in its header); the code, the page and the last saved ranks stay. The Arena Compare reads the same host and is paused the same way. The squad ranking's world-place chips are off with it (`SHOW_WORLD_RANKS` in `hub/public/squads/config.js`: set it to `true` when the sweep is back).
-- Pipeline: `job.js` (`tick`: the cron's firings every 2 minutes from 03:00 to 07:59 UTC, each doing the next part of the day's sweep: the server
-  list and the home server's boards, then 5 servers a run, then the finish; its state is `documents` 'ranks' / 'job') > `snapshot.js` (what is
-  kept of a ranks answer) > `count.js` (pure: the world place, counted against the home server's top 100 without merging the world's players;
-  `count` is saved in the job's state between runs). `GET /api/ranks/latest` and `/history` (public) hand out 'world_ranks' / 'latest' and
-  the days of 'world_rank_days' as they are stored; `public/shell/ranks.js` (pure) reads them for the ranks page and the squad ranking's details.
-- Both tracker calls are the **website's** routes (`getSiteServers`, `getSiteServerRanks`, no key, about 110 KB per server), asked with `maxAge` 0 so
-  that no answer goes into the tracker cache. Nothing of the key budget; keep it at about 460 requests a day and never poll. A 404 for a server is
-  `empty` (not a failure; unverified that the tracker answers that way), other failures are tried once more, then `failed`.
-- **Nothing reaches 'world_ranks' before every server was tried**: a sweep that can't finish (more than `MAX_FAILED_SHARE` of the servers failing, the
-  window ending first) leaves yesterday's ranks. A world place is exact only if the score reaches every full board's 100th score (`cutoff`) and no
-  server failed; otherwise it is a bound and shown with a `+`. Equal scores share a place. Don't "fix" the bound by guessing the players
-  outside a top 100.
-- The latest boards of every server are kept whole ('server_ranks' / server number, overwritten daily) for later reuse, with no page of their own yet;
-  only the home server's rows keep the avatar link (the page shows it, like the Arena Compare, with the tracker's default head as the fallback).
-  The ranks of the home server's players are kept 90 days (`HISTORY_DAYS`, older days are deleted in the finishing batch). The home server is
-  `homeServer(env)` (the profile's kingdom), so a transfer follows. Names are other players': the page is public by the user's decision, like the squad ranking.
 
 ### Caravan Rides (`src/tools/caravan-rides/`, `public/caravan-rides/`)
 
@@ -311,7 +289,7 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 ### Arena Compare (`src/tools/arena/`, `public/arena/`)
 
 - Pipeline: `index.js` (`handle`: the `/api/arena/*` routes behind the admin password, reading the list too; `refreshAll`, the daily cron run at 02:40 UTC, **paused
-  since 2026-12-13** like the world rank sweep: the website routes it reads answer a Cloudflare challenge (403), so adding a player fails too; adding a player reads them at once; **there is no manual refresh**) on `state.js` (pure: the state, 30 days of history per
+  since 2026-12-13**: the website routes it reads answer a Cloudflare challenge (403), so adding a player fails too; adding a player reads them at once; **there is no manual refresh**) on `state.js` (pure: the state, 30 days of history per
   player, one entry per game day, the limits) and `snapshot.js` (pure: what is kept of an arena answer); the comparison maths is
   `public/arena/compare.js`, which the Worker and the page both import. State: `documents` 'arena' / 'meta' and one 'arena_players' / uid per player.
 - **It uses the website's routes, not the key API** (no key): `GET /api/players/{uid}/arena`, `/api/players/{uid}`,

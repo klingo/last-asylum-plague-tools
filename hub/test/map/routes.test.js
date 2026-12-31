@@ -191,7 +191,7 @@ test('every public route asks the tracker for nothing but one map of an offered 
     const paths = ['/list?kid=98', '/list?kid=127', '/list?kid=99', '/foreigners?kid=127', '/foreigners?kid=98', '/update?kid=99'];
     for (const round of [0, 1]) {
         for (const path of paths) await look(env, 'GET', path, at(round * 0.5));
-        for (const path of ['/api/squads/data', '/api/ranks/latest', '/api/config']) await call(env, path, { password: null });
+        for (const path of ['/api/squads/data', '/api/config']) await call(env, path, { password: null });
     }
     assert.deepEqual(api.calls.map((c) => c.path).sort(), ['/v1/map/127', '/v1/map/98?layers=caravans']); // once each, the second round was kept
 });

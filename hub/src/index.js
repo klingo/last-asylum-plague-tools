@@ -18,12 +18,11 @@ import * as leadership from './tools/leadership/index.js';
 import * as map from './tools/map/index.js';
 import * as playerwatch from './tools/playerwatch/index.js';
 import * as plunder from './tools/plunder/index.js';
-import * as ranks from './tools/ranks/index.js';
 import * as squads from './tools/squads/index.js';
 import * as territory from './tools/territory/index.js';
 import * as thieves from './tools/thieves/index.js';
 
-const TOOLS = { admin, arena, 'caravan-rides': caravanRides, caravans, leadership, map, playerwatch, plunder, ranks, squads, territory, thieves };
+const TOOLS = { admin, arena, 'caravan-rides': caravanRides, caravans, leadership, map, playerwatch, plunder, squads, territory, thieves };
 
 /** `GET /api/config`: what the pages show of our own: the home server (the player's profile's, `base.js`) and our alliance's tag (wrangler.toml). */
 async function siteConfig(env) {

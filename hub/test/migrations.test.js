@@ -29,3 +29,12 @@ test('0004 keeps the last row of each five minutes of the usage log, a day witho
     assert.equal(db.prepare("SELECT name FROM sqlite_master WHERE name = 'key_usage_log'").get(), undefined);
     assert.deepEqual({ ...db.prepare('SELECT * FROM documents').get() }, { tool: 'plunder', id: 'state', json: '{"me":1}' });
 });
+
+test('0005 deletes what the world ranks saved, and no other document', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(sql('0001_init.sql'));
+    const put = db.prepare("INSERT INTO documents VALUES (?, ?, '{}', 0)");
+    for (const tool of ['ranks', 'world_ranks', 'world_rank_days', 'server_ranks', 'arena', 'squads', 'squad_players']) put.run(tool, '1');
+    db.exec(sql('0005_drop_world_ranks.sql'));
+    assert.deepEqual(db.prepare('SELECT tool FROM documents ORDER BY tool').all().map((row) => row.tool), ['arena', 'squad_players', 'squads']);
+});

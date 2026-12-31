@@ -2,16 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { mapAt, mockChanges, mockRanks, mockScans, mockServers, watchedCities } from '../../dev/mock-map.js';
-import { getDoc } from '../../src/db.js';
-import { tick } from '../../src/tools/ranks/job.js';
+import { mapAt, mockChanges, mockScans, watchedCities } from '../../dev/mock-map.js';
 import { findCaravans } from '../../src/tools/caravans/caravans.js';
 import { findForeigners } from '../../src/tools/caravans/foreigners.js';
 import { afterStart } from '../../src/tools/map/update.js';
 import { findThieves } from '../../src/tools/thieves/thieves.js';
 import { changeRowId, nextChanges } from '../../src/tools/territory/changes.js';
 import { findTerritories } from '../../src/tools/territory/territory.js';
-import { isolate, makeEnv } from '../helpers.js';
+import { isolate } from '../helpers.js';
 
 isolate();
 
@@ -57,20 +55,6 @@ test('a mock scan is a job of 30 seconds, a kingdom every five minutes and the k
     assert.equal(scans.start(88, NOW + 1_200_000).status, 202);
     assert.equal(scans.scanAge(88, NOW + 20_000, 999), 999); // not finished yet
     assert.equal(scans.scanAge(88, NOW + 40_000, 999), 10);
-});
-
-test('the mock servers and boards are what the world rank sweep reads: it finishes, and server 88 ranks below the stronger ones', async () => {
-    globalThis.fetch = async (url) => {
-        const { pathname } = new URL(url);
-        return Response.json(pathname === '/api/servers' ? mockServers() : mockRanks(Number(pathname.split('/')[4])));
-    };
-    const env = makeEnv({ SERVER: '88' });
-    for (let minute = 0; minute < 8; minute += 2) await tick(env, new Date(`2027-03-01T03:0${minute}:00Z`));
-    assert.equal((await getDoc(env.DB, 'ranks', 'job')).phase, 'done');
-    const { boards, read, listed } = await getDoc(env.DB, 'world_ranks', 'latest');
-    assert.deepEqual([read, listed], [3, 3]);
-    assert.equal(boards.power.rows.length, 100);
-    assert.ok(boards.power.rows[0][4] > 1, 'stronger servers are ahead of its best player');
 });
 
 test('the mock map answers every layer when none is asked for, and made-up territories only when `mechs` is among them, which the Territory Plan reads', async () => {

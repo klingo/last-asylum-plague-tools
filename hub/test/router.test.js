@@ -107,7 +107,7 @@ test('wrangler.toml has the one cron, every minute: the daily jobs are on even m
     for (const time of Object.values(SCHEDULE).flat()) assert.equal(Number(time.split(':')[1]) % 2, 0, `${time} would be a Player Watch minute`);
 });
 
-test('the time of a firing picks the job: Plunder at 02:30, the cache clean-up at 02:40, squads at 09 and 21; nothing otherwise (the world rank sweep and the Arena refresh are paused)', async () => {
+test('the time of a firing picks the job: Plunder at 02:30, the cache clean-up at 02:40, squads at 09 and 21; nothing otherwise (the Arena refresh is paused)', async () => {
     const env = makeEnvScansOff(); // the other firings scan the home map, which would ask the tracker: switched off here
     const asked = [];
     globalThis.fetch = async (url) => {
@@ -125,8 +125,6 @@ test('the time of a firing picks the job: Plunder at 02:30, the cache clean-up a
     assert.equal(await getDoc(env.DB, 'runs', 'arena'), null);
     assert.deepEqual(await at('02:32'), []); // the own base of a full Plunder Watch list: this one has room
     for (const time of ['02:00', '02:28', '02:42', '02:58']) assert.deepEqual(await at(time), [], time);
-    for (const time of ['03:00', '05:30', '07:58']) assert.deepEqual(await at(time), [], time); // the world rank sweep's window: paused
-    assert.equal(await getDoc(env.DB, 'ranks', 'job'), null);
     assert.deepEqual(await at('09:00'), ['/v1/alliances/127/SoIM']);
     assert.equal((await getDoc(env.DB, 'squads', 'job')).phase, 'failed'); // an empty roster saves nothing
     assert.deepEqual(await at('21:00'), ['/v1/alliances/127/SoIM']);

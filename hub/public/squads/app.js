@@ -6,17 +6,14 @@ import { ageDays, ageHours, fmt, fmtChange, fmtMoment, fmtPower, referenceSecond
 import { PLACE_CHART_HEIGHT, chartBox } from '../shell/chart-box.js';
 import { avatarOf, el, h } from '../shell/dom.js';
 import { loadTexts } from '../shell/i18n.js';
-import { BOARDS, playerRanks, rankText } from '../shell/ranks.js';
-import { SHOW_WORLD_RANKS } from './config.js';
 import { rankingFrom } from './ranking.js';
 import { sortRows } from './table.js';
 import { openPlayer, withOpenPlayer } from '../shell/url.js';
 
 // ranking: the table; failed: the data could not be loaded; players: every player's details, by uid;
-// open: the uid whose details are open, or null (it stays open when the language changes); world: the answer of
-// /api/ranks/latest as a promise (null where there is none), the details wait for it; sortBy: what the list is sorted by
+// open: the uid whose details are open, or null (it stays open when the language changes); sortBy: what the list is sorted by
 // instead of Σ Top 3 (a key of `sortRows`, shown as the fourth column), null by default and not kept between visits
-const state = { lang: 'en', ranking: null, failed: false, players: new Map(), open: openPlayer(location.search), heroes: {}, world: Promise.resolve(null), sortBy: null };
+const state = { lang: 'en', ranking: null, failed: false, players: new Map(), open: openPlayer(location.search), heroes: {}, sortBy: null };
 
 
 /** A phone in portrait; style.css has its rules under the same width. */
@@ -148,8 +145,8 @@ function openDetail(tr, span) {
   tr.classList.add('open');
   tr.setAttribute('aria-expanded', 'true');
   state.open = tr.dataset.uid;
-  Promise.all([loadPlayer(tr.dataset.uid), state.world])
-    .then(([player, world]) => cell.replaceChildren(detailView(player, world)))
+  loadPlayer(tr.dataset.uid)
+    .then((player) => cell.replaceChildren(detailView(player)))
     .catch(() => cell.replaceChildren(h('div', { className: 'detail-box' }, t('detail.load_failed'))));
 }
 
@@ -346,25 +343,10 @@ function trackerChip(uid) {
 }
 
 /**
- * The player's place in the world on each board of the server's top 100 they are in, as chips that open the world ranks page;
- * one chip saying so where they are on none. Nothing before the first sweep (or where the ranks could not be loaded).
- */
-function worldChips(uid, world) {
-  if (!world || !Number.isInteger(uid)) return null;
-  const ranks = playerRanks(world, uid);
-  const chips = BOARDS.filter((board) => ranks[board]).map((board) => {
-    const row = ranks[board];
-    const title = t(row.exact ? 'world.chip_title' : 'world.chip_title_lower', { server: row.serverRank });
-    return h('a', { className: 'chip link', href: `/ranks/?player=${uid}`, title }, t('world.chip', { board: t(`world.board.${board}`), rank: rankText(row.worldRank, row.exact) }));
-  });
-  return h('div', { className: 'chips' }, ...(chips.length ? chips : [h('span', { className: 'chip', title: t('world.none_title') }, t('world.none'))]));
-}
-
-/**
  * The head of a player's details: the avatar large, the name, a row of chips (the alliance rank, VIP, the sanctuary level
  * and the highest troop tier, each left out where it isn't known yet, then the link to the player's tracker page), and when they are in the data and under what names.
  */
-function profileHeader(player, world) {
+function profileHeader(player) {
   const chip = (text, title, icon) => h('span', { className: 'chip', title: title || undefined }, icon ? iconOf(icon) : null, text);
   const chips = [
     player.rank ? chip(player.rank, t('col.rank_title')) : null,
@@ -382,7 +364,6 @@ function profileHeader(player, world) {
       { className: 'profile-text' },
       h('h2', { className: 'profile-name' }, player.name),
       chips.length ? h('div', { className: 'chips' }, ...chips) : null,
-      worldChips(player.uid, world),
       h(
         'p',
         { className: 'meta' },
@@ -394,7 +375,7 @@ function profileHeader(player, world) {
   );
 }
 
-function detailView(player, world) {
+function detailView(player) {
   const dates = player.days.map((day) => day.date);
   const mixed = player.days.map((day) => day.mixed);
   const group = new Map(); // the charts' hover views: one crosshair for all of them
@@ -442,7 +423,7 @@ function detailView(player, world) {
   );
   // what is the case now (the squads) first, then how it came to be (the charts, the days)
   const note = mixed.some(Boolean) ? h('p', { className: 'hint' }, t('detail.mixed_hint')) : null;
-  return h('div', { className: 'detail-box' }, profileHeader(player, world), squadCards(player), charts, note, daysTable(player));
+  return h('div', { className: 'detail-box' }, profileHeader(player), squadCards(player), charts, note, daysTable(player));
 }
 
 // ---- the page --------------------------------------------------------------------------------------------------
@@ -532,12 +513,6 @@ async function start() {
     state.heroes = await (await fetch('/assets/heroes.json')).json();
   } catch {
     // without the names a hero is "Hero <id>"
-  }
-  // the world ranks are not needed for the table: the details wait for them, the page does not (none while they are off)
-  if (SHOW_WORLD_RANKS) {
-    state.world = fetch('/api/ranks/latest')
-      .then((response) => (response.ok ? response.json() : null))
-      .catch(() => null);
   }
   try {
     const response = await fetch('/api/squads/data');

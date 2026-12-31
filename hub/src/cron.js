@@ -14,12 +14,10 @@
  * recurring job goes into `RECURRING` too, and the page shows it (tools/admin/index.js, public/admin/).
  *
  * The other firings of the 02:00 hour do nothing. What the daily runs came to is kept ('runs' / name).
- * Two jobs are paused since 2026-12-13, because the tracker's website routes they read (`/api/...`) answer the Worker a
- * Cloudflare challenge (403). To bring one back, put its time into `SCHEDULE`
- * and call it from `runCron`:
- *   - the world rank sweep (tools/ranks/job.js, `tick` every 2 minutes from 03:00 to 07:59: `ranks: ['03:00']`, hours 3 to 7)
- *   - the Arena Compare's refresh (tools/arena `refreshAll`, 02:40, a run of its own: it stays under 50 outgoing requests),
- *     kept with `recorded(env, 'arena', now, arena.refreshAll)`; the clean-up used to run after it, even when it crashed
+ * One job is paused since 2026-12-13, because the tracker's website routes it reads (`/api/...`) answer the Worker a Cloudflare
+ * challenge (403): the Arena Compare's refresh (tools/arena `refreshAll`, 02:40, a run of its own: it stays under 50 outgoing
+ * requests). To bring it back, put its time into `SCHEDULE`, call it from `runCron` and keep its result with
+ * `recorded(env, 'arena', now, arena.refreshAll)`; the clean-up used to run after it, even when it crashed.
  * (Not in index.js: the Worker's entry may only export its handlers.)
  */
 import { pruneFailures } from './auth.js';

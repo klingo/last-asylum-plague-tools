@@ -3,12 +3,10 @@
  * are not on our own server most of the time). It is `src/index.js` unchanged, with three things around it:
  *
  *  - `fetch` answers the key API's map (`/v1/map/<server>`) with test/fixtures/map-88.json moved to the present (`mapAt`), its scans
- *    (`POST /v1/map/<server>/update` and `GET /v1/map/jobs/<id>`: 30 seconds, ten minutes between two, `mockScans`) and the world ranks' two
- *    routes (`/api/servers` and `/api/servers/catalog/{sid}/ranks`: servers 88, 127 and 128 with made-up players, `mockServers` / `mockRanks`);
+ *    (`POST /v1/map/<server>/update` and `GET /v1/map/jobs/<id>`: 30 seconds, ten minutes between two, `mockScans`);
  *    every other call to the tracker (the key API: profiles, squads, arena) fails as if it were down; anything else goes out as it is;
  *  - the player's own profile is seeded once (the Plunder Watch's `me`: server 88, alliance AP3X, a place near the middle of the map),
- *    which is what makes server 88 the home server and AP3X "our alliance", as in the fixture, and the world rank sweep is run for the last
- *    three days (the real job, on the mock servers), so that the World ranks page has data and a history at once, and the Squad ranking gets
+ *    which is what makes server 88 the home server and AP3X "our alliance", as in the fixture, and the Squad ranking gets
  *    40 made-up players with 30 days of squads (`mockSquads`, written straight into the database as the job would have: the tracker's player
  *    routes stay down, so the job itself finds nothing to read), and Player Watch is switched on with six players of the map's fixture, their readings and gatherings (the map's `resources`: herbs, grain and timber, diamonds, and one gatherer who isn't watched) already kept as a tick would have, so the page shows them at once (the
  *    tracker's player routes being down, adding one on the page fails: a firing of an odd minute, `/cdn-cgi/handler/scheduled?time=<seconds>`, runs its tick);
@@ -22,19 +20,17 @@
  */
 import { getDoc, latestDocs, putDoc, putStatement } from '../src/db.js';
 import worker from '../src/index.js';
-import { tick as ranksTick } from '../src/tools/ranks/job.js';
 import { API, SITE } from '../src/tracker/client.js';
 import { entryFromProfile } from '../src/tools/plunder/watchlist.js';
 import fixture from '../test/fixtures/map-88.json';
 import { changeRowId } from '../src/tools/territory/changes.js';
 import { findWatched, readingOfPlayer } from '../src/tools/playerwatch/detect.js';
-import { mapAt, mockChanges, mockRanks, mockScans, mockServers, watchedCities } from './mock-map.js';
+import { mapAt, mockChanges, mockScans, watchedCities } from './mock-map.js';
 import { caravanRideStatements } from './mock-caravan-rides.js';
 import { mockSquads } from './mock-squads.js';
 
 const realFetch = globalThis.fetch;
 let noTerritories = false; // `MOCK_NO_TERRITORIES`: the tracker lists no territories (set from the environment on each request)
-let daysAgo = 0; // the day the world rank sweep is being seeded for: this many days back
 const scans = mockScans();
 const respond = ({ status, body }) => Response.json(body, { status });
 /** The mock's answer of the key API's map routes, or null for any other path. */
@@ -58,15 +54,12 @@ globalThis.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : (input.url ?? String(input)));
     if (url.origin === API) return keyApi(url, init?.method ?? 'GET') ?? Response.json({ error: 'mock' }, { status: 503 });
     if (url.origin !== SITE) return realFetch(input, init);
-    if (url.pathname === '/api/servers') return Response.json(mockServers());
-    const ranks = /^\/api\/servers\/catalog\/(\d+)\/ranks$/.exec(url.pathname);
-    if (ranks) return Response.json(mockRanks(Number(ranks[1]), daysAgo));
     console.warn(`mock: the tracker's ${url.pathname} is not mocked (answered 503)`);
     return Response.json({ error: 'mock' }, { status: 503 });
 };
 
 let seeded = false;
-/** Gives the Plunder Watch a profile to read the home server and alliance from, the Caravan Rides page its trips, Player Watch its list, the Territory Plan its recent changes, the Squad ranking its players (again each day, so they stay current) and the World ranks page its sweeps, once, unless they are there. */
+/** Gives the Plunder Watch a profile to read the home server and alliance from, the Caravan Rides page its trips, Player Watch its list, the Territory Plan its recent changes and the Squad ranking its players (again each day, so they stay current), once, unless they are there. */
 async function seed(env) {
     if (seeded) return;
     seeded = true;
@@ -99,15 +92,6 @@ async function seed(env) {
         const { players, meta } = mockSquads(new Date(), { server: Number(env.SERVER), alliance: env.ALLIANCE });
         await env.DB.batch([...players.map(({ uid, text }) => putStatement(env.DB, 'squad_players', uid, text)), putStatement(env.DB, 'squads', 'meta', meta)]);
     }
-    if (await getDoc(env.DB, 'world_ranks', 'latest')) return;
-    const today = new Date();
-    for (daysAgo = 2; daysAgo >= 0; daysAgo -= 1) {
-        // a sweep is a firing for the list, one that reads the other two servers, one to finish (and one spare); the job's day is the day of the firing
-        for (let firing = 0; firing < 4; firing += 1) {
-            await ranksTick(env, new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - daysAgo, 3, 2 * firing)));
-        }
-    }
-    daysAgo = 0;
 }
 
 export default {

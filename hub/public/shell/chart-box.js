@@ -1,4 +1,4 @@
-// A titled line chart in the page (the squad ranking's player details, the world ranks'): its geometry and SVG are shell/chart.js (pure), this
+// A titled line chart in the page (the squad ranking's player details): its geometry and SVG are shell/chart.js (pure), this
 // puts them on the page at the width the box has and adds the crosshair and the tooltip. Its styles are shell/chart.css.
 import { chartModel, chartSvg, nearestIndex } from './chart.js';
 import { h } from './dom.js';
