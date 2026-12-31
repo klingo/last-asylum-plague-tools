@@ -10,30 +10,30 @@
     "next_minute": "Within a minute",
     "off": "Switched off",
     "key_any": "Any key",
-    "note": "The squad snapshot takes about 20 minutes: it works through the alliance a part at a time. Not on a timer: the Alliance Duel updates when new weeks are pushed, the Pumpkin Caravans, Alliances & Visitors and Thief Hunt pages ask the tracker when someone opens them (no key), and the Plunder Watch also reads on “Refresh now” and when a target is added. Its read of your own profile gives the Alliances & Visitors and Thief Hunt pages their server and the Thief Hunt its alliance.",
+    "note": "The squad snapshot takes about 20 minutes, in parts. Not on a timer: the Alliance Duel (when new weeks are pushed); the Pumpkin Caravans, Alliances & Visitors and Thief Hunt pages (when opened, no key); the Plunder Watch (Refresh now, new target).",
     "notify_on": "Player Watch notifications on",
     "notify_off": "Player Watch notifications off"
   },
   "job": {
     "plunder": {
       "name": "My profile & plunder targets",
-      "text": "My base, server and alliance (the Thief Hunt and Alliances & Visitors pages use them) and where the Plunder Watch's targets are now. One key call each."
+      "text": "My base, server and alliance (used by Thief Hunt and Visitors) and the Plunder Watch targets. One key call each."
     },
     "caravanRides": {
       "name": "Caravan rides",
-      "text": "Our alliance's caravan trips of the last days (coachman, VIP or Guard, passengers, plunders) into the database, where they are kept for good. One or two key calls."
+      "text": "Our alliance’s recent caravan trips, kept in the database for good. One or two key calls."
     },
     "cleanup": {
       "name": "Cache clean-up",
-      "text": "Removes tracker answers older than a day from the shared cache. No key calls."
+      "text": "Removes tracker answers older than a day from the cache. No key calls."
     },
     "squads": {
       "name": "Squad snapshot",
-      "text": "The squads of every alliance member. One key call each, and one for the member list."
+      "text": "Squads of every alliance member. One key call each, plus one for the list."
     },
     "playerwatch": {
       "name": "Home map scan & Player Watch",
-      "text": "Starts a scan of the home kingdom's map as soon as the key and the kingdom allow it (about every 10 minutes), whether anybody looks or not, so the Territory Plan, Thief Hunt and Alliances & Visitors only read the map. It also reads the watched players from the map for Player Watch, which posts what changed while its notifications are on."
+      "text": "Scans the home map about every 10 minutes and reads the watched players for Player Watch. Other pages only read the map."
     }
   },
   "result": {
@@ -76,7 +76,7 @@
     "hub_used": "Used by this site",
     "hub_left": "This site may still use",
     "none": "No API key is set (LAT_API_KEYS).",
-    "note": "“Left”, “used” and “limit” are the tracker’s own numbers and count every use of the key. Asking costs one call per key, at most once every 10 minutes. The counts start again at {time} (00:00 UTC).",
+    "note": "“Left”, “used” and “limit” are the tracker’s own numbers. Asking costs one call per key, at most every 10 minutes. Resets at {time} (00:00 UTC).",
     "error": {
       "rejected": "The tracker rejects this key.",
       "used_up": "Used up for today.",
@@ -90,12 +90,12 @@
     "trend": "Pace of the day so far",
     "soft_cap": "Soft cap (this site stops here)",
     "none": "No call has been made today yet.",
-    "early": "Not enough calls yet for a pace (it needs 30 minutes and 20 calls).",
+    "early": "Not enough calls yet for a pace (30 minutes, 20 calls).",
     "reached": "The soft cap is reached: this site uses no more of the key today.",
-    "soft": "At the pace of the day so far ({rate} calls an hour) the soft cap is reached at about {time}.",
+    "soft": "At {rate} calls an hour the soft cap is reached at about {time}.",
     "zero": "The key is used up at about {time}.",
-    "safe": "At the pace of the day so far ({rate} calls an hour) the key lasts until the reset.",
-    "note": "The line is the tracker’s own count, so it includes calls made from outside this site; the soft cap is where this site stops (its daily budget). The pace is the average of the day so far and does not know about the squad snapshots at 09:00 and 21:00. Times are in your time zone; the day runs from 00:00 UTC."
+    "safe": "At {rate} calls an hour the key lasts until the reset.",
+    "note": "The line is the tracker’s own count, including calls from outside this site; the soft cap is where this site stops. The pace is the day’s average. Your time zone; the day starts at 00:00 UTC."
   },
   "maps": {
     "title": "Map calls today",
@@ -114,21 +114,21 @@
       "scan": "Scan started"
     },
     "none": "No map was read or scanned today.",
-    "note": "Every look at a map and every scan costs one request of the key. This budget keeps them from using up what the squad snapshot and the other tools need: when it is used up the pages show the last map that was kept and no scan is started. Looking at a scan's progress is free. The counts start again at 00:00 UTC."
+    "note": "Every map look and scan costs one key request. When the budget is used up, pages show the last kept map and no scan starts. Following a scan is free. Resets at 00:00 UTC."
   },
   "error": "The status could not be loaded ({status}).",
   "scans": {
     "title": "Home map scans",
     "label_on": "Running",
     "label_off": "Switched off",
-    "impact": "This switch decides whether the Worker keeps the home server’s map up to date. Switched off, Player Watch gets no new readings (no shield, move or gathering news), and the Territory Plan, its history and Recent changes stop updating. Only an open Thief Hunt or Alliances & Visitors page, or the Update map button, still starts a scan, and each of those spends a request of the key and of the day’s map budget.",
+    "impact": "Off: no new Player Watch readings and the Territory Plan stops updating. Only an open Thief Hunt or Visitors page or Update map still scans, using key requests and map budget.",
     "on": "On",
     "off": "Off",
     "turn_off": "Switch scans off",
     "turn_on": "Switch scans on",
     "confirm_off": "Really switch off?",
     "confirm_on": "Really switch on?",
-    "hint_on": "The Worker scans the home kingdom by itself; its pages only read the map. Player Watch’s switch is for its notifications only.",
-    "hint_off": "Nothing scans the home kingdom by itself: the open Thief Hunt and Alliances & Visitors pages (and the Update map button) scan it, the Territory Plan only waits. Use it when the cron is not wanted, or while the key is spent."
+    "hint_on": "Scans by itself about every 10 minutes.",
+    "hint_off": "For when the key is spent or the cron isn’t wanted."
   }
 }

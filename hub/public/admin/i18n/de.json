@@ -10,30 +10,30 @@
     "next_minute": "Innerhalb einer Minute",
     "off": "Ausgeschaltet",
     "key_any": "Beliebiger Schlüssel",
-    "note": "Die Truppen-Aufnahme dauert etwa 20 Minuten: sie arbeitet die Allianz in Teilen ab. Ohne Zeitplan: Das Allianz-Duell aktualisiert sich, wenn neue Wochen gepusht werden, die Seiten Kürbis-Karawanen, Allianzen & Besucher und Diebesjagd fragen den Tracker, wenn jemand sie öffnet (ohne Schlüssel), und die Plünder-Wache liest auch bei „Jetzt aktualisieren“ und beim Hinzufügen eines Ziels. Ihr Lesen deines eigenen Profils gibt den Seiten Allianzen & Besucher und Diebesjagd ihren Server und der Diebesjagd ihre Allianz.",
+    "note": "Die Truppen-Aufnahme dauert etwa 20 Minuten, in Teilen. Ohne Zeitplan: das Allianz-Duell (wenn neue Wochen gepusht werden); die Seiten Kürbis-Karawanen, Allianzen & Besucher und Diebesjagd (beim Öffnen, ohne Schlüssel); die Plünder-Wache („Jetzt aktualisieren“, neues Ziel).",
     "notify_on": "Player-Watch-Meldungen an",
     "notify_off": "Player-Watch-Meldungen aus"
   },
   "job": {
     "plunder": {
       "name": "Mein Profil & Plünderziele",
-      "text": "Meine Basis, mein Server und meine Allianz (die Seiten Diebesjagd und Allianzen & Besucher nutzen sie) und wo die Ziele der Plünder-Wache jetzt sind. Je ein Schlüssel-Aufruf."
+      "text": "Meine Basis, mein Server und meine Allianz (für Diebesjagd und Besucher) sowie die Ziele der Plünder-Wache. Je ein Schlüssel-Aufruf."
     },
     "caravanRides": {
       "name": "Karawanenfahrten",
-      "text": "Die Karawanenfahrten unserer Allianz der letzten Tage (Kutscher, VIP oder Wächter, Passagiere, Plünderungen) in die Datenbank, wo sie dauerhaft bleiben. Ein bis zwei Schlüssel-Aufrufe."
+      "text": "Die letzten Karawanenfahrten unserer Allianz, dauerhaft in der Datenbank. Ein bis zwei Schlüssel-Aufrufe."
     },
     "cleanup": {
       "name": "Zwischenspeicher aufräumen",
-      "text": "Entfernt Tracker-Antworten, die älter als ein Tag sind, aus dem gemeinsamen Zwischenspeicher. Ohne Schlüssel-Aufrufe."
+      "text": "Entfernt Tracker-Antworten, die älter als ein Tag sind, aus dem Zwischenspeicher. Ohne Schlüssel-Aufrufe."
     },
     "squads": {
       "name": "Truppen-Aufnahme",
-      "text": "Die Truppen jedes Allianzmitglieds. Je ein Schlüssel-Aufruf, und einer für die Mitgliederliste."
+      "text": "Die Truppen jedes Allianzmitglieds. Je ein Schlüssel-Aufruf, plus einer für die Liste."
     },
     "playerwatch": {
       "name": "Heimat-Kartenscan & Player Watch",
-      "text": "Startet einen Scan der Karte des Heimat-Königreichs, sobald Schlüssel und Königreich es erlauben (etwa alle 10 Minuten), ob jemand hinschaut oder nicht; Gebietsplan, Diebesjagd und Allianzen & Besucher lesen die Karte dann nur noch. Außerdem liest er für Player Watch die beobachteten Spieler aus der Karte; Player Watch meldet, was sich geändert hat, solange seine Benachrichtigungen an sind."
+      "text": "Scannt die Heimatkarte etwa alle 10 Minuten und liest die beobachteten Spieler für Player Watch. Die anderen Seiten lesen die Karte nur."
     }
   },
   "result": {
@@ -76,7 +76,7 @@
     "hub_used": "Von dieser Seite verbraucht",
     "hub_left": "Diese Seite darf noch",
     "none": "Kein API-Schlüssel gesetzt (LAT_API_KEYS).",
-    "note": "„Übrig“, „verbraucht“ und „Limit“ sind die Zahlen des Trackers und zählen jede Nutzung des Schlüssels. Das Nachfragen kostet einen Aufruf pro Schlüssel, höchstens alle 10 Minuten. Die Zählung beginnt um {time} neu (00:00 UTC).",
+    "note": "„Übrig“, „verbraucht“ und „Limit“ sind die Zahlen des Trackers. Das Nachfragen kostet einen Aufruf pro Schlüssel, höchstens alle 10 Minuten. Zurücksetzen um {time} (00:00 UTC).",
     "error": {
       "rejected": "Der Tracker lehnt diesen Schlüssel ab.",
       "used_up": "Für heute aufgebraucht.",
@@ -90,12 +90,12 @@
     "trend": "Tempo des bisherigen Tages",
     "soft_cap": "Weiches Limit (hier hört diese Seite auf)",
     "none": "Heute wurde noch kein Aufruf gemacht.",
-    "early": "Noch zu wenige Aufrufe für ein Tempo (nötig sind 30 Minuten und 20 Aufrufe).",
+    "early": "Noch zu wenige Aufrufe für ein Tempo (30 Minuten, 20 Aufrufe).",
     "reached": "Das weiche Limit ist erreicht: Diese Seite nutzt den Schlüssel heute nicht mehr.",
-    "soft": "Im Tempo des bisherigen Tages ({rate} Aufrufe pro Stunde) ist das weiche Limit gegen {time} erreicht.",
+    "soft": "Bei {rate} Aufrufen pro Stunde ist das weiche Limit gegen {time} erreicht.",
     "zero": "Der Schlüssel ist gegen {time} aufgebraucht.",
-    "safe": "Im Tempo des bisherigen Tages ({rate} Aufrufe pro Stunde) reicht der Schlüssel bis zum Zurücksetzen.",
-    "note": "Die Linie ist die eigene Zählung des Trackers, enthält also auch Aufrufe von außerhalb dieser Seite; das weiche Limit ist, wo diese Seite aufhört (ihr Tagesbudget). Das Tempo ist der Durchschnitt des bisherigen Tages und kennt die Squad-Schnappschüsse um 09:00 und 21:00 nicht. Die Zeiten sind in deiner Zeitzone; der Tag beginnt um 00:00 UTC."
+    "safe": "Bei {rate} Aufrufen pro Stunde reicht der Schlüssel bis zum Zurücksetzen.",
+    "note": "Die Linie ist die Zählung des Trackers, auch mit Aufrufen von außerhalb dieser Seite; das weiche Limit ist, wo diese Seite aufhört. Das Tempo ist der Tagesdurchschnitt. Deine Zeitzone; der Tag beginnt um 00:00 UTC."
   },
   "maps": {
     "title": "Kartenabrufe heute",
@@ -114,21 +114,21 @@
       "scan": "Scan gestartet"
     },
     "none": "Heute wurde keine Karte gelesen oder gescannt.",
-    "note": "Jede Ansicht einer Karte und jeder Scan kostet eine Anfrage des Schlüssels. Dieses Budget verhindert, dass sie aufbrauchen, was der Squad-Snapshot und die anderen Werkzeuge brauchen: Ist es aufgebraucht, zeigen die Seiten die zuletzt gespeicherte Karte und es wird kein Scan gestartet. Der Blick auf den Fortschritt eines Scans ist kostenlos. Die Zählung beginnt um 00:00 UTC neu."
+    "note": "Jede Kartenansicht und jeder Scan kostet eine Schlüssel-Anfrage. Ist das Budget aufgebraucht, zeigen die Seiten die letzte gespeicherte Karte und kein Scan startet. Den Scan-Fortschritt zu verfolgen ist kostenlos. Zurücksetzen um 00:00 UTC."
   },
   "error": "Der Status konnte nicht geladen werden ({status}).",
   "scans": {
     "title": "Heimat-Kartenscans",
     "label_on": "Läuft",
     "label_off": "Ausgeschaltet",
-    "impact": "Dieser Schalter bestimmt, ob der Worker die Karte des Heimatservers aktuell hält. Ausgeschaltet bekommt Player Watch keine neuen Messwerte (keine Meldungen zu Schild, Bewegung oder Sammeln), und der Gebietsplan, sein Verlauf und die letzten Änderungen werden nicht mehr aktualisiert. Nur eine geöffnete Seite Diebesjagd oder Allianzen & Besucher oder die Schaltfläche „Karte aktualisieren“ startet noch einen Scan, und jeder davon kostet eine Anfrage des Schlüssels und des Tagesbudgets für Karten.",
+    "impact": "Aus: keine neuen Player-Watch-Messwerte, der Gebietsplan wird nicht mehr aktualisiert. Nur eine geöffnete Seite Diebesjagd oder Besucher oder „Karte aktualisieren“ scannt noch, auf Kosten von Schlüssel und Kartenbudget.",
     "on": "An",
     "off": "Aus",
     "turn_off": "Scans ausschalten",
     "turn_on": "Scans einschalten",
     "confirm_off": "Wirklich ausschalten?",
     "confirm_on": "Wirklich einschalten?",
-    "hint_on": "Der Worker scannt das Heimat-Königreich selbst; seine Seiten lesen nur die Karte. Der Schalter von Player Watch gilt nur für dessen Meldungen.",
-    "hint_off": "Nichts scannt das Heimat-Königreich von selbst: die geöffneten Seiten Diebesjagd und Allianzen & Besucher (und die Schaltfläche „Karte aktualisieren“) scannen es, der Gebietsplan wartet nur. Zu nutzen, wenn der Cron nicht gewollt ist oder der Schlüssel aufgebraucht ist."
+    "hint_on": "Scannt von selbst etwa alle 10 Minuten.",
+    "hint_off": "Für den Fall, dass der Schlüssel aufgebraucht ist oder der Cron nicht gewollt ist."
   }
 }
