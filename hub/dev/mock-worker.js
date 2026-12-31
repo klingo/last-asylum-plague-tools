@@ -18,12 +18,12 @@
  *
  * Like the real entry it exports its handlers and nothing else (Cloudflare refuses to start a Worker otherwise).
  */
-import { getDoc, latestDocs, putDoc, putStatement } from '../src/db.js';
+import { getDoc, putDoc, putStatement } from '../src/db.js';
 import worker from '../src/index.js';
 import { API, SITE } from '../src/tracker/client.js';
 import { entryFromProfile } from '../src/tools/plunder/watchlist.js';
 import fixture from '../test/fixtures/map-88.json';
-import { changeRowId } from '../src/tools/territory/changes.js';
+import { changeStatements, snapshotStatements } from '../src/tools/territory/store.js';
 import { findWatched, readingOfPlayer } from '../src/tools/playerwatch/detect.js';
 import { mapAt, mockChanges, mockScans, watchedCities } from './mock-map.js';
 import { caravanRideStatements } from './mock-caravan-rides.js';
@@ -85,9 +85,9 @@ async function seed(env) {
         const readings = Object.fromEntries(view.players.map((player) => [player.id, readingOfPlayer(player, view)]));
         await putDoc(env.DB, 'playerwatch', 'seen', seen ? { ...seen, gathers } : { kid: view.kid, scanAt: view.scanAt, bounds: view.bounds, lastScanAt: view.scanAt, players: readings, gathers, checked: {}, announced: null, stalledAt: null, since: null });
     }
-    if (!env.MOCK_NO_TERRITORIES && (await latestDocs(env.DB, 'territory_change', 1)).length === 0) {
+    if (!env.MOCK_NO_TERRITORIES && !(await env.DB.prepare('SELECT 1 AS found FROM territory_changes LIMIT 1').first())) {
         const { snapshot, changes } = mockChanges(Date.now(), Number(env.SERVER));
-        await env.DB.batch([...changes.map((change) => putStatement(env.DB, 'territory_change', changeRowId(change), change)), putStatement(env.DB, 'territory', 'snapshot', snapshot)]);
+        await env.DB.batch([...changeStatements(env.DB, changes), ...snapshotStatements(env.DB, null, snapshot)]);
     }
     if (!(await env.DB.prepare('SELECT 1 AS found FROM caravan_rides LIMIT 1').first())) await env.DB.batch(caravanRideStatements(env.DB, Date.now()));
     if ((await getDoc(env.DB, 'squads', 'meta'))?.date !== new Date().toISOString().slice(0, 10)) {

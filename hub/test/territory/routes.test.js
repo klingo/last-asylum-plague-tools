@@ -61,8 +61,8 @@ test('a state saved from an older version is refused (409), so the admin never o
     assert.equal((await call(env, '/api/territory/state', { method: 'PUT' })).status, 400);
 });
 
-test('a stored document that is broken reads as an empty state', async () => {
-    await putDoc(env.DB, 'territory', 'state', { version: 'x' });
+test('a stored plan that is broken reads as an empty state', async () => {
+    env.DB.sqlite.exec("INSERT INTO territory_plan (id, version) VALUES (1, 'x')"); // SQLite takes any value in the column
     const none = { take: [], release: [] };
     assert.deepEqual((await call(env, '/api/territory/state')).body.state, { version: 0, owners: {}, steps: [none, none, none] });
 });
@@ -76,11 +76,8 @@ test('a step keeps its day through a save; a day that is not one is refused', as
     assert.deepEqual([bad.status, bad.body], [400, { error: 'invalid' }]);
 });
 
-test('a plan saved before the steps reads as step 1 (and a save in that shape is still accepted)', async () => {
-    const none = { take: [], release: [] };
-    await putDoc(env.DB, 'territory', 'state', { version: 5, owners: { '962:337': 16_805_095 }, take: ['887:262'], release: [] });
-    assert.deepEqual((await call(env, '/api/territory/state')).body.state, { version: 5, owners: { '962:337': 16_805_095 }, steps: [{ take: ['887:262'], release: [] }, none, none] });
-    const saved = await call(env, '/api/territory/state', { method: 'PUT', body: { state: { version: 5, owners: {}, take: ['887:412'], release: [] } } });
+test('a save from before the steps (`take` and `release` of the document) is still accepted, as step 1', async () => {
+    const saved = await call(env, '/api/territory/state', { method: 'PUT', body: { state: { version: 0, owners: {}, take: ['887:412'], release: [] } } });
     assert.deepEqual(saved.body.state.steps[0], { take: ['887:412'], release: [] });
 });
 
@@ -210,4 +207,19 @@ test('a row is read leniently: the holder as an object with a tag, a plain tag o
     assert.equal(found.total, 11);
     assert.equal(findTerritories(null), null);
     assert.equal(findTerritories({ mechs: 'x' }), null);
+});
+
+test('the plan is stored in tables and read back as saved: the order of each list, a step\'s day, the owners, the version', async () => {
+    const doc = { version: 0, owners: { '887:262': 16_806_461, '962:337': 16_805_095 }, steps: [{ take: ['887:412', '887:262', '812:337'], release: ['962:337'], date: '2027-01-05' }, { take: [], release: [] }, { take: ['962:337'], release: [] }] };
+    await call(env, '/api/territory/state', { method: 'PUT', body: { state: doc } });
+    const marks = env.DB.sqlite.prepare('SELECT step, action, tile, position FROM territory_plan_marks ORDER BY step, action, position').all().map((row) => [row.step, row.action, row.tile, row.position]);
+    assert.deepEqual(marks, [[1, 'release', '962:337', 0], [1, 'take', '887:412', 0], [1, 'take', '887:262', 1], [1, 'take', '812:337', 2], [3, 'take', '962:337', 0]]);
+    assert.deepEqual(env.DB.sqlite.prepare('SELECT step, date FROM territory_plan_steps ORDER BY step').all().map((row) => [row.step, row.date]), [[1, '2027-01-05'], [2, null], [3, null]]);
+    assert.equal(env.DB.sqlite.prepare('SELECT version FROM territory_plan').get().version, 1);
+    assert.deepEqual((await call(env, '/api/territory/state')).body.state, { ...doc, version: 1 });
+    // a second save replaces the plan: fewer steps, no owners
+    const smaller = { version: 1, owners: {}, steps: [{ take: ['887:412'], release: [] }] };
+    await call(env, '/api/territory/state', { method: 'PUT', body: { state: smaller } });
+    assert.deepEqual((await call(env, '/api/territory/state')).body.state, { ...smaller, version: 2 });
+    assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM territory_owners').get().n, 0);
 });

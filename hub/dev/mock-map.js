@@ -49,7 +49,7 @@ export function mockChanges(nowMs, kid) {
         const from = kind === 'take' && i % 3 === 0 ? alliances[(i * 5 + 2) % alliances.length] : null;
         return { id: places[(i * 7) % places.length], kind, tag, from, aid: idOf(tag), fromAid: idOf(from), at: nowMs - hoursAgo * H, since: nowMs - (hoursAgo + 6) * H };
     });
-    return { snapshot: { kid, scanAt: nowMs - 6 * H, tags, ids }, changes };
+    return { snapshot: { kid, scanAt: nowMs - 6 * H, tags, ids, until: {} }, changes };
 }
 
 /** Every layer of the key API's map, in the order the tracker lists them (what `GET /v1/map/<server>` without `layers` answers). */

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { formatPlayer, parsePlayer } from '../public/squads/players.js';
 import { playerFiles } from '../src/tools/squads/store.js';
+import { readChanges, readSnapshot, readState } from '../src/tools/territory/store.js';
 import { fakeD1 } from './d1.js';
 
 const sql = (name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8');
@@ -95,4 +96,48 @@ test('0007 deletes the old squad player documents, and no other document', () =>
     db.migrate();
     assert.deepEqual(db.sqlite.prepare('SELECT tool, id FROM documents ORDER BY tool, id').all().map((row) => `${row.tool}/${row.id}`), ['arena_players/1', 'plunder/state', 'squads/job', 'squads/meta']);
     assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM squad_members').get().n, 1, 'the squad tables are not touched');
+});
+
+/** The Territory Plan's documents as production holds them: changes, protection rows, the snapshot, the plan and the orphaned 'changes'. */
+function territoryDocuments(db) {
+    const put = db.sqlite.prepare("INSERT INTO documents (tool, id, json) VALUES (?, ?, ?)");
+    const T = 1_798_000_000_000;
+    put.run('territory_change', `${T + 6 * 3_600_000}:983`, JSON.stringify({ id: '812:337', kind: 'take', tag: 'SOIM', from: null, aid: 11, fromAid: null, at: T + 6 * 3_600_000, since: T }));
+    put.run('territory_change', `${T + 6 * 3_600_000}:853`, JSON.stringify({ id: '962:337', kind: 'abandon', tag: 'FLOK', from: null, aid: 12, fromAid: null, at: T + 6 * 3_600_000, since: T }));
+    put.run('territory_change', `${T}:853`, JSON.stringify({ id: '887:262', kind: 'take', tag: 'NSK', from: 'FLOK', aid: 13, fromAid: 12, at: T, since: T - 600_000 }));
+    put.run('territory_protect', `${T}:853`, JSON.stringify({ id: '887:262', until: 1_798_500_000, was: null, at: T, since: T - 600_000 }));
+    put.run('territory', 'snapshot', JSON.stringify({ kid: 127, scanAt: T + 6 * 3_600_000, tags: { '812:337': 'SOIM', '962:337': '', '887:262': 'NSK' }, ids: { '812:337': 11, '962:337': null, '887:262': 13 }, until: { '887:262': 1_798_500_000 } }));
+    put.run('territory', 'state', JSON.stringify({ version: 7, owners: { '962:337': 12, '887:412': 13 }, steps: [{ take: ['887:412', '887:262', '812:337'], release: ['962:337'], date: '2027-01-05' }, { take: [], release: [] }, { take: ['962:337'], release: [] }] }));
+    put.run('territory', 'changes', JSON.stringify({ kid: 127, scanAt: T, tags: {}, changes: [] }));
+}
+
+test('0008 turns the territory documents into tables that read back as the same changes, snapshot and plan, and copies nothing else', async () => {
+    const db = fakeD1({ stopBefore: '0008_territory.sql' });
+    territoryDocuments(db);
+    db.migrate('0008_territory.sql');
+    const T = 1_798_000_000_000;
+    assert.deepEqual(await readSnapshot(db), { kid: 127, scanAt: T + 6 * 3_600_000, tags: { '812:337': 'SOIM', '962:337': '', '887:262': 'NSK' }, ids: { '812:337': 11, '962:337': null, '887:262': 13 }, until: { '887:262': 1_798_500_000 } });
+    assert.deepEqual(JSON.parse(await readChanges(db)), {
+        changes: [
+            { id: '812:337', kind: 'take', tag: 'SOIM', from: null, aid: 11, fromAid: null, at: T + 6 * 3_600_000, since: T },
+            { id: '962:337', kind: 'abandon', tag: 'FLOK', from: null, aid: 12, fromAid: null, at: T + 6 * 3_600_000, since: T },
+            { id: '887:262', kind: 'take', tag: 'NSK', from: 'FLOK', aid: 13, fromAid: 12, at: T, since: T - 600_000 },
+        ],
+        truncated: false,
+    });
+    assert.deepEqual(await readState(db), {
+        version: 7,
+        owners: { '962:337': 12, '887:412': 13 },
+        steps: [{ take: ['887:412', '887:262', '812:337'], release: ['962:337'], date: '2027-01-05' }, { take: [], release: [] }, { take: ['962:337'], release: [] }],
+    });
+    assert.deepEqual({ ...db.sqlite.prepare('SELECT at, tile, until, was, since FROM territory_protections').get() }, { at: T, tile: '887:262', until: 1_798_500_000, was: null, since: T - 600_000 });
+    assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM documents WHERE tool LIKE 'territory%'").get().n, 7, 'the documents are left');
+});
+
+test('0008 on a database that has no territory documents leaves the tables empty, so the first read is a baseline and the plan starts empty', async () => {
+    const db = fakeD1({ stopBefore: '0008_territory.sql' });
+    db.migrate('0008_territory.sql');
+    assert.equal(await readSnapshot(db), null);
+    assert.deepEqual(await readState(db), { version: 0, owners: {}, steps: [{ take: [], release: [] }, { take: [], release: [] }, { take: [], release: [] }] });
+    assert.equal(JSON.parse(await readChanges(db)).changes.length, 0);
 });

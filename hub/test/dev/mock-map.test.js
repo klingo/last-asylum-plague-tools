@@ -7,7 +7,7 @@ import { findCaravans } from '../../src/tools/caravans/caravans.js';
 import { findForeigners } from '../../src/tools/caravans/foreigners.js';
 import { afterStart } from '../../src/tools/map/update.js';
 import { findThieves } from '../../src/tools/thieves/thieves.js';
-import { changeRowId, nextChanges } from '../../src/tools/territory/changes.js';
+import { nextChanges } from '../../src/tools/territory/changes.js';
 import { findTerritories } from '../../src/tools/territory/territory.js';
 import { isolate } from '../helpers.js';
 
@@ -88,7 +88,7 @@ test('the seeded changes are older ones, and the first read of the mock map find
     const seeded = mockChanges(NOW, 88);
     assert.equal(seeded.changes.length, 26);
     assert.ok(seeded.changes.every((c, i, all) => c.at < c.since + 7 * 3_600_000 && (i === 0 || c.at < all[i - 1].at)), 'newest first');
-    assert.equal(new Set(seeded.changes.map(changeRowId)).size, 26, 'each has a row of its own');
+    assert.equal(new Set(seeded.changes.map((c) => `${c.at}:${c.id}`)).size, 26, 'each has a row of its own');
     const next = nextChanges(seeded.snapshot, findTerritories(mapAt(FIXTURE, NOW, 'cities,thieves,mechs,royal_city'), NOW));
     assert.deepEqual(next.changes.map((c) => [c.id, c.kind, c.tag, c.from]), [
         ['962:412', 'take', 'SOIM', 'FLOK'],
