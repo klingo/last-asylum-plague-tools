@@ -119,6 +119,9 @@
   "error": "Der Status konnte nicht geladen werden ({status}).",
   "scans": {
     "title": "Heimat-Kartenscans",
+    "label_on": "Läuft",
+    "label_off": "Ausgeschaltet",
+    "impact": "Dieser Schalter bestimmt, ob der Worker die Karte des Heimatservers aktuell hält. Ausgeschaltet bekommt Player Watch keine neuen Messwerte (keine Meldungen zu Schild, Bewegung oder Sammeln), und der Gebietsplan, sein Verlauf und die letzten Änderungen werden nicht mehr aktualisiert. Nur eine geöffnete Seite Diebesjagd oder Allianzen & Besucher oder die Schaltfläche „Karte aktualisieren“ startet noch einen Scan, und jeder davon kostet eine Anfrage des Schlüssels und des Tagesbudgets für Karten.",
     "on": "An",
     "off": "Aus",
     "turn_off": "Scans ausschalten",

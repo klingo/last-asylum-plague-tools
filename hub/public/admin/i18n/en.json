@@ -119,6 +119,9 @@
   "error": "The status could not be loaded ({status}).",
   "scans": {
     "title": "Home map scans",
+    "label_on": "Running",
+    "label_off": "Switched off",
+    "impact": "This switch decides whether the Worker keeps the home server’s map up to date. Switched off, Player Watch gets no new readings (no shield, move or gathering news), and the Territory Plan, its history and Recent changes stop updating. Only an open Thief Hunt or Alliances & Visitors page, or the Update map button, still starts a scan, and each of those spends a request of the key and of the day’s map budget.",
     "on": "On",
     "off": "Off",
     "turn_off": "Switch scans off",

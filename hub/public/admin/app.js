@@ -83,15 +83,23 @@ function scansSwitch(scans) {
         el('message').hidden = false;
         button.disabled = false;
     });
+    // a box that is green while the scans run and red while they are off: what the switch decides and what happens when it is off, the state and the button apart
     return h(
-        'div',
-        { className: 'scans' },
-        h('strong', {}, t('scans.title')),
-        ' ',
-        h('span', { className: scans ? 'good' : 'warn' }, t(scans ? 'scans.on' : 'scans.off')),
-        ' ',
-        button,
-        h('p', { className: 'muted' }, t(scans ? 'scans.hint_on' : 'scans.hint_off')),
+        'section',
+        { className: `scanbox ${scans ? 'on' : 'off'}` },
+        h('div', { className: 'scanbox-label' }, t(scans ? 'scans.label_on' : 'scans.label_off')),
+        h(
+            'div',
+            { className: 'scanbox-body' },
+            h(
+                'div',
+                { className: 'scanbox-text' },
+                h('h3', {}, t('scans.title'), ' ', h('span', { className: `pill ${scans ? 'on' : 'off'}` }, t(scans ? 'scans.on' : 'scans.off'))),
+                h('p', {}, t('scans.impact')),
+                h('p', { className: 'muted' }, t(scans ? 'scans.hint_on' : 'scans.hint_off')),
+            ),
+            button,
+        ),
     );
 }
 
