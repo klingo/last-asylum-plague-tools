@@ -96,7 +96,7 @@ test('the first tick starts the home scan, reads the map once, tells an open pla
     await at(0, [city(111, 'Anna', 500, 400, false), city(222, 'Bob', 300, 200, true)]);
     assert.deepEqual(api.calls.map((c) => [c.method, c.path]), [['POST', '/v1/map/127/update'], ['GET', '/v1/map/127']]);
     assert.equal(posts.length, 1);
-    assert.match(posts[0], /^⚔️ \*\*Anna\*\* \[STBF\] unshielded at \*\*X 500 : Y 400\*\* \(K127\) · power 189\.6M · scan 1 min old · 10:01 ST$/);
+    assert.match(posts[0], /^⚔️ \*\*Anna\*\* \[STBF\] unshielded at \*\*X 500 : Y 400\*\* \(K127\) · power 189\.6M · as of 10:01 Server Time$/);
     const kept = await seen();
     assert.deepEqual([kept.players['111'].shielded, kept.players['222'].shielded, kept.kid], [false, true, 127]);
     // the next tick sees the scan finish (the job is followed, free) and reads the map once more; the same news is not told again
@@ -118,10 +118,10 @@ test('a dropped shield, a move, a rename and an alliance change are told, each o
     assert.equal(posts.length, 1);
     const lines = posts[0].split('\n');
     assert.deepEqual(lines, [
-        '⚔️ **Anna** [STBF] unshielded at **X 501 : Y 401** (K127) · power 189.6M · scan 1 min old · 10:12 ST', // at the drop the move is part of the alert
-        '📍🛡️ **Bob** [STBF] moved to **X 305 : Y 205** (was **X 300 : Y 200**) · scan 1 min old · 10:12 ST',
-        '✏️ **Cy** renamed to **Cyrus** [STBF] · at **X 10 : Y 20** (K127) · scan 1 min old · 10:12 ST',
-        '🚪 **Di** left [STBF] → no alliance · at **X 50 : Y 60** (K127) · scan 1 min old · 10:12 ST',
+        '⚔️ **Anna** [STBF] unshielded at **X 501 : Y 401** (K127) · power 189.6M · as of 10:12 Server Time', // at the drop the move is part of the alert
+        '📍🛡️ **Bob** [STBF] moved to **X 305 : Y 205** (was X 300 : Y 200) · as of 10:12 Server Time',
+        '✏️ **Cy** renamed to **Cyrus** [STBF] · at **X 10 : Y 20** (K127) · as of 10:12 Server Time',
+        '🚪 **Di** left [STBF] → no alliance · at **X 50 : Y 60** (K127) · as of 10:12 Server Time',
     ]);
     await at(22, [city(111, 'Anna', 501, 401, false), city(222, 'Bob', 305, 205, true), city(333, 'Cyrus', 10, 20, true), city(444, 'Di', 50, 60, true, 'NEW1')]);
     assert.equal(posts.length, 2);
@@ -220,7 +220,7 @@ test('a player the home map does not list is read from the profile, at most once
     await setList([['111', 'Anna'], ['555', 'Eve']]);
     await at(0, [city(111, 'Anna', 500, 400, true)]);
     assert.deepEqual(calls, ['/v1/players/555?fresh=1']);
-    assert.match(posts[0], /^⚔️ \*\*Eve\*\* \[XYZ\] unshielded at \*\*X 40 : Y 50\*\* \(K128\) · power 90\.0M · scan 30 min old/);
+    assert.match(posts[0], /^⚔️ \*\*Eve\*\* \[XYZ\] unshielded at \*\*X 40 : Y 50\*\* \(K128\) · power 90\.0M/);
     nick = 'Eva';
     await at(30, [city(111, 'Anna', 500, 400, true)]);
     assert.equal(calls.length, 1); // not within the hour
@@ -289,7 +289,7 @@ test('a watched player who starts gathering is told in a message of its own, wit
     await setList([['111', 'Anna'], ['222', 'Bob']]);
     const cities = [city(111, 'Anna', 500, 400, true), city(222, 'Bob', 300, 200, true)];
     await at(0, cities, [field(111, 512, 390), field(333, 5, 5), { ...field(null, 6, 6), gatherer: null }]); // 333 isn't watched, the third field has nobody
-    assert.deepEqual(posts, ['🌿 **Anna** [STBF] is gathering Herbs (Lv.8) at **X 512 : Y 390** (K127) · ~2 h 45 min left · scan 1 min old · 10:01 ST']);
+    assert.deepEqual(posts, ['🌿 **Anna** [STBF] is gathering Herbs (Lv.8) at **X 512 : Y 390** (K127) · ~2 h 45 min left · as of 10:01 Server Time']);
     const kept = await seen();
     assert.deepEqual(kept.gathers['111'].map((g) => [g.x, g.y, g.kind, g.endsAt - T0.getTime()]), [[512, 390, 'herb', 165 * 60_000]]);
     assert.deepEqual(kept.gathers['222'], []);
@@ -298,8 +298,8 @@ test('a watched player who starts gathering is told in a message of its own, wit
     await at(11, cities, [field(111, 512, 390), field(111, 520, 400, 0.2, { resource_id: 105, type: 'food', level: 5 }), field(222, 301, 201, 2, { resource_id: 501, type: 'diamond', level: 3, amount: 100_000, gather_per_hour: 25_000 })]);
     assert.equal(posts.length, 2);
     assert.deepEqual(posts[1].split('\n'), [
-        '🌾 **Anna** [STBF] is gathering Grain (Lv.5) at **X 520 : Y 400** (K127) · ~3 h 22 min left · scan 1 min old · 10:12 ST', // the second tick is 11 minutes after the first
-        '💎 **Bob** [STBF] is gathering Diamonds (Lv.3) at **X 301 : Y 201** (K127) · ~1 h 49 min left · scan 1 min old · 10:12 ST',
+        '🌾 **Anna** [STBF] is gathering Grain (Lv.5) at **X 520 : Y 400** (K127) · ~3 h 22 min left · as of 10:12 Server Time', // the second tick is 11 minutes after the first
+        '💎 **Bob** [STBF] is gathering Diamonds (Lv.3) at **X 301 : Y 201** (K127) · ~1 h 49 min left · as of 10:12 Server Time',
     ]);
 
     // one gathering ends, a new one starts on the same field later: the end is silent, the new start is told

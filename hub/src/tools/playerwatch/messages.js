@@ -6,7 +6,7 @@
  * into Telegram's HTML for the bot, so keep to what it knows: `**bold**` and the escapes `escapeMarkdown` makes. A text is either one line or, where the
  * function says `Lines`, a list of lines that are sent together.
  *
- * The alert, move, rename, alliance and gathering lines end with the game's server time (`serverTime`: UTC−2, `23:15 ST`).
+ * The alert, move, rename, alliance and gathering lines end with `as of` and the game's server time (`serverTime`: UTC−2, `23:15 Server Time`): when the map was read, not when the event happened.
  *
  * The texts, in the order they come up:
  *   alertLine        ⚔️ a player who is unshielded (first sighting, or the shield dropped)
@@ -19,7 +19,7 @@
  *   privateBotLine   the answer to /start from a chat that is not allowed
  *   testLine         ✅ the admin's test message
  */
-import { serverClock } from '../../../public/shell/game-time.js';
+import { serverDate } from '../../../public/shell/game-time.js';
 
 // What the bot calls itself in its greeting and warnings.
 const NAME = 'Player Watch';
@@ -36,23 +36,24 @@ export const STALE_MINUTES = 60;
 
 // ---- The texts ------------------------------------------------------------------------------------------------
 
-/** One alert line: who, where, and how old the tracker's map data is (an alert is only as fresh as that). */
+/** One alert line: who, where, their power, and a warning where the tracker's map data is an hour old or more (the player may have shielded again since). */
 export function alertLine(entry, now) {
-    const stale = minutesSince(entry.scanAt, now) >= STALE_MINUTES ? ' ⚠️ stale' : '';
-    return `${UNSHIELDED} ${who(entry)} unshielded at ${where(entry)} · power ${formatPower(entry.power)} · ${mapAge(entry, now)}${stale} · ${serverTime(now)}`;
+    const stale = minutesSince(entry.scanAt, now) >= STALE_MINUTES ? ' · ⚠️ stale' : '';
+    return `${UNSHIELDED} ${who(entry)} unshielded at ${where(entry)} · power ${formatPower(entry.power)}${stale} · as of ${serverTime(now)}`;
 }
 
-/** The line for a player who moved: where to, where from (the kingdom only where it changed), their shield state, and the scan's age. */
+/** The line for a player who moved: where to, where from (the kingdom only where it changed), and their shield state. */
 export function moveLine(entry, from, now) {
     const icon = entry.shielded ? SHIELDED : UNSHIELDED;
     const kingdom = from.kid !== null && entry.kid !== null && from.kid !== entry.kid;
-    const place = (x, y, kid) => where({ x, y, kid: kingdom ? kid : null });
-    return `📍${icon} ${who(entry)} moved to ${place(entry.x, entry.y, entry.kid)} (was ${place(from.x, from.y, from.kid)}) · ${mapAge(entry, now)} · ${serverTime(now)}`;
+    const place = (x, y, kid) => `X ${x} : Y ${y}${kingdom ? ` (K${kid})` : ''}`;
+    // The new place is bold like every coordinate in a notification, the old one stays regular.
+    return `📍${icon} ${who(entry)} moved to ${where({ x: entry.x, y: entry.y, kid: kingdom ? entry.kid : null })} (was ${place(from.x, from.y, from.kid)}) · as of ${serverTime(now)}`;
 }
 
 /** The line for a player who changed their name. */
 export function renameLine(entry, from, now) {
-    return `✏️ **${escapeMarkdown(from.from)}** renamed to ${who(entry)} · at ${where(entry)} · ${mapAge(entry, now)} · ${serverTime(now)}`;
+    return `✏️ **${escapeMarkdown(from.from)}** renamed to ${who(entry)} · at ${where(entry)} · as of ${serverTime(now)}`;
 }
 
 /** The line for a player whose alliance changed: left one (for another or none), or joined one from none. */
@@ -62,19 +63,19 @@ export function allianceLine(entry, from, now) {
     const text = !from.from
         ? `🤝 ${name} joined ${tag(entry.tag)} (had no alliance)`
         : `🚪 ${name} left ${tag(from.from)} → ${entry.tag ? tag(entry.tag) : 'no alliance'}`;
-    return `${text} · at ${where(entry)} · ${mapAge(entry, now)} · ${serverTime(now)}`;
+    return `${text} · at ${where(entry)} · as of ${serverTime(now)}`;
 }
 
 /**
  * The line for a player who started gathering on a field: what (the emoji of its kind, the field's level), where, how long it still takes by the estimate of
- * `detect.js` (`gather.endsAt`: the start plus the field's amount at the gather rate; `time left unknown` without one) and how old the scan is. `entry` is the
+ * `detect.js` (`gather.endsAt`: the start plus the field's amount at the gather rate; `time left unknown` without one). `entry` is the
  * player's reading (`nick`, `tag`), `view` the map's (`kid`, `scanAt`).
  */
 export function gatherLine(entry, gather, view, now) {
     const [emoji, name] = GATHERING[gather.kind] ?? [UNKNOWN_GATHERING, gather.type ? escapeMarkdown(gather.type) : 'resources'];
     const level = gather.level === null ? '' : ` (Lv.${gather.level})`;
     const left = gather.endsAt === null ? 'time left unknown' : formatLeft(gather.endsAt - new Date(now).getTime());
-    return `${emoji} ${who(entry)} is gathering ${name}${level} at ${where({ x: gather.x, y: gather.y, kid: view.kid ?? null })} · ${left} · ${mapAge(view, now)} · ${serverTime(now)}`;
+    return `${emoji} ${who(entry)} is gathering ${name}${level} at ${where({ x: gather.x, y: gather.y, kid: view.kid ?? null })} · ${left} · as of ${serverTime(now)}`;
 }
 
 /**
@@ -123,14 +124,8 @@ function where({ x, y, kid }) {
     return `**X ${x} : Y ${y}**${kid === null ? '' : ` (K${kid})`}`;
 }
 
-/** How old the tracker's map data of an entry is (or that the age is unknown). */
-function mapAge(entry, now) {
-    const age = formatAge(entry.scanAt, now);
-    return age === null ? 'scan age unknown' : `scan ${age} old`;
-}
-
-/** The game's server time at a moment, as `23:15 ST`: server time is UTC−2 all year (the game day resets at its 00:00). */
-export const serverTime = (now) => serverClock(new Date(now).getTime());
+/** The game's server time at a moment, as `23:15 Server Time`: server time is UTC−2 all year (the game day resets at its 00:00). */
+export const serverTime = (now) => `${serverDate(new Date(now).getTime()).toISOString().slice(11, 16)} Server Time`;
 
 /** `189599950` as `189.6M`. */
 function formatPower(power) {
@@ -145,15 +140,6 @@ function formatPower(power) {
 function minutesSince(ms, now) {
     if (typeof ms !== 'number') return null;
     return Math.max(0, Math.round((new Date(now).getTime() - ms) / 60_000));
-}
-
-/** `138 min`, and from a day on `1 d 3 h`; null when there is no moment. */
-export function formatAge(ms, now) {
-    const minutes = minutesSince(ms, now);
-    if (minutes === null) return null;
-    if (minutes < 24 * 60) return `${minutes} min`;
-    const hours = Math.floor(minutes / 60);
-    return `${Math.floor(hours / 24)} d ${hours % 24} h`;
 }
 
 /** How long a gathering still takes, as `~2 h 13 min left` (`~47 min left`, `under 1 min left`, `~1 d 3 h left`; `estimated to be over` where the estimate is past). */
