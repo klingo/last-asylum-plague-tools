@@ -70,11 +70,11 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 ### Squad ranking (`src/tools/squads/`, `public/squads/`)
 
 - Pipeline: `job.js` (`tick`: the cron's firings every 2 minutes in the 09:00 and 21:00 UTC hours, each doing the next part of
-  the snapshot: roster, profiles in batches, merge into the files; its state is `documents` 'squads' / 'job') > `snapshot.js` (what is kept of
-  the tracker's answers) > `public/squads/players.js` (pure: a player file's format, merging a snapshot in, the 90-day trimming;
-  `documents` 'squad_players' / uid) > `table.js` (`buildTable`, pure: all the page shows, built from snapshots that
-  `players.snapshotsFromPlayers` rebuilds; the page does it, a free Worker's CPU is too small) > `ranking.js` and `app.js`.
-  `GET /api/squads/data` (public) hands the players' files out as they are stored.
+  the snapshot: roster, profiles in batches, merge into the tables; its state is `documents` 'squads' / 'job') > `snapshot.js` (what is kept of
+  the tracker's answers) > `store.js` (the squad tables of migration 0006, `squad_members` / `squad_names` / `squad_days` / `squad_readings`: `saveDay` writes what a day changes, `playerFiles` builds the
+  files of the last `HISTORY_DAYS` days) > `public/squads/players.js` (pure: a player file's format) > `table.js` (`buildTable`, pure: all the page shows, built from snapshots that
+  `players.snapshotsFromPlayers` rebuilds from the files; the page does it) > `ranking.js` and `app.js`.
+  `GET /api/squads/data` (public) hands out the players' files of the window, built from the tables.
 - The squads are the profile's undocumented `squads` (fields: `tracker_api/openapi.json`; we keep `soldier_load`, the maximum,
   and not the current `soldiers`); they are as old as the tracker's last map sighting of them, `?fresh=1` does not change that.
   The alliance is `ALLIANCE` in `wrangler.toml` (`SoIM`, capital i); a snapshot costs members + 1 requests of the key pool.
@@ -83,10 +83,14 @@ has the pages, what they show and what their numbers mean, the setup, the layout
 - The rules are in `table.js`'s header and the README; keep them there and in the tests: a squad counts with the latest
   reading the tracker has for it (its `seen_at`, the newest snapshot on a tie), never the highest: gear moves between squads, so
   a might isn't assumed to only go up (the user's finding; a best-of window kept stale highs alive); the strongest 3 of up to 4 squads (`TOP_SQUADS`) are ranked, players are their
-  `uid`, a failed profile is `squads: null` (present, adds nothing). A player's
-  file holds only the last `HISTORY_DAYS` (90) days; one with no day left is deleted, so a leaver is gone 90 days after
-  their last day (the user's decision). The format (`"="` unchanged day, `[slot]` unchanged squad, `null` failed read) is in
-  `players.js`'s header: a file must never depend on another. A file also keeps `vip`, `level`, `avatar_url`, `skin_id` and `troop_tier`
+  `uid`, a failed profile is `squads: null` (present, adds nothing). **The history is kept for good in real tables** (the user's decision
+  since the Paid plan, 2026-12-31; before it one JSON document per player trimmed to 90 days, which migration 0006 converted: the documents `squad_players` are left, delete them with
+  `DELETE FROM documents WHERE tool = 'squad_players'` once the page is seen to be right): a squad's state is a row of `squad_readings` only when it changes
+  (`from_date`, `gone` where the squad vanished; a slot's squad on a day is its newest row up to that day), a day a player was on the roster is a `squad_days` row (`failed`: the profile could not be read), names are `squad_names`
+  rows, and `squad_members` keeps once the newest day and `vip`, `level`, `troop_tier` (highest ever), `rank`, `avatar_url`, `skin_id` (latest). **The 90 days (`HISTORY_DAYS`) are only what the page is
+  given**: `playerFiles` reads the rows from `windowStart(meta.date)` on (plus, per slot, the newest reading before it, which is the state the window starts with) and writes them in the file format, so the page is as it was; a leaver is in the
+  files for 90 days after their last day and then left out of them, never deleted (Leadership shows the same window, the Caravan Rides' avatars everybody ever). Nothing is trimmed or deleted by the job. Keep the page's file
+  format (`"="` unchanged day, `[slot]` unchanged squad, `null` failed read, in `players.js`'s header: a file must never depend on another) and the stored rows apart: a new reader asks the tables. A file also carries `vip`, `level`, `avatar_url`, `skin_id` and `troop_tier`
   once (highest ever, the avatar and the skin the latest), outside the 90 days. The page shows the avatar (an `https` link only, loaded lazily with no referrer, an empty circle
   as the fallback); the player's details show it large, with VIP, sanctuary level (the game's "Sanctuary Lv.") and troop tier as chips in the head. The heroes are stored on purpose (when a squad is new) for a
   later lineup view: don't thin them out.

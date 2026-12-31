@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { putDoc } from '../../src/db.js';
 import { rideStatements, readRide } from '../../src/tools/caravan-rides/caravan-rides.js';
 import { RECENT } from '../../src/tools/caravan-rides/index.js';
-import { ADMIN, VIEW, call, isolate, makeEnv } from '../helpers.js';
+import { ADMIN, VIEW, call, isolate, makeEnv, putMember } from '../helpers.js';
 import { trip } from './fixtures.js';
 
 isolate();
@@ -57,8 +56,8 @@ test('the statistics count each player by their uid over every trip: rides, last
         trip(2, { golden: true, coachman: [101, 'Dan'], guest: [200, 'Vera', 'guard'], wagons: [[[301, 'Ann']]] }),
         trip(3, { golden: true, coachman: [100, 'New name'], guest: [201, 'Max', 'guard'], wagons: [[[301, 'Ann Renamed'], [303, 'Cy']]] }),
     ]);
-    await putDoc(env.DB, 'squad_players', 100, { uid: 100, name: 'New name', avatar_url: 'https://pics.test/coach.jpg' });
-    await putDoc(env.DB, 'squad_players', 301, { uid: 301, name: 'Ann Renamed', avatar_url: 'https://pics.test/ann.jpg' });
+    await putMember(env.DB, { uid: 100, name: 'New name', avatar_url: 'https://pics.test/coach.jpg' });
+    await putMember(env.DB, { uid: 301, name: 'Ann Renamed', avatar_url: 'https://pics.test/ann.jpg' });
     const { body } = await call(env, '/api/caravan-rides/stats', { password: VIEW });
     const day = (n) => trip(n).departed_at;
     assert.equal(body.first, day(1));
@@ -75,9 +74,9 @@ test('the statistics count each player by their uid over every trip: rides, last
 
 test('the coachman and the guest come with the avatar the squad snapshot keeps of that member, null for anybody it has none of', async () => {
     const env = await seeded([trip(1), trip(2, { coachman: [101, 'Dan'], guest: null })]);
-    await putDoc(env.DB, 'squad_players', 100, { uid: 100, name: 'Coach', avatar_url: 'https://pics.test/coach.jpg' });
-    await putDoc(env.DB, 'squad_players', 101, { uid: 101, name: 'Dan', avatar_url: null });
-    await putDoc(env.DB, 'squad_players', 301, { uid: 301, name: 'Rider One', avatar_url: 'https://pics.test/rider.jpg' }); // passengers get none
+    await putMember(env.DB, { uid: 100, name: 'Coach', avatar_url: 'https://pics.test/coach.jpg' });
+    await putMember(env.DB, { uid: 101, name: 'Dan', avatar_url: null });
+    await putMember(env.DB, { uid: 301, name: 'Rider One', avatar_url: 'https://pics.test/rider.jpg' }); // passengers get none
     const { body } = await call(env, '/api/caravan-rides/recent', { password: VIEW });
     const [second, first] = body.rides;
     assert.deepEqual([first.coachman.avatar, first.guest.avatar, second.coachman.avatar], ['https://pics.test/coach.jpg', null, null]);

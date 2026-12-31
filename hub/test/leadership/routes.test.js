@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { addList, SEATS, POSITIONS, PARTS, seat } from '../../public/leadership/plan.js';
 import { lookup } from '../../public/shell/i18n.js';
 import { putDoc } from '../../src/db.js';
-import { ACTION, ADMIN, call, isolate, makeEnv } from '../helpers.js';
+import { ACTION, ADMIN, call, isolate, makeEnv, putMember } from '../helpers.js';
 
 isolate();
 
@@ -15,10 +15,10 @@ const GONE = '444444444';
 /** The squad snapshot of the database: a leader, an officer and someone who left. */
 async function env(extra) {
     const e = makeEnv(extra);
-    const file = (uid, name, rank, day) => ({ uid: Number(uid), name, rank, avatar_url: `https://x/${uid}.jpg`, names: [[day, name]], days: [[day, []]] });
-    await putDoc(e.DB, 'squad_players', LEADER, file(LEADER, 'Lead', 'R5', '2026-12-08'));
-    await putDoc(e.DB, 'squad_players', OFFICER, file(OFFICER, 'Officer', 'R4 · Recruiter', '2026-12-08'));
-    await putDoc(e.DB, 'squad_players', GONE, file(GONE, 'Gone', 'R4', '2026-12-01'));
+    const member = (uid, name, rank, date) => putMember(e.DB, { uid, name, rank, avatar_url: `https://x/${uid}.jpg`, date });
+    await member(LEADER, 'Lead', 'R5', '2026-12-08');
+    await member(OFFICER, 'Officer', 'R4 · Recruiter', '2026-12-08');
+    await member(GONE, 'Gone', 'R4', '2026-12-01');
     await putDoc(e.DB, 'squads', 'meta', { date: '2026-12-08' });
     return e;
 }

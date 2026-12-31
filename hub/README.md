@@ -110,7 +110,8 @@ Times are shown in the viewer's own time zone, the texts in English, German or R
 ### Squad ranking (`/squads/`)
 
 The rules: `public/squads/table.js` (which reading counts, the places, the comparison), `config.js` (the periods),
-`src/tools/squads/job.js` and `snapshot.js` (what is taken twice a day and kept: 90 days).
+`src/tools/squads/job.js` and `snapshot.js` (what is taken twice a day) and `store.js` (where it is kept: the tables of migration 0006, **every day for good**, a
+squad's reading only when it changes; the page is given the last 90 days of them, `HISTORY_DAYS`).
 
 - **Columns.** The three strongest squads of a player, strongest first: a ranking by might, not squad numbers (hover a value to
   see which squad it is). **Σ Top 3** is their sum; the list is sorted by it, ties by name. A player with fewer than three known
@@ -144,8 +145,8 @@ The rules: `public/squads/table.js` (which reading counts, the places, the compa
   frame of their quality; the most soldiers it can lead; when it was last seen), three charts at the full width (the sum, the three
   strongest squads, the place; hovering one marks the same day in all three; days away are gaps) and the day table. Only one
   player is open at a time, and the address holds it (`?player=<uid>`), so a reload or a shared link opens the same one.
-- **Former members** (folded): everyone in the data who isn't on the roster, with their last values and history. They go 90
-  days after their last day; if they come back, their history continues. A player is their `uid`, so a rename keeps it.
+- **Former members** (folded): everyone in the data who isn't on the roster, with their last values and history. They leave the page 90
+  days after their last day (their history stays in the database); if they come back, their history continues. A player is their `uid`, so a rename keeps it.
 
 ### Pumpkin Caravans and Visitors (`/caravans/`, `/caravans/visitors`)
 

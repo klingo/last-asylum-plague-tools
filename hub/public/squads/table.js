@@ -14,7 +14,7 @@
  *   newest (none yet while the data is younger: `null`). `change` is the places gained (negative: lost, 0: same) or
  *   `'new'` when the player wasn't a member then (a new member and a returning one alike).
  * - The members are the newest snapshot's roster. Everyone seen earlier and not in it is a former member; their history
- *   stays (for `HISTORY_DAYS` days after their last day, then their file is gone), and when they come back it
+ *   stays (for `HISTORY_DAYS` days after their last day, then they are left out of the files), and when they come back it
  *   continues, with the days away as gaps.
  * - A snapshot lists every member of that day's roster, even one whose profile could not be read (`squads: null`), so a
  *   failed read isn't a leave; it just adds no squads (and neither does an empty list: that says nothing).

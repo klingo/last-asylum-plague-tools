@@ -28,6 +28,8 @@ import { findWatched, readingOfPlayer } from '../src/tools/playerwatch/detect.js
 import { mapAt, mockChanges, mockScans, watchedCities } from './mock-map.js';
 import { caravanRideStatements } from './mock-caravan-rides.js';
 import { mockSquads } from './mock-squads.js';
+import { parsePlayer } from '../public/squads/players.js';
+import { importStatements } from '../src/tools/squads/store.js';
 
 const realFetch = globalThis.fetch;
 let noTerritories = false; // `MOCK_NO_TERRITORIES`: the tracker lists no territories (set from the environment on each request)
@@ -90,7 +92,12 @@ async function seed(env) {
     if (!(await env.DB.prepare('SELECT 1 AS found FROM caravan_rides LIMIT 1').first())) await env.DB.batch(caravanRideStatements(env.DB, Date.now()));
     if ((await getDoc(env.DB, 'squads', 'meta'))?.date !== new Date().toISOString().slice(0, 10)) {
         const { players, meta } = mockSquads(new Date(), { server: Number(env.SERVER), alliance: env.ALLIANCE });
-        await env.DB.batch([...players.map(({ uid, text }) => putStatement(env.DB, 'squad_players', uid, text)), putStatement(env.DB, 'squads', 'meta', meta)]);
+        const tables = ['squad_members', 'squad_names', 'squad_days', 'squad_readings'];
+        await env.DB.batch([
+            ...tables.map((table) => env.DB.prepare(`DELETE FROM ${table}`)),
+            ...players.flatMap(({ text }) => importStatements(env.DB, parsePlayer(text, 'mock player'))),
+            putStatement(env.DB, 'squads', 'meta', meta),
+        ]);
     }
 }
 

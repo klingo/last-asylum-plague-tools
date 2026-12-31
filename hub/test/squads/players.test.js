@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HISTORY_DAYS } from '../../public/squads/config.js';
-import { applySnapshot, currentName, formatPlayer, nameOn, parsePlayer, snapshotsFromPlayers } from '../../public/squads/players.js';
+import { currentName, formatPlayer, nameOn, parsePlayer, snapshotsFromPlayers } from '../../public/squads/players.js';
 import { buildTable } from '../../public/squads/table.js';
+import { playerFiles, saveDay, windowStart } from '../../src/tools/squads/store.js';
+import { fakeD1 } from '../d1.js';
 
 const hero = { id: 50010, lv: 150, star: 50, q: 5, awaken: 0, honor: 68, ue: 32, tier: 10 };
 const squad = (slot, power, extra = {}) => ({ slot, power, soldier_load: 2305, troop_tier: 10, seen_at: 1796222329, heroes: [hero], ...extra });
@@ -12,15 +14,15 @@ const dayAfter = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days
 /** What a player file remembers once, empty. */
 const NOTHING_YET = { rank: null, vip: null, level: null, avatar_url: null, skin_id: null, troop_tier: null };
 
-/** Applies snapshots one after the other, through the file text each time, as the daily runs do. */
-function run(snapshots, players = new Map()) {
-    const removed = [];
-    for (const one of snapshots) {
-        const result = applySnapshot(players, one);
-        removed.push(...result.removed);
-        players = new Map([...result.players].map(([uid, player]) => [uid, parsePlayer(formatPlayer(player), `player ${uid}`)]));
-    }
-    return { players, removed };
+/**
+ * Saves snapshots one after the other into the squad tables, as the daily runs do, and reads the players back as the page gets them
+ * (the window that ends on the last snapshot's day, through the file text). Several calls with the same `db` continue its history.
+ */
+async function run(snapshots, db = fakeD1()) {
+    for (const one of snapshots) await saveDay(db, one.date, one.members);
+    const files = await playerFiles(db, snapshots.at(-1).date);
+    const players = new Map(files.map((text) => parsePlayer(text, 'file')).map((player) => [player.uid, player]));
+    return { players, db };
 }
 
 test('squads are written as compact arrays, an unchanged day as "=", a failed day as null', () => {
@@ -124,8 +126,8 @@ test('the name in force on a day is the last one from a date up to it', () => {
     assert.equal(currentName(player), 'New');
 });
 
-test('a snapshot adds a day for every member; a name change and a rank change follow the roster', () => {
-    const { players } = run([
+test('a snapshot adds a day for every member; a name change and a rank change follow the roster', async () => {
+    const { players } = await run([
         snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)], 'R2')]),
         snapshot('2026-12-02', [member(1, 'Anna', [squad(1, 30)], 'R2'), member(2, 'Bob', null)]),
         snapshot('2026-12-03', [member(1, 'Anna2', [squad(1, 31)], 'R4')]),
@@ -137,8 +139,8 @@ test('a snapshot adds a day for every member; a name change and a rank change fo
     assert.deepEqual(players.get(2).days, [{ date: '2026-12-02', squads: null }], 'a failed read is a day with unknown squads');
 });
 
-test('vip, level and troop tier keep the highest value ever seen, the avatar the latest; a missing value overwrites nothing', () => {
-    const { players } = run([
+test('vip, level and troop tier keep the highest value ever seen, the avatar the latest; a missing value overwrites nothing', async () => {
+    const { players, db } = await run([
         snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)], 'R1', { vip: 10, level: 25, avatar_url: 'https://cdn/a1.jpg', troop_tier: 8 })]),
         snapshot('2026-12-02', [member(1, 'Anna', [squad(1, 30)], 'R1', { vip: 9, level: 26, avatar_url: null, troop_tier: 10 })]),
         snapshot('2026-12-03', [member(1, 'Anna', null, 'R1', { vip: null, level: null, avatar_url: null, troop_tier: null })]), // a failed read
@@ -146,49 +148,37 @@ test('vip, level and troop tier keep the highest value ever seen, the avatar the
     const anna = players.get(1);
     assert.deepEqual([anna.vip, anna.level, anna.troop_tier, anna.avatar_url], [10, 26, 10, 'https://cdn/a1.jpg']);
 
-    const changed = run([snapshot('2026-12-04', [member(1, 'Anna', [squad(1, 30)], 'R1', { avatar_url: 'https://cdn/a2.jpg' })])], players);
+    const changed = await run([snapshot('2026-12-04', [member(1, 'Anna', [squad(1, 30)], 'R1', { avatar_url: 'https://cdn/a2.jpg' })])], db);
     assert.equal(changed.players.get(1).avatar_url, 'https://cdn/a2.jpg');
 });
 
-test('the castle skin is the latest one, whatever it was before; a missing skin overwrites nothing', () => {
-    const { players } = run([
+test('the castle skin is the latest one, whatever it was before; a missing skin overwrites nothing', async () => {
+    const { players } = await run([
         snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)], 'R1', { skin_id: 1014 })]),
         snapshot('2026-12-02', [member(1, 'Anna', [squad(1, 30)], 'R1', { skin_id: 1003 })]), // a different skin: not the highest id, the latest
         snapshot('2026-12-03', [member(1, 'Anna', null, 'R1', { skin_id: null })]), // a failed read
     ]);
     assert.equal(players.get(1).skin_id, 1003);
-    const older = parsePlayer('{"uid":1,"name":"A","rank":null,"names":[["2026-12-01","A"]],"days":[["2026-12-01",[]]]}', 'players/1.json');
-    assert.equal(older.skin_id, null, 'a file from before the skin was kept reads it as null');
-    const { players: later } = applySnapshot(new Map([[1, older]]), snapshot('2026-12-02', [member(1, 'A', [], 'R1', { skin_id: 1015 })]));
-    assert.equal(later.get(1).skin_id, 1015);
 });
 
-test('a player nobody has data for yet has null for all of them', () => {
-    const { players } = run([snapshot('2026-12-01', [member(1, 'Anna', null)])]);
+test('a player nobody has data for yet has null for all of them', async () => {
+    const { players } = await run([snapshot('2026-12-01', [member(1, 'Anna', null)])]);
     const anna = players.get(1);
     assert.deepEqual([anna.vip, anna.level, anna.troop_tier, anna.avatar_url], [null, null, null, null]);
 });
 
-test('the highest troop tier outlives the history: it stays when the days that showed it are trimmed', () => {
+test('the highest troop tier outlives the history: it stays when the days that showed it are trimmed', async () => {
     const snapshots = [snapshot('2026-06-01', [member(1, 'Anna', [squad(1, 30)], 'R1', { vip: 12, level: 28, troop_tier: 10 })])];
     for (let index = 1; index <= HISTORY_DAYS + 5; index++) {
         snapshots.push(snapshot(dayAfter('2026-06-01', index), [member(1, 'Anna', [squad(1, 30)], 'R1', { vip: 12, level: 28, troop_tier: 7 })]));
     }
-    const anna = run(snapshots).players.get(1);
+    const anna = (await run(snapshots)).players.get(1);
     assert.equal(anna.days[0].date > '2026-06-01', true, 'the first day is gone');
     assert.deepEqual([anna.vip, anna.level, anna.troop_tier], [12, 28, 10]);
 });
 
-test('a file from before these fields existed reads them as null and gets them on the next run', () => {
-    const old = '{"uid":1,"name":"A","rank":"R2","names":[["2026-12-01","A"]],"days":[["2026-12-01",[[1,5,1,1,1,[]]]]]}';
-    const parsed = parsePlayer(old, 'players/1.json');
-    assert.deepEqual([parsed.vip, parsed.level, parsed.avatar_url, parsed.troop_tier], [null, null, null, null]);
-    const { players } = applySnapshot(new Map([[1, parsed]]), snapshot('2026-12-02', [member(1, 'A', [squad(1, 5)], 'R2', { vip: 3, level: 20, avatar_url: 'https://cdn/x.jpg', troop_tier: 4 })]));
-    assert.deepEqual([players.get(1).vip, players.get(1).level, players.get(1).troop_tier], [3, 20, 4]);
-});
-
-test('a rerun on the same day replaces that day instead of adding a second one', () => {
-    const { players } = run([
+test('a rerun on the same day replaces that day instead of adding a second one', async () => {
+    const { players } = await run([
         snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)])]),
         snapshot('2026-12-01', [member(1, 'Anna2', [squad(1, 35)])]),
     ]);
@@ -197,22 +187,18 @@ test('a rerun on the same day replaces that day instead of adding a second one',
     assert.deepEqual(players.get(1).names, [['2026-12-01', 'Anna2']]);
 });
 
-test('applying a snapshot leaves the players it was given unchanged', () => {
-    const before = run([snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)])])]).players;
-    const copy = JSON.stringify([...before]);
-    applySnapshot(before, snapshot('2026-12-02', [member(1, 'Anna', [squad(1, 99)])]));
-    assert.equal(JSON.stringify([...before]), copy);
-});
-
-test(`a file keeps the last ${HISTORY_DAYS} days: older days go, the name in force stays, the first day is written in full`, () => {
+test(`the file shows the last ${HISTORY_DAYS} days: older days are only left out of it, the name in force stays, the first day is written in full`, async () => {
     const snapshots = [];
     for (let index = 0; index < HISTORY_DAYS + 20; index++) {
         const date = dayAfter('2026-09-01', index);
         // renamed on day 10 (dropped by the trimming) and on day 60 (kept); the squads never change
         snapshots.push(snapshot(date, [member(1, index >= 60 ? 'Third' : index >= 10 ? 'Second' : 'First', [squad(1, 30)])]));
     }
-    const { players } = run(snapshots);
+    const { players, db } = await run(snapshots);
     const anna = players.get(1);
+    assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM squad_days').get().n, HISTORY_DAYS + 20, 'every day is still in the database');
+    assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM squad_names').get().n, 3);
+    assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM squad_readings').get().n, 1, 'an unchanged squad is written once');
     assert.equal(anna.days.length, HISTORY_DAYS);
     assert.equal(anna.days.at(-1).date, snapshots.at(-1).date);
     assert.equal(anna.days[0].date, snapshots[20].date);
@@ -222,22 +208,25 @@ test(`a file keeps the last ${HISTORY_DAYS} days: older days go, the name in for
     assert.equal(rows.filter(([, value]) => value === '=').length, HISTORY_DAYS - 1);
 });
 
-test('a leaver keeps their file for the history window after their last day, then it is deleted', () => {
+test('a leaver is in the file for the history window after their last day, then left out of it, and stays in the database', async () => {
     const first = '2026-09-01';
     const snapshots = [snapshot(first, [member(1, 'Anna', [squad(1, 30)]), member(2, 'Bob', [squad(1, 20)])])];
     for (let index = 1; index <= HISTORY_DAYS; index++) snapshots.push(snapshot(dayAfter(first, index), [member(2, 'Bob', [squad(1, 20)])]));
 
-    const lastKept = run(snapshots.slice(0, HISTORY_DAYS)); // the day HISTORY_DAYS - 1 after Anna's last day
+    const lastKept = await run(snapshots.slice(0, HISTORY_DAYS)); // the day HISTORY_DAYS - 1 after Anna's last day
     assert.ok(lastKept.players.has(1));
-    assert.deepEqual(lastKept.removed, []);
-    const gone = run(snapshots); // HISTORY_DAYS days after
+    const gone = await run(snapshots); // HISTORY_DAYS days after
     assert.equal(gone.players.has(1), false);
-    assert.deepEqual(gone.removed, [1]);
     assert.ok(gone.players.has(2));
+    assert.equal(gone.db.sqlite.prepare('SELECT COUNT(*) AS n FROM squad_days WHERE uid = 1').get().n, 1, 'their day is kept');
+    assert.equal(gone.db.sqlite.prepare('SELECT COUNT(*) AS n FROM squad_members WHERE uid = 1').get().n, 1);
+    // back after a long time: the file shows them again with the day they have now, the old one stays out of the window
+    const back = await run([snapshot(dayAfter(first, HISTORY_DAYS + 1), [member(1, 'Anna', [squad(1, 31)])])], gone.db);
+    assert.deepEqual(back.players.get(1).days.map((day) => day.date), [dayAfter(first, HISTORY_DAYS + 1)]);
 });
 
-test('a member who comes back continues their file, the days away are missing from it', () => {
-    const { players } = run([
+test('a member who comes back continues their file, the days away are missing from it', async () => {
+    const { players } = await run([
         snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)]), member(2, 'Bob', [squad(1, 20)])]),
         snapshot('2026-12-02', [member(2, 'Bob', [squad(1, 20)])]),
         snapshot('2026-12-03', [member(1, 'Anna', [squad(1, 30)]), member(2, 'Bob', [squad(1, 20)])]),
@@ -251,22 +240,22 @@ test('a member who comes back continues their file, the days away are missing fr
     ]);
 });
 
-test('the snapshots rebuilt from the players carry the VIP, level, castle skin and troop tier of each', () => {
-    const { players } = run([snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)], 'R1', { vip: 14, level: 30, skin_id: 1014, troop_tier: 10 })])]);
+test('the snapshots rebuilt from the players carry the VIP, level, castle skin and troop tier of each', async () => {
+    const { players } = await run([snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)], 'R1', { vip: 14, level: 30, skin_id: 1014, troop_tier: 10 })])]);
     const [day] = snapshotsFromPlayers(players, null);
     assert.deepEqual([day.members[0].vip, day.members[0].level, day.members[0].skin_id, day.members[0].troop_tier], [14, 30, 1014, 10]);
 });
 
-test('the snapshots rebuilt from the players carry the newest avatar of each', () => {
-    const { players } = run([
+test('the snapshots rebuilt from the players carry the newest avatar of each', async () => {
+    const { players } = await run([
         snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30)], 'R1', { avatar_url: 'https://cdn/a1.jpg' })]),
         snapshot('2026-12-02', [member(1, 'Anna', [squad(1, 30)], 'R1', { avatar_url: 'https://cdn/a2.jpg' })]),
     ]);
     assert.deepEqual(snapshotsFromPlayers(players, null).map((day) => day.members[0].avatar_url), ['https://cdn/a2.jpg', 'https://cdn/a2.jpg']);
 });
 
-test('the snapshots rebuilt from the players have the name of each day and the fetch time of the newest run only', () => {
-    const { players } = run([
+test('the snapshots rebuilt from the players have the name of each day and the fetch time of the newest run only', async () => {
+    const { players } = await run([
         snapshot('2026-12-01', [member(1, 'Old', [squad(1, 30)])]),
         snapshot('2026-12-02', [member(1, 'New', [squad(1, 30)])]),
     ]);
@@ -278,7 +267,7 @@ test('the snapshots rebuilt from the players have the name of each day and the f
     assert.equal(snapshots[1].members[0].squads[0].power, 30);
 });
 
-test('the table from the stored players is the one from the snapshots themselves (130 days, saved and read every day)', () => {
+test('the table from the stored players is the one from the snapshots themselves (130 days, saved day by day)', async () => {
     let seed = 11;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const state = new Map(); // the tracker's squads per uid
@@ -299,7 +288,7 @@ test('the table from the stored players is the one from the snapshots themselves
         }
         snapshots.push(snapshot(date, members));
     }
-    const { players } = run(snapshots);
+    const { players } = await run(snapshots);
     assert.ok([...players.values()].every((player) => player.days.length <= HISTORY_DAYS));
     const stored = buildTable(snapshotsFromPlayers(players, { date: snapshots.at(-1).date, fetched_at: snapshots.at(-1).fetched_at }));
     const direct = buildTable(snapshots);
@@ -310,4 +299,45 @@ test('the table from the stored players is the one from the snapshots themselves
         stored.former.map((row) => row.uid),
         direct.former.map((row) => row.uid),
     );
+});
+
+test('what the tables hold is what was saved, day for day: squads as they stood, failed days, squads that appear and vanish', async () => {
+    const snapshots = [
+        snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30), squad(2, 20), squad(3, 10)])]),
+        snapshot('2026-12-02', [member(1, 'Anna', [squad(1, 30), squad(2, 25), squad(3, 10)])]), // slot 2 changed
+        snapshot('2026-12-03', [member(1, 'Anna', null)]), // failed
+        snapshot('2026-12-04', [member(1, 'Anna', [squad(2, 25), squad(3, 11), squad(4, 5)])]), // slot 1 gone, 3 changed, 4 new
+        snapshot('2026-12-05', [member(1, 'Anna', [])]), // none known
+        snapshot('2026-12-06', [member(1, 'Anna', [squad(1, 30)])]), // slot 1 again, as it was before it went
+    ];
+    const { players, db } = await run(snapshots);
+    assert.deepEqual(
+        players.get(1).days.map((day) => (day.squads === null ? null : day.squads.map((one) => [one.slot, one.power]))),
+        snapshots.map((one) => (one.members[0].squads === null ? null : one.members[0].squads.map((one) => [one.slot, one.power]))),
+    );
+    // 3 + 1 (slot 2) + 2 (slot 3 and 4) + 1 gone (slot 1) + 3 gone (day 5) + 1 (slot 1 back)
+    assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM squad_readings').get().n, 11);
+});
+
+test('a day written twice (a rerun) is the second one, also for a squad, a name and a failed read', async () => {
+    const { players, db } = await run([
+        snapshot('2026-12-01', [member(1, 'Anna', [squad(1, 30), squad(2, 20)])]),
+        snapshot('2026-12-02', [member(1, 'Anna2', null)]),
+        snapshot('2026-12-02', [member(1, 'Anna', [squad(1, 30), squad(2, 22)])]), // the profile could be read the second time, and the name is the old one again
+        snapshot('2026-12-02', [member(1, 'Anna', [squad(1, 30), squad(2, 22)])]), // the same again changes nothing
+    ]);
+    const anna = players.get(1);
+    assert.deepEqual(anna.days.map((day) => day.squads?.map((one) => one.power)), [[30, 20], [30, 22]]);
+    assert.deepEqual(anna.names, [['2026-12-01', 'Anna']]);
+    assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM squad_readings').get().n, 3);
+});
+
+test('the window starts HISTORY_DAYS - 1 days before the newest day, with the squads that stood then even if they were set long before', async () => {
+    const snapshots = [snapshot('2026-01-01', [member(1, 'Anna', [squad(1, 30), squad(2, 20)])])];
+    for (let index = 1; index <= 200; index++) snapshots.push(snapshot(dayAfter('2026-01-01', index), [member(1, 'Anna', [squad(1, 30), squad(2, index >= 50 ? 21 : 20)])]));
+    const { players } = await run(snapshots);
+    const days = players.get(1).days;
+    assert.equal(days.length, HISTORY_DAYS);
+    assert.deepEqual(days[0].squads.map((one) => one.power), [30, 21], 'the squads of the first day of the window were set on day 50, before it');
+    assert.equal(windowStart('2026-12-04'), '2026-09-06');
 });

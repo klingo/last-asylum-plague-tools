@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { rankingFrom } from '../../public/squads/ranking.js';
-import { getDoc, getTexts } from '../../src/db.js';
+import { getDoc } from '../../src/db.js';
 import { highestTroopTier, memberFromRoster, normalizeSquad, normalizeSquads, withProfile } from '../../src/tools/squads/snapshot.js';
 import { BATCH, MERGE_BATCH, tick } from '../../src/tools/squads/job.js';
+import { playerFiles } from '../../src/tools/squads/store.js';
 import { call, isolate, makeEnv } from '../helpers.js';
 
 isolate();
@@ -57,7 +58,8 @@ async function run(env, w, start = NINE) {
     throw new Error('the job never ended');
 }
 
-const players = async (env) => (await getTexts(env.DB, 'squad_players')).map((row) => JSON.parse(row.json));
+/** The players' files as the page gets them for the run of `date`. */
+const players = async (env, date = '2026-12-04') => (await playerFiles(env.DB, date)).map((text) => JSON.parse(text));
 
 test('a squad keeps its slot, might, maximum soldiers, troop tier, last sighting and heroes; the rest is dropped', () => {
     assert.deepEqual(normalizeSquad(rawSquad(2, 29_849_484)), {

@@ -9,7 +9,7 @@
  *                                   and `passengers`; plus `first`
  *
  * The statistics' players, and the coachman and the guest of a trip, come with `avatar`, the picture link the squad snapshot keeps of an alliance member
- * (`documents` 'squad_players', read with `json_extract` so that no player file is parsed); null for somebody who isn't or is no longer in it. A trip's
+ * (`squad_members`, which keeps everybody who was ever on the roster); null for somebody who never was. A trip's
  * passengers come without one.
  *
  * The statistics are one `GROUP BY` each in SQLite, so the Worker parses nothing; the page sorts.
@@ -27,8 +27,8 @@ const person = (rider, avatars) => ({ uid: rider.uid, name: rider.name, level: r
 
 /** `Map(uid > picture link)` of the alliance members that have one (the squad snapshot is about a hundred players). */
 async function avatarsOf(db) {
-    const { results } = await db.prepare("SELECT id, json_extract(json, '$.avatar_url') AS avatar FROM documents WHERE tool = 'squad_players'").all();
-    return new Map(results.filter((row) => row.avatar).map((row) => [Number(row.id), row.avatar]));
+    const { results } = await db.prepare('SELECT uid, avatar_url AS avatar FROM squad_members WHERE avatar_url IS NOT NULL').all();
+    return new Map(results.map((row) => [row.uid, row.avatar]));
 }
 
 async function recent(env) {

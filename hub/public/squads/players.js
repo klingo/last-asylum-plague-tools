@@ -1,7 +1,7 @@
 /**
- * The data: one file per player (a JSON document, `documents` 'squad_players' / uid), holding that player's last
- * `HISTORY_DAYS` days. Pure: this module knows the file's text and the rules; the Worker's job writes the files
- * (src/tools/squads/job.js) and the page reads them.
+ * The data the page reads: one file per player holding that player's last `HISTORY_DAYS` days, as `GET /api/squads/data` hands
+ * them out. The Worker builds them from the database's tables (src/tools/squads/store.js, which keeps every day for good and
+ * cuts the window with a query); this module knows the file's text and what the page makes of it. Pure.
  *
  * In memory a player is `{ uid, rank, vip, level, avatar_url, skin_id, troop_tier, names: [[fromDate, name]], days: [{
  * date, squads }] }`. The five before `names` are kept once, not per day, and aren't trimmed with the days: `vip`, `level`
@@ -24,15 +24,11 @@
  *
  * A day that isn't `"="` lists every squad it has, so a squad that disappeared is as expressible as a new one; but one
  * that is exactly as in the last known day (same might, load, tier, sighting and heroes) is only `[slot]`, since the
- * heroes are most of its text. A file never depends on another. Dropping old days is done on the expanded days and
- * encoded again afterwards, so the first day with squads of a file is always written out in full.
+ * heroes are most of its text. A file never depends on another, so the first day with squads of a file is always written out in full.
  */
-import { HISTORY_DAYS } from './config.js';
-import { dayNumber } from '../shell/chart.js';
-
 const HERO_FIELDS = ['id', 'lv', 'star', 'q', 'awaken', 'honor', 'ue', 'tier'];
 
-const encodeSquad = (squad) => [
+export const encodeSquad = (squad) => [
     squad.slot,
     squad.power,
     squad.soldier_load,
@@ -47,7 +43,7 @@ const encodeSquad = (squad) => [
  * heroes), and from before the current soldier count was dropped, with it as a third value (six values, the last the
  * heroes, not a number: `[slot, power, soldiers, soldier_load, seen_at, heroes]`). The tier of an older squad is unknown.
  */
-function decodeSquad(values) {
+export function decodeSquad(values) {
     const hasTier = values.length === 6 && !Array.isArray(values[5]);
     const [slot, power, soldier_load, seen_at, heroes, tier] = values.length === 6 && !hasTier ? values.toSpliced(2, 1) : values;
     return {
@@ -130,66 +126,7 @@ export function playerFromFile(file, where) {
 }
 
 /** The larger of two values, where either may be missing (null / undefined); null when both are. */
-const highest = (a, b) => (a == null ? (b ?? null) : b == null ? a : Math.max(a, b));
-
-/** The player without the days before `firstDay` (a day number); the name in force on that day stays. */
-function trimmed(player, firstDay) {
-    const days = player.days.filter((day) => dayNumber(day.date) >= firstDay);
-    const inForce = player.names.findLastIndex(([start]) => dayNumber(start) <= firstDay);
-    return { ...player, days, names: player.names.slice(Math.max(inForce, 0)) };
-}
-
-/**
- * The players after a snapshot: every member of its roster gets that day (a rerun on the same day replaces it), their
- * name history and rank follow the roster, and their `vip`, `level`, `avatar_url`, `skin_id` and `troop_tier` are updated (the
- * highest of each but the avatar and the skin, the latest; nothing the snapshot lacks is overwritten); then every player, members or
- * not, loses the days older than `HISTORY_DAYS` and a player left with no day is dropped. Returns `{ players, removed }` (a new Map, the uids dropped); the input
- * isn't changed.
- */
-export function applySnapshot(players, snapshot) {
-    const next = new Map(players);
-    for (const member of snapshot.members) {
-        const old = players.get(member.uid) ?? {
-            uid: member.uid,
-            rank: null,
-            vip: null,
-            level: null,
-            avatar_url: null,
-            skin_id: null,
-            troop_tier: null,
-            names: [],
-            days: [],
-        };
-        const days = [...old.days.filter((day) => day.date !== snapshot.date), { date: snapshot.date, squads: member.squads }];
-        days.sort((a, b) => (a.date < b.date ? -1 : 1));
-        // a rerun on the same day may rename again: that day's entry is replaced, not stacked
-        const names = old.names.filter(([from]) => from !== snapshot.date);
-        if (names.length === 0 || names.at(-1)[1] !== member.name) names.push([snapshot.date, member.name]);
-        next.set(member.uid, {
-            uid: member.uid,
-            rank: member.rank ?? old.rank,
-            vip: highest(old.vip, member.vip),
-            level: highest(old.level, member.level),
-            avatar_url: member.avatar_url ?? old.avatar_url ?? null,
-            skin_id: member.skin_id ?? old.skin_id ?? null,
-            troop_tier: highest(old.troop_tier, member.troop_tier),
-            names,
-            days,
-        });
-    }
-    const firstDay = dayNumber(snapshot.date) - HISTORY_DAYS + 1;
-    const removed = [];
-    for (const [uid, player] of next) {
-        const kept = trimmed(player, firstDay);
-        if (kept.days.length === 0) {
-            next.delete(uid);
-            removed.push(uid);
-        } else {
-            next.set(uid, kept);
-        }
-    }
-    return { players: next, removed };
-}
+export const highest = (a, b) => (a == null ? (b ?? null) : b == null ? a : Math.max(a, b));
 
 /**
  * The day by day snapshots the table is built from: for every date any player has, who was on the roster then, with

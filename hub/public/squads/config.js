@@ -1,9 +1,9 @@
 /** The rules of the ranking; nothing else in the tool names the periods. The server and the alliance are in wrangler.toml. */
 
 /**
- * How many days (today included) a player's file keeps. Older days are dropped on every run, and a file with no day left
- * is deleted: a player who left the alliance disappears this many days after their last day. Raising it is enough to
- * keep more from then on (what was dropped is gone).
+ * How many days (today included) the page is given: `GET /api/squads/data` has the days from this many back, and a player with no day in
+ * them is left out, so one who left the alliance disappears from the ranking this many days after their last day. It is only a window:
+ * the database keeps every day (src/tools/squads/store.js), so raising it shows more at once.
  */
 export const HISTORY_DAYS = 90;
 

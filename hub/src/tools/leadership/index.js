@@ -4,7 +4,7 @@
  *
  * Two documents, `documents` 'leadership' / 'draft' and 'published'. The admin works on the draft and
  * publishes it; `GET /view` hands the published one out (the same admin password: only the owner sees this page). The people come from the squad snapshot
- * (`squad_players`, read twice a day), so showing them costs no tracker request; `POST /player` looks one up by id, which
+ * (the squad tables, `squad_members` of the last `HISTORY_DAYS` days, written twice a day), so showing them costs no tracker request; `POST /player` looks one up by id, which
  * asks the tracker (one request of a key) only for someone who isn't in that list.
  *
  * Routes below `/api/leadership`: every route needs the admin password: `GET /view`, `GET /draft`,
@@ -17,6 +17,7 @@ import { getDoc, getDocField, putDoc } from '../../db.js';
 import { fail, json } from '../../http.js';
 import { askApi } from '../../tracker/index.js';
 import { playerPath } from '../../tracker/players.js';
+import { windowStart } from '../squads/store.js';
 
 /** How old a profile another tool read is still used when someone is added by id (ms). */
 const MAX_AGE = 60 * 60_000;
@@ -25,14 +26,15 @@ const MAX_AGE = 60 * 60_000;
  * Everyone the squad snapshot knows: `{ uid, name, avatar, rank, left }`, `left` for one who wasn't on the newest roster.
  */
 export async function members(env) {
-    const [date, { results }] = await Promise.all([
-        getDocField(env.DB, 'squads', 'meta', '$.date'),
-        // five fields of every file (90 days each): read in the database, no file is parsed here
-        env.DB.prepare(
-            "SELECT json_extract(json, '$.uid') AS uid, json_extract(json, '$.name') AS name, json_extract(json, '$.avatar_url') AS avatar, json_extract(json, '$.rank') AS rank, json_extract(json, '$.days[#-1][0]') AS last FROM documents WHERE tool = 'squad_players' ORDER BY id",
-        ).all(),
-    ]);
-    return results.map((row) => ({ uid: String(row.uid), name: row.name, avatar: row.avatar ?? null, rank: row.rank ?? null, left: row.last === null || row.last !== date }));
+    const date = await getDocField(env.DB, 'squads', 'meta', '$.date');
+    if (!date) return [];
+    const { results } = await env.DB.prepare(
+        `SELECT m.uid, (SELECT name FROM squad_names WHERE uid = m.uid ORDER BY from_date DESC LIMIT 1) AS name, m.avatar_url AS avatar, m.rank, m.last_date AS last
+         FROM squad_members m WHERE m.last_date >= ?1 ORDER BY m.uid`,
+    )
+        .bind(windowStart(date))
+        .all();
+    return results.map((row) => ({ uid: String(row.uid), name: row.name, avatar: row.avatar ?? null, rank: row.rank ?? null, left: row.last !== date }));
 }
 
 /** What a new plan starts as: empty, with the alliance's R5 seated. */

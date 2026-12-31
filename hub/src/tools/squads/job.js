@@ -6,17 +6,17 @@
  *   1. roster   the alliance's member list (1 request)
  *   2. fetch    `BATCH` profiles a run, live (`?fresh=1`); one that fails without an answer or with a 5xx is tried once
  *               more in a later run, from the tracker's cache, and then recorded in `failed`
- *   3. merge    `MERGE_BATCH` players a run go into their files ('squad_players' / uid, the format of
- *               public/squads/players.js), then 'squads' / 'meta' says when the data is from
+ *   3. merge    `MERGE_BATCH` players a run are written into the squad tables (store.js: what the day changes, in
+ *               one batch), then 'squads' / 'meta' says when the data is from
  *
  * Nothing is written to the players before every member has been read: a run that can't produce a complete snapshot (no
  * roster, no key with requests left, or the hour ending first) leaves them as they were. The next hour starts anew.
- * The page builds the ranking from the files itself (public/squads/table.js).
+ * The page builds the ranking from the players' files itself (public/squads/table.js); index.js makes them from the tables.
  */
-import { applySnapshot, formatPlayer, parsePlayer } from '../../../public/squads/players.js';
-import { deleteStatement, getDoc, getDocIds, getTextsById, putDoc, putStatement } from '../../db.js';
+import { getDoc, putDoc } from '../../db.js';
 import { askApi } from '../../tracker/index.js';
 import { memberFromRoster, withProfile } from './snapshot.js';
+import { saveDay } from './store.js';
 
 export const BATCH = 35;
 export const MERGE_BATCH = 20;
@@ -72,23 +72,13 @@ async function fetchProfiles(env, job, now) {
         if (answers.every((result) => result === null)) return stop(job, 'no API key has requests left');
     }
     if (queue.length) return { ...job, queue, members, failed };
-    const known = (await getDocIds(env.DB, 'squad_players')).map(Number);
-    const merge = [...new Set([...members.map((m) => m.uid), ...known])];
+    const merge = [...new Set(members.map((member) => member.uid))];
     return { ...job, phase: 'merge', queue: [], members, failed, merge };
 }
 
 async function mergePlayers(env, job) {
-    const ids = job.merge.slice(0, MERGE_BATCH);
-    const chunk = new Set(ids);
-    const players = new Map();
-    for (const row of await getTextsById(env.DB, 'squad_players', ids)) players.set(Number(row.id), parsePlayer(row.json, `player ${row.id}`));
-    const snapshot = { date: job.date, members: job.members.filter((member) => chunk.has(member.uid)) };
-    const { players: next, removed } = applySnapshot(players, snapshot);
-    const statements = [
-        ...[...next.values()].map((player) => putStatement(env.DB, 'squad_players', player.uid, formatPlayer(player))),
-        ...removed.map((uid) => deleteStatement(env.DB, 'squad_players', uid)),
-    ];
-    if (statements.length) await env.DB.batch(statements);
+    const chunk = new Set(job.merge.slice(0, MERGE_BATCH));
+    await saveDay(env.DB, job.date, job.members.filter((member) => chunk.has(member.uid)));
 
     const merge = job.merge.slice(MERGE_BATCH);
     if (merge.length) return { ...job, merge };

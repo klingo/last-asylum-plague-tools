@@ -2,7 +2,12 @@
 import { afterEach } from 'node:test';
 import worker from '../src/index.js';
 import { setScans } from '../src/tools/map/cron-switch.js';
+import { importStatements } from '../src/tools/squads/store.js';
 import { fakeD1 } from './d1.js';
+
+/** A player of the squad snapshot (no squads), on the one day given, in the squad tables. */
+export const putMember = (db, { uid, name, rank = 'R1', avatar_url = null, date = '2026-12-08' }) =>
+    db.batch(importStatements(db, { uid: Number(uid), rank, vip: null, level: null, avatar_url, skin_id: null, troop_tier: null, names: [[date, name]], days: [{ date, squads: [] }] }));
 
 export const VIEW = 'look';
 export const ACTION = 'act';

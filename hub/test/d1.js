@@ -6,16 +6,16 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url);
-const SCHEMA = readdirSync(MIGRATIONS)
+const FILES = readdirSync(MIGRATIONS)
     .filter((file) => file.endsWith('.sql'))
-    .sort()
-    .map((file) => readFileSync(new URL(file, MIGRATIONS), 'utf8'))
-    .join('\n');
+    .sort();
+const sqlOf = (file) => readFileSync(new URL(file, MIGRATIONS), 'utf8');
 
-export function fakeD1() {
+/** With `stopBefore` (a migration's file name) the database is as it was before that migration; `db.migrate(file)` applies it, then the ones after it follow in their order. */
+export function fakeD1({ stopBefore = null } = {}) {
     const sqlite = new DatabaseSync(':memory:');
-    sqlite.exec(SCHEMA);
-    const db = { sqlite, queries: 0 };
+    sqlite.exec(FILES.filter((file) => stopBefore === null || file < stopBefore).map(sqlOf).join('\n'));
+    const db = { sqlite, queries: 0, migrate: () => sqlite.exec(FILES.filter((file) => stopBefore !== null && file >= stopBefore).map(sqlOf).join('\n')) };
 
     // `?1`-style parameters are bound by number
     const named = (values) => (values.length ? [Object.fromEntries(values.map((value, i) => [`?${i + 1}`, value]))] : []);
