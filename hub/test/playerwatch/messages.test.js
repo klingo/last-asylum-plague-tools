@@ -13,9 +13,9 @@ test('the alert line is the old one: who, where, power, how old the scan, the se
 });
 
 test('the move line is the old one; the kingdom shows only where it changed', () => {
-    assert.equal(moveLine(entry({ nick: 'Vishneria', x: 670, y: 300, shielded: true, scanAt: NOW.getTime() - 12 * 60_000 }), { x: 666, y: 296, kid: 127 }, NOW), '📍🛡️ **Vishneria** [STBF] moved to X 670 : Y 300 (was X 666 : Y 296) · scan 12 min old · 10:15 ST');
+    assert.equal(moveLine(entry({ nick: 'Vishneria', x: 670, y: 300, shielded: true, scanAt: NOW.getTime() - 12 * 60_000 }), { x: 666, y: 296, kid: 127 }, NOW), '📍🛡️ **Vishneria** [STBF] moved to **X 670 : Y 300** (was **X 666 : Y 296**) · scan 12 min old · 10:15 ST');
     assert.match(moveLine(entry(), { x: 1, y: 2, kid: 127 }, NOW), /^📍⚔️ /);
-    assert.match(moveLine(entry({ kid: 128 }), { x: 1, y: 2, kid: 127 }, NOW), /moved to X 537 : Y 422 \(K128\) \(was X 1 : Y 2 \(K127\)\)/);
+    assert.match(moveLine(entry({ kid: 128 }), { x: 1, y: 2, kid: 127 }, NOW), /moved to \*\*X 537 : Y 422\*\* \(K128\) \(was \*\*X 1 : Y 2\*\* \(K127\)\)/);
 });
 
 test('the rename and alliance lines', () => {

@@ -46,7 +46,7 @@ export function alertLine(entry, now) {
 export function moveLine(entry, from, now) {
     const icon = entry.shielded ? SHIELDED : UNSHIELDED;
     const kingdom = from.kid !== null && entry.kid !== null && from.kid !== entry.kid;
-    const place = (x, y, kid) => `X ${x} : Y ${y}${kingdom ? ` (K${kid})` : ''}`;
+    const place = (x, y, kid) => where({ x, y, kid: kingdom ? kid : null });
     return `📍${icon} ${who(entry)} moved to ${place(entry.x, entry.y, entry.kid)} (was ${place(from.x, from.y, from.kid)}) · ${mapAge(entry, now)} · ${serverTime(now)}`;
 }
 

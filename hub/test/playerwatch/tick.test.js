@@ -119,7 +119,7 @@ test('a dropped shield, a move, a rename and an alliance change are told, each o
     const lines = posts[0].split('\n');
     assert.deepEqual(lines, [
         '⚔️ **Anna** [STBF] unshielded at **X 501 : Y 401** (K127) · power 189.6M · scan 1 min old · 10:12 ST', // at the drop the move is part of the alert
-        '📍🛡️ **Bob** [STBF] moved to X 305 : Y 205 (was X 300 : Y 200) · scan 1 min old · 10:12 ST',
+        '📍🛡️ **Bob** [STBF] moved to **X 305 : Y 205** (was **X 300 : Y 200**) · scan 1 min old · 10:12 ST',
         '✏️ **Cy** renamed to **Cyrus** [STBF] · at **X 10 : Y 20** (K127) · scan 1 min old · 10:12 ST',
         '🚪 **Di** left [STBF] → no alliance · at **X 50 : Y 60** (K127) · scan 1 min old · 10:12 ST',
     ]);
