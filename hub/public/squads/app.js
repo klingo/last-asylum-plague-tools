@@ -57,10 +57,17 @@ const totalColumn = (sorted = false) => ({
   sorted,
   head: t('col.total'),
   title: t('col.total_title'),
-  // an amber dot in front of the sum (so the right-aligned numbers stay aligned) where a counted squad is an older reading than
-  // the player's newest one: the sum is then the one of the last day they were all recent, or there is none
+  // an amber dot in front of the sum (so the right-aligned numbers stay aligned) where the details differ from the ranking: a counted
+  // squad is out of date (an older reading than the player's newest one, or its heroes were read later in another squad), so the sum
+  // is the one of the last day none was, or there is none; or a squad's jump waits for the tracker's next sighting (`pending`),
+  // so the squad counts with its previous might
   cell: (row) => {
-    const dot = row.outdated ? h('span', { className: 'outdated-dot', title: row.heldDate ? t('col.outdated', { date: row.heldDate }) : t('col.outdated_none') }) : null;
+    const title = row.outdated
+      ? row.heldDate
+        ? t('col.outdated', { date: row.heldDate })
+        : t('col.outdated_none')
+      : t('col.pending', { squads: row.pending.join(', ') });
+    const dot = row.outdated || row.pending.length ? h('span', { className: 'outdated-dot', title }) : null;
     return h('span', {}, dot, row.total === null ? '—' : fmtPower(row.total));
   },
   tip: (row) => (row.total === null ? '' : fmt(row.total)),
@@ -288,8 +295,10 @@ function squadCard(slot, fallbackTier) {
       h('span', { title: t('detail.soldiers_title') }, tier == null ? null : iconOf(`soldiers/t${tier}`), `${t('detail.soldiers')} `, h('b', {}, slot.soldier_load === null ? '—' : fmt(slot.soldier_load))),
       h(
         'span',
-        { title: slot.outdated ? t('detail.outdated') : t('detail.seen_title'), className: `${isStale(slot.seen_at) ? 'faint' : ''}${slot.outdated ? ' outdated' : ''}`.trim() },
-        slot.outdated ? h('span', { className: 'outdated-dot' }) : null,
+        // amber where the ranking doesn't trust this reading as it is: an older one than the player's newest or one whose heroes were read
+        // later in another squad (`outdated`), or a jump that waits for the tracker's next sighting (`pending`)
+        { title: slot.outdated ? t('detail.outdated') : slot.pending ? t('detail.pending') : t('detail.seen_title'), className: `${isStale(slot.seen_at) ? 'faint' : ''}${slot.outdated || slot.pending ? ' outdated' : ''}`.trim() },
+        slot.outdated || slot.pending ? h('span', { className: 'outdated-dot' }) : null,
         `${t('detail.seen')} `,
         slot.seen_at === null ? '—' : ageText(slot.seen_at),
       ),

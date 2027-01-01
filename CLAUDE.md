@@ -93,13 +93,25 @@ has the pages, what they show and what their numbers mean, the setup, the layout
   once (highest ever, the avatar and the skin the latest), outside the 90 days. The page shows the avatar (an `https` link only, loaded lazily with no referrer, an empty circle
   as the fallback); the player's details show it large, with VIP, sanctuary level (the game's "Sanctuary Lv.") and troop tier as chips in the head. The heroes are stored on purpose (when a squad is new) for a
   later lineup view: don't thin them out.
-- A squad whose reading is more than `OUTDATED_HOURS` older than the player's newest one is marked possibly outdated (amber
+- A squad whose reading is more than `OUTDATED_HOURS` older than the player's newest one, **or that shares a hero with a newer
+  reading of another squad of the player** (`isSuperseded`: a hero is in one squad at a time, so the older reading is out of
+  date; it catches gear moved between readings minutes apart, 2027-01-01), is marked possibly outdated (amber
   dot in the list, amber "Last seen" on the card). **The ranking doesn't count such a day** (the user's decision: gear moved to
   another squad sits on both, which inflated the totals and moved places): the player keeps the squads and total of their last
-  day when all counted squads were recent (`heldDate`, no time limit), and has no total / place when there was none; the row's
+  day when none was (`heldDate`, no time limit), and has no total / place when there was none; the row's
   `outdated` (the amber dot before the sum) marks both. The player's details stay live: `days` (charts, day table) and the squad
   cards show the readings as they were, `mixed` marks the days the ranking held back (charts: hollow point, dashed lines; day
   table: amber dot). A row is faded when its newest counted sighting is older than `STALE_SQUAD_DAYS`.
+- **A jump waits for the squad's next sighting, up or down** (`count` in `table.js`, `JUMP_CONFIRM` 3M, `CONFIRM_SHARE` 0.95, `PEAK_DAYS` 7
+  in `config.js`; the user's rule, 2027-01-01: gear is worth 3M to about 12M and no squad gains or loses 3M between two readings by
+  itself, so such a change is gear moved between squads that the tracker saw on one side only; of 37 drops that big 31 were back by the next
+  sighting): the ranking counts the squad with its previous might (`rankPower`) until a newer `seen_at` shows the jump still there (a
+  rise within 95 % of it, a drop no further than 105 %); a reading that came back counts as read. A rise is measured against the squad's
+  peak of the last 7 days, so a squad that was down and is back where it was is a restore and counts at once (DebbySaphira, 2026-12-26);
+  a drop is measured against what the squad counts with. A first reading and a reading without `seen_at` count directly. Held sums
+  store counted values, so a held day is never an inflated one. The row's `pending` (slot numbers) gives the same amber dot as
+  `outdated`, the card's `pending` the dot on "Last seen", and the details' `days` stay live with `mixed`. It is figured from the stored
+  readings on every load, so it applies to the past days too (places, Δ). Not a percentage: the user said gear sizes, not percentages, tell a change that can't be real.
 - In the table's sticky group row (left of "Top 3 squads"; above the table on a phone), single-choice sort buttons (Σ Top 3 by default, Rank, Sanctuary level, Soldier tier, VIP; `sortRows` in `table.js`, `sortBy` in `app.js`): the chosen value
   becomes the fourth column and the list's order, `#` and `Δ` stay the place by Σ Top 3, and the choice is **not remembered** (the user's decision). The Rank button's picture is
   `assets/icons/rank.png`, the user's to add (the letter R until then).

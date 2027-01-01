@@ -18,16 +18,24 @@
  *   continues, with the days away as gaps.
  * - A snapshot lists every member of that day's roster, even one whose profile could not be read (`squads: null`), so a
  *   failed read isn't a leave; it just adds no squads (and neither does an empty list: that says nothing).
- * - A day (or a row) is `mixed` (`outdated` on a row) when a counted squad's reading is more than `OUTDATED_HOURS` older than the
- *   player's newest, so its might may be out of date (gear moved to another squad is then on both). **The ranking doesn't
- *   count such a day**: the player keeps the squads and total of their last day when all counted squads
- *   were recent (`heldDate`, for as long as it takes), and has no total, no place and comes last when there was none yet.
- *   The row's `outdated` marks both. The player's details keep the readings as they were: `days` (charts, day table) and
- *   `slots` (cards) are live, `mixed` marks the days the ranking held back.
+ * - A day (or a row) is `mixed` (`outdated` on a row) when a counted squad's reading may be out of date because gear moved to
+ *   another squad and is then on both: its reading is more than `OUTDATED_HOURS` older than the player's newest, or the tracker
+ *   read another squad of the player later that has one of the same heroes (a hero is in one squad at a time; this catches a move
+ *   between readings minutes apart). **The ranking doesn't count such a day**: the player keeps the squads and total of their
+ *   last day when no counted squad was, so a held day never holds an inflated sum (`heldDate`, for as long as it takes), and has
+ *   no total, no place and comes last when there was none yet. The row's `outdated` marks both. The player's details keep the
+ *   readings as they were: `days` (charts, day table) and `slots` (cards) are live, `mixed` marks the days the ranking held back.
+ * - **A jump waits for a second sighting** (`count`): a squad whose reading rose by `JUMP_CONFIRM` (3M) or more over its recent peak
+ *   (`PEAK_DAYS`), or fell by that much below what it counts with, isn't counted with that reading (no squad gains or loses that much
+ *   between two readings by itself: it is gear moved between squads, which the tracker may have seen on one side only; of the
+ *   drops that big on record, 31 of 37 were back by the next sighting) until the tracker sees the squad again (a newer `seen_at`) and
+ *   the might is still there (`CONFIRM_SHARE`); a reading that came back counts as read. Until then the squad counts with its previous
+ *   might (`rankPower`), the row's `pending` lists the squads that wait, and a day with one is `mixed`. The player's details show the
+ *   reading as it is (`pending` on a card).
  * - The page can re-order the members by another value (`sortRows`: rank, sanctuary level, soldier tier, VIP); the places
  *   and changes stay the ones by total.
  */
-import { COMPARE_DAYS, OUTDATED_HOURS, TOP_SQUADS } from './config.js';
+import { COMPARE_DAYS, CONFIRM_SHARE, JUMP_CONFIRM, OUTDATED_HOURS, PEAK_DAYS, TOP_SQUADS } from './config.js';
 import { dayNumber } from '../shell/chart.js';
 
 /** A player's strongest squads' mights, `TOP_SQUADS` long, `null` where they have fewer. */
@@ -69,25 +77,74 @@ export function sortRows(rows, key) {
 }
 
 /**
- * The slots that count on `dayNo`, strongest first: per slot the reading the tracker saw last (`seen_at`) in the entries up
- * to that day, the newest entry winning a tie; the entries are in date order.
+ * What a slot counts with after a reading: its `counted` might (what the ranking uses) and whether the latest reading is a `pending`
+ * jump. A rise of `JUMP_CONFIRM` or more over the squad's **recent peak** (the highest might it counted with in the last `PEAK_DAYS`
+ * days, the current one included), or a drop of that much below what it counts with, waits (the counted might stays) until the
+ * tracker sees the squad again (`newer`: a strictly newer `seen_at`) and the jump is still there; anything else counts as read, so a
+ * jump that fell back is never counted. Measured against the peak, a squad that was down for a while and is back where it was counts
+ * again at once: that is a restore, not a gain. A reading without a `seen_at` can't be confirmed later, so it counts as read.
+ */
+function count(state, squad, newer, dayNo) {
+    const peak = Math.max(state.counted, ...state.recent.filter((one) => one.dayNo >= dayNo - PEAK_DAYS).map((one) => one.power));
+    // which way the reading jumped: up against the recent peak, down against what the squad counts with
+    const direction = squad.seen_at == null ? 0 : squad.power - peak >= JUMP_CONFIRM ? 1 : state.counted - squad.power >= JUMP_CONFIRM ? -1 : 0;
+    // the next sighting confirms a waiting jump when it is still at `CONFIRM_SHARE` of it (up) or no more than as far from it (down)
+    const confirms = state.pending && newer && state.direction === direction && (direction > 0 ? squad.power >= state.pendingPower * CONFIRM_SHARE : squad.power <= state.pendingPower * (2 - CONFIRM_SHARE));
+    if (direction === 0 || confirms) {
+        state.counted = squad.power;
+        state.pending = false;
+    } else {
+        state.pending = true;
+        state.direction = direction;
+        state.pendingPower = squad.power;
+    }
+    state.recent = [...state.recent.filter((one) => one.dayNo >= dayNo - PEAK_DAYS), { dayNo, power: state.counted }];
+}
+
+/**
+ * The squads of `dayNo`, strongest first by their reading: per slot the reading the tracker saw last (`seen_at`) in the entries up
+ * to that day, the newest entry winning a tie; the entries are in date order. Each squad also has `rankPower`, the might the
+ * ranking counts it with (its latest reading unless that is a jump still waiting for confirmation, see `count`), and `pending`.
  */
 function effectiveSlots(entries, dayNo) {
-    const latest = new Map();
+    const slots = new Map();
     for (const entry of entries) {
         if (entry.dayNo > dayNo) break;
         for (const squad of entry.squads ?? []) {
-            const known = latest.get(squad.slot);
-            if (!known || (squad.seen_at ?? -Infinity) >= (known.seen_at ?? -Infinity)) latest.set(squad.slot, squad);
+            const known = slots.get(squad.slot);
+            if (!known) {
+                slots.set(squad.slot, { squad, counted: squad.power, pending: false, direction: 0, pendingPower: 0, recent: [{ dayNo: entry.dayNo, power: squad.power }] });
+                continue;
+            }
+            const [seen, knownSeen] = [squad.seen_at ?? -Infinity, known.squad.seen_at ?? -Infinity];
+            if (seen < knownSeen) continue;
+            count(known, squad, seen > knownSeen, entry.dayNo);
+            known.squad = squad;
         }
     }
-    return [...latest.values()].sort((a, b) => b.power - a.power || a.slot - b.slot);
+    return [...slots.values()]
+        .map(({ squad, counted, pending }) => ({ ...squad, rankPower: counted, pending }))
+        .sort((a, b) => b.power - a.power || a.slot - b.slot);
 }
 
 /** Whether a reading is more than `OUTDATED_HOURS` older than the player's newest one (`newest`, a Unix time, or null). */
 function isOutdated(squad, newest) {
     return squad.seen_at != null && newest != null && newest - squad.seen_at > OUTDATED_HOURS * 3600;
 }
+
+/**
+ * Whether another squad of the player was read later and has one of the same heroes: a hero is in one squad at a time, so this
+ * reading is out of date (the gear and heroes moved, and the tracker hasn't seen this squad since). Equal or missing sighting
+ * times never decide.
+ */
+function isSuperseded(squad, slots) {
+    if (squad.seen_at == null) return false;
+    const mine = new Set(squad.heroes.map((hero) => hero.id));
+    return slots.some((other) => other.slot !== squad.slot && other.seen_at != null && other.seen_at > squad.seen_at && other.heroes.some((hero) => mine.has(hero.id)));
+}
+
+/** Whether a reading can't be trusted as it is: older than the player's newest by `OUTDATED_HOURS`, or superseded. */
+const isStale = (squad, slots, newest) => isOutdated(squad, newest) || isSuperseded(squad, slots);
 
 /**
  * One snapshot's members with what counts for them, ranked. `held` (uid -> `{ top, total, date }`) is the last day a player's
@@ -99,11 +156,22 @@ function standing(snapshot, history, held) {
         const slots = effectiveSlots(history.get(member.uid), dayNo);
         const liveTop = slots.slice(0, TOP_SQUADS);
         const liveTotal = liveTop.length ? liveTop.reduce((sum, squad) => sum + squad.power, 0) : null;
+        // The squads the ranking counts are the strongest by what they count with (`rankPower`: a jump still waiting for confirmation
+        // counts with the might before it), in that might.
+        const countedTop = slots
+            .map((squad) => ({ ...squad, power: squad.rankPower }))
+            .sort((a, b) => b.power - a.power || a.slot - b.slot)
+            .slice(0, TOP_SQUADS);
+        const countedTotal = countedTop.length ? countedTop.reduce((sum, squad) => sum + squad.power, 0) : null;
         const latest = newestSeen(slots); // the player's newest reading: what the others are compared with
-        const outdated = liveTop.some((squad) => isOutdated(squad, latest)); // a counted squad is an older reading than the newest
-        // What the ranking counts: the live squads while they are all recent, else the last day they were (none before the first).
-        if (!outdated && liveTotal !== null) held.set(member.uid, { top: liveTop, total: liveTotal, date: snapshot.date });
-        const ranked = outdated ? (held.get(member.uid) ?? { top: [], total: null, date: null }) : { top: liveTop, total: liveTotal, date: null };
+        // a counted squad is an older reading than the newest, or one whose heroes were seen later in another squad
+        const outdated = countedTop.some((squad) => isStale(squad, slots, latest));
+        // the squads with a jump still waiting, where it matters: in the ranking's squads or in the details' strongest ones
+        const shown = new Set([...countedTop, ...liveTop].map((squad) => squad.slot));
+        const pending = slots.filter((squad) => squad.pending && shown.has(squad.slot)).map((squad) => squad.slot).sort((a, b) => a - b);
+        // What the ranking counts: the squads while none is stale, else the last day that was so (none before the first).
+        if (!outdated && countedTotal !== null) held.set(member.uid, { top: countedTop, total: countedTotal, date: snapshot.date });
+        const ranked = outdated ? (held.get(member.uid) ?? { top: [], total: null, date: null }) : { top: countedTop, total: countedTotal, date: null };
         const avatar = member.avatar_url ?? null;
         return {
             uid: member.uid,
@@ -115,6 +183,7 @@ function standing(snapshot, history, held) {
             level: member.level ?? null,
             troopTier: member.troop_tier ?? null,
             slots,
+            rankSlots: new Set(countedTop.map((squad) => squad.slot)),
             top: ranked.top,
             total: ranked.total,
             heldDate: outdated ? ranked.date : null,
@@ -122,6 +191,7 @@ function standing(snapshot, history, held) {
             liveTotal,
             latestSeen: latest,
             outdated,
+            pending,
             place: null,
         };
     });
@@ -188,6 +258,7 @@ export function buildTable(snapshots) {
             mightChange,
             seenAt: newestSeen(row.liveTop),
             outdated: row.outdated,
+            pending: row.pending,
             heldDate: row.heldDate,
         };
     });
@@ -209,7 +280,7 @@ export function buildTable(snapshots) {
                 // the readings of the day as they were (the charts and the table of days), not what the ranking counted
                 total: row?.liveTotal ?? null,
                 squads: padSquads(row?.liveTop ?? []),
-                mixed: row?.outdated ?? false,
+                mixed: row ? row.outdated || row.pending.length > 0 : false,
             });
         }
         const earlier = [...new Set(entries.map((entry) => entry.name))].filter((name) => name !== last.name);
@@ -230,7 +301,7 @@ export function buildTable(snapshots) {
             days,
             // the player's actual squads (the game's squad 1 to 4), in that order; `counted`: one of the strongest ones
             slots: lastRow.slots
-                .map((squad, index) => ({
+                .map((squad) => ({
                     slot: squad.slot,
                     power: squad.power,
                     soldier_load: squad.soldier_load,
@@ -239,8 +310,9 @@ export function buildTable(snapshots) {
                     // what the squad cards show of a hero: the id (its picture), level, stars (the tracker counts five
                     // per star), quality (the frame) and awakening level; the rest of what is stored isn't published
                     heroes: squad.heroes.map(({ id, lv, star, q, awaken }) => ({ id, lv, star, q, awaken })),
-                    counted: index < TOP_SQUADS,
-                    outdated: isOutdated(squad, lastRow.latestSeen),
+                    counted: lastRow.rankSlots.has(squad.slot),
+                    outdated: isStale(squad, lastRow.slots, lastRow.latestSeen),
+                    pending: squad.pending,
                 }))
                 .sort((a, b) => a.slot - b.slot),
         });
@@ -258,6 +330,7 @@ export function buildTable(snapshots) {
                 squadNumbers: padNumbers(lastRow.top),
                 total: lastRow.total,
                 outdated: lastRow.outdated,
+                pending: lastRow.pending,
                 heldDate: lastRow.heldDate,
             });
         }

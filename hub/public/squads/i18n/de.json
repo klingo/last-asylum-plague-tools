@@ -40,8 +40,9 @@
     "squad_tip": "Truppe {n}: {might}",
     "total": "Σ Top 3",
     "total_title": "Summe der Stärke der drei stärksten Truppen; die Liste ist danach sortiert",
-    "outdated": "Mindestens eine der gezählten Truppen ist eine ältere Messung als die neueste dieses Spielers (Ausrüstung kann verschoben worden sein), darum behält die Rangliste die Summe vom {date}, dem letzten Tag, an dem alle aktuell waren. Die neueren Messungen stehen in den Details.",
-    "outdated_none": "Mindestens eine der gezählten Truppen ist eine ältere Messung als die neueste dieses Spielers, und es gab keinen früheren Tag, an dem alle aktuell waren, darum hat der Spieler noch keine Summe. Die Messungen stehen in den Details.",
+    "outdated": "Mindestens eine der gezählten Truppen ist möglicherweise veraltet (Ausrüstung kann verschoben worden sein: sie ist eine ältere Messung als die neueste dieses Spielers, oder ihre Helden wurden später in einer anderen Truppe gemessen), darum behält die Rangliste die Summe vom {date}, dem letzten Tag, an dem keine es war. Die neueren Messungen stehen in den Details.",
+    "outdated_none": "Mindestens eine der gezählten Truppen ist möglicherweise veraltet (eine ältere Messung als die neueste dieses Spielers, oder ihre Helden wurden später in einer anderen Truppe gemessen), und es gab keinen früheren Tag, an dem keine es war, darum hat der Spieler noch keine Summe. Die Messungen stehen in den Details.",
+    "pending": "Truppe {squads} hat sich in einer Messung um 3 Mio. Stärke oder mehr verändert, meist weil Ausrüstung in eine oder aus einer anderen Truppe verschoben wurde. Die Rangliste zählt ihre vorherige Stärke, bis der Tracker die Truppe wieder sieht. Die Messungen stehen in den Details.",
     "might_change": "Änderung",
     "might_change_title": "Änderung der Gesamtstärke seit {date}",
     "last": "Ausgetreten nach"
@@ -105,7 +106,8 @@
     "soldiers_title": "Die höchste Soldatenzahl, die die Truppe führen kann",
     "seen": "Zuletzt gesehen",
     "seen_title": "Wann der Tracker diese Truppe zuletzt auf der Karte gesehen hat; ihre Stärke ist nur so aktuell",
-    "outdated": "Der Tracker hat diese Truppe lange vor der neuesten Truppe dieses Spielers gesehen, ihre Stärke kann also veraltet sein.",
+    "outdated": "Der Tracker hat diese Truppe lange vor der neuesten Truppe dieses Spielers gesehen oder einen ihrer Helden später in einer anderen Truppe, ihre Stärke kann also veraltet sein.",
+    "pending": "Diese Truppe hat sich in einer Messung um 3 Mio. Stärke oder mehr verändert, meist weil Ausrüstung in eine oder aus einer anderen Truppe verschoben wurde. Die Rangliste zählt ihre vorherige Stärke, bis der Tracker die Truppe wieder sieht.",
     "top3": "Top 3",
     "top3_title": "Ob dies eine der drei stärksten Truppen des Spielers ist, die in Σ Top 3 zählen",
     "under_hour": "vor weniger als 1 Std.",
@@ -117,7 +119,7 @@
     "no_slots": "Noch keine Truppen bekannt.",
     "days": "Tag für Tag",
     "away": "kein Mitglied",
-    "mixed_hint": "Hohle Punkte und gestrichelte Linien: An diesem Tag zählte eine Truppe, die mehr als 24 Stunden vor der neuesten des Spielers gemessen wurde, der Wert kann also veraltet sein. Die Rangliste zählt so einen Tag nicht: sie behält die letzte Summe von einem Tag, an dem alle gezählten Truppen aktuell waren.",
+    "mixed_hint": "Hohle Punkte und gestrichelte Linien: An diesem Tag zählte eine Truppe, die mehr als 24 Stunden vor der neuesten des Spielers gemessen wurde oder deren Helden später in einer anderen Truppe gemessen wurden, oder eine Änderung von 3 Mio. Stärke oder mehr, die auf die nächste Sichtung des Trackers wartet, der Wert kann also veraltet sein. Die Rangliste zählt so einen Tag nicht: sie behält die letzte Summe von einem Tag ohne das und zählt eine wartende Änderung mit der vorherigen Stärke der Truppe.",
     "mixed_tip": "möglicherweise veraltet",
     "load_failed": "Die Details konnten nicht geladen werden."
   }

@@ -137,7 +137,7 @@ test('a leaver moves to the former members with their last values, their history
         day('2026-12-02', [withMights(2, 'Bob', [5])]),
     ]);
     assert.deepEqual(table.members.map((row) => row.uid), [2]);
-    assert.deepEqual(table.former, [{ uid: 1, name: 'Anna', rank: 'R1', avatar: null, vip: null, level: null, troopTier: null, lastDate: '2026-12-01', squads: [30, 20, 10], squadNumbers: [1, 2, 3], total: 60, outdated: false, heldDate: null }]);
+    assert.deepEqual(table.former, [{ uid: 1, name: 'Anna', rank: 'R1', avatar: null, vip: null, level: null, troopTier: null, lastDate: '2026-12-01', squads: [30, 20, 10], squadNumbers: [1, 2, 3], total: 60, outdated: false, pending: [], heldDate: null }]);
     const anna = table.players.find((player) => player.uid === 1);
     assert.equal(anna.member, false);
     assert.equal(anna.lastDate, '2026-12-01');
@@ -268,6 +268,115 @@ test('the might change compares the held sums, so gear that moved is no gain', (
 test('a former member whose last day was outdated is listed with the held sum', () => {
     const table = buildTable([day('2026-12-01', [anna(30, 400, 400), withMights(2, 'Bob', [55])]), day('2026-12-02', [anna(45, 500, 400), withMights(2, 'Bob', [55])]), day('2026-12-03', [withMights(2, 'Bob', [55])])]);
     assert.deepEqual(table.former.map(({ name, total, outdated, heldDate }) => [name, total, outdated, heldDate]), [['Anna', 50, true, '2026-12-01']]);
+});
+
+const M = 1_000_000;
+const hero = (id) => ({ id, lv: 150, star: 50, q: 5, awaken: 0 });
+/** Vera with three squads of the given mights (in millions), each read at `hour` unless `seen` says another hour for its slot; `heroes` per slot. */
+const vera = (mights, hour, seen = {}, heroes = {}) =>
+    member(1, 'Vera', mights.map((power, index) => squad(index + 1, power * M, { seen_at: (seen[index + 1] ?? hour) * HOUR, heroes: heroes[index + 1] ?? [] })));
+
+test('a squad read with the heroes of a squad read later is out of date: the player keeps the last clean sum', () => {
+    // squad 1's lineup was moved to squad 3 and on to squad 1 again; the tracker saw squad 3 an hour before squad 1 and not since
+    const lineup = [hero(1), hero(2), hero(3)];
+    const table = buildTable([
+        day('2026-12-01', [vera([30, 28, 26], 400, {}, { 1: lineup, 2: [hero(4)], 3: [hero(5)] }), withMights(2, 'Bob', [86 * M])]),
+        day('2026-12-02', [vera([30.5, 28, 28.5], 500, { 1: 501 }, { 1: lineup, 2: [hero(4)], 3: lineup }), withMights(2, 'Bob', [86 * M])]),
+    ]);
+    const row = rowOf(table, 1);
+    assert.deepEqual([row.total, row.outdated, row.heldDate, row.place], [84 * M, true, '2026-12-01', 2], 'the sum of day 1, not the 87M that counts the lineup twice');
+    const details = table.players.find((player) => player.uid === 1);
+    assert.deepEqual(details.days.map(({ total, mixed }) => [total, mixed]), [[84 * M, false], [87 * M, true]]);
+    assert.deepEqual(details.slots.map(({ slot, outdated }) => [slot, outdated]), [[1, false], [2, false], [3, true]]);
+});
+
+test('heroes shared with a squad read at the same time, or no shared hero, flag nothing; one shared hero is enough', () => {
+    const same = buildTable([day('2026-12-01', [vera([30, 28, 26], 500, {}, { 1: [hero(1), hero(2)], 3: [hero(1), hero(2)] })])]);
+    assert.deepEqual([rowOf(same, 1).outdated, rowOf(same, 1).total], [false, 84 * M], 'the same sighting time never decides');
+    const apart = buildTable([day('2026-12-01', [vera([30, 28, 26], 500, { 1: 501 }, { 1: [hero(1)], 3: [hero(2)] })])]);
+    assert.equal(rowOf(apart, 1).outdated, false);
+    const one = buildTable([day('2026-12-01', [vera([30, 28, 26], 500, { 1: 501 }, { 1: [hero(1), hero(7)], 3: [hero(9), hero(7)] })])]);
+    assert.equal(rowOf(one, 1).outdated, true, 'the hero 7 is in both');
+});
+
+test('a superseded squad that does not count is only marked on its card', () => {
+    const table = buildTable([
+        day('2026-12-01', [
+            member(1, 'Vera', [
+                squad(1, 30 * M, { seen_at: 500 * HOUR, heroes: [hero(1)] }),
+                squad(2, 28 * M, { seen_at: 500 * HOUR }),
+                squad(3, 26 * M, { seen_at: 500 * HOUR }),
+                squad(4, 10 * M, { seen_at: 499 * HOUR, heroes: [hero(1)] }),
+            ]),
+        ]),
+    ]);
+    assert.deepEqual([rowOf(table, 1).outdated, rowOf(table, 1).total], [false, 84 * M]);
+    assert.deepEqual(table.players[0].slots.map(({ slot, outdated, counted }) => [slot, outdated, counted]), [[1, false, true], [2, false, true], [3, false, true], [4, true, false]]);
+});
+
+test('a squad that gains 3M or more in one reading counts with its old might until the tracker sees it again', () => {
+    const table = buildTable([day('2026-12-01', [vera([40, 30, 20], 100)]), day('2026-12-02', [vera([40, 34, 20], 199, { 2: 200 })])]);
+    const row = rowOf(table, 1);
+    assert.deepEqual([row.total, row.squads, row.squadNumbers, row.pending, row.outdated], [90 * M, [40 * M, 30 * M, 20 * M], [1, 2, 3], [2], false]);
+    // the details show the reading as it is, and mark the day and the card
+    const details = table.players[0];
+    assert.deepEqual(details.days.map(({ total, mixed }) => [total, mixed]), [[90 * M, false], [94 * M, true]]);
+    assert.deepEqual(details.slots.map(({ slot, power, pending, counted }) => [slot, power, pending, counted]), [[1, 40 * M, false, true], [2, 34 * M, true, true], [3, 20 * M, false, true]]);
+});
+
+test('the next sighting confirms a jump, or the squad is back where it was', () => {
+    const first = [day('2026-12-01', [vera([40, 30, 20], 100)]), day('2026-12-02', [vera([40, 34, 20], 199, { 2: 200 })])];
+    const confirmed = rowOf(buildTable([...first, day('2026-12-03', [vera([40, 34, 20], 299, { 2: 300 })])]), 1);
+    assert.deepEqual([confirmed.total, confirmed.pending], [94 * M, []]);
+    const reverted = rowOf(buildTable([...first, day('2026-12-03', [vera([40, 30.5, 20], 299, { 2: 300 })])]), 1);
+    assert.deepEqual([reverted.total, reverted.pending], [90.5 * M, []]);
+    const again = rowOf(buildTable([...first, day('2026-12-03', [vera([40, 34, 20], 210, { 2: 200 })])]), 1);
+    assert.deepEqual([again.total, again.pending], [90 * M, [2]], 'the same reading on a later day is no second sighting');
+});
+
+test('a first reading and a new squad count at once', () => {
+    const first = rowOf(buildTable([day('2026-12-01', [vera([40, 30, 20], 100)])]), 1);
+    assert.deepEqual([first.total, first.pending], [90 * M, []]);
+    const fourth = buildTable([
+        day('2026-12-01', [member(1, 'Vera', [squad(1, 40 * M, { seen_at: 100 * HOUR }), squad(2, 30 * M, { seen_at: 100 * HOUR })])]),
+        day('2026-12-02', [member(1, 'Vera', [squad(1, 40 * M, { seen_at: 200 * HOUR }), squad(2, 30 * M, { seen_at: 200 * HOUR }), squad(3, 35 * M, { seen_at: 200 * HOUR })])]),
+    ]);
+    assert.deepEqual([rowOf(fourth, 1).total, rowOf(fourth, 1).pending], [105 * M, []]);
+});
+
+test('a drop of 3M or more waits like a rise: it counts once the tracker sees it still down, and not when it is back', () => {
+    const drop = [day('2026-12-01', [vera([40, 30, 20], 100)]), day('2026-12-02', [vera([40, 24, 20], 200)])];
+    const waiting = rowOf(buildTable(drop), 1);
+    assert.deepEqual([waiting.total, waiting.pending], [90 * M, [2]], 'counted with the old might, the details show 84M');
+    assert.equal(buildTable(drop).players[0].days[1].total, 84 * M);
+    const stays = rowOf(buildTable([...drop, day('2026-12-03', [vera([40, 24.1, 20], 299, { 2: 300 })])]), 1);
+    assert.deepEqual([stays.total, stays.pending], [84.1 * M, []]);
+    const back = rowOf(buildTable([...drop, day('2026-12-03', [vera([40, 30.1, 20], 299, { 2: 300 })])]), 1);
+    assert.deepEqual([back.total, back.pending], [90.1 * M, []]);
+    const again = rowOf(buildTable([...drop, day('2026-12-03', [vera([40, 24, 20], 210, { 2: 200 })])]), 1);
+    assert.deepEqual([again.total, again.pending], [90 * M, [2]], 'the same reading on a later day is no second sighting');
+});
+
+test('a squad that was down for a while and is back where it was counts again at once: a restore is no jump', () => {
+    // squad 2 drops 6M and stays down (seen twice), then gets its gear back
+    const down = [day('2026-12-01', [vera([40, 30, 20], 100)]), day('2026-12-02', [vera([40, 24, 20], 200)]), day('2026-12-03', [vera([40, 24, 20], 300, { 2: 300 })])];
+    assert.equal(rowOf(buildTable(down), 1).total, 84 * M);
+    const back = rowOf(buildTable([...down, day('2026-12-04', [vera([40, 30.1, 20], 399, { 2: 400 })])]), 1);
+    assert.deepEqual([back.total, back.pending], [90.1 * M, []]);
+    // above the old peak by 3M or more it is a jump again
+    const more = rowOf(buildTable([...down, day('2026-12-04', [vera([40, 33.5, 20], 399, { 2: 400 })])]), 1);
+    assert.deepEqual([more.total, more.pending], [84 * M, [2]], 'counted as it was until it is seen again');
+    // a peak more than PEAK_DAYS days old is no peak any more
+    const old = rowOf(buildTable([...down, day('2026-12-12', [vera([40, 30, 20], 999, { 2: 1000 })])]), 1);
+    assert.deepEqual([old.total, old.pending], [84 * M, [2]]);
+});
+
+test('a player held back after a jump keeps the sum without it, and the might change does not count it either', () => {
+    // squad 2's jump is never confirmed and the tracker sees the others again later: day 3 is held at day 2's counted sum
+    const held = rowOf(buildTable([day('2026-12-01', [vera([40, 30, 20], 100)]), day('2026-12-02', [vera([40, 34, 20], 199, { 2: 200 })]), day('2026-12-03', [vera([40, 34, 20], 300, { 2: 200 })])]), 1);
+    assert.deepEqual([held.total, held.outdated, held.heldDate], [90 * M, true, '2026-12-02'], 'not the inflated 94M');
+    const week = buildTable([day('2026-12-01', [vera([40, 30, 20], 100)]), day('2026-12-08', [vera([40, 34, 20], 199, { 2: 200 })])]);
+    assert.deepEqual([rowOf(week, 1).total, rowOf(week, 1).mightChange], [90 * M, 0]);
 });
 
 test('the details carry the troop tier of each squad (null where unknown)', () => {

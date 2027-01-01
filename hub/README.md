@@ -128,12 +128,25 @@ squad's reading only when it changes; the page is given the last 90 days of them
   A squad the tracker hasn't seen again keeps its old reading. The squad cards say when each squad was last seen.
 - **A faded row**: the newest sighting of its counted squads is more than `STALE_SQUAD_DAYS` (14) days old (counted up to the
   time the data was fetched). **Possibly outdated readings**: a squad whose reading is more than `OUTDATED_HOURS` (24) older than
-  the player's newest one is marked (gear moved to another squad is then on both, which inflates the sum): its "Last seen" turns
+  the player's newest one, **or whose heroes were read later in another squad of the player** (a hero is in one squad at a time,
+  so the older reading is out of date; this catches gear moved between two readings minutes apart), is marked (gear moved to
+  another squad is then on both, which inflates the sum): its "Last seen" turns
   amber with a dot. **The ranking doesn't count such a day**: a player with a counted squad like that keeps the squads and sum of
-  their last day when all counted squads were recent, for as long as it takes (the places, Change and Δ follow), with an amber
+  their last day when none was, for as long as it takes (the places, Change and Δ follow), with an amber
   dot before the sum (its hover says which day the sum is from). A player who has had no such day yet has no sum and no place
   and comes last, also with the dot. The player's details keep the readings as they were: the cards, the charts (the day is a
   hollow point with dashed lines) and the day table (with the dot) show the live sums.
+- **A jump waits for the squad's next sighting, up or down.** A squad whose reading rose by `JUMP_CONFIRM` (3M) or more over its
+  recent peak (the highest might it counted with in the last `PEAK_DAYS`, 7: a squad that was down and is back where it was counts
+  again at once, it is a restore), or fell by that much below what it counts with, isn't counted with that reading yet: no squad
+  gains or loses that much between two readings by itself (gear is worth 3M to about 12M), it is gear moved between squads that the
+  tracker may have seen on one side only. The squad counts with its previous might until the tracker sees it again (a newer "Last
+  seen") and the jump is still there (`CONFIRM_SHARE`, 95 %); a reading that came back counts as read. While a jump waits the sum has
+  the same amber dot (hover: which squad), the card has it on "Last seen", and the day is a hollow point in the details. Measured on
+  the December data: of 55 rises of 3M or more 41 were confirmed by the next sighting (median 31 h later), 6 fell back, 8 were not
+  seen again yet; of 37 drops of 3M or more only 4 stayed down, 31 were back by the next sighting, 2 not seen again. A real change
+  of a squad the tracker doesn't see again therefore stays out of the ranking until it does. The hero rule and this one are worked
+  out from the stored readings each time the page loads, so they apply to the past days too.
 - **Layout.** From 720 px the table's two head rows stay in view below the top bar. On a phone only the columns marked `phone`
   show, and the table scrolls sideways with the name in view. Below it: when the data was fetched, the date it is compared
   with, the number of members and the rule of the ranking.

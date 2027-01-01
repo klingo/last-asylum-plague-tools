@@ -40,8 +40,9 @@
     "squad_tip": "Squad {n}: {might}",
     "total": "Σ Top 3",
     "total_title": "Sum of the might of the three strongest squads; the list is sorted by it",
-    "outdated": "At least one of the counted squads is an older reading than the newest one of this player (gear may have moved), so the ranking keeps the sum of {date}, the last day all of them were recent. The newer readings are in the details.",
-    "outdated_none": "At least one of the counted squads is an older reading than the newest one of this player, and there was no earlier day when all of them were recent, so the player has no sum yet. The readings are in the details.",
+    "outdated": "At least one of the counted squads may be out of date (gear may have moved: it is an older reading than the newest one of this player, or its heroes were read later in another squad), so the ranking keeps the sum of {date}, the last day none of them was. The newer readings are in the details.",
+    "outdated_none": "At least one of the counted squads may be out of date (an older reading than the newest one of this player, or its heroes were read later in another squad), and there was no earlier day when none of them was, so the player has no sum yet. The readings are in the details.",
+    "pending": "Squad {squads} changed by 3M might or more in one reading, which is usually gear moved to or from another squad. The ranking counts its previous might until the tracker sees the squad again. The readings are in the details.",
     "might_change": "Change",
     "might_change_title": "Change of the total since {date}",
     "last": "Left after"
@@ -105,7 +106,8 @@
     "soldiers_title": "The most soldiers the squad can lead",
     "seen": "Last seen",
     "seen_title": "When the tracker last saw this squad on the map; its might is only as new as that",
-    "outdated": "The tracker saw this squad long before it saw this player's newest squad, so its might may be out of date.",
+    "outdated": "The tracker saw this squad long before it saw this player's newest squad, or saw one of its heroes later in another squad, so its might may be out of date.",
+    "pending": "This squad changed by 3M might or more in one reading, which is usually gear moved to or from another squad. The ranking counts its previous might until the tracker sees the squad again.",
     "top3": "Top 3",
     "top3_title": "Whether this is one of the player's three strongest squads, which count in Σ Top 3",
     "under_hour": "less than 1 hr. ago",
@@ -117,7 +119,7 @@
     "no_slots": "No squads known yet.",
     "days": "Day by day",
     "away": "not a member",
-    "mixed_hint": "Hollow points and dashed lines: that day counted a squad read more than 24 hours before the player's newest one, so the value may be out of date. The ranking doesn't count such a day: it keeps the last sum from a day when all counted squads were recent.",
+    "mixed_hint": "Hollow points and dashed lines: that day counted a squad read more than 24 hours before the player's newest one, or whose heroes were read later in another squad, or a change of 3M might or more that waits for the tracker's next sighting, so the value may be out of date. The ranking doesn't count such a day: it keeps the last sum from a day without any of these, and counts a waiting change with the squad's previous might.",
     "mixed_tip": "possibly out of date",
     "load_failed": "The details could not be loaded."
   }

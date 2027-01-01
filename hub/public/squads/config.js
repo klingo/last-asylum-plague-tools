@@ -19,5 +19,21 @@ export const TOP_SQUADS = 3;
  */
 export const OUTDATED_HOURS = 24;
 
+/**
+ * A squad's rise of at least this much over its last counted reading waits for the tracker's next sighting of that squad before the
+ * ranking counts it (the user's figure: gear is worth 3M to about 12M and no squad gains 3M between two readings by itself, so such a
+ * rise is gear moved in from another squad, which the tracker may not have seen leave yet). Drops count at once.
+ */
+export const JUMP_CONFIRM = 3_000_000;
+
+/**
+ * A rise is measured against the highest might the squad counted with in this many days, so a squad that dipped and is back where it was
+ * (gear off for a day) counts again at once: it is a restore, not a gain (DebbySaphira, 2026-12-26: two squads 5M down for a day).
+ */
+export const PEAK_DAYS = 7;
+
+/** The next sighting confirms a waiting jump when its might is at least this share of the jumped might (confirmed jumps stayed within -1.6 %, reverts fell 7 % or more). */
+export const CONFIRM_SHARE = 0.95;
+
 /** A squad the tracker last saw on the map longer ago than this many days is shown faint. */
 export const STALE_SQUAD_DAYS = 14;
