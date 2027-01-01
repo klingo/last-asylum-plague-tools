@@ -114,9 +114,9 @@ td.lost { color: var(--good); } /* the plunderer failed: the trip was defended *
 .sort { color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; white-space: nowrap; }
 .sort .role-icon { width: 22px; height: 22px; margin: -5px 0; vertical-align: middle; } /* larger than the line, without making the head taller than the other tables' */
 .sort:hover, .sort:focus-visible { color: var(--text); outline: none; }
-.sort::after { content: '▾'; display: inline-block; width: 1em; margin-left: 0.25em; visibility: hidden; }
+.sort::after { content: '\00a0▾'; visibility: hidden; } /* the non-breaking space keeps the arrow on the heading's last word when the heading wraps */
 th[aria-sort='ascending'] .sort, th[aria-sort='descending'] .sort { color: var(--text); }
-th[aria-sort='ascending'] .sort::after { content: '▴'; visibility: visible; }
+th[aria-sort='ascending'] .sort::after { content: '\00a0▴'; visibility: visible; }
 th[aria-sort='descending'] .sort::after { visibility: visible; }
 
 /* the statistics: three tables side by side where there is room, with columns that keep their width */
@@ -126,11 +126,13 @@ table.stats { table-layout: fixed; }
 .stats th.col-rides { width: 136px; }
 .stats th.col-last, .stats td.col-last { width: 116px; padding-left: 20px; } /* room after the rides */
 .stats td.col-last { white-space: nowrap; }
+.stats th.col-last .sort { white-space: normal; text-align: left; } /* a long heading ("Letzte Fahrt") goes onto two lines instead of widening the column */
+.stat-box .table-wrap { overflow-x: visible; } /* the statistics fit their box in every language: no scrollbar */
 .stats .who .name { font-weight: 600; }
 .rides-line { display: flex; align-items: center; gap: 8px; }
 .rides-line .number { flex: none; min-width: 2.2ch; }
-.stats-guests th.col-rides { width: 72px; } /* the VIPs and Guards have their counts beside the rides instead of a bar */
-.stats th.col-vip, .stats th.col-guard { width: 64px; text-align: center; }
+.stats-guests th.col-rides { width: 92px; } /* the VIPs and Guards have their counts beside the rides instead of a bar; "Fahrten" needs this much */
+.stats th.col-vip, .stats th.col-guard { width: 56px; text-align: center; }
 .stats td.count { text-align: center; }
 .stats td.zero { color: var(--text-2); }
 
@@ -160,8 +162,11 @@ table.stats { table-layout: fixed; }
     .who { gap: 5px; }
     .who .role-icon { width: 20px; height: 20px; }
     .c-guest.muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .stats th.col-vip, .stats th.col-guard { width: 56px; }
-    .stats th.col-last, .stats td.col-last { width: 100px; padding-left: 10px; }
+    .stats th, .stats td { padding-left: 6px; padding-right: 6px; }
+    .stats .avatar { display: none; } /* the names need the room */
+    .stats-guests th.col-rides { width: 84px; }
+    .stats th.col-vip, .stats th.col-guard { width: 48px; }
+    .stats th.col-last, .stats td.col-last { width: 84px; padding-left: 6px; }
     .detail { padding: 10px 12px 14px; }
     .panel, .panel:last-child { flex: 1 1 100%; min-width: 0; }
 }
