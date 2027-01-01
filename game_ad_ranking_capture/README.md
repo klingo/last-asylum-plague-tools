@@ -137,6 +137,10 @@ alliances are not touched.
   earlier one (you only read the list when someone joined or left) and a joiner counts from the list on, a leaver only up
   to it. If there is none, the earliest list of the same calendar week (a first list read on Wednesday also covers Monday
   and Tuesday); else the day has no member list and gets no zeros, so weeks before the first list stay as they are.
+- **A leaver does not fill a week with zeros.** A member of the list that applies to a day who is not on a newer list has left
+  since (the tracker's list is read on every capture, so the newest list is who is in the alliance now). Their zeros stop after
+  the last day they were on a card: later they may have left or just not played, and that is not known. A leaver who was on no
+  card of the week is not in its table at all. A member who is on the newest list keeps all their zeros.
 - The zeros are worked out when the table is built, never written into the weekly points files: a corrected or backfilled
   list changes the history at once.
 - **Joins and leaves, up to 2026-12-09.** The member list is only read now and then, so a player who left would keep

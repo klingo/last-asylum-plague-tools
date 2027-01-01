@@ -25,7 +25,9 @@ with points. Such a member gets 0 for the day, counted in the average (`filled` 
 members of an older roster snapshot are only counted from the day it was valid. Other alliances' players stay as
 they are. A player of the own alliance who is in a day's ranking but not in that day's roster joined after the list was
 read: from the first such day on (not before: they were no member yet) they count as a member too, so their later
-zero days are filled in as well, until the list is read again and has them.
+zero days are filled in as well, until the list is read again and has them. A member of the list that applies to a day who is
+not on a newer list has left since: they get zeros only up to the last day they were on a card (after that they may have left or
+just not played, which is not known), so a leaver does not fill a week with zeros.
 """
 
 from __future__ import annotations
@@ -111,11 +113,20 @@ def week_table(
             player["tag"] = row["tag"]
             player["points"][day] = row["points"]
     mine = fixes.fix(week["meta"].get("my_tag", ""))
+    appeared = {  # the last day each player was really on a card
+        key: max(date.fromisoformat(week["days"][day]["date"]) for day, points in player["points"].items() if points is not None)
+        for key, player in players.items()
+        if any(points is not None for points in player["points"].values())
+    }
+    newest = roster.snapshots[-1] if roster.snapshots else None
     joined: set[str] = set()  # players of the own alliance seen in a ranking but not in the list that applies
     for day in days:
         today = date.fromisoformat(week["days"][day]["date"])
         snapshot = roster.snapshot_for(today)
         members = snapshot["members"] if snapshot else []
+        later = {  # who is in the alliance on a list newer than the one that applies: the rest has left since
+            spelling_key(fixes.person(fixes.fix(m["name"]), mine)) for m in newest["members"]
+        } if newest and snapshot and newest["since"] > snapshot["since"] else None
         new, _ = roster_file.unlisted(week["days"][day]["rows"], members, week["week"], day, fixes, mine)
         joined |= {spelling_key(name) for name in new}
         for key in joined:
@@ -128,6 +139,11 @@ def week_table(
             name = fixes.person(fixes.fix(member["name"]), mine)
             if name == UNREADABLE:
                 continue  # a member whose name could not be read cannot be matched with anyone
+            key = spelling_key(name)
+            # a leaver is a member for sure only up to the last day on a card: later, they may have left or just not played
+            gone = later is not None and key not in later and (key not in appeared or today > appeared[key])
+            if gone and key not in players:
+                continue
             player = players.setdefault(
                 spelling_key(name),
                 {
@@ -140,7 +156,7 @@ def week_table(
             )
             player["rank"] = member["rank"]  # the days run in order: the latest list that has the member decides
             listed = date.fromisoformat(snapshot["since"])
-            if player["points"][day] is None and fixes.full_member(name, mine, today, listed):
+            if not gone and player["points"][day] is None and fixes.full_member(name, mine, today, listed):
                 player["points"][day] = 0
                 player["filled"].append(day)
     table = []

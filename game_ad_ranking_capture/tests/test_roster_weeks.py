@@ -169,3 +169,29 @@ def test_a_members_alliance_rank_is_in_the_table_the_latest_list_deciding():
     assert by_name["BellaI401"]["alliance_rank"] == "R3"  # a look-alike spelling is the same player
     assert by_name["Out"]["alliance_rank"] == ""  # another alliance: the member list does not know him
     assert aggregate.week_table(week, corrections.Corrections(), R.Roster())["players"][0]["alliance_rank"] == ""
+
+
+def test_a_leaver_gets_zeros_only_up_to_the_last_day_on_a_card():
+    week = stored_week(
+        mon=[(1, "Ann", 9_000_000), (2, "Cy", 8_000_000)],
+        tue=[(1, "Ann", 9_000_000)],
+        wed=[(1, "Ann", 9_000_000)],
+        thu=[(1, "Ann", 9_000_000)],
+    )
+    roster = R.Roster()
+    everyone = [{"name": n, "rank": "R3"} for n in ("Ann", "Bob", "Cy", "Eve")]
+    roster.add(date(2026, 11, 16), utc(2026, 11, 16), everyone, 4)
+    roster.add(date(2026, 11, 20), utc(2026, 11, 20), [m for m in everyone if m["name"] in ("Ann", "Bob")], 2)  # Cy, Eve left
+    by_name = {p["name"]: p for p in aggregate.week_table(week, corrections.Corrections(), roster)["players"]}
+    assert by_name["Bob"]["points"] == {"mon": 0, "tue": 0, "wed": 0, "thu": 0}  # still a member: the zeros stay
+    assert by_name["Cy"]["points"] == {"mon": 8_000_000, "tue": None, "wed": None, "thu": None}  # left some time after Monday
+    assert by_name["Cy"]["filled"] == []
+    assert "Eve" not in by_name  # on no card and not a member now: not in the week at all
+
+
+def test_nobody_is_a_leaver_while_the_list_that_applies_is_the_newest():
+    week = stored_week(mon=[(1, "Ann", 9_000_000)], tue=[(1, "Ann", 9_000_000)])
+    roster = R.Roster()
+    roster.add(date(2026, 11, 16), utc(2026, 11, 16), [{"name": n, "rank": "R3"} for n in ("Ann", "Bob")], 2)
+    by_name = {p["name"]: p for p in aggregate.week_table(week, corrections.Corrections(), roster)["players"]}
+    assert by_name["Bob"]["points"] == {"mon": 0, "tue": 0}
