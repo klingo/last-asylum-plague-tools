@@ -162,5 +162,5 @@ def hints(
     if left:
         notes.append(f"{len(left)} listed members play for another alliance (left?): {', '.join(left[:8])}")
     if notes:
-        notes.append("Read the member list again to bring it up to date (members).")
+        notes.append("Update the member list (members; it reads the tracker, members --scan the game).")
     return notes

@@ -18,12 +18,12 @@ In the window:
    data. **Do not touch the emulator while it runs.** One day with 160 players takes about 3.5 minutes. **Stop** ends it
    at once: from the click nothing more is sent to the game (no tap, no swipe, not even closing a player's card that is
    open: close it by hand). Rows read so far stay (an unfinished day is stored as not complete).
-3. **Scan alliance members** reads the alliance's member list (Alliance > Alliance Members) for the zero-point days, see
+3. **Scan alliance members** (slow, OCR; the tracker's **Update members** button does it without the emulator) reads the alliance's member list (Alliance > Alliance Members) for the zero-point days, see
    below. Run it when someone joined or left, not every day. It also reads both alliances' rosters from the tracker again
    (see **Names: the tracker's rosters**).
 4. **Open rankings in browser** shows the weekly files. **Open data folder** opens `data/`.
 
-Command line (from this folder): `.venv/Scripts/python main.py check | capture [--days mon,tue] [--force] | members [--since DATE] | tracker [--opponent SERVER:TAG] | status | view`.
+Command line (from this folder): `.venv/Scripts/python main.py check | capture [--days mon,tue] [--force] | members [--since DATE] [--scan] | tracker [--opponent SERVER:TAG] | status | view`.
 
 ## How it works
 
@@ -109,13 +109,13 @@ name is not). A day read before its end (today's) always starts from scratch, it
 
 ## Members: the zero-point days
 
-**The tracker keeps this list up to date by itself** (`tracker_members.py`): every capture, and `main.py tracker`, reads the
-own alliance's members and their ranks (`rank_code`) live from the tracker and stores a list (`"source": "tracker"`, valid from
-today) whenever somebody joined or left or a rank changed. So "N players of your alliance are not in the member list" only
-shows when the tracker is behind the game; then `members` (the scan of the screen below) brings the list right. A list read in
-the game the same day is never replaced by the tracker's.
+**The tracker keeps this list up to date by itself** (`tracker_members.py`): every capture reads the own alliance live from the
+tracker, in the same request that gives the name roster, and stores a member list (`"source": "tracker"`, names and ranks, valid
+from today) whenever somebody joined or left or a rank changed. `main.py members` (the window's **Update members (tracker)**) does
+just that without the emulator; `members --scan` (the window's **Scan members (slow)**) reads the game's screen instead, which
+takes long and relies on OCR: it is only for when the tracker is behind the game ("N players of your alliance are not in the
+member list" stays after an update). A list read in the game the same day is never replaced by the tracker's.
 
-A member with 0 points on a day is not in the Duel's ranking, so the ranking alone cannot show who contributed nothing.
 `members` (or the window's **Scan alliance members**) reads the alliance's member list, which is only needed when someone
 joined or left, and the viewer then counts every member missing from a day's ranking as **0 points** for that day (in
 italics, with a tooltip): the zeros are part of the average, the day gets the lowest colour. Players of other

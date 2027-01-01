@@ -206,8 +206,10 @@ def run_capture(
         nonlocal rosters_asked
         if not rosters_asked and not should_stop() and week["meta"].get("my_tag"):
             rosters_asked = True
-            tracker_roster.refresh(week_name, week, progress)
-            tracker_members.update(week, progress, roster_directory)  # who joined or left: no scan of the game's list
+            live: dict = {}  # the own alliance as read now: its names and ranks, one request for both
+            tracker_roster.refresh(week_name, week, progress, live=live)
+            if "own" in live:  # who joined or left: no scan of the game's list
+                tracker_members.update(week, live["own"], progress, roster_directory)
 
     results: list[DayResult] = []
     try:
@@ -255,6 +257,22 @@ def run_capture(
         store.save(week, directory)  # with the servers the tracker knows, if the Details tab gave none
     apply_files(progress, directory, roster_directory)  # with the rosters just read
     return results
+
+
+def members_from_tracker(
+    progress: Callable[[str], None] = print, since: date | None = None, opponent: str | None = None
+) -> bool:
+    """The own alliance's member list from the tracker (no emulator, no OCR): one read of the alliance gives the names
+    of the week's roster and the member list. True if the tracker's answer could be used (whether or not it changed
+    anything)."""
+    live: dict = {}
+    tracker_roster.refresh_now(progress, force=True, opponent=opponent, live=live)
+    stored = store.list_weeks()
+    if "own" not in live or not stored:
+        progress("Member list from the tracker not read (see above). `members --scan` reads the game's screen instead.")
+        return False
+    tracker_members.update(store.load(stored[-1]), live["own"], progress, since=since)
+    return True
 
 
 def earlier_rows(week: dict, day: str, monday: date) -> list[dict] | None:

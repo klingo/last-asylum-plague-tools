@@ -2,7 +2,8 @@
 
     python main.py check                           adb, device, game and the screen the game shows
     python main.py capture [--days mon,tue] [--force]   scan the days that have data (all Mon-Sat by default)
-    python main.py members [--since DATE]          read the alliance's member list (for the zero-point days)
+    python main.py members [--since DATE] [--scan]  the alliance's member list (for the zero-point days) from the tracker;
+                                                   --scan reads the game's screen instead (slow, OCR)
     python main.py tracker [--opponent SERVER:TAG]  read both alliances' rosters from the tracker (no emulator needed)
     python main.py apply                           write corrections.json and the rosters' names into the data files
     python main.py status                          what the week files and the member list hold
@@ -26,7 +27,6 @@ import checks
 import config as C
 import roster
 import store
-import tracker_members
 import tracker_roster
 import viewer_server
 from device import AdbDevice
@@ -80,7 +80,7 @@ def cmd_status(_: argparse.Namespace) -> None:
     for snapshot in snapshots:
         print(f"Members from {snapshot['since']}: {len(snapshot['members'])} (read {snapshot['scanned_at']})")
     if not snapshots:
-        print("No member list yet: `members` reads it (members with 0 points are not in the ranking).")
+        print("No member list yet: `members` makes it from the tracker (members with 0 points are not in the ranking).")
     else:
         print("(a week without a member list of its own uses the latest earlier one)")
 
@@ -102,6 +102,10 @@ def print_members(scan, stored: bool) -> None:
 
 def cmd_members(args: argparse.Namespace) -> None:
     since = date.fromisoformat(args.since) if args.since else None
+    if not args.scan:
+        if not capture.members_from_tracker(since=since):
+            sys.exit(1)
+        return
     scan, stored = capture.run_members(AdbDevice(args.serial, args.adb), since)
     print()
     print_members(scan, stored)
@@ -111,12 +115,9 @@ def cmd_members(args: argparse.Namespace) -> None:
 
 def cmd_tracker(args: argparse.Namespace) -> None:
     try:
-        complete = tracker_roster.refresh_now(force=True, opponent=args.opponent)
+        complete = capture.members_from_tracker(opponent=args.opponent)  # the rosters, and the own member list with them
     except ValueError as error:
         sys.exit(str(error))
-    stored = store.list_weeks()
-    if stored:  # the own alliance's member list comes with it: no scan of the game's list for who joined or left
-        tracker_members.update(store.load(stored[-1]))
     if not complete:
         sys.exit(1)
 
@@ -150,6 +151,7 @@ def main() -> None:
         command.add_argument("--serial", default=C.DEFAULT_SERIAL, help=f"ADB device (default {C.DEFAULT_SERIAL})")
         if name == "members":
             command.add_argument("--since", help="the first day (YYYY-MM-DD) this member list is valid from")
+            command.add_argument("--scan", action="store_true", help="read the game's Alliance Members screen (slow, OCR) instead of the tracker")
         if name == "capture":
             command.add_argument("--days", default=",".join(C.DAYS), help="days to read, e.g. mon,tue (default all)")
             command.add_argument("--force", action="store_true", help="also read days that are already final")

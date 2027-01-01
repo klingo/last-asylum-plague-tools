@@ -86,13 +86,17 @@ class App:
         buttons.pack(fill="x", pady=(8, 0))
         self.scan_button = ttk.Button(buttons, text="Scan", command=self.start_scan)
         self.stop_button = ttk.Button(buttons, text="Stop", command=self.stop_scan, state="disabled")
-        self.members_button = ttk.Button(buttons, text="Scan alliance members", command=self.start_members)
+        self.tracker_members_button = ttk.Button(
+            buttons, text="Update members (tracker)", command=self.start_tracker_members
+        )
+        self.members_button = ttk.Button(buttons, text="Scan members (slow)", command=self.start_members)
         self.apply_button = ttk.Button(buttons, text="Apply corrections", command=self.apply_corrections)
         self.browser_button = ttk.Button(buttons, text="Open rankings in browser", command=self.open_browser)
         self.folder_button = ttk.Button(buttons, text="Open data folder", command=self.open_folder)
         for button in (
             self.scan_button,
             self.stop_button,
+            self.tracker_members_button,
             self.members_button,
             self.apply_button,
             self.browser_button,
@@ -134,6 +138,7 @@ class App:
         self.check_button.config(state="disabled" if busy else "normal")
         self.scan_button.config(state="disabled" if busy else "normal")
         self.members_button.config(state="disabled" if busy else "normal")
+        self.tracker_members_button.config(state="disabled" if busy else "normal")
         self.apply_button.config(state="disabled" if busy else "normal")
         self.stop_button.config(state="normal" if busy and scanning else "disabled")
 
@@ -173,6 +178,10 @@ class App:
             return capture.run_capture(AdbDevice(serial, adb, self.stop_flag.is_set), days, force, self.say, self.stop_flag.is_set)
 
         self.background(work, self.show_results, scanning=True)
+
+    def start_tracker_members(self) -> None:
+        """The member list from the tracker (no emulator needed)."""
+        self.background(lambda: capture.members_from_tracker(self.say))
 
     def start_members(self) -> None:
         adb, serial = self.device()

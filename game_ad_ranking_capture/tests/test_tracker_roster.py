@@ -376,7 +376,7 @@ def test_the_first_day_of_a_week_is_reported_with_the_rosters_of_that_week(tmp_p
         FakeClockDevice(), days=("mon",), progress=lambda t: None, directory=tmp_path / "data",
         review_directory=tmp_path / "review", primary=object(), secondary=object(),
     )
-    assert results[0].review == [] and len(asked) == 2  # the roster, and the member list of the own alliance (tracker_members)
+    assert results[0].review == [] and len(asked) == 1
     assert store.load("2026-W48", tmp_path / "data")["days"]["mon"]["rows"][0]["name"] == "Kl1ngо"
 
 
@@ -593,3 +593,24 @@ def test_a_tag_the_tracker_spells_with_a_latin_letter_is_the_cyrillic_tag_of_the
     assert book.sure("Nobody", "Рус") is False  # the alliance has a roster now
     assert T.refresh("2026-W47", week, said.append, directory=tmp_path, get=tracker) is True
     assert len(tracker.calls) == 3  # the second run asked nothing: the week has the alliance (found by its look-alike tag)
+
+
+def test_with_live_the_own_alliance_is_read_every_time_and_handed_on_with_its_ranks(tmp_path):
+    tracker, own = FakeTracker(), 16805095
+    week = week_with_opponent()
+    tracker.members[own]["members"][0]["rank_code"] = 105
+    tracker.members[own]["members"][1]["rank_code"] = 101
+    live = {}
+    assert T.refresh("2026-W47", week, lambda _: None, directory=tmp_path, get=tracker, live=live)
+    assert live["own"]["ranks"] == {"Sаurоn": "R5", "Bella1401": "R1"} and len(tracker.calls) == 2
+    tracker.members[own] = alliance_answer(own, "SoIM", "Mice", 127, "Bella1401", "Newbie")
+    tracker.members[own]["members"][1]["rank_code"] = 103
+    live = {}
+    assert T.refresh("2026-W47", week, lambda _: None, directory=tmp_path, get=tracker, live=live)
+    assert [u.split("/alliances/")[1] for u in tracker.calls[2:]] == [f"{own}?fresh=1"]  # the opponent is left alone
+    assert live["own"]["ranks"] == {"Newbie": "R3"}  # the current members only
+    names = next(a["members"] for a in T.load_week("2026-W47", tmp_path)["alliances"] if a["tag"] == "SoIM")
+    assert names == ["Bella1401", "Newbie", "Sаurоn"]  # the week's names keep the one who left, and have the joiner
+    assert "ranks" not in next(a for a in T.load_week("2026-W47", tmp_path)["alliances"] if a["tag"] == "SoIM")
+    T.refresh("2026-W47", week, lambda _: None, directory=tmp_path, get=tracker)  # no live: as before, nothing asked
+    assert len(tracker.calls) == 3

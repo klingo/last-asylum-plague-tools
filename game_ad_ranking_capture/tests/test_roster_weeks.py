@@ -71,7 +71,7 @@ def test_the_ranking_hints_that_the_list_is_out_of_date():
     notes = R.hints(rows, members, "2026-W47", "mon", plain, mine)
     assert "1 players of your alliance are not in the member list (joined?): Newbie" in notes[0]
     assert "1 listed members play for another alliance (left?): Bob" in notes[1]
-    assert "Read the member list again" in notes[2]
+    assert "Update the member list" in notes[2]
     assert R.hints(rows, [], "2026-W47", "mon", plain, mine) == []  # no list: no opinion
     assert R.hints(rows[:1] + rows[3:], members, "2026-W47", "mon", plain, mine) == []
     renamed = corrections.Corrections(aliases={store.spelling_key("Newbie"): "Ann"})  # a rename is not a joiner

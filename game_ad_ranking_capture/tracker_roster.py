@@ -163,6 +163,17 @@ def fetch_roster(path: str, get: Get) -> dict:
         "id": data["union_id"],
         "member_count": len(data["members"]),
         "members": sorted({member["nick_name"] for member in data["members"]}, key=str.lower),
+        "ranks": ranks_of(data["members"]),
+    }
+
+
+def ranks_of(members: list[dict]) -> dict[str, str]:
+    """name -> "R1" .. "R5" of the members that have an alliance rank (`rank_code` 101 .. 105; a stub has none). Not stored
+    in the week's file (`dumps` writes names only): `tracker_members.py` makes the member list of it."""
+    return {
+        member["nick_name"]: f"R{member['rank_code'] - 100}"
+        for member in members
+        if isinstance(member.get("rank_code"), int) and 101 <= member["rank_code"] <= 105 and member.get("nick_name")
     }
 
 
@@ -256,10 +267,13 @@ def refresh(
     with_opponent: bool = True,
     directory: Path | None = None,
     get: Get | None = None,
+    live: dict | None = None,
 ) -> bool:
     """Reads the rosters of the week's alliances into `<week_name>.json` (`week` says who they are: its meta and rows) and
     sets their servers in `week`'s meta. An alliance the file has already is left alone unless `force`. True if the file
-    now has every alliance wanted."""
+    now has every alliance wanted. With `live` (a dict) the own alliance is read every time, its names merged into the
+    week's (a joiner is on the cards from now on), and the roster as read, with its ranks, put in `live["own"]`: the one
+    request gives the name roster and the member list (`tracker_members.py`)."""
     get = get or http_get  # looked up here, so a test can replace it
     data = load_week(week_name, directory)
     meta = week["meta"]
@@ -278,7 +292,8 @@ def refresh(
             continue
         server_key = ("my_server", "opponent_server")[index]
         kept = in_file(data, server, tag)
-        if kept and not force:
+        again = force or (live is not None and index == 0)
+        if kept and not again:
             meta[server_key] = kept["server"]
             continue
         try:
@@ -290,8 +305,10 @@ def refresh(
             complete = False
             continue
         meta[server_key] = roster["server"]
+        if live is not None and index == 0:
+            live["own"] = roster
         have = in_file(data, roster["server"], roster["tag"])
-        if have and not force:
+        if have and not again:
             continue  # given by id, and the file has it already
         roster["fetched_at"] = weeks.now_utc().strftime("%Y-%m-%dT%H:%M:%SZ")
         if have:  # the names of the week's earlier reading stay: a player who left is still on the week's cards
@@ -315,6 +332,7 @@ def refresh_now(
     data_directory: Path | None = None,
     get: Get | None = None,
     moment: datetime | None = None,
+    live: dict | None = None,
 ) -> bool:
     """Reads the rosters for this game week (the members scan, `main.py tracker`). The opponent is only known from this
     week's file, so a week that has none yet gets the own alliance from the newest week (and the opponent if given).
@@ -329,7 +347,7 @@ def refresh_now(
         progress("Tracker roster: no week file yet, scan the ranking first.")
         return False
     before = dict(source["meta"])
-    complete = refresh(week_name, source, progress, force, opponent, not own_only, directory, get)
+    complete = refresh(week_name, source, progress, force, opponent, not own_only, directory, get, live)
     if source["week"] == week_name and source["meta"] != before:  # not the newest week borrowed for a new one
         store.save(source, data_directory or C.DATA_DIR)
     return complete
