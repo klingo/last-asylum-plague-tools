@@ -99,6 +99,14 @@ def test_a_page_without_numbers_is_ranked_from_an_earlier_page():
     assert not R.number_from_overlap(rows, {}, PITCH)
 
 
+def test_overlap_compares_what_the_ocr_read_not_a_name_copied_from_the_game():
+    cys = [700 + i * PITCH for i in range(2)]
+    rows = page_of(card(cys[0], None, "Gold", "M", 300), card(cys[1], None, "Silver", "M", 200)).rows
+    known = {5: {"name": "EXACT", "points": 300}}  # stored under the name the game gave, the OCR read "Gold"
+    assert not R.number_from_overlap(rows, known, PITCH)
+    assert R.number_from_overlap(rows, known, PITCH, {5: "Gold"}) and [r.rank for r in rows] == [5, 6]
+
+
 def test_join_orders_words_left_to_right():
     assert R.join([word("b", 200, 0), word("a", 100, 0)]) == "a b"
 

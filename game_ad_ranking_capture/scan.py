@@ -90,14 +90,16 @@ class Scanner:
                 row.flags.remove("no name")
         return page
 
-    def read_numbered(self, frame: np.ndarray, found: dict[int, dict]) -> tuple[R.Page, np.ndarray]:
+    def read_numbered(
+        self, frame: np.ndarray, found: dict[int, dict], seen_as: dict[int, str] | None = None
+    ) -> tuple[R.Page, np.ndarray]:
         """A page whose cards have ranks. A page without readable ranks is read again (the list may still have been
         moving) a couple of times; if it stays so, its rows come back without ranks."""
         for attempt in range(READ_TRIES):
             page = self.read_page(frame)
             if not page.rows or page.rows[0].rank is not None:
                 return page, frame
-            if R.number_from_overlap(page.rows, found, C.ROW_PITCH * frame.shape[0]):
+            if R.number_from_overlap(page.rows, found, C.ROW_PITCH * frame.shape[0], seen_as):
                 return page, frame
             if attempt < READ_TRIES - 1:
                 frame = self.device.settled()
@@ -143,6 +145,7 @@ class Scanner:
     # -- the day
     def scan_day(self) -> DayScan:
         found: dict[int, dict] = {}
+        seen_as: dict[int, str] = {}  # rank -> the OCR's reading of the name (the stored one may be copied)
         review: dict[int, Review] = {}
         warnings: list[str] = []
         me: dict | None = None
@@ -161,7 +164,7 @@ class Scanner:
         try:
             frame = self.to_top()
             while not self.should_stop():
-                page, frame = self.read_numbered(frame, found)
+                page, frame = self.read_numbered(frame, found, seen_as)
                 height = frame.shape[0]
                 if page.me:
                     me = page.me.as_dict()
@@ -208,6 +211,7 @@ class Scanner:
                     if self.copier and self.needs_copy(row) and not (me and row.rank == me["rank"]):
                         self.copy_name(row, frame)
                     found[row.rank] = row.as_dict()
+                    seen_as[row.rank] = row.seen_as
                     new += 1
                     if row.flags:
                         half = round(C.ROW_PITCH * height / 2)

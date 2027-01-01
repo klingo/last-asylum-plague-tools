@@ -40,6 +40,7 @@ class Row:
     anchor: Word | None = field(default=None, repr=False)  # the points word the row hangs on
     name_score: float = 1.0  # the lowest score of the name's words (0: no name, also for a name read from symbols)
     rest_score: float = 1.0  # the same for the points and the alliance
+    read_name: str | None = None  # the OCR's reading, kept when a copied name replaces `name` (`seen_as`)
 
     @property
     def name_unsure(self) -> bool:
@@ -52,10 +53,18 @@ class Row:
     def accept_name(self, name: str) -> None:
         """The name as the game itself gives it (its Copy button): nothing is unsure about it any more, and the flags
         that were about the name go (what is still unsure about the points or the alliance stays)."""
+        if self.read_name is None:
+            self.read_name = self.name
         self.name, self.name_score = name, 1.0
         self.flags = [flag for flag in self.flags if flag != "no name" and not flag.startswith("low confidence")]
         if self.rest_score < C.MIN_CONFIDENCE:
             self.flags.append(f"low confidence {self.rest_score:.2f}")
+
+    @property
+    def seen_as(self) -> str:
+        """The name as the OCR reads it off the card: what the same card looks like on another page, whatever name
+        it was given afterwards (a copied name is exact, the OCR's reading of the card is not)."""
+        return self.name if self.read_name is None else self.read_name
 
     def as_dict(self) -> dict:
         return {"rank": self.rank, "name": self.name, "alliance": self.alliance, "tag": self.tag, "points": self.points}
@@ -166,12 +175,18 @@ def assign_ranks(rows: list[Row], pitch: float) -> bool:
     return True
 
 
-def number_from_overlap(rows: list[Row], known: dict[int, dict], pitch: float) -> bool:
-    """Ranks for a page without a readable number: an earlier page's row with the same name and points sets them."""
+def number_from_overlap(
+    rows: list[Row], known: dict[int, dict], pitch: float, seen_as: dict[int, str] | None = None
+) -> bool:
+    """Ranks for a page without a readable number: an earlier page's row with the same name and points sets them.
+    The name compared is what the OCR read (`seen_as`: rank -> `Row.seen_as`, else the stored name): a name copied
+    from the game is exact and differs from the OCR's reading of the same card, notably for Hangul and symbols, so
+    comparing it would never find the card again (and a list's end, all such cards, stayed unnumbered)."""
     steps = [round((row.cy - rows[0].cy) / pitch) for row in rows]
+    seen_as = seen_as or {}
     for row, step in zip(rows, steps):
         for rank, earlier in known.items():
-            if earlier["name"] == row.name and earlier["points"] == row.points:
+            if seen_as.get(rank, earlier["name"]) == row.seen_as and earlier["points"] == row.points:
                 for other, other_step in zip(rows, steps):
                     other.rank = rank + other_step - step
                 return True

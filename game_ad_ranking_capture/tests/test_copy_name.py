@@ -216,6 +216,8 @@ def test_a_name_must_fit_what_the_profile_shows():
     assert not consistent("DOCang", "Stranger")
     assert consistent("", "■□■") and consistent("", "Марри") and consistent("", "꧁꧂")  # nothing readable: no Latin letter
     assert not consistent("", "Stranger")
+    assert consistent("()||", "황금낙타") and consistent("l", "刊")  # a script it cannot read
+    assert not consistent("()||", "Stranger") and not consistent("Anna", "황금낙타Bob")
 
 
 def test_a_name_of_squares_is_taken_when_the_profile_shows_nothing_readable():

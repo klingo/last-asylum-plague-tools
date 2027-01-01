@@ -16,6 +16,7 @@ the cards stay open, to be closed by hand.
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Callable
 
 import numpy as np
@@ -29,14 +30,23 @@ MAX_CLOSES = 4  # taps on an X before the overlays count as stuck
 MAX_NAME = 20  # characters: the longest of 359 known usernames has 16, none has a space
 
 
+def readable(char: str) -> bool:
+    """A letter or digit of the scripts the OCR reads (Latin, Cyrillic)."""
+    return char.isascii() or unicodedata.name(char, "").startswith("CYRILLIC")
+
+
 def consistent(shown: str, copied: str) -> bool:
     """Whether `copied` can be the name the screen shows as `shown` (the OCR's reading of the username line, which the
     game's font draws with squares for characters it lacks): the letters the OCR saw are in it in that order (or the
     other way round: the OCR saw more than there is). Where the OCR saw no letter at all, the name is made of
-    symbols or of scripts it cannot read, and has no letter of the Latin alphabet in it."""
+    symbols or of scripts it cannot read, and has no letter of the Latin alphabet in it. A name with no letter or digit
+    the OCR can read at all (Hangul, Chinese, symbols) is consistent with any reading: the OCR sees such a line as
+    bars and brackets (`()||`, which folds to `ii`), and comparing that with the name refused the right one."""
     seen, real = fold(shown), fold(copied)
     if not seen:
         return not any(c.isascii() and c.isalpha() for c in copied)
+    if not any(readable(c) for c in real):
+        return True
     return is_subsequence(seen, real) or is_subsequence(real, seen)
 
 

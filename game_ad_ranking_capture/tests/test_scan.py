@@ -163,3 +163,26 @@ def test_uneven_swipes_over_cards_without_a_rank_number_leave_no_gap_and_no_earl
         result = scanner(Uneven(66, unnumbered_from=31, seed=seed)).scan_day()
         assert [row["rank"] for row in result.rows] == list(range(1, 67)), seed
         assert result.complete, seed
+
+
+class Copier:
+    """Gives every card the exact name the game would: not what the OCR reads off the card."""
+
+    def __init__(self):
+        self.count = 0
+
+    def copy(self, frame, cy):
+        self.count += 1
+        return f"Copied{self.count}"
+
+
+def test_copied_names_do_not_stop_the_cards_without_a_number_from_being_placed():
+    virtual = VirtualList(60, unnumbered_from=25)
+    copier = Copier()
+    result = scan.Scanner(
+        virtual, virtual, NoWords(), progress=lambda text: None, copier=copier, roster=lambda name, tag: False
+    ).scan_day()
+    assert copier.count > 0
+    assert [row["rank"] for row in result.rows] == list(range(1, 61))
+    assert result.complete and not result.unreadable
+    assert result.rows[40]["name"].startswith("Copied")
