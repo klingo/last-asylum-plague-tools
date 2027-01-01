@@ -111,7 +111,9 @@ class Blind(VirtualList):
         words = super().read(frame, region)
         if float(frame[0, 0, 0]) / 4 >= self.after and self.blind > 0:
             self.blind -= 1
-            return [w for w in words if w.x0 > 700]  # only the points are left
+            # only the points are left, and not the ones the list had before
+            return [type(w)(w.text[:-1] + ("1" if w.text[-1] != "1" else "2"), w.score, w.x0, w.y0, w.x1, w.y1)
+                    for w in words if w.x0 > 700]
         return words
 
 
@@ -186,3 +188,60 @@ def test_copied_names_do_not_stop_the_cards_without_a_number_from_being_placed()
     assert [row["rank"] for row in result.rows] == list(range(1, 61))
     assert result.complete and not result.unreadable
     assert result.rows[40]["name"].startswith("Copied")
+
+
+class Flaky(Copier):
+    """Fails `fails` copies in a row, then answers once."""
+
+    def __init__(self, fails):
+        super().__init__()
+        self.fails, self.streak, self.calls = fails, 0, 0
+
+    def copy(self, frame, cy):
+        self.calls += 1
+        if self.streak < self.fails:
+            self.streak += 1
+            return None
+        self.streak = 0
+        return super().copy(frame, cy)
+
+
+def scan_with(copier, virtual):
+    return scan.Scanner(
+        virtual, virtual, NoWords(), progress=lambda text: None, copier=copier, roster=lambda name, tag: False
+    ).scan_day()
+
+
+def test_a_copy_that_fails_is_tried_again():
+    result = scan_with(Flaky(scan.COPY_TRIES - 1), VirtualList(12))
+    assert all(row["name"].startswith("Copied") for row in result.rows if row["rank"] != result.me["rank"])
+    assert result.complete
+
+
+def test_a_copy_that_always_fails_leaves_the_ocr_reading_after_the_tries():
+    copier = Flaky(10_000)
+    result = scan_with(copier, VirtualList(12))
+    assert result.rows[0]["name"] == "Player1" and result.complete
+    cards = len([row for row in result.rows if row["rank"] != (result.me or {}).get("rank")])
+    assert copier.calls == scan.COPY_TRIES * cards
+
+
+class Misread(VirtualList):
+    """A list whose names the OCR reads differently every time (as it does for Hangul)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.reads = 0
+
+    def read(self, frame, region=None):
+        self.reads += 1
+        return [
+            type(w)(f"x{self.reads}-{w.x0}" if w.text.startswith("Player") else w.text, w.score, w.x0, w.y0, w.x1, w.y1)
+            for w in super().read(frame, region)
+        ]
+
+
+def test_cards_without_a_number_are_placed_by_their_points_when_no_name_matches():
+    result = scanner(Misread(60, unnumbered_from=25)).scan_day()
+    assert [row["rank"] for row in result.rows] == list(range(1, 61))
+    assert result.complete

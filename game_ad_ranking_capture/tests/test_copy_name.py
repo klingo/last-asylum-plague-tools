@@ -280,9 +280,18 @@ def test_a_name_the_roster_proves_is_never_copied_however_unsure_the_ocr_was():
 
 
 def test_a_name_that_could_not_be_copied_stays_as_read_and_goes_to_the_review():
-    result = scanned(Unsure(10), Copies([None, None]), doubted)
+    copies = Copies([None] * 2 * scan.COPY_TRIES)
+    result = scanned(Unsure(10), copies, doubted)
     assert names_of(result)[5] == "Player5"
     assert [item.rank for item in result.review] == [5, 7]
+    assert len(copies.asked) == 2 * scan.COPY_TRIES  # each card is tried again, then left
+
+
+def test_a_copy_that_fails_once_is_tried_again_on_the_same_card():
+    copies = Copies([None, "Player5 (real)", "Player7 (real)"])
+    result = scanned(Unsure(10), copies, doubted)
+    assert names_of(result)[5] == "Player5 (real)" and names_of(result)[7] == "Player7 (real)"
+    assert copies.asked[0] == copies.asked[1] and result.review == []
 
 
 def test_without_a_roster_the_ocrs_own_signs_decide():

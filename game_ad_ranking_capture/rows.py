@@ -190,4 +190,24 @@ def number_from_overlap(
                 for other, other_step in zip(rows, steps):
                     other.rank = rank + other_step - step
                 return True
-    return False
+    return _number_by_points(rows, steps, known)
+
+
+def _number_by_points(rows: list[Row], steps: list[int], known: dict[int, dict]) -> bool:
+    """The fallback when no name matches (a name the OCR reads differently every time, or not at all): a row whose
+    points belong to exactly one known card sets the ranks, if every such row agrees on them and no row then lands on
+    a known rank with other points. The points are the most reliable text of a card."""
+    owners: dict[int, list[int]] = {}
+    for rank, earlier in known.items():
+        owners.setdefault(earlier["points"], []).append(rank)
+    offsets = {
+        owners[row.points][0] - step for row, step in zip(rows, steps) if len(owners.get(row.points, ())) == 1
+    }
+    if len(offsets) != 1:
+        return False
+    (offset,) = offsets
+    if any(offset + step in known and known[offset + step]["points"] != row.points for row, step in zip(rows, steps)):
+        return False
+    for row, step in zip(rows, steps):
+        row.rank = offset + step
+    return True

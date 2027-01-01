@@ -1,7 +1,9 @@
 """One day's whole ranking list: scroll to the top, read a page, swipe, repeat until the list ends.
 
 Pages are merged by rank. Far down the list the game shows no rank numbers ("Not ranked"): a card is then placed by
-one the earlier pages read (same name and points), so a swipe must always leave a card of the old page on the new one.
+one the earlier pages read (same name as the OCR read it, and points; failing that, points that only one known card
+has), so a swipe must always leave a card of the old page on the new one. The list's end counts as seen only when
+every page has been placed: a day whose end could not be verified is not complete, so not final, and is read again.
 How far a swipe really moves the list is measured from where the same cards sit on two pages and the next swipe is sized
 by it. A swipe that skipped cards (the next page starts after the last known rank + 1) is undone by a swipe back to just
 above them, a page that cannot be placed is looked at again from the last page that could (and the swipes get shorter from
@@ -13,7 +15,7 @@ ends while a skipped page has not been followed by new ranks is not complete (th
 unsure about (or had to read with the second engine) are returned with a picture of their card, so they can be looked
 at. A card whose name might be misread (`needs_copy`: the tracker's roster does not prove it, or without a roster the
 OCR's signs doubt it) is opened once, when it is first read, and its exact name copied from the game (`copy_name.py`,
-if the scanner has a copier); then the list is as it was. Apart from that nothing here taps anything but the list
+if the scanner has a copier; a failed copy is tried again up to `COPY_TRIES` times); then the list is as it was. Apart from that nothing here taps anything but the list
 itself. A Stop ends the scan at its next action (`device.Stopped`), with the rows read so far.
 """
 
@@ -33,6 +35,7 @@ MAX_UP_BATCHES = 20  # from the bottom of a 200 row list, four rows a swipe, is 
 READ_TRIES = 3  # times a page without readable ranks is looked at before it is given up
 MAX_UNREADABLE = 4  # such pages per day before the scan stops as incomplete
 MAX_RECOVERIES = 8  # swipes back per day after a skipped card (the first swipe is a guess, the rest are measured)
+COPY_TRIES = 3  # times a card's name is copied from the game before the OCR's reading stays (a screen that is none of the expected ones is no retry: it stops the scan)
 MIN_STEP = 1.5  # cards a swipe moves at the least: after a page that could not be placed the swipes get shorter
 
 
@@ -115,13 +118,20 @@ class Scanner:
     def copy_name(self, row: R.Row, frame: np.ndarray) -> None:
         """A name that might be misread, from the game's own Copy button (the own card is left out: its overlay
         differs, and its name is known). The overlays are closed again, the list stays where it was. On failure the
-        OCR's reading stays, and the row goes to the review as before."""
-        name = self.copier.copy(frame, row.cy)
-        if name:
-            row.accept_name(name)
-            self.progress(f"rank {row.rank}: name copied from the game")
-        else:
-            self.progress(f"rank {row.rank}: the name could not be copied, the OCR's reading stays")
+        OCR's reading stays, and the row goes to the review as before. A copy that fails (a tap that opened nothing, a
+        Copy the clipboard did not answer) is tried again up to `COPY_TRIES` times: the overlays are closed and the list
+        has not moved, so the same card is simply opened again."""
+        for attempt in range(1, COPY_TRIES + 1):
+            if self.should_stop():
+                break
+            name = self.copier.copy(frame, row.cy)
+            if name:
+                row.accept_name(name)
+                self.progress(f"rank {row.rank}: name copied from the game" + (f" (try {attempt})" if attempt > 1 else ""))
+                return
+            if attempt < COPY_TRIES:
+                self.progress(f"rank {row.rank}: the name could not be copied, trying again")
+        self.progress(f"rank {row.rank}: the name could not be copied, the OCR's reading stays")
 
     # -- moving
     def swipe(self, frame: np.ndarray, rows: float, ms: int = C.SWIPE_MS) -> None:

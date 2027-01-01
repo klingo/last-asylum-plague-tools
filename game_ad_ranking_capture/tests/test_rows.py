@@ -102,9 +102,24 @@ def test_a_page_without_numbers_is_ranked_from_an_earlier_page():
 def test_overlap_compares_what_the_ocr_read_not_a_name_copied_from_the_game():
     cys = [700 + i * PITCH for i in range(2)]
     rows = page_of(card(cys[0], None, "Gold", "M", 300), card(cys[1], None, "Silver", "M", 200)).rows
-    known = {5: {"name": "EXACT", "points": 300}}  # stored under the name the game gave, the OCR read "Gold"
+    # stored under the name the game gave, the OCR read "Gold" (two cards with the same points: no fallback by them)
+    known = {5: {"name": "EXACT", "points": 300}, 9: {"name": "Other", "points": 300}}
     assert not R.number_from_overlap(rows, known, PITCH)
     assert R.number_from_overlap(rows, known, PITCH, {5: "Gold"}) and [r.rank for r in rows] == [5, 6]
+
+
+def test_overlap_falls_back_to_the_points_when_no_name_matches():
+    cys = [700 + i * PITCH for i in range(2)]
+    rows = page_of(card(cys[0], None, "?", "M", 300), card(cys[1], None, "??", "M", 200)).rows
+    known = {5: {"name": "A", "points": 300}, 6: {"name": "B", "points": 200}}
+    assert R.number_from_overlap(rows, known, PITCH) and [r.rank for r in rows] == [5, 6]
+    rows = page_of(card(cys[0], None, "?", "M", 300), card(cys[1], None, "??", "M", 100)).rows
+    assert R.number_from_overlap(rows, {5: known[5]}, PITCH) and [r.rank for r in rows] == [5, 6]  # one card is enough
+    assert not R.number_from_overlap(rows, known, PITCH)  # rank 6 is known, with other points
+    rows = page_of(card(cys[0], None, "?", "M", 300), card(cys[1], None, "??", "M", 200)).rows
+    assert not R.number_from_overlap(rows, {5: {"name": "A", "points": 300}, 7: {"name": "B", "points": 200}}, PITCH)
+    rows = page_of(card(cys[0], None, "?", "M", 300), card(cys[1], None, "??", "M", 200)).rows
+    assert not R.number_from_overlap(rows, {5: {"name": "A", "points": 300}, 9: {"name": "B", "points": 300}}, PITCH)
 
 
 def test_join_orders_words_left_to_right():
