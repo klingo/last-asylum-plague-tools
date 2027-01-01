@@ -510,9 +510,9 @@ webapp checkout and a small screen (tests stub the webapp's folder and size the 
 ## Game AD Ranking Capture
 
 - Pipeline: `device.py` (ADB frames, taps, swipes) > `screens.py` (which screen, map -> Duel icon -> Rank -> day tab) >
-  `scan.py` (one day's list: swipe, `rows.py` reads a page, merge by rank; self-calibrating swipe length) > `capture.py`
+  `scan.py` (one day's list: swipe, `rows.py` reads a page, merge by rank; self-calibrating swipe length) (an incomplete scan of an ended day is gone on from: `scan_day(known)`, its rows are not copied again; a page without rank numbers is placed by name as the OCR read it, else by unique points; a failed name copy is tried `COPY_TRIES` times) > `capture.py`
   (all days, writes the week file) > `store.py` / `corrections.py` / `aggregate.py` > `viewer_server.py` + `viewer/index.html`.
-  `members.py` + `roster.py` read the alliance's member list (Alliance Members screen, folded rank groups opened) into
+  `tracker_members.py` makes the own alliance's member list from the tracker's live answer (names and `rank_code`, each capture and `main.py tracker`, stored as `"source": "tracker"` when somebody joined, left or changed rank; a list read in the game the same day is not replaced); `members.py` + `roster.py` read the alliance's member list (Alliance Members screen, folded rank groups opened) into
   `data/members/<year>-W<week>.json` (one file per week; a day uses the latest list valid by then, weeks before the first list
   get none; after a ranking scan `roster.hints` reports names that do not match the list); `aggregate.py` counts a member missing from a day's ranking as 0 points. The screen only takes a drag
   that starts on a card: swipes that start on a header or in a gap are retried from other heights.

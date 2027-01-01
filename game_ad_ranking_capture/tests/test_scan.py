@@ -245,3 +245,37 @@ def test_cards_without_a_number_are_placed_by_their_points_when_no_name_matches(
     result = scanner(Misread(60, unnumbered_from=25)).scan_day()
     assert [row["rank"] for row in result.rows] == list(range(1, 61))
     assert result.complete
+
+
+def first_scan(size=60, **kwargs):
+    return scanner(VirtualList(size, **kwargs)).scan_day().rows
+
+
+def test_a_scan_goes_on_from_the_rows_of_an_earlier_one_without_copying_them_again():
+    earlier = first_scan(unnumbered_from=25)[:40]  # the earlier scan stopped after rank 40
+    copier = Copier()
+    result = scan_with_known(copier, VirtualList(60, unnumbered_from=25), earlier)
+    assert [row["rank"] for row in result.rows] == list(range(1, 61)) and result.complete
+    assert 0 < copier.count <= 21  # only the cards after rank 40 (and the own one, not copied, is among them)
+    assert [row["name"] for row in result.rows[:40]] == [row["name"] for row in earlier]
+
+
+def scan_with_known(copier, virtual, known, stop=lambda: False):
+    return scan.Scanner(
+        virtual, virtual, NoWords(), progress=lambda text: None, should_stop=stop, copier=copier,
+        roster=lambda name, tag: False,
+    ).scan_day(known)
+
+
+def test_a_name_that_could_not_be_read_is_read_again_on_the_next_scan():
+    earlier = first_scan()
+    earlier[4] = {**earlier[4], "name": "?"}
+    result = scan_with_known(Copier(), VirtualList(60), earlier)
+    assert result.rows[4]["name"].startswith("Copied") and result.rows[5]["name"] == earlier[5]["name"]
+
+
+def test_rows_of_an_earlier_scan_beyond_the_list_do_not_make_the_scan_endless():
+    earlier = [{"rank": rank, "name": f"Gone{rank}", "alliance": "", "tag": "SoIM", "points": 1_000 - rank} for rank in range(1, 90)]
+    virtual = VirtualList(30)
+    result = scan_with_known(Copier(), virtual, earlier, stop=lambda: virtual.swipes > 200)
+    assert virtual.swipes <= 200 and {row["rank"] for row in result.rows} >= set(range(1, 31))

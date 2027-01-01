@@ -24,7 +24,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import cv2
@@ -33,6 +33,7 @@ import config as C
 import corrections
 import roster as roster_file
 import store
+import tracker_members
 import tracker_roster
 import weeks
 from copy_name import NameCopier
@@ -206,6 +207,7 @@ def run_capture(
         if not rosters_asked and not should_stop() and week["meta"].get("my_tag"):
             rosters_asked = True
             tracker_roster.refresh(week_name, week, progress)
+            tracker_members.update(week, progress, roster_directory)  # who joined or left: no scan of the game's list
 
     results: list[DayResult] = []
     try:
@@ -226,13 +228,15 @@ def run_capture(
                 results.append(DayResult(day, "no data yet"))
             else:
                 progress(f"{C.DAY_LABELS[day]}: reading the list ...")
+                if earlier_rows(week, day, monday):
+                    progress(f"{C.DAY_LABELS[day]}: going on from the earlier scan ({len(week['days'][day]['rows'])} rows known).")
                 started = weeks.now_utc()  # a day is final only if the scan began after its game day ended
                 results.append(
                     store_day(
                         week,
                         day,
                         monday,
-                        scanner.scan_day(),
+                        scanner.scan_day(earlier_rows(week, day, monday)),
                         week_name,
                         directory,
                         started,
@@ -251,6 +255,17 @@ def run_capture(
         store.save(week, directory)  # with the servers the tracker knows, if the Details tab gave none
     apply_files(progress, directory, roster_directory)  # with the rosters just read
     return results
+
+
+def earlier_rows(week: dict, day: str, monday: date) -> list[dict] | None:
+    """The rows of an earlier scan of the day to go on from: one that was not complete but was made after the game day
+    ended (the list is frozen then, so its rows are still right). None for a day not stored, stored complete, or read
+    before its end (a list that is still changing)."""
+    kept = week["days"].get(day)
+    if not kept or kept["complete"] or not kept["rows"]:
+        return None
+    at = datetime.strptime(kept["captured_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    return kept["rows"] if weeks.is_final(weeks.day_date(monday, day), at) else None
 
 
 def apply_files(

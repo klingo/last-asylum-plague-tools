@@ -75,6 +75,14 @@ Command line (from this folder): `.venv/Scripts/python main.py check | capture [
   that is none of the expected ones, or overlays that do not close, stop the scan (`NavigationError`), since the scan
   must not tap on top of them. Your own card is left out.
 
+## Going on after a failed scan
+
+A day whose scan did not reach the end (it stays preliminary, not final) is read again on the next capture, but **goes on from
+the rows it has**: if the earlier scan was made after that game day had ended (the list does not change any more), its rows count
+as read, their cards are not opened again to copy the names, and they place the cards without a rank number. Only the rows whose
+name could not be read are read and copied again. The scan still goes down from the top (looking at a page is cheap, copying a
+name is not). A day read before its end (today's) always starts from scratch, its list is still changing.
+
 ## Files
 
 - `data/<year>-W<week>.json`: one calendar week (ISO), committed. `{week, start, meta: {my_name, my_tag, my_server, opponent_server, alliances},
@@ -100,6 +108,12 @@ Command line (from this folder): `.venv/Scripts/python main.py check | capture [
 - `review/<week>/<day>/rank-<n>.png` (git-ignored): pictures of the cards the OCR was unsure about, to check by eye.
 
 ## Members: the zero-point days
+
+**The tracker keeps this list up to date by itself** (`tracker_members.py`): every capture, and `main.py tracker`, reads the
+own alliance's members and their ranks (`rank_code`) live from the tracker and stores a list (`"source": "tracker"`, valid from
+today) whenever somebody joined or left or a rank changed. So "N players of your alliance are not in the member list" only
+shows when the tracker is behind the game; then `members` (the scan of the screen below) brings the list right. A list read in
+the game the same day is never replaced by the tracker's.
 
 A member with 0 points on a day is not in the Duel's ranking, so the ranking alone cannot show who contributed nothing.
 `members` (or the window's **Scan alliance members**) reads the alliance's member list, which is only needed when someone

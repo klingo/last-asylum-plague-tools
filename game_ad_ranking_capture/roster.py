@@ -1,4 +1,5 @@
-"""`data/members/<year>-W<week>.json`: who was in the alliance, as lists read from the Alliance Members screen.
+"""`data/members/<year>-W<week>.json`: who was in the alliance, as lists read from the Alliance Members screen (or made
+from the tracker's answer, `tracker_members.py`: such a snapshot has `"source": "tracker"`).
 
 One file per calendar week, like the points files: `{"week", "snapshots": [{"since", "scanned_at", "total", "members":
 [{"name", "rank"}]}]}`. A snapshot is valid from its `since` date, the game day it was read (or the date given with
@@ -40,16 +41,20 @@ class Roster:
         snapshot = self.snapshot_for(day)
         return snapshot["members"] if snapshot else []
 
-    def add(self, since: date, scanned_at: datetime, members: list[dict], total: int | None) -> None:
+    def add(
+        self, since: date, scanned_at: datetime, members: list[dict], total: int | None, source: str | None = None
+    ) -> None:
+        """`source`: where the list came from when it is not the game's screen (`tracker_members.py`: "tracker")."""
         self.snapshots = [s for s in self.snapshots if s["since"] != since.isoformat()]
-        self.snapshots.append(
-            {
-                "since": since.isoformat(),
-                "scanned_at": scanned_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "total": total,
-                "members": sorted(members, key=lambda m: (-int(m["rank"][1:]), m["name"].lower())),
-            }
-        )
+        snapshot = {
+            "since": since.isoformat(),
+            "scanned_at": scanned_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "total": total,
+            "members": sorted(members, key=lambda m: (-int(m["rank"][1:]), m["name"].lower())),
+        }
+        if source:
+            snapshot["source"] = source
+        self.snapshots.append(snapshot)
         self.snapshots.sort(key=lambda s: s["since"])
 
 
@@ -70,8 +75,9 @@ def dumps(week: str, snapshots: list[dict]) -> str:
     lines = ["{", f'  "week": {json.dumps(week)},', '  "snapshots": [']
     for index, snapshot in enumerate(snapshots):
         lines.append("    {")
-        for key in ("since", "scanned_at", "total"):
-            lines.append(f'      "{key}": {json.dumps(snapshot[key])},')
+        for key in ("since", "scanned_at", "total", "source"):
+            if key in snapshot:
+                lines.append(f'      "{key}": {json.dumps(snapshot[key])},')
         lines.append('      "members": [')
         for number, member in enumerate(snapshot["members"]):
             comma = "," if number < len(snapshot["members"]) - 1 else ""

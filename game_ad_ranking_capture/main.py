@@ -26,6 +26,7 @@ import checks
 import config as C
 import roster
 import store
+import tracker_members
 import tracker_roster
 import viewer_server
 from device import AdbDevice
@@ -113,6 +114,9 @@ def cmd_tracker(args: argparse.Namespace) -> None:
         complete = tracker_roster.refresh_now(force=True, opponent=args.opponent)
     except ValueError as error:
         sys.exit(str(error))
+    stored = store.list_weeks()
+    if stored:  # the own alliance's member list comes with it: no scan of the game's list for who joined or left
+        tracker_members.update(store.load(stored[-1]))
     if not complete:
         sys.exit(1)
 

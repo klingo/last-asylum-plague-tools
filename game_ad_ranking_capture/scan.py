@@ -30,6 +30,7 @@ import config as C
 import rows as R
 import symbols
 from device import STABLE, Stopped, difference
+from store import UNREADABLE
 
 MAX_UP_BATCHES = 20  # from the bottom of a 200 row list, four rows a swipe, is about 50 swipes: 13 batches
 READ_TRIES = 3  # times a page without readable ranks is looked at before it is given up
@@ -153,14 +154,21 @@ class Scanner:
         return previous
 
     # -- the day
-    def scan_day(self) -> DayScan:
-        found: dict[int, dict] = {}
+    def scan_day(self, known: list[dict] | None = None) -> DayScan:
+        """The day's list. `known` are the rows an earlier, incomplete scan of the same (ended) day stored: the list
+        has not changed since, so they are taken as read (their cards are not opened again, and they place the cards
+        without a rank number), except the ones whose name could not be read, which are read and copied again. The
+        scan still goes down from the top, but only what is new costs more than a look at the page."""
+        found: dict[int, dict] = {row["rank"]: dict(row) for row in known or []}
+        redo = {rank for rank, row in found.items() if row["name"] in (UNREADABLE, "")}
         seen_as: dict[int, str] = {}  # rank -> the OCR's reading of the name (the stored one may be copied)
         review: dict[int, Review] = {}
         warnings: list[str] = []
         me: dict | None = None
         stalled = recoveries = 0
-        sought: dict[int, int] = {}  # missed rank -> the first move made to read it after all, 0 once both were made
+        # missed rank -> the first move made to read it after all, 0 once both were made (and for the holes of an
+        # earlier scan, which are not chased: the scan reads them where it passes them)
+        sought: dict[int, int] = {rank: 0 for rank in missing_ranks(found.values())}
         gain = 1.0  # cards the list really moves per card asked for, measured from where the same cards are
         step = C.SWIPE_ROWS  # cards a swipe asks for; shorter after a page that could not be placed
         drift = 0.0  # cards asked for since the last page that could be placed (negative: back towards the top)
@@ -170,6 +178,7 @@ class Scanner:
         previous_at: dict[int, float] = {}  # rank -> y of its card on the previous page
         previous_lowest: int | None = None
         unreadable: list[np.ndarray] = []
+        last_frame: np.ndarray | None = None  # the page before, to see that a swipe did not move the list
         complete = False
         try:
             frame = self.to_top()
@@ -216,8 +225,9 @@ class Scanner:
                     continue
                 new = 0
                 for row in page.rows:
-                    if row.rank is None or row.rank in found:
+                    if row.rank is None or (row.rank in found and row.rank not in redo):
                         continue
+                    redo.discard(row.rank)
                     if self.copier and self.needs_copy(row) and not (me and row.rank == me["rank"]):
                         self.copy_name(row, frame)
                     found[row.rank] = row.as_dict()
@@ -229,7 +239,12 @@ class Scanner:
                         review[row.rank] = Review(row.rank, row.name, row.alliance, row.flags, crop.copy())
                 self.progress(f"{len(found)} rows, up to rank {max(found, default=0)}")
                 unverified = unverified and not (new and not returning)
-                stalled = 0 if new else stalled + (not returning)
+                # no new rank counts towards the list's end only at its front (the cards of an earlier scan are no
+                # news on the way down), or where the screen has not moved at all
+                front = not page.rows or max(row.rank for row in page.rows) >= max(found, default=0)
+                unmoved = last_frame is not None and last_frame.shape == frame.shape and difference(last_frame, frame) < STABLE
+                stalled = 0 if new else stalled + (not returning and (front or unmoved))
+                last_frame = frame
                 returning = False
                 hole = next((rank for rank in missing_ranks(found.values()) if sought.get(rank) != 0), None)
                 if hole is not None and lowest is not None:

@@ -251,7 +251,7 @@ class FakeScanner:
     def __init__(self, *args):
         pass
 
-    def scan_day(self):
+    def scan_day(self, known=None):
         FakeScanner.scans.append(1)
         row = {"rank": 1, "name": "Klingo", "alliance": "Mice", "tag": "SoIM", "points": 10 * len(FakeScanner.scans)}
         return DayScan([row], dict(row), FakeScanner.complete, [], [])
@@ -322,7 +322,7 @@ def test_suspect_cards_are_listed_with_their_card_key_unless_the_corrections_cov
 
 def test_a_missed_rank_is_named_in_the_days_line_also_once_the_day_is_final(tmp_path, monkeypatch):
     class GapScanner(FakeScanner):
-        def scan_day(self):
+        def scan_day(self, known=None):
             rows = [{"rank": rank, "name": f"P{rank}", "alliance": "Mice", "tag": "SoIM", "points": 10 - rank} for rank in (1, 3)]
             return DayScan(rows, None, True, [], [])
 
@@ -493,7 +493,7 @@ def test_a_scan_that_runs_across_the_reset_is_not_final(tmp_path, monkeypatch):
     monkeypatch.setattr(weeks, "now_utc", lambda: clock["now"])
 
     class SlowScanner(FakeScanner):
-        def scan_day(self):
+        def scan_day(self, known=None):
             clock["now"] = datetime(2026, 11, 17, 2, 10, tzinfo=timezone.utc)  # the scan ends after the reset
             return super().scan_day()
 

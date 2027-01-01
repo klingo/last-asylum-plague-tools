@@ -376,7 +376,7 @@ def test_the_first_day_of_a_week_is_reported_with_the_rosters_of_that_week(tmp_p
         FakeClockDevice(), days=("mon",), progress=lambda t: None, directory=tmp_path / "data",
         review_directory=tmp_path / "review", primary=object(), secondary=object(),
     )
-    assert results[0].review == [] and len(asked) == 1
+    assert results[0].review == [] and len(asked) == 2  # the roster, and the member list of the own alliance (tracker_members)
     assert store.load("2026-W48", tmp_path / "data")["days"]["mon"]["rows"][0]["name"] == "Kl1ngо"
 
 
