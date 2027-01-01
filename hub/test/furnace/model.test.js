@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_MINE_LEVEL, reducedCost, upgradeOre } from '../../public/furnace/calc.js';
-import { CHARCOAL_WORKSHOP_PER_HOUR, DAILY_EVENT_CHARCOAL } from '../../public/furnace/sim.js';
+import { CHARCOAL_WORKSHOP_PER_HOUR, DAILY_EVENT_CHARCOAL, IRON_WORKSHOP_PER_HOUR } from '../../public/furnace/sim.js';
 import { STALE_MS, buildModel } from '../../public/furnace/model.js';
 
 const NOW = Date.UTC(2026, 11, 23, 12);
@@ -15,6 +15,7 @@ const state = {
     coal: 50_000,
     coalRate: 5_000,
     workshop: false,
+    ironWorkshop: false,
     pass: false,
     skin: false,
     exchange: false,
@@ -77,6 +78,18 @@ test('income: the strongholds, the Alliance Charcoal Workshop where there is one
     assert.deepEqual(withWorkshop.income, { strongholds: 5_000, workshop: 5_400, daily: DAILY_EVENT_CHARCOAL, perHour: 5_000 + 5_400 + DAILY_EVENT_CHARCOAL / 24 });
     // more Charcoal buys the mine levels sooner, so level 30 comes no later
     assert.ok(withWorkshop.headline.finishedAt <= buildModel(state, NOW).headline.finishedAt);
+});
+
+test('the Alliance Iron Mine Workshop adds 1440 Iron Ore an hour to the mines, in the next upgrade and in the way to level 30', () => {
+    assert.equal(IRON_WORKSHOP_PER_HOUR, 1_440);
+    const plain = buildModel(state, NOW);
+    const withWorkshop = buildModel({ ...state, ironWorkshop: true }, NOW);
+    assert.equal(withWorkshop.production, plain.production + 1_440);
+    assert.equal(withWorkshop.next.perHour, plain.next.perHour + 1_440);
+    assert.ok(withWorkshop.next.readyAt < plain.next.readyAt);
+    assert.ok(withWorkshop.headline.finishedAt < plain.headline.finishedAt);
+    // it is flat: it makes Iron Ore even where every mine is inactive
+    assert.equal(buildModel({ ...state, mines: [0, 0, 0, 0, 0], ironWorkshop: true }, NOW).next.state, 'wait');
 });
 
 test('headline: level 30 reached, with the RES now and at 30 (bonuses included)', () => {

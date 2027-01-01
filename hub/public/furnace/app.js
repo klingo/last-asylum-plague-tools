@@ -12,7 +12,7 @@ import { loadTexts } from '../shell/i18n.js';
 import { MAX_FURNACE_LEVEL, MAX_MINE_LEVEL, MINE_COUNT, ORE_PER_MINE_LEVEL, orePerHour, parseAmount, parsePercent, stepPercent } from './calc.js';
 import { buildModel } from './model.js';
 import { createView } from './render.js';
-import { CHARCOAL_WORKSHOP_PER_HOUR, DAILY_EVENT_CHARCOAL, ERA_PASS_RES, EXCHANGE, PHANTOM_SKIN_RES } from './sim.js';
+import { CHARCOAL_WORKSHOP_PER_HOUR, DAILY_EVENT_CHARCOAL, ERA_PASS_RES, EXCHANGE, IRON_WORKSHOP_PER_HOUR, PHANTOM_SKIN_RES } from './sim.js';
 import { loadState, saveState } from './store.js';
 
 const { lang, t } = await loadTexts();
@@ -24,6 +24,7 @@ document.title = t('header.title');
 el('title').textContent = t('header.title');
 for (const node of document.querySelectorAll('[data-text]')) node.textContent = t(node.dataset.text);
 el('workshop-amount').textContent = t('unit.perHour', { n: `+${fmt(CHARCOAL_WORKSHOP_PER_HOUR)}` });
+el('iron-workshop-amount').textContent = t('unit.perHour', { n: `+${fmt(IRON_WORKSHOP_PER_HOUR)}` });
 el('pass-amount').textContent = t('setup.res', { n: ERA_PASS_RES });
 el('skin-amount').textContent = t('setup.res', { n: PHANTOM_SKIN_RES });
 
@@ -65,7 +66,7 @@ function showMines() {
         tile.classList.toggle('off', state.mines[i] === 0);
         rate.textContent = t('setup.mineRate', { n: fmt(state.mines[i] * ORE_PER_MINE_LEVEL) });
     });
-    el('rate').textContent = t('unit.perHour', { n: fmt(orePerHour(state.mines)) });
+    el('rate').textContent = t('unit.perHour', { n: fmt(orePerHour(state.mines) + (state.ironWorkshop ? IRON_WORKSHOP_PER_HOUR : 0)) });
 }
 
 // an amount: the Iron Ore and Charcoal on hand (typing them sets the moment the amounts count from) and the Charcoal per hour
@@ -118,11 +119,12 @@ el('level').addEventListener('change', () => {
     commit();
 });
 
-// the switches: the Alliance Charcoal Workshop, the RES bonuses and the Double Exchange
-for (const [id, key] of [['workshop', 'workshop'], ['pass', 'pass'], ['skin', 'skin'], ['exchange-use', 'exchange']]) {
+// the switches: the Alliance Charcoal and Iron Mine Workshops, the RES bonuses and the Double Exchange
+for (const [id, key] of [['workshop', 'workshop'], ['iron-workshop', 'ironWorkshop'], ['pass', 'pass'], ['skin', 'skin'], ['exchange-use', 'exchange']]) {
     el(id).checked = state[key];
     el(id).addEventListener('change', () => {
         state[key] = el(id).checked;
+        if (key === 'ironWorkshop') showMines(); // the total in the mines' heading
         commit();
     });
 }

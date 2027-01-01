@@ -331,7 +331,7 @@ upgrade**, the **setup** (all inputs), the **Double Exchange** card and the **ke
 follow in that order and a slim bar at the bottom keeps "Level 30 in ..." in view once the headline has scrolled away; from 1000 px the setup is a sticky column of its own
 and the rest the right one. The table loses its Mines column at 640 px and under.
 
-**Setup.** Labelled groups: the five Iron Ore mines (0 = inactive, 30 at most, 720 Iron Ore per hour per level, the total in the heading), the Iron Ore and Charcoal on hand (`82.5k`, `1.2m` or ' , . space thousands work, shown as
+**Setup.** Labelled groups: the five Iron Ore mines (0 = inactive, 30 at most, 720 Iron Ore per hour per level, the total in the heading, with a switch for the **Alliance Iron Mine Workshop**: `IRON_WORKSHOP_PER_HOUR` = 1'440 Iron Ore an hour on top of the mines, in the total and in every date; stored as `furnace_iron_workshop`), the Iron Ore and Charcoal on hand (`82.5k`, `1.2m` or ' , . space thousands work, shown as
 `82'500` once the field is left), the Blazing Furnace level and the cost reduction (percent, one decimal; the up and down arrow keys move it by 0.5), the Charcoal per hour of the
 strongholds, with a switch for the **Alliance Charcoal Workshop** (`CHARCOAL_WORKSHOP_PER_HOUR` = 5'400 an hour on top of them, counted in the total and in every date; stored as `furnace_workshop`) (the Alliance Duel and the Survival Battle add a fixed `DAILY_EVENT_CHARCOAL` = 390'000 a day on top, spread evenly over the day; both are listed, with the total per hour) and the
 RES bonuses (Weekly Era Pass +250, Phantom Skin +100). A field that can't be read shows its error under it (`aria-invalid`) and the last good value stays in use.

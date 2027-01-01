@@ -4,7 +4,7 @@
 // page says "should be there by now" instead of a negative time. The next upgrade is its own exact calculation (the mines and the Iron
 // Ore as they are), the way to level 30 and the Double Exchange come from sim.js.
 import { MAX_FURNACE_LEVEL, MAX_MINE_LEVEL, furnaceEta, orePerHour, reducedCost, upgradeOre } from './calc.js';
-import { CHARCOAL_WORKSHOP_PER_HOUR, DAILY_EVENT_CHARCOAL, MIN_GAIN_MS, analyse, resAt } from './sim.js';
+import { CHARCOAL_WORKSHOP_PER_HOUR, DAILY_EVENT_CHARCOAL, IRON_WORKSHOP_PER_HOUR, MIN_GAIN_MS, analyse, resAt } from './sim.js';
 
 export const STALE_MS = 24 * 3_600_000; // amounts typed longer ago than this are called old
 const HOUR_MS = 3_600_000;
@@ -55,7 +55,7 @@ function keyDates(state, rows, chosen, from, now) {
 /**
  * `{ from, age, production, income, next, headline, exchange, road }`:
  *  - `from`: the moment the amounts count from, `age`: `{ ms, stale }` since then;
- *  - `production`: Iron Ore per hour; `income`: Charcoal `{ strongholds, workshop, daily, perHour }` per hour (the strongholds', the Alliance Charcoal Workshop's: 0 without it), a day and in all per hour;
+ *  - `production`: Iron Ore per hour (the mines' and, with the Alliance Iron Mine Workshop, its `IRON_WORKSHOP_PER_HOUR`); `income`: Charcoal `{ strongholds, workshop, daily, perHour }` per hour (the strongholds', the Alliance Charcoal Workshop's: 0 without it), a day and in all per hour;
  *  - `next`: the next upgrade (`nextUpgrade`);
  *  - `headline`: `{ state: 'done' | 'never' | 'reached', finishedAt, left, past, resNow, resMax, mines }` (`mines`: `{ state: 'done' |
  *    'at' | 'never', at }`, when all mines are maxed);
@@ -64,7 +64,8 @@ function keyDates(state, rows, chosen, from, now) {
  */
 export function buildModel(state, now) {
     const from = Math.min(state.amountsAt ?? now, now);
-    const perHour = orePerHour(state.mines);
+    const oreBonus = state.ironWorkshop ? IRON_WORKSHOP_PER_HOUR : 0; // the Alliance Iron Mine Workshop's Iron Ore per hour
+    const perHour = orePerHour(state.mines) + oreBonus;
     const age = { ms: now - from, stale: now - from > STALE_MS };
     const own = state.coalRate + (state.workshop ? CHARCOAL_WORKSHOP_PER_HOUR : 0); // the player's own Charcoal per hour
     const income = { strongholds: state.coalRate, workshop: state.workshop ? CHARCOAL_WORKSHOP_PER_HOUR : 0, daily: DAILY_EVENT_CHARCOAL, perHour: own + DAILY_EVENT_CHARCOAL / 24 };
@@ -77,7 +78,7 @@ export function buildModel(state, now) {
     }
 
     const analysis = analyse(
-        { mines: state.mines, level: state.level, ore: state.ore, coal: state.coal, coalPerHour: own, reduction: state.reduction, now: from },
+        { mines: state.mines, level: state.level, ore: state.ore, coal: state.coal, coalPerHour: own, oreBonus, reduction: state.reduction, now: from },
         { pass: state.pass, skin: state.skin, exchange: state.exchange },
     );
     const { chosen } = analysis;

@@ -7,7 +7,8 @@
 // The rules the simulation follows:
 //  - the Charcoal buys the LOWEST mine's next level (the lowest number on a tie): all mines cost the same per level, so this is the
 //    cheapest +720 Iron Ore per hour, and it keeps the game's "levels 16 to 30 need another mine at 15 / 16" rule;
-//  - the Iron Ore buys the Furnace's next level whenever it is there;
+//  - the Iron Ore buys the Furnace's next level whenever it is there; it comes from the mines and, with the Alliance Iron Mine
+//    Workshop, a flat `IRON_WORKSHOP_PER_HOUR` on top (the same whatever the mines' levels);
 //  - Charcoal comes from the player's own production (the strongholds' and, with the Alliance Charcoal Workshop, its `CHARCOAL_WORKSHOP_PER_HOUR`) and, on top, the Alliance Duel and Survival Battle (`DAILY_EVENT_CHARCOAL` a
 //    day, spread evenly over the 24 hours);
 //  - the Double Exchange can be used the moment it is available (the first one now, then every 47.5 hours), up to 25'000 of what is
@@ -48,6 +49,7 @@ export const ERA_PASS_RES = 250; // RES the Weekly Era Pass adds
 export const PHANTOM_SKIN_RES = 100; // RES the Phantom Skin adds
 export const DAILY_EVENT_CHARCOAL = 390_000; // Charcoal a day from the Alliance Duel and the Survival Battle together
 export const CHARCOAL_WORKSHOP_PER_HOUR = 5_400; // Charcoal an hour the Alliance Charcoal Workshop adds to the player's own production, when they have it
+export const IRON_WORKSHOP_PER_HOUR = 1_440; // Iron Ore an hour the Alliance Iron Mine Workshop adds on top of the mines, when the player has it
 /** The Double Exchange: `give` of one resource become `get` of the other (up to `give`), every `cooldownHours` (the game's 47.5 h). */
 export const EXCHANGE = { give: 25_000, get: 50_000, cooldownHours: 47.5 };
 export const HORIZON_DAYS = 365; // a simulation that is not done by then says so
@@ -67,7 +69,8 @@ const sum = (numbers) => numbers.reduce((total, n) => total + n, 0);
 
 /**
  * Plays the way to level 30 through. `mines` are the five mine levels, `level` the Furnace's, `ore` and `coal` what is on hand,
- * `coalPerHour` the player's own Charcoal production, `reduction` the cost reduction in percent, `now` the start in ms since the
+ * `coalPerHour` the player's own Charcoal production, `oreBonus` the Iron Ore per hour on top of the mines' (the Alliance Iron Mine
+ * Workshop's, 0 without it), `reduction` the cost reduction in percent, `now` the start in ms since the
  * epoch, `plan` what to do at each exchange moment (`null`: never exchange; else an array of `'coal'` / `'ore'` / `'skip'`, a moment
  * beyond its end is a `'skip'`). With `tail` the run goes on after level 30 until all mines are maxed (for the estimate of that).
  * Returns `{ finishedAt, reached, minesMaxedAt, exchanges }`: `finishedAt` is the moment level 30 is reached (`null` when it is not
@@ -75,7 +78,7 @@ const sum = (numbers) => numbers.reduce((total, n) => total + n, 0);
  * the mines' levels added up), `minesMaxedAt` the moment all five mines are at 30 (`null` if they were not when the run ended),
  * `exchanges` the exchanges made as `{ at, direction: 'toCoal' | 'toOre', amount }`.
  */
-export function simulate({ mines, level, ore, coal, coalPerHour, reduction = 0, now, plan = null, tail = false }) {
+export function simulate({ mines, level, ore, coal, coalPerHour, oreBonus = 0, reduction = 0, now, plan = null, tail = false }) {
     const levels = [...mines];
     const coalRate = coalPerHour + DAILY_EVENT_CHARCOAL / 24;
     const horizon = HORIZON_DAYS * 24;
@@ -135,7 +138,7 @@ export function simulate({ mines, level, ore, coal, coalPerHour, reduction = 0, 
             due += EXCHANGE.cooldownHours;
             continue;
         }
-        const oreRate = orePerHour(levels);
+        const oreRate = orePerHour(levels) + oreBonus;
         let step = plan !== null ? due - hours : Infinity; // to the next thing that happens: an exchange, or a resource meeting a price
         if (!minesMaxed() && coalRate > 0) step = Math.min(step, (mineCost() - coal) / coalRate);
         if (furnace < MAX_FURNACE_LEVEL && oreRate > 0) step = Math.min(step, (furnaceCost() - ore) / oreRate);
