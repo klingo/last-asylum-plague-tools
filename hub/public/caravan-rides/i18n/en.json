@@ -8,7 +8,6 @@
     "note": "The newest trips first (up to {n}). Open one to see everybody on it.",
     "date": "Departure",
     "coachman": "Coachman",
-    "guest": "VIP / Guard",
     "defence": "Defence",
     "passengers": "Passengers",
     "plundered": "Plunder attempts"
@@ -23,13 +22,18 @@
   },
   "ride": {
     "no_guest": "nobody invited",
+    "outcome_defended": "Defended",
+    "outcome_plundered": "Plundered",
+    "outcome_none": "Perfect",
     "no_attempts": "no attempts",
     "attempts": {
       "one": "{n} attempt",
       "other": "{n} attempts"
     },
-    "attempts_won": "{n} succeeded",
-    "attempts_none": "all failed",
+    "attempts_of": {
+      "one": "{won} of {n} attempt",
+      "other": "{won} of {n} attempts"
+    },
     "passengers": {
       "one": "{n} passenger",
       "other": "{n} passengers"
@@ -47,9 +51,7 @@
     "plunder_time": "Time",
     "plunder_player": "Plunderer",
     "plunder_server": "Server",
-    "plunder_result": "Result",
-    "won": "plundered",
-    "lost": "failed"
+    "plunder_result": "Result"
   },
   "stats": {
     "title": "Statistics",
@@ -62,8 +64,6 @@
     "passengers": "Passengers",
     "player": "Player",
     "rides": "Rides",
-    "vip": "VIP",
-    "guard": "Guard",
     "last": "Last ride",
     "sort": "Sort by this column"
   },

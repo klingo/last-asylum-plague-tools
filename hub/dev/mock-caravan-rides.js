@@ -1,6 +1,6 @@
 // The Caravan Rides page's data as `npm run dev:mock` seeds it (dev/mock-worker.js is the Worker that uses it): made-up trips in the shape of the tracker's
 // alliance caravan history (`mockTrips`), written the way the daily job writes them (`rideStatements`), 40 trips over the last 20 days with golden and regular
-// ones, a guard or a VIP, four or five wagons of six passengers, and plunders from other servers. Deterministic: the same people every time, only the dates move.
+// ones, a guard or a VIP, four wagons of six passengers (a trip has at most four), and plunders from other servers. Deterministic: the same people every time, only the dates move.
 import { readRide, rideStatements } from '../src/tools/caravan-rides/caravan-rides.js';
 
 const NAMES = ['Aldric', 'Brynja', 'Cassian', 'Dorothea', 'Edmund', 'Fenna', 'Gideon', 'Hallie', 'Ivor', 'Jessamy', 'Kestrel', 'Lysander', 'Morwen', 'Nikolai', 'Orla', 'Percival', 'Quilla', 'Rowan', 'Sabine', 'Tobias', 'Ulrike', 'Vesper', 'Wendell', 'Xanthe', 'Yorick', 'Zelda', 'Ambrose', 'Beatrix', 'Caspian', 'Delphine'];
@@ -43,7 +43,7 @@ export function mockTrips(now, allianceId, count = 40) {
         const guestIndex = pick(8, 8);
         taken.add(guestIndex);
         const guestPerson = person(guestIndex);
-        const wagons = Array.from({ length: 4 + Math.floor(next() * 2) }, (_, w) => ({ wagon: w + 1, passengers: Array.from({ length: 6 }, () => rider(16, 40)), loot: {}, plundered_loot: {} }));
+        const wagons = Array.from({ length: 4 }, (_, w) => ({ wagon: w + 1, passengers: Array.from({ length: 6 }, () => rider(16, 40)), loot: {}, plundered_loot: {} }));
         const plunders = Array.from({ length: Math.floor(next() * (golden ? 3 : 2)) }, (_, p) => {
             const [name, tag, server] = THIEVES[(i + p) % THIEVES.length];
             return { at: departed + 1800 + p * 900, player_id: 800_000_000_000 + ((i + p) % THIEVES.length), name, alliance_tag: tag, server, won: next() < 0.75, loot: {} };

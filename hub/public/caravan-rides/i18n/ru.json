@@ -8,7 +8,6 @@
     "note": "Сначала самые новые поездки (до {n}). Откройте поездку, чтобы увидеть всех, кто в ней был.",
     "date": "Отправление",
     "coachman": "Возница",
-    "guest": "VIP / охранник",
     "defence": "Защита",
     "passengers": "Пассажиры",
     "plundered": "Попытки ограбления"
@@ -23,6 +22,9 @@
   },
   "ride": {
     "no_guest": "никого не приглашено",
+    "outcome_defended": "Защищён",
+    "outcome_plundered": "Ограблен",
+    "outcome_none": "Идеально",
     "no_attempts": "попыток нет",
     "attempts": {
       "one": "{n} попытка",
@@ -30,8 +32,12 @@
       "many": "{n} попыток",
       "other": "{n} попытки"
     },
-    "attempts_won": "удачно: {n}",
-    "attempts_none": "все неудачны",
+    "attempts_of": {
+      "one": "{won} из {n} попытки",
+      "few": "{won} из {n} попыток",
+      "many": "{won} из {n} попыток",
+      "other": "{won} из {n} попыток"
+    },
     "passengers": {
       "one": "{n} пассажир",
       "few": "{n} пассажира",
@@ -51,9 +57,7 @@
     "plunder_time": "Время",
     "plunder_player": "Грабитель",
     "plunder_server": "Сервер",
-    "plunder_result": "Результат",
-    "won": "ограбил",
-    "lost": "не удалось"
+    "plunder_result": "Результат"
   },
   "stats": {
     "title": "Статистика",
@@ -68,8 +72,6 @@
     "passengers": "Пассажиры",
     "player": "Игрок",
     "rides": "Поездки",
-    "vip": "VIP",
-    "guard": "Охранник",
     "last": "Последняя поездка",
     "sort": "Сортировать по этому столбцу"
   },

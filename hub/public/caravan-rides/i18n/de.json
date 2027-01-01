@@ -8,7 +8,6 @@
     "note": "Die neuesten Fahrten zuerst (bis zu {n}). Öffne eine, um alle Mitfahrer zu sehen.",
     "date": "Abfahrt",
     "coachman": "Kutscher",
-    "guest": "VIP / Wächter",
     "defence": "Verteidigung",
     "passengers": "Passagiere",
     "plundered": "Plünderversuche"
@@ -23,13 +22,18 @@
   },
   "ride": {
     "no_guest": "niemand eingeladen",
+    "outcome_defended": "Verteidigt",
+    "outcome_plundered": "Geplündert",
+    "outcome_none": "Perfekt",
     "no_attempts": "keine Versuche",
     "attempts": {
       "one": "{n} Versuch",
       "other": "{n} Versuche"
     },
-    "attempts_won": "{n} erfolgreich",
-    "attempts_none": "alle gescheitert",
+    "attempts_of": {
+      "one": "{won} von {n} Versuch",
+      "other": "{won} von {n} Versuchen"
+    },
     "passengers": {
       "one": "{n} Passagier",
       "other": "{n} Passagiere"
@@ -47,9 +51,7 @@
     "plunder_time": "Zeit",
     "plunder_player": "Plünderer",
     "plunder_server": "Server",
-    "plunder_result": "Ergebnis",
-    "won": "geplündert",
-    "lost": "gescheitert"
+    "plunder_result": "Ergebnis"
   },
   "stats": {
     "title": "Statistik",
@@ -62,8 +64,6 @@
     "passengers": "Passagiere",
     "player": "Spieler",
     "rides": "Fahrten",
-    "vip": "VIP",
-    "guard": "Wächter",
     "last": "Letzte Fahrt",
     "sort": "Nach dieser Spalte sortieren"
   },
