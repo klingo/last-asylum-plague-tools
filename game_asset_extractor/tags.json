@@ -41,6 +41,42 @@
  "pictures/EliminateMaster/icon_zuanshi": [
   "diamond"
  ],
+ "pictures/Escort/icon_yj_mc_shengli_01": [
+  "caravan"
+ ],
+ "pictures/Escort/icon_yj_mc_shengli_02": [
+  "caravan"
+ ],
+ "pictures/Escort/icon_yj_mc_shengli_03": [
+  "caravan"
+ ],
+ "pictures/Escort/icon_yj_mc_shengli_04": [
+  "caravan"
+ ],
+ "pictures/Escort/icon_yj_mc_shengli_05": [
+  "caravan"
+ ],
+ "pictures/Escort/icon_yj_mc_shengli_06": [
+  "caravan"
+ ],
+ "pictures/Escort/icon_yj_mc_shengli_07": [
+  "caravan"
+ ],
+ "pictures/Escort/icon_yj_mc_shengli_08": [
+  "caravan"
+ ],
+ "pictures/Escort/icon_yj_mc_shibai_01": [
+  "caravan"
+ ],
+ "pictures/Escort/icon_yj_mc_shibai_02": [
+  "caravan"
+ ],
+ "pictures/Escort/icon_yj_mc_shibai_03": [
+  "caravan"
+ ],
+ "pictures/Escort/icon_yj_mc_shibai_04": [
+  "caravan"
+ ],
  "pictures/ExploreDungeon/pic_zd_zb_defeat": [
   "lose"
  ],
@@ -448,6 +484,9 @@
  ],
  "pictures/Volcano/pic_yszdz_js_bg": [
   "origin of the curse"
+ ],
+ "pictures/Zombie_Act_Abyssalinvasion2/pic_sslx_haibao": [
+  "thief hunt"
  ],
  "pictures/Zombie_Act_BurstBattle1/BurstBattle_img_win": [
   "win"
@@ -1262,6 +1301,12 @@
   "caravan"
  ],
  "pictures/Zombie_Escort_2/pic_rqq_feitingbg3": [
+  "caravan"
+ ],
+ "pictures/Zombie_Escort_4/img_mc_libao_diban": [
+  "caravan"
+ ],
+ "pictures/Zombie_Escort_4/pic_rqq_libaodiban": [
   "caravan"
  ],
  "pictures/Zombie_ExchangeShop/pic_dh_n_z": [
@@ -2975,6 +3020,15 @@
  ],
  "pictures/Zombie_Mall_Voucher/pic_zs_jinquanpeitu": [
   "banknote"
+ ],
+ "pictures/Zombie_March/ico_s2lm_ronglu_bingfeng": [
+  "furnace"
+ ],
+ "pictures/Zombie_March/ico_s2lm_ronglu_dahuo": [
+  "furnace"
+ ],
+ "pictures/Zombie_March/ico_s2lm_ronglu_kaihuo": [
+  "furnace"
  ],
  "pictures/Zombie_Pub/icon_herozhaohuanquan": [
   "recruit"
