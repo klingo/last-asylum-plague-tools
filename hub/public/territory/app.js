@@ -197,21 +197,18 @@ function renderAge() {
 }
 
 /** The framed tile's line under the map: its label, who holds it and how, and what the plan says of it. */
-function renderCell(shown, released, results, protection, past) {
+function renderCell(shown, released, results, protection) {
     const node = el('cell');
     node.replaceChildren();
     const tile = state.selected && tileById(state.selected);
     if (!tile) return void node.append(t('map.select'));
     const owner = shown[tile.id];
     node.append(h('div', {}, labelOf(tile, owner))); // the protection is on the muted line below (the tooltip on the map has its time left in its label)
-    if (tile.kind === 'royal') {
-        if (!past && state.map?.royal?.allianceName) node.append(h('div', { className: 'muted small' }, state.map.royal.allianceName)); // the holder's name; the tag is in the title
-        return;
-    }
+    if (tile.kind === 'royal') return; // the holder's tag is in the title; no muted line, so the box keeps its height
     const how = { hand: 'tile.by_hand', step: 'tile.from_step' }; // the tracker's holders need no note: it is where holders come from
-    const free = released[tile.id] !== undefined ? t('tile.released_in', { n: released[tile.id] + 1 }) : t('tile.free');
+    const free = released[tile.id] !== undefined ? t('tile.released_in', { n: released[tile.id] + 1 }) : null; // a tile nobody holds says nothing by itself: a line only on some tiles made the box jump in height when clicking around
     const ends = protection[tile.id] && protectionEnds()[tile.id]; // the end of the protection in the viewer's time, with the time left
-    // one muted line: the protection's end, then a holder that is not the tracker's (set by hand, after a step); a tile nobody holds says so (the holder's tag is in the title)
+    // one muted line: a tile an earlier step gave up, the protection's end, then a holder that is not the tracker's (set by hand, after a step) (the holder's tag is in the title)
     const details = [owner ? null : free, ends ? t('tile.protected_until', { time: protection[tile.id], when: `${formatMoment(ends)} ${zoneName()}` }) : null, owner && how[owner.source] ? t(how[owner.source], { n: (owner.step ?? 0) + 1 }) : null].filter(Boolean);
     if (details.length > 0) node.append(h('div', { className: 'muted small' }, details.join(' · ')));
     const mark = results.get(`take:${tile.id}`) ?? results.get(`release:${tile.id}`);
@@ -638,7 +635,7 @@ function render() {
     renderSteps(links);
     renderStepDate();
     renderReplay(steps);
-    renderCell(shown, past ? {} : released, past ? new Map() : results, protection, Boolean(past));
+    renderCell(shown, past ? {} : released, past ? new Map() : results, protection);
     renderAlliances(past ? past.owners : owners);
     renderUnlocks();
     renderMismatches();

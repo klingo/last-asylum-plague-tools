@@ -68,7 +68,6 @@
     "level": "Lv.{level}",
     "res": "{n} RES",
     "buff": "{type} +{bonus}%",
-    "free": "Никто не удерживает",
     "by_hand": "указано вручную",
     "from_step": "после шага {n}",
     "released_in": "отдано в шаге {n}",

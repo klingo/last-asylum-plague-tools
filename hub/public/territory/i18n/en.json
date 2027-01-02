@@ -66,7 +66,6 @@
     "level": "Lv.{level}",
     "res": "{n} RES",
     "buff": "{type} +{bonus}%",
-    "free": "Nobody holds it",
     "by_hand": "set by hand",
     "from_step": "after Step {n}",
     "released_in": "given up in Step {n}",

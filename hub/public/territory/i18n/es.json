@@ -67,7 +67,6 @@
     "level": "Nv.{level}",
     "res": "{n} RES",
     "buff": "{type} +{bonus}%",
-    "free": "Sin dueño",
     "by_hand": "asignado a mano",
     "from_step": "tras el paso {n}",
     "released_in": "se abandona en el paso {n}",
