@@ -51,6 +51,10 @@
   },
   "mismatch": {
     "title": "Off the final plan",
+    "count": {
+      "one": "{n} territory",
+      "other": "{n} territories"
+    },
     "to": "should be {target}",
     "none": "Every held territory is with the alliance the final plan gives it.",
     "note": "Final plan: the last step of the FLOK Kingdom Plan. A territory nobody holds yet doesn't count."

@@ -76,11 +76,12 @@ button.link-button:disabled { color: var(--text-2); }
 .unlocks .count { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
 
 /* the territories a wrong alliance holds, above the recent changes (the rows are the changes' rows) */
-.changes .to { color: var(--muted); white-space: nowrap; }
+.changes .to { color: var(--text-2); white-space: nowrap; }
 
 /* the recent changes under the plan */
 .changes { list-style: none; margin: 0; padding: 0; }
 #changes-more, #mismatch-more { margin-top: 6px; }
+.mismatch-count { color: var(--text-2); font-size: 0.8em; font-weight: 400; }
 .changes li { border-bottom: 1px solid var(--map-border); }
 .changes li:last-child { border-bottom: 0; }
 button.change { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 0; padding: 6px 4px; }

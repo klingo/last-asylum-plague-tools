@@ -48,7 +48,7 @@ const CHANGES_MAX = 50;
 
 // map: the last answer of /api/territory/map (null until loaded or where it failed); loadedAt: when it came (the browser's clock); mapError: what the Worker
 // answered when the map could not be loaded; saved / draft: the state as saved and as it is being edited; me: our alliance's tag (`ourAid` is its id); kid: our server;
-// showProtection: the checkbox under the map (the protection timers and bubbles; on by default, an off is kept in localStorage); changes: the recorded ownership changes (up to 2000, `changesTruncated` where there are older ones), newest first (the card shows 50, the map history all); replayAt: the map history's step shown (the reset in ms, `null` for Now, the live map); showAllChanges / showAllMismatches: "Show more" is on (else the first 10 show); canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintAid: the alliance (its id) a click gives a tile to in `owners` mode (0 for nobody); selected: the framed
+// showProtection: the checkbox under the map (the protection timers and bubbles; on by default, an off is kept in localStorage); changes: the recorded ownership changes (up to 2000, `changesTruncated` where there are older ones), newest first (the card shows 50, the map history all); replayAt: the map history's step shown (the reset in ms, `null` for Now, the live map); showAllChanges / showAllMismatches: "Show more" is on (else the first 10 show, the mismatches' first 5); canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintAid: the alliance (its id) a click gives a tile to in `owners` mode (0 for nobody); selected: the framed
 // tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown (`CURRENT`, -1, for the Current tab); armed: the button (`implement` / `remove`) that was clicked once and waits for the second click; retryTimer: the next read of a map that lags behind a scan (`RETRY_MS`)
 const state = {
     lang: 'en',
@@ -245,7 +245,7 @@ function renderUnlocks() {
 }
 
 const CHANGES_SHOWN = 10; // the changes the card shows until "Show more"
-const MISMATCHES_SHOWN = 10; // the same for the mismatch card
+const MISMATCHES_SHOWN = 5; // the mismatch card shows fewer: it is a short to-do list
 
 /** The ownership changes (`changes.js` of the Worker), newest first: who, what and by when; the tooltip has the two scans the change falls between; a click frames the tile, a second one lets go of it. */
 function renderChanges() {
@@ -297,7 +297,7 @@ function renderMismatches() {
     const live = liveTags();
     const goesBy = (aid, stored) => (aid && live.get(aid)) || stored;
     const targetTag = (aid) => goesBy(aid, ALLIANCES.find((one) => one.id === aid)?.tag ?? '');
-    el('mismatch-title').textContent = t('mismatch.title');
+    el('mismatch-title').replaceChildren(t('mismatch.title'), ' ', h('span', { className: 'mismatch-count' }, t('mismatch.count', { n: all.length }))); // the total, quieter than the title
     el('mismatch-note').textContent = t('mismatch.note');
     el('mismatch').replaceChildren(
         ...(all.length === 0

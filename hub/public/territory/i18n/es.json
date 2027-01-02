@@ -51,6 +51,11 @@
   },
   "mismatch": {
     "title": "Fuera del plan final",
+    "count": {
+      "one": "{n} territorio",
+      "many": "{n} territorios",
+      "other": "{n} territorios"
+    },
     "to": "debería ser de {target}",
     "none": "Cada territorio ocupado está con la alianza que le asigna el plan final.",
     "note": "Plan final: el último paso del Kingdom Plan de FLOK. Un territorio que nadie tiene aún no cuenta."
