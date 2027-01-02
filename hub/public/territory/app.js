@@ -273,7 +273,7 @@ function renderChanges() {
     );
 }
 
-/** The card under the map: how many cities and strongholds each alliance holds on the map as shown (the shown step's owners), the most territories first, in the map's colours. For the view password or more, two columns add what all its territories give per hour: the Fire Crystals after the Cities, the Charcoal after the Strongholds. */
+/** The card under the map: how many cities and strongholds each alliance holds on the map as shown (the shown step's owners), the most territories first, in the map's colours. Two columns add what all its territories give per hour, for everybody: the Fire Crystals after the Cities, the Charcoal after the Strongholds. */
 function renderAlliances(owners) {
     const box = el('alliances');
     el('alliances-title').textContent = t('alliances.title');
@@ -281,9 +281,8 @@ function renderAlliances(owners) {
     const rows = tally(owners);
     if (rows.length === 0) return void box.append(h('p', { className: 'muted small' }, t('alliances.none')));
     const num = (value) => h('td', { className: 'num' }, typeof value === 'number' ? value.toLocaleString(state.lang) : String(value));
-    // [the tally's field, the label's key]; the income columns are for the plan's viewers only
-    const all = [['city', 'cities'], ['crystals', 'crystals'], ['stronghold', 'strongholds'], ['charcoal', 'charcoal'], ['total', 'total']];
-    const columns = state.canSeePlan ? all : all.filter(([field]) => !['crystals', 'charcoal'].includes(field));
+    // [the tally's field, the label's key]
+    const columns = [['city', 'cities'], ['crystals', 'crystals'], ['stronghold', 'strongholds'], ['charcoal', 'charcoal'], ['total', 'total']];
     box.append(
         h(
             'table',
