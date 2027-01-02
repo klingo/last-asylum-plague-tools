@@ -75,6 +75,9 @@ button.link-button:disabled { color: var(--text-2); }
 .unlocks .left { min-width: 0; }
 .unlocks .count { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
 
+/* the territories a wrong alliance holds, above the recent changes (the rows are the changes' rows) */
+.changes .to { color: var(--muted); white-space: nowrap; }
+
 /* the recent changes under the plan */
 .changes { list-style: none; margin: 0; padding: 0; }
 #changes-more { margin-top: 6px; }

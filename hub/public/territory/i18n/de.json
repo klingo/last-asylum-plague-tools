@@ -49,6 +49,12 @@
     "more": "Mehr anzeigen ({n})",
     "fewer": "Weniger anzeigen"
   },
+  "mismatch": {
+    "title": "Abweichung vom Endplan",
+    "to": "sollte {target} gehören",
+    "none": "Jedes besetzte Territorium gehört der Allianz, die der Endplan vorsieht.",
+    "note": "Endplan: der letzte Schritt des FLOK-Königreichsplans. Ein Territorium, das noch niemand hält, zählt nicht."
+  },
   "tile": {
     "city": "Stadt",
     "stronghold": "Bollwerk",

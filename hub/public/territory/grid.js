@@ -7,7 +7,7 @@
 // income by kind and level, `{ crystals, charcoal }` (`CITY_CRYSTALS`, `STRONGHOLD_INCOME`: Fire Crystals; Charcoal comes only from strongholds).
 //
 // The layout, the levels and the buffs are the game's own structure, read from the community planner's map (FLOK, "Kingdom Plan") and
-// checked tile by tile against it; none of that planner's plans are used.
+// checked tile by tile against it. The final state of the alliances (`targets.js`) is the one part of its plan that is taken, by the user's decision.
 
 /** The game's coordinates of a column (X) and, read from the bottom up, of a row (Y). */
 export const COORDS = [37, 112, 187, 262, 337, 412, 500, 587, 662, 737, 812, 887, 962];
@@ -17,9 +17,6 @@ const MIDDLE = (SIZE - 1) / 2;
 /** The most an alliance holds at once, and the most it takes in one game day, per kind. */
 export const HELD_LIMIT = Object.freeze({ city: 6, stronghold: 4 });
 export const DAILY_LIMIT = Object.freeze({ city: 3, stronghold: 2 });
-
-/** The zone our alliance aims to hold in the end, the user's list (the map draws a small star on these tiles): ids "x:y". */
-export const TARGET_ZONE = Object.freeze(new Set(['587:500', '587:262', '662:412', '662:337', '737:587', '737:500', '737:412', '737:337', '812:412', '812:262']));
 
 /** The RES a stronghold of each level needs (index = level - 1). */
 export const RES = Object.freeze([3000, 6000, 8000, 9500, 10000, 10500]);

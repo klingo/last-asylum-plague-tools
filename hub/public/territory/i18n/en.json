@@ -49,6 +49,12 @@
     "more": "Show more ({n})",
     "fewer": "Show fewer"
   },
+  "mismatch": {
+    "title": "Off the final plan",
+    "to": "should be {target}",
+    "none": "Every held territory is with the alliance the final plan gives it.",
+    "note": "Final plan: the last step of the FLOK Kingdom Plan. A territory nobody holds yet doesn't count."
+  },
   "tile": {
     "city": "City",
     "stronghold": "Stronghold",

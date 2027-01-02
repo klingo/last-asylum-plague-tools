@@ -7,6 +7,7 @@
 // The target zone's yellow stars (and its legend and tooltip text) show only with the view password, like the plan.
 // Under the map, a table of how many cities and strongholds each alliance holds on the map shown (`tally`), in the map's colours.
 // Under the map, the map history: a slider over the daily resets (03:00 CET) with a step each, and Now (replay.js: the recorded changes undone from the tracker's owners; read-only, ownership only; the tiles that changed hands in the day before a step are outlined).
+// Above them, the territories a wrong alliance holds against the final plan (`targets.js`, for everybody; only a wrong holder counts, not a tile nobody holds yet).
 // Under the plan, the last ownership changes (`GET /api/territory/changes`, public like the map; the Worker finds them by comparing two reads of the map, so a time is "by then", with the two scans in its tooltip).
 // Changing a step keeps the later ones: each rests on the steps before it, so what a change no longer allows is marked invalid there (red, with its reason; red dot on its tab). Messages show in the column beside the map, above the plan.
 //
@@ -26,7 +27,8 @@ import { loadTexts } from '../shell/i18n.js';
 import { errorText as errorTextOf, scanGapLeft as gapLeft, viewAgeBox } from '../shell/map-age.js';
 import { createMapUpdate } from '../shell/map-update.js';
 import { ALLIANCES, allianceByTag, colorOf, tagKey } from './alliances.js';
-import { DAILY_LIMIT, HELD_LIMIT, TARGET_ZONE, TILES, tileById } from './grid.js';
+import { DAILY_LIMIT, HELD_LIMIT, TILES, tileById } from './grid.js';
+import { mismatches, targetsOf } from './targets.js';
 import { MAX_STEPS, addStep, candidates, chain, emptyState, evaluate, implement, ownersOf, paint, removeLastStep, setStep, tally, toggle, withDate } from './plan.js';
 import { buildExport, exportFileName } from './export.js';
 import { changedTiles, ownersAt, replaySteps } from './replay.js';
@@ -152,12 +154,15 @@ function protectionTexts(owners, released) {
     return out;
 }
 
+/** The tiles that get the yellow star: our alliance's final ones, for the view password and up only (the other alliances' targets are shown nowhere but in the mismatch card). */
+const starred = () => (state.canSeePlan ? targetsOf(ourAid()) : new Set());
+
 /** "City Lv.4 · X: 737 · Y: 337 · SOIM · Herb +15%", as the community planner words a tile (`shield`: the time its protection has left). */
 function labelOf(tile, owner, shield) {
     const parts = [tile.kind === 'royal' ? t('tile.royal') : `${t(`tile.${tile.kind}`)} ${t('tile.level', { level: tile.level })}`, `X: ${tile.x}`, `Y: ${tile.y}`];
     if (owner) parts.push(owner.tag);
     if (shield) parts.push(t('tile.protected', { time: shield }));
-    if (state.canSeePlan && TARGET_ZONE.has(tile.id)) parts.push(t('tile.target')); // the target zone is part of the plan
+    if (starred().has(tile.id)) parts.push(t('tile.target')); // the target zone is part of the plan
     if (tile.kind === 'city') parts.push(t('tile.buff', { type: t(`buff.${tile.buff.type}`), bonus: tile.buff.bonus }));
     if (tile.kind === 'stronghold') parts.push(t('tile.res', { n: tile.res.toLocaleString(state.lang) }));
     return parts.join(' · ');
@@ -267,6 +272,40 @@ function renderChanges() {
                           { type: 'button', className: 'change', 'aria-pressed': String(state.selected === change.id), title: t('changes.between', { from: formatMoment(change.since), to: formatMoment(change.at) }), onclick: () => ((state.selected = state.selected === change.id ? null : change.id), render()) },
                           h('div', {}, h('span', { className: `tag change-${change.kind}` }, t(change.kind === 'abandon' ? 'changes.kindAbandon' : 'changes.kindTake')), h('span', { className: 'swatch', style: `background:${colorOf(change.aid, tag)}` }), h('strong', {}, tag), ` · ${shortLabel(tileById(change.id))}`, ...(from ? [' ', h('span', { className: 'change-from', title: t('changes.from', { from }) }, '← ', h('strong', {}, from))] : [])),
                           h('div', { className: 'muted small' }, t('changes.by', { time: formatMoment(change.at) })),
+                      ),
+                  );
+              })),
+    );
+}
+
+/**
+ * The territories a wrong alliance holds (`targets.js` `mismatches`: the final plan gives the tile to another alliance; a tile nobody holds yet is not one), on the map as it is now (the tracker's owners and the hand-made ones,
+ * never a step of the plan or a day of the history), for everybody. A row is a change's row: a click frames the tile, a second one lets go of it.
+ */
+function renderMismatches() {
+    const card = el('mismatch-card');
+    card.hidden = !state.map;
+    if (!state.map) return;
+    const rows = mismatches(baseOwners()).filter((row) => tileById(row.id));
+    const live = liveTags();
+    const goesBy = (aid, stored) => (aid && live.get(aid)) || stored;
+    const targetTag = (aid) => goesBy(aid, ALLIANCES.find((one) => one.id === aid)?.tag ?? '');
+    el('mismatch-title').textContent = t('mismatch.title');
+    el('mismatch-note').textContent = t('mismatch.note');
+    el('mismatch').replaceChildren(
+        ...(rows.length === 0
+            ? [h('li', { className: 'muted small' }, t('mismatch.none'))]
+            : rows.map((row) => {
+                  const tag = goesBy(row.aid, row.tag);
+                  const target = targetTag(row.target);
+                  return h(
+                      'li',
+                      {},
+                      h(
+                          'button',
+                          { type: 'button', className: 'change', 'aria-pressed': String(state.selected === row.id), onclick: () => ((state.selected = state.selected === row.id ? null : row.id), render()) },
+                          h('div', {}, h('span', { className: 'swatch', style: `background:${colorOf(row.aid, tag)}` }), h('strong', {}, tag), ` · ${shortLabel(tileById(row.id))}`),
+                          h('div', { className: 'small to' }, h('span', { className: 'swatch', style: `background:${colorOf(row.target, target)}` }), t('mismatch.to', { target })),
                       ),
                   );
               })),
@@ -577,7 +616,7 @@ function render() {
                 candidates: editingPlan && !past ? new Set(candidates(step, owners, ourAid(), shielded)) : null,
                 highlight: past?.highlight,
                 protection,
-                showTarget: state.canSeePlan,
+                target: starred(),
                 selected: state.selected,
                 label: (tile, owner) => labelOf(tile, owner, protection[tile.id]),
                 onSelect,
@@ -595,6 +634,7 @@ function render() {
     renderCell(shown, past ? {} : released, past ? new Map() : results, protection, Boolean(past));
     renderAlliances(past ? past.owners : owners);
     renderUnlocks();
+    renderMismatches();
     renderChanges();
     renderPlan(evaluation);
     mapUpdate.render();

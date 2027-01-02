@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ALLIANCES, allianceById, allianceByTag, colorOf, isListed, tagKey } from '../../public/territory/alliances.js';
-import { CITY_CRYSTALS, STRONGHOLD_INCOME, COORDS, DAILY_LIMIT, HELD_LIMIT, SIZE, TARGET_ZONE, TILES, isTakeable, neighbours, tileAt, tileAtCell, tileById } from '../../public/territory/grid.js';
+import { CITY_CRYSTALS, STRONGHOLD_INCOME, COORDS, DAILY_LIMIT, HELD_LIMIT, SIZE, TILES, isTakeable, neighbours, tileAt, tileAtCell, tileById } from '../../public/territory/grid.js';
 
 test('the map is 13 by 13: 84 cities and 84 strongholds around the Royal City in the middle, as the community planner has it', () => {
     assert.equal(TILES.length, SIZE * SIZE);
@@ -72,11 +72,6 @@ test('the alliances have the planner\'s colours, an alliance is its id (a tag ma
     const unknown = new Set(Array.from({ length: 200 }, (_, i) => colorOf(1000 + i * 7)));
     assert.ok(['#a9d0c4', '#cfd3d9', '#e363bd', '#d2e0a3'].every((color) => unknown.has(color))); // the pool's newest colours are reachable
     assert.ok(ALLIANCES.every((alliance) => !unknown.has(alliance.color)));
-});
-
-test('the target zone is ten tiles of the map that can be taken', () => {
-    assert.equal(TARGET_ZONE.size, 10);
-    for (const id of TARGET_ZONE) assert.ok(tileById(id) && isTakeable(tileById(id)), id);
 });
 
 test('a city gives Fire Crystals by level and a stronghold Fire Crystals and Charcoal, as the game lists them; the Royal City gives none here', () => {
