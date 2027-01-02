@@ -48,7 +48,7 @@ const CHANGES_MAX = 50;
 
 // map: the last answer of /api/territory/map (null until loaded or where it failed); loadedAt: when it came (the browser's clock); mapError: what the Worker
 // answered when the map could not be loaded; saved / draft: the state as saved and as it is being edited; me: our alliance's tag (`ourAid` is its id); kid: our server;
-// showProtection: the checkbox under the map (the protection timers and bubbles; on by default, an off is kept in localStorage); changes: the recorded ownership changes (up to 2000, `changesTruncated` where there are older ones), newest first (the card shows 50, the map history all); replayAt: the map history's step shown (the reset in ms, `null` for Now, the live map); showAllChanges: "Show more" is on (else the first 10 show); canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintAid: the alliance (its id) a click gives a tile to in `owners` mode (0 for nobody); selected: the framed
+// showProtection: the checkbox under the map (the protection timers and bubbles; on by default, an off is kept in localStorage); changes: the recorded ownership changes (up to 2000, `changesTruncated` where there are older ones), newest first (the card shows 50, the map history all); replayAt: the map history's step shown (the reset in ms, `null` for Now, the live map); showAllChanges / showAllMismatches: "Show more" is on (else the first 10 show); canSeePlan: the view password or more (the plan's card shows); isAdmin: the admin password; canEdit: the admin has the editor open ("Edit plan" opens it, "Close editor" and a save close it; the page is then as everybody else sees it, and it is how the page always loads, also for the admin); mode: `plan` or `owners`; paintAid: the alliance (its id) a click gives a tile to in `owners` mode (0 for nobody); selected: the framed
 // tile's id; notice: what the last click or save said (`{ text }`); saving: a save is on its way; stepIndex: the step shown (`CURRENT`, -1, for the Current tab); armed: the button (`implement` / `remove`) that was clicked once and waits for the second click; retryTimer: the next read of a map that lags behind a scan (`RETRY_MS`)
 const state = {
     lang: 'en',
@@ -70,6 +70,7 @@ const state = {
     changesTruncated: false,
     replayAt: null,
     showAllChanges: false,
+    showAllMismatches: false,
     stepIndex: CURRENT,
     armed: null,
     notice: null,
@@ -244,6 +245,7 @@ function renderUnlocks() {
 }
 
 const CHANGES_SHOWN = 10; // the changes the card shows until "Show more"
+const MISMATCHES_SHOWN = 10; // the same for the mismatch card
 
 /** The ownership changes (`changes.js` of the Worker), newest first: who, what and by when; the tooltip has the two scans the change falls between; a click frames the tile, a second one lets go of it. */
 function renderChanges() {
@@ -286,14 +288,19 @@ function renderMismatches() {
     const card = el('mismatch-card');
     card.hidden = !state.map;
     if (!state.map) return;
-    const rows = mismatches(baseOwners()).filter((row) => tileById(row.id));
+    const all = mismatches(baseOwners()).filter((row) => tileById(row.id));
+    const rows = state.showAllMismatches ? all : all.slice(0, MISMATCHES_SHOWN);
+    const more = el('mismatch-more');
+    more.hidden = all.length <= MISMATCHES_SHOWN;
+    more.textContent = state.showAllMismatches ? t('changes.fewer') : t('changes.more', { n: all.length - MISMATCHES_SHOWN }); // the same words as the Recent changes' link
+    more.onclick = () => ((state.showAllMismatches = !state.showAllMismatches), render());
     const live = liveTags();
     const goesBy = (aid, stored) => (aid && live.get(aid)) || stored;
     const targetTag = (aid) => goesBy(aid, ALLIANCES.find((one) => one.id === aid)?.tag ?? '');
     el('mismatch-title').textContent = t('mismatch.title');
     el('mismatch-note').textContent = t('mismatch.note');
     el('mismatch').replaceChildren(
-        ...(rows.length === 0
+        ...(all.length === 0
             ? [h('li', { className: 'muted small' }, t('mismatch.none'))]
             : rows.map((row) => {
                   const tag = goesBy(row.aid, row.tag);

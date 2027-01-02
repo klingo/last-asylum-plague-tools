@@ -80,7 +80,7 @@ button.link-button:disabled { color: var(--text-2); }
 
 /* the recent changes under the plan */
 .changes { list-style: none; margin: 0; padding: 0; }
-#changes-more { margin-top: 6px; }
+#changes-more, #mismatch-more { margin-top: 6px; }
 .changes li { border-bottom: 1px solid var(--map-border); }
 .changes li:last-child { border-bottom: 0; }
 button.change { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 0; padding: 6px 4px; }
