@@ -90,8 +90,8 @@ test('the owners have the alliances\' ids and the alliances are listed before th
     assert.deepEqual(find(data, '812:337').owner, { id: NSK, tag: 'NSK', name: null, source: 'manual' });
     assert.deepEqual(find(data, '812:262').owner, { id: 16_806_738, tag: 'WINK', name: null, source: 'manual' }); // the tracker's tag for the alliance
     assert.deepEqual(data.alliances, [
+        { id: 16_806_738, tag: 'WINK', name: 'Wolves', cities: 1, strongholds: 1, royal_city: false }, // a stronghold of the tracker's and a city held by hand; ties SOIM on 2, but gives more Fire Crystals
         { id: SOIM, tag: 'SOIM', name: 'Sons of Iron', cities: 1, strongholds: 1, royal_city: false },
-        { id: 16_806_738, tag: 'WINK', name: 'Wolves', cities: 1, strongholds: 1, royal_city: false }, // a stronghold of the tracker's and a city held by hand
         { id: NSK, tag: 'NSK', name: null, cities: 0, strongholds: 1, royal_city: false }, // only held by hand: no name
         { id: FLOK, tag: 'FLOK', name: 'The Flock', cities: 0, strongholds: 0, royal_city: true }, // the Royal City's holder, with no territory
     ]);

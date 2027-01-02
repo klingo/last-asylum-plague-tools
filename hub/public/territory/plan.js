@@ -87,7 +87,7 @@ export function ownersOf(api, hand) {
 
 /**
  * How many cities and strongholds each alliance holds (the Royal City is nobody's here) and what they give per hour: `[{ aid, tag, city, stronghold, total, charcoal, crystals }]`, the most territories
- * first, then the most cities, then by tag. An alliance is its id (a holder without one: its tag), so a renamed alliance is one row. Alliances that hold nothing are left out. `owners` is `ownersOf`'s or a step's.
+ * first, then the most Fire Crystals per hour, then the most Charcoal per hour, then by tag. An alliance is its id (a holder without one: its tag), so a renamed alliance is one row. Alliances that hold nothing are left out. `owners` is `ownersOf`'s or a step's.
  */
 export function tally(owners) {
     const rows = new Map();
@@ -102,7 +102,7 @@ export function tally(owners) {
         row.crystals += tile.income.crystals;
         rows.set(key, row);
     }
-    return [...rows.values()].sort((a, b) => b.total - a.total || b.city - a.city || a.tag.localeCompare(b.tag));
+    return [...rows.values()].sort((a, b) => b.total - a.total || b.crystals - a.crystals || b.charcoal - a.charcoal || a.tag.localeCompare(b.tag));
 }
 
 /** The tiles the alliance `aid` holds, as a set of ids. */

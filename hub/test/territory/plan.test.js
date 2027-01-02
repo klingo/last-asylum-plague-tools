@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { TILES } from '../../public/territory/grid.js';
 import { MAX_STEPS, addStep, withDate, candidates, chain, dayEnd, emptyState, evaluate, foundation, implement, ownersOf, paint, removeLastStep, setStep, tally, toggle, validState } from '../../public/territory/plan.js';
 
 // The east edge of the map (X across, Y up), kinds and levels as the grid has them:
@@ -21,14 +22,31 @@ const run = (take, release, owners) => evaluate(plan(take, release), owners, ME)
 const outcome = (result) => result.actions.map((action) => (action.ok ? 'ok' : action.reason));
 const START = ['962:337'];
 
-test('the tally counts cities and strongholds per alliance, most territories first (then most cities, then tag)', () => {
+test('the tally counts cities and strongholds per alliance, most territories first (then most Fire Crystals per hour, then most Charcoal per hour, then tag)', () => {
     const owners = held(['962:337', '887:337', '962:412'], { '887:412': NSK, '812:337': NSK, '812:262': FLOK, '812:187': FLOK }); // SOIM S1 C2 C1, NSK S2 S3, FLOK C3 S3
     assert.deepEqual(tally(owners), [
         { aid: ME, tag: 'SOIM', city: 2, stronghold: 1, total: 3, charcoal: 2736, crystals: 850 }, // S1 + C2 + C1
-        { aid: FLOK, tag: 'FLOK', city: 1, stronghold: 1, total: 2, charcoal: 3024, crystals: 570 }, // ties NSK on 2, but has more cities
+        { aid: FLOK, tag: 'FLOK', city: 1, stronghold: 1, total: 2, charcoal: 3024, crystals: 570 }, // ties NSK on 2, but gives more Fire Crystals (its Charcoal is lower, which doesn't matter)
         { aid: NSK, tag: 'NSK', city: 0, stronghold: 2, total: 2, charcoal: 5904, crystals: 230 },
     ]);
     assert.deepEqual(tally({}), []);
+});
+
+test('the tally breaks a tie in the total by Fire Crystals per hour, then Charcoal per hour, then tag', () => {
+    // two strongholds each, taken from the tiles' own income: whatever differs decides
+    const strongholds = TILES.filter((tile) => tile.kind === 'stronghold').sort((a, b) => a.income.crystals - b.income.crystals || a.income.charcoal - b.income.charcoal);
+    const [low, mid, high] = [strongholds[0], strongholds[Math.floor(strongholds.length / 2)], strongholds.at(-1)];
+    const one = (tile, aid) => ({ [tile.id]: aid });
+    const ranked = (...pairs) => tally(ownersOf([], Object.assign({}, ...pairs.map(([tile, aid]) => one(tile, aid))))).map((row) => row.aid);
+    assert.ok(high.income.crystals > low.income.crystals);
+    assert.deepEqual(ranked([low, NSK], [high, FLOK]), [FLOK, NSK], 'more Fire Crystals first, whatever the tag');
+    assert.deepEqual(ranked([high, NSK], [low, FLOK]), [NSK, FLOK]);
+    // the same Fire Crystals from different tiles: a stronghold of 100 and a city of 450 give what a stronghold of 150 and a city of 400 give, but the second pair gives more Charcoal
+    const find = (kind, crystals) => TILES.find((tile) => tile.kind === kind && tile.income.crystals === crystals);
+    const [poor, rich] = [[find('stronghold', 100), find('city', 450)], [find('stronghold', 150), find('city', 400)]];
+    assert.equal(poor[0].income.crystals + poor[1].income.crystals, rich[0].income.crystals + rich[1].income.crystals);
+    assert.deepEqual(ranked([poor[0], FLOK], [poor[1], FLOK], [rich[0], NSK], [rich[1], NSK]), [NSK, FLOK], 'equal Fire Crystals: more Charcoal first, whatever the tag');
+    assert.deepEqual(ranked([poor[0], NSK], [poor[1], NSK], [rich[0], FLOK], [rich[1], FLOK]), [FLOK, NSK]);
 });
 
 test('a protected territory can only be taken in a step whose day ends after its protection: the game day, ending at 02:00 UTC of the next date', () => {
