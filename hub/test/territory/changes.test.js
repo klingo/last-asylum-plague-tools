@@ -23,13 +23,13 @@ test('the first read, and the first read of another server, only set the baselin
     assert.deepEqual(nextChanges(null, null), { snapshot: null, changes: [], protections: [] });
 });
 
-test('a take from nobody, a take from another alliance and an abandon are changes between the two scans, in reading order', () => {
+test('a take from nobody, a take from another alliance and an abandon are changes between the two scans, the takes above the abandon, each in reading order', () => {
     const next = nextChanges(base, found(T2, [tile('962:337'), tile('887:262', 'NSK'), tile('812:337', 'SOIM'), tile('737:337')]));
-    // the map's reading order: the rows from the north (y 337 before y 262), each from the west
+    // the list is newest first and the abandon happened before the takes, so the takes come on top, in the map's reading order: the rows from the north (y 337 before y 262), each from the west
     assert.deepEqual(next.changes.map((c) => [c.id, c.kind, c.tag, c.from, c.at, c.since]), [
         ['812:337', 'take', 'SOIM', null, T2, T1],
-        ['962:337', 'abandon', 'SOIM', null, T2, T1],
         ['887:262', 'take', 'NSK', 'FLOK', T2, T1],
+        ['962:337', 'abandon', 'SOIM', null, T2, T1],
     ]);
     const tags = { '962:337': '', '887:262': 'NSK', '812:337': 'SOIM', '737:337': '' };
     assert.deepEqual(next.snapshot, { kid: 127, scanAt: T2, tags, ids: noIds(tags), until: {} });
@@ -97,11 +97,18 @@ test('recordChanges keeps the protection rows in their own kind, so the changes 
     assert.deepEqual((await readSnapshot(env.DB)).until, { '962:337': U1, '887:262': U1 + 500 });
 });
 
-test('the changes come newest first, and within one read in the map\'s reading order', async () => {
+test('the changes come newest first, and within one read the takes above the abandons (the abandon happened first), each in the map\'s reading order', async () => {
     const env = makeEnv();
-    const change = (id, at) => ({ id, kind: 'take', tag: 'SOIM', from: null, aid: null, fromAid: null, at, since: at - 1000 });
-    await env.DB.batch(changeStatements(env.DB, [change('962:337', T2), change('812:337', T2), change('887:262', T2), change('962:337', T1)]));
-    assert.deepEqual(JSON.parse(await readChanges(env.DB)).changes.map((c) => [c.id, c.at]), [['812:337', T2], ['962:337', T2], ['887:262', T2], ['962:337', T1]]); // the rows from the north, each from the west
+    const change = (id, at, kind = 'take') => ({ id, kind, tag: 'SOIM', from: null, aid: null, fromAid: null, at, since: at - 1000 });
+    await env.DB.batch(changeStatements(env.DB, [change('962:337', T2), change('812:337', T2), change('887:262', T2), change('737:337', T2, 'abandon'), change('887:262', T2 - 1, 'abandon'), change('962:337', T1)]));
+    assert.deepEqual(JSON.parse(await readChanges(env.DB)).changes.map((c) => [c.id, c.kind, c.at]), [
+        ['812:337', 'take', T2],
+        ['962:337', 'take', T2],
+        ['887:262', 'take', T2], // the rows from the north, each from the west
+        ['737:337', 'abandon', T2], // the abandon of the same scan is listed under the takes: it happened first
+        ['887:262', 'abandon', T2 - 1],
+        ['962:337', 'take', T1],
+    ]);
 });
 
 test('every change is kept for good, and the route gives them newest first', async () => {
@@ -154,8 +161,8 @@ test('two reads of the home map are found through the one route that reads it, w
     assert.equal((await read(new Date(T2 + 120_000))).status, 200);
     const changes = (await call(env, '/api/territory/changes', { password: null })).body.changes;
     assert.deepEqual(changes.map((c) => [c.id, c.kind, c.tag, c.from, c.aid, c.fromAid, c.at, c.since]), [
-        ['962:337', 'abandon', 'SOIM', null, 11, null, T2, T1],
         ['887:262', 'take', 'NSK', 'FLOK', 13, 12, T2, T1],
+        ['962:337', 'abandon', 'SOIM', null, 11, null, T2, T1],
     ]);
     assert.equal(api.calls.length, 2, 'one request of the tracker per read, none for the changes');
 });

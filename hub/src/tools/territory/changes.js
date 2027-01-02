@@ -11,7 +11,8 @@
  * `from` held it before, `null` for nobody, or `abandon`, `tag` held it and nobody does now, `from` `null`; `aid` and `fromAid` are those holders' alliance ids, `null` where there is none;
  * `at` and `since` are scans in ms), and the snapshot the next read is compared with, `territory_scan` and `territory_tiles` = `{ kid, scanAt, tags, ids, until }` in memory (the server and the scan, ms, of the last
  * read, each listed tile's holder's tag, `{ id: tag }`, `''` for nobody, and alliance id, `{ id: alliance id }`, `null` for nobody, and each tile's last known protection end, `{ id: Unix seconds }`).
- * The page gets the newest `HISTORY_LIMIT` (`readChanges`).
+ * The page gets the newest `HISTORY_LIMIT` (`readChanges`). Within one scan the takes are listed above the abandons (`withinRead`: the list is newest first and an alliance at its limit gives a tile up before it takes another), each in the map's reading order;
+ * the order is not stored (the key is `(at, tile)`), it is figured on every read, so it applies to the changes recorded before as well.
  *
  * A holder is the alliance's id, not its tag: an alliance that renames itself (WLV became WINK) is no change, the snapshot only takes the new tag. Where a side has no id (nobody, a
  * row without one) the tags are compared instead.
@@ -25,7 +26,7 @@
  * snapshot's. A tile the new read doesn't list keeps its old tag and protection (unknown is not a change).
  */
 import { TILES } from '../../../public/territory/grid.js';
-import { READING_ORDER as ORDER, changeStatements, protectionStatements, readSnapshot, snapshotStatements } from './store.js';
+import { READING_ORDER as ORDER, changeStatements, protectionStatements, readSnapshot, snapshotStatements, withinRead } from './store.js';
 
 /** A protection end that moves by no more than this many seconds is the same protection (the tracker may round it differently between two scans). */
 export const PROTECT_JITTER_S = 60;
@@ -76,7 +77,7 @@ export function nextChanges(stored, found) {
         .filter((tile) => tile.id !== ROYAL_ID || tile.id in stored.tags) // the Royal City's first reading is a baseline, not a take
         .map((tile) => changeOf(tile.id, { tag: stored.tags[tile.id] ?? '', aid: stored.ids[tile.id] ?? null }, tile, found.scanAt, stored.scanAt))
         .filter(Boolean)
-        .sort((a, b) => ORDER.get(a.id) - ORDER.get(b.id));
+        .sort(withinRead);
     return { snapshot: { kid: found.kid, scanAt: found.scanAt, tags: { ...stored.tags, ...tags }, ids: { ...stored.ids, ...ids }, until }, changes, protections };
 }
 

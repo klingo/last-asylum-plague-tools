@@ -120,7 +120,7 @@ test('0008 turns the territory documents into tables that read back as the same 
     assert.deepEqual(JSON.parse(await readChanges(db)), {
         changes: [
             { id: '812:337', kind: 'take', tag: 'SOIM', from: null, aid: 11, fromAid: null, at: T + 6 * 3_600_000, since: T },
-            { id: '962:337', kind: 'abandon', tag: 'FLOK', from: null, aid: 12, fromAid: null, at: T + 6 * 3_600_000, since: T },
+            { id: '962:337', kind: 'abandon', tag: 'FLOK', from: null, aid: 12, fromAid: null, at: T + 6 * 3_600_000, since: T }, // under the take of the same scan: it happened first
             { id: '887:262', kind: 'take', tag: 'NSK', from: 'FLOK', aid: 13, fromAid: 12, at: T, since: T - 600_000 },
         ],
         truncated: false,

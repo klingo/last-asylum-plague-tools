@@ -13,6 +13,13 @@ import { emptyState, validState } from '../../../public/territory/plan.js';
 /** A tile's place in the map's reading order (from the north, each row from the west), which orders the changes of one read. */
 export const READING_ORDER = new Map(TILES.map((tile, i) => [tile.id, i]));
 
+/**
+ * The order of the changes of one read (`at` equal) in the list, which is newest first: an alliance at its limit gives a tile up before it takes another, so the take is the later
+ * event and comes on top, the abandon under it (read upwards, the list tells what happened). Each kind in the map's reading order. `{ kind, id }` rows; a newer read goes before this
+ * in the list (`b.at - a.at`).
+ */
+export const withinRead = (a, b) => (a.kind === b.kind ? 0 : a.kind === 'take' ? -1 : 1) || (READING_ORDER.get(a.id) ?? 0) - (READING_ORDER.get(b.id) ?? 0);
+
 /** How many of the newest changes `readChanges` gives: the Recent changes card shows the newest 50 of them, the map history (`public/territory/replay.js`) all of them. */
 export const HISTORY_LIMIT = 2000;
 
@@ -67,7 +74,7 @@ export const changeStatements = (db, changes) =>
 export const protectionStatements = (db, rows) => rows.map((row) => db.prepare(protectionSql).bind(row.at, row.id, row.until, row.was ?? null, row.since));
 
 /**
- * The newest `HISTORY_LIMIT` changes, newest first and, within one read, in the map's reading order (none before the first one is found), and whether there are older ones left
+ * The newest `HISTORY_LIMIT` changes, newest first and, within one read, the takes above the abandons (the abandon happened first), each in the map's reading order (`withinRead`; none before the first one is found), and whether there are older ones left
  * out (`truncated`), as the route's JSON text.
  */
 export async function readChanges(db) {
@@ -78,7 +85,7 @@ export async function readChanges(db) {
     const changes = results
         .slice(0, HISTORY_LIMIT)
         .map((row) => ({ id: row.tile, kind: row.kind, tag: row.tag, from: row.from_tag, aid: row.aid, fromAid: row.from_aid, at: row.at, since: row.since }))
-        .sort((a, b) => b.at - a.at || (READING_ORDER.get(a.id) ?? 0) - (READING_ORDER.get(b.id) ?? 0));
+        .sort((a, b) => b.at - a.at || withinRead(a, b));
     return JSON.stringify({ changes, truncated: results.length > HISTORY_LIMIT });
 }
 
