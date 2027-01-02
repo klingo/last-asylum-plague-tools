@@ -108,6 +108,30 @@ test('the cron\'s scans of the home server are switched on and off by the admin 
     assert.equal((await handle(new Request('https://hub.test/api/admin/scans'), env, '/scans', NOW)).status, 404);
 });
 
+test('a key that answered pro_required is flagged for the day, and the admin can take it back at once', async () => {
+    tracker();
+    const env = makeEnv({ LAT_API_KEYS: 'lap_one,lap_two,lap_three' });
+    const post = async (body) => handle(new Request('https://hub.test/api/admin/keys/pro', { method: 'POST', body: JSON.stringify(body) }), env, '/keys/pro', NOW);
+    const flags = async (now = NOW) => (await status(env, now)).keys.map((key) => key.noPro);
+    assert.deepEqual(await flags(), [false, false, false]);
+    await putDoc(env.DB, 'map', 'slots', { nextAt: { 0: 5 }, notPro: { day: '2026-12-08', keys: [1, 2] } });
+    assert.deepEqual(await flags(), [false, true, true]);
+    assert.deepEqual(await flags(later(86_400_000)), [false, false, false]); // it only counts on the day it was set
+    assert.deepEqual(await (await post({ key: 1 })).json(), { key: 1, noPro: false });
+    assert.deepEqual(await flags(), [false, false, true]); // the other key stays out
+    assert.deepEqual((await getDoc(env.DB, 'map', 'slots')).nextAt, { 0: 5 }); // the rest of the slots is not touched
+    assert.equal((await post({ key: 1 })).status, 200); // again: nothing to take back, no harm
+    for (const body of [{ key: 3 }, { key: -1 }, { key: '1' }, {}, null]) assert.equal((await post(body)).status, 400);
+});
+
+test('a key can be taken back even where no slots were ever stored', async () => {
+    tracker();
+    const env = makeEnv({ LAT_API_KEYS: 'lap_one' });
+    const reply = await handle(new Request('https://hub.test/api/admin/keys/pro', { method: 'POST', body: JSON.stringify({ key: 0 }) }), env, '/keys/pro', NOW);
+    assert.equal(reply.status, 200);
+    assert.deepEqual((await status(env)).keys.map((key) => key.noPro), [false]);
+});
+
 test('a daily run is kept with what came of it', async () => {
     const env = makeEnv();
     tracker();

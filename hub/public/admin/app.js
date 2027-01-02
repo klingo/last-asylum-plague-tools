@@ -103,6 +103,20 @@ function scansSwitch(scans) {
     );
 }
 
+/** A key the scans left out for the day (it answered `pro_required`): the note and the button that takes it back at once, for when its membership was renewed. */
+function noProBox(index) {
+    const button = h('button', { type: 'button', className: 'link-button' }, t('keys.reset_pro'));
+    button.addEventListener('click', async () => {
+        button.disabled = true;
+        const { status } = await api('POST', '/api/admin/keys/pro', { key: index });
+        if (status === 200) return load();
+        el('message').textContent = t('error', { status });
+        el('message').hidden = false;
+        button.disabled = false;
+    });
+    return h('div', { className: 'warn' }, t('keys.no_pro'), ' ', button);
+}
+
 function keyRow(key, index) {
     const { quota } = key;
     return [
@@ -112,6 +126,7 @@ function keyRow(key, index) {
             h('strong', {}, t('keys.name', { n: index + 1 })),
             quota?.patron ? h('span', { className: 'muted' }, ` · ${t('keys.patron')}`) : null,
             key.error ? h('div', { className: 'warn' }, t(`keys.error.${key.error}`)) : null,
+            key.noPro ? noProBox(index) : null,
             key.askedAt ? h('div', { className: 'muted' }, t('keys.as_of', { time: localTime(new Date(key.askedAt)) })) : null,
         ),
         number(quota?.remaining ?? null),

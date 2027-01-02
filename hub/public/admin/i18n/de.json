@@ -76,6 +76,8 @@
     "hub_used": "Von dieser Seite verbraucht",
     "hub_left": "Diese Seite darf noch",
     "none": "Kein API-Schlüssel gesetzt (LAT_API_KEYS).",
+    "no_pro": "Heute von den Scans ausgeschlossen: Der Tracker sagte, er habe keine Pro-Mitgliedschaft.",
+    "reset_pro": "Jetzt erneut versuchen",
     "note": "„Übrig“, „verbraucht“ und „Limit“ sind die Zahlen des Trackers. Das Nachfragen kostet einen Aufruf pro Schlüssel, höchstens alle 10 Minuten. Zurücksetzen um {time} (00:00 UTC).",
     "error": {
       "rejected": "Der Tracker lehnt diesen Schlüssel ab.",

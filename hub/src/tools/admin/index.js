@@ -6,11 +6,12 @@
  */
 import { ADMIN } from '../../auth.js';
 import { RECURRING, SCHEDULE } from '../../cron.js';
-import { getTexts } from '../../db.js';
+import { getDoc, getTexts, putDoc } from '../../db.js';
 import { fail, json } from '../../http.js';
 import { keyStatus } from '../../tracker/index.js';
-import { readLog, watchKeyIndex } from '../../tracker/keys.js';
+import { keysOf, readLog, watchKeyIndex } from '../../tracker/keys.js';
 import { scansOn, setScans } from '../map/cron-switch.js';
+import { notProToday, withoutNotPro } from '../map/keys.js';
 import { mapBudget, callsLeft, readUsage } from '../map/usage.js';
 import { isNotifying, loadDocs } from '../playerwatch/list.js';
 import { slotOf } from '../squads/job.js';
@@ -70,10 +71,11 @@ async function status(env, now) {
         squads: squadRun(docs.get('squads/job'), now),
     };
     const keys = await keyStatus(env, { maxAge: QUOTA_MAX_AGE, now });
+    const noPro = notProToday((await getDoc(env.DB, 'map', 'slots'))?.notPro, now);
     return json({
         jobs: Object.entries(SCHEDULE).map(([name, at]) => ({ name, at, last: last[name] })),
         recurring: await recurringJobs(env),
-        keys,
+        keys: keys.map((key, index) => ({ ...key, noPro: noPro.includes(index) })),
         usage: pointsOf(await readLog(env, now), keys.length), // after the keys: asking them is a request too, and is in it
         maps: await mapCalls(env, now),
         version: versionOf(env),
@@ -82,8 +84,19 @@ async function status(env, now) {
 
 export const levelFor = () => ADMIN;
 
-/** `/api/admin/<path>`: `GET /status`, and `PUT /scans` `{ on }`, the switch of the cron's scans of the home server (the answer is the new state, `{ scans }`). */
+/**
+ * `/api/admin/<path>`: `GET /status`, `PUT /scans` `{ on }`, the switch of the cron's scans of the home server (the answer is the new state, `{ scans }`), and `POST /keys/pro` `{ key }`
+ * (the key's place, 0-based like `keys` of the status): a key that answered `pro_required` is left out of the scans until the next UTC day, and this takes it back at once (after its
+ * Patreon was renewed). It is tried on the next scan and left out again if the tracker still refuses it. The answer is `{ key, noPro: false }`.
+ */
 export async function handle(request, env, path, now = new Date()) {
+    if (request.method === 'POST' && path === '/keys/pro') {
+        const body = await request.json().catch(() => null);
+        if (!Number.isInteger(body?.key) || body.key < 0 || body.key >= keysOf(env).length) return fail('bad_request', 400);
+        const slots = (await getDoc(env.DB, 'map', 'slots')) ?? {};
+        await putDoc(env.DB, 'map', 'slots', { nextAt: {}, ...slots, notPro: withoutNotPro(slots.notPro, body.key, now) });
+        return json({ key: body.key, noPro: false });
+    }
     if (request.method === 'PUT' && path === '/scans') {
         const body = await request.json().catch(() => null);
         if (typeof body?.on !== 'boolean') return fail('bad_request', 400);

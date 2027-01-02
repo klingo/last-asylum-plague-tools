@@ -11,6 +11,12 @@ export const lacksPro = (result) => result?.status === 403 && errorCodeOf(result
 /** `notPro` (the keys that answered `pro_required` today) with key `index` added. */
 export const withNotPro = (notPro, index, now) => ({ day: utcDay(now), keys: [...new Set([...(notPro?.day === utcDay(now) ? notPro.keys : []), index])] });
 
+/** The keys that are left out today (`notPro` of the stored slots, which only counts on the day it was set). */
+export const notProToday = (notPro, now) => (notPro?.day === utcDay(now) ? notPro.keys : []);
+
+/** `notPro` without key `index`: the admin says the key has a Pro membership again (it is tried on the next scan, and left out again if it still answers `pro_required`). */
+export const withoutNotPro = (notPro, index, now) => ({ day: utcDay(now), keys: notProToday(notPro, now).filter((key) => key !== index) });
+
 /** Whether Player Watch's own key (`PLAYERWATCH_API_KEY`) answered `pro_required` today (`slots`: the stored slots document, if any). */
 const watchKeyOut = (env, slots, now) => {
     const own = watchKeyIndex(env);

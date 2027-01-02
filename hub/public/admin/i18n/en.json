@@ -76,6 +76,8 @@
     "hub_used": "Used by this site",
     "hub_left": "This site may still use",
     "none": "No API key is set (LAT_API_KEYS).",
+    "no_pro": "Left out of the scans today: the tracker said it has no Pro membership.",
+    "reset_pro": "Try it again now",
     "note": "“Left”, “used” and “limit” are the tracker’s own numbers. Asking costs one call per key, at most every 10 minutes. Resets at {time} (00:00 UTC).",
     "error": {
       "rejected": "The tracker rejects this key.",

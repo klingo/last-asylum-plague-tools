@@ -56,3 +56,5 @@ svg .trend { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-dashar
 svg .cap { stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 8 5; }
 svg .cap-label { fill: var(--warn); font-size: 11px; }
 code.version { font: 13px ui-monospace, Consolas, monospace; background: var(--surface-3); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; user-select: all; }
+.link-button { font: inherit; color: var(--accent, inherit); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.link-button:disabled { opacity: 0.5; cursor: default; }
